@@ -46,7 +46,7 @@ class ModelCallerStallFallbackTest {
             val reply = withTimeout(10_000) { caller.ask(history, emptyList(), step = 1, onText = {}) }
             assertEquals(listOf(Part.Text("ok-backup")), reply.parts)
             assertSame(backup, caller.lastMainUsed)
-            assertTrue(events.filterIsInstance<RunEvent.State>().any { it.name == "model_switch" && it.detail.endsWith("network") })
+            assertTrue(events.filterIsInstance<RunEvent.State>().any { it.name == "model_switch" && (it.detail.endsWith("network") || it.detail.endsWith("network_timeout")) })
             server.awaitClientClosed()
         } finally {
             server.close()

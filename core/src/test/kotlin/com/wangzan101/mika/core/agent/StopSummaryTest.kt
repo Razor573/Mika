@@ -183,7 +183,7 @@ class StopSummaryTest {
             text,
         )
         // 简体的结果不变
-        val simplified = StopSummary.plain("把推荐里的岗位都打个招呼", greeting, null, ::label, ::app)
+        val simplified = StopSummary.plain("把推荐里的岗位都打个招呼", greeting, null, ::label, ::app, language = "zh")
         for (language in listOf("zh", "zh-Hans", "zh-CN")) {
             assertEquals(language, simplified, StopSummary.plain("把推荐里的岗位都打个招呼", greeting, null, ::label, ::app, language = language))
         }
