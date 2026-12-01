@@ -17,7 +17,6 @@ class VertexModel(
     private val reasoningEffort: String? = null,
     baseUrl: String? = null,
     private val googleSearch: Boolean = false,
-    private val forceToolCall: Boolean = false,
 ) : StreamingChatModel {
     private val cleanProjectId = VertexEndpoints.validateProjectId(projectId)
     private val cleanLocation = VertexEndpoints.normalizeLocation(location)
@@ -42,31 +41,18 @@ class VertexModel(
         }
     }
 
-    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
-        complete(system, messages, tools, CallOptions.DEFAULT)
-
-    override suspend fun complete(
-        system: String,
-        messages: List<Message>,
-        tools: List<ToolSpec>,
-        options: CallOptions,
-    ): ModelReply {
-        val force = forceToolCall || options.forceToolCall
-        val effectiveForce = force && tools.isNotEmpty()
-        val effectiveSystem = if (force) LightPrompt.ensure(system) else system
-        val effectiveMaxOut = options.maxOutputTokens ?: maxOutputTokens
+    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
         val payload = GeminiCodec.buildPayload(
-            system = effectiveSystem,
+            system = system,
             messages = messages,
             tools = tools,
             vision = capabilities.vision,
-            maxOutputTokens = effectiveMaxOut,
+            maxOutputTokens = maxOutputTokens,
             reasoningEffort = reasoningEffort,
             googleSearch = googleSearch && tools.isEmpty(),
-            forceToolCall = effectiveForce,
             model = cleanModel,
         )
-        val errorHint = requestErrorHint(effectiveForce, reasoningEffort, effectiveMaxOut)
+        val errorHint = requestErrorHint(reasoningEffort, maxOutputTokens)
         var fresh = false
         while (true) {
             val accessToken = token.get(fresh)?.takeIf { it.isNotBlank() } ?: throw ModelError.Auth()
@@ -85,31 +71,18 @@ class VertexModel(
         messages: List<Message>,
         tools: List<ToolSpec>,
         onText: (String) -> Unit,
-    ): ModelReply = completeStreaming(system, messages, tools, CallOptions.DEFAULT, onText)
-
-    override suspend fun completeStreaming(
-        system: String,
-        messages: List<Message>,
-        tools: List<ToolSpec>,
-        options: CallOptions,
-        onText: (String) -> Unit,
     ): ModelReply {
-        val force = forceToolCall || options.forceToolCall
-        val effectiveForce = force && tools.isNotEmpty()
-        val effectiveSystem = if (force) LightPrompt.ensure(system) else system
-        val effectiveMaxOut = options.maxOutputTokens ?: maxOutputTokens
         val payload = GeminiCodec.buildPayload(
-            system = effectiveSystem,
+            system = system,
             messages = messages,
             tools = tools,
             vision = capabilities.vision,
-            maxOutputTokens = effectiveMaxOut,
+            maxOutputTokens = maxOutputTokens,
             reasoningEffort = reasoningEffort,
             googleSearch = googleSearch && tools.isEmpty(),
-            forceToolCall = effectiveForce,
             model = cleanModel,
         )
-        val errorHint = requestErrorHint(effectiveForce, reasoningEffort, effectiveMaxOut)
+        val errorHint = requestErrorHint(reasoningEffort, maxOutputTokens)
         var fresh = false
         while (true) {
             val accessToken = token.get(fresh)?.takeIf { it.isNotBlank() } ?: throw ModelError.Auth()
@@ -137,9 +110,8 @@ class VertexModel(
             .postInference(InferenceProtocol.Gemini, payload)
             .build()
 
-    private fun requestErrorHint(force: Boolean, effort: String?, maxOut: Int?): String? =
+    private fun requestErrorHint(effort: String?, maxOut: Int?): String? =
         listOfNotNull(
-            "tool_config.function_calling_config.mode=ANY".takeIf { force },
             effort?.let { "generationConfig.thinkingConfig=$it" },
             maxOut?.let { "generationConfig.maxOutputTokens=$it" },
         ).takeIf { it.isNotEmpty() }?.joinToString(",")

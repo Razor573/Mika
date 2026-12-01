@@ -8,7 +8,6 @@ import com.wangzan101.mika.core.model.BearerToken
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.GeminiModel
-import com.wangzan101.mika.core.model.LightPrompt
 import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.ModelErrors
@@ -389,9 +388,8 @@ class ModelCallerTimeoutRetryTest {
     @Test fun lightTimeoutRetryAppliesShortTimeoutAndPreservesR2Contract() = runBlocking {
         MockWebServer().use { lightServer ->
             lightServer.start()
-            // Attempt 1 times out at 500ms; Attempt 2 delays 280ms (> 140ms short timeout, < 500ms client timeout) -> falls back to Main.
+            // Light timeout escalates immediately to Main with no Light retry.
             lightServer.enqueue(MockResponse().setHeadersDelay(800, TimeUnit.MILLISECONDS).setBody("{}"))
-            lightServer.enqueue(MockResponse().setHeadersDelay(280, TimeUnit.MILLISECONDS).setBody("{}"))
 
             val lightModel = OpenAiCompatModel(
                 baseUrl = lightServer.url("/v1").toString().trimEnd('/'),
@@ -399,7 +397,6 @@ class ModelCallerTimeoutRetryTest {
                 model = "gemini-3.8-flash",
                 capabilities = caps,
                 http = httpClient(readMs = 500L),
-                forceToolCall = true,
             )
             val mainModel = object : ChatModel {
                 override val name = "main-model"
@@ -435,70 +432,18 @@ class ModelCallerTimeoutRetryTest {
 
             assertSame(mainModel, used)
             assertEquals("from-main", reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text })
-            assertEquals(2, lightServer.requestCount)
+            assertEquals(1, lightServer.requestCount)
             assertEquals(1, mainModel.calls)
 
-            // R2 verification: Light request body preserves gemini-3.8-flash, LightPrompt, and tool_choice.
             val req1Body = lightServer.takeRequest().body.readUtf8()
-            val req2Body = lightServer.takeRequest().body.readUtf8()
-            for (body in listOf(req1Body, req2Body)) {
-                assertTrue(body.contains(""""model":"gemini-3.8-flash""""))
-                assertTrue(body.contains("tool_choice"))
-                assertTrue(body.contains(LightPrompt.INSTRUCTION))
-            }
+            assertTrue(req1Body.contains(""""model":"gemini-3.8-flash""""))
 
-            val rejectedLight = events.filterIsInstance<RunEvent.ModelReply>().filter { it.role == "light" && it.accepted == false }
-            assertEquals(2, rejectedLight.size)
+            val rejectedLight = events.filterIsInstance<RunEvent.ModelReply>().filter { it.role == ModelCaller.ROLE_LIGHT_REJECTED && it.accepted == false }
+            assertEquals(1, rejectedLight.size)
             assertEquals(true, rejectedLight[0].timedOut)
             assertEquals(0, rejectedLight[0].timeoutRetries)
             assertEquals(500L, rejectedLight[0].timeoutMs)
             assertEquals("network_timeout", rejectedLight[0].errorCode)
-            assertEquals(true, rejectedLight[1].timedOut)
-            assertEquals(1, rejectedLight[1].timeoutRetries)
-            assertEquals(140L, rejectedLight[1].timeoutMs)
-            assertEquals("network_timeout", rejectedLight[1].errorCode)
-        }
-    }
-
-    @Test fun lightTimeoutRecoversOnShortTimeoutRetryWithoutCallingMain() = runBlocking {
-        MockWebServer().use { lightServer ->
-            lightServer.start()
-            lightServer.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
-            lightServer.enqueue(openAiToolCallJson("phone_observe"))
-
-            val lightModel = OpenAiCompatModel(
-                baseUrl = lightServer.url("/v1").toString().trimEnd('/'),
-                apiKey = "k-light",
-                model = "gemini-3.8-flash",
-                capabilities = caps,
-                http = httpClient(readMs = 400L),
-                forceToolCall = true,
-            )
-            val mainModel = object : ChatModel {
-                override val name = "main-model"
-                override val capabilities = caps
-                var calls = 0
-                override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
-                    calls++
-                    return answerReply("should-not-run")
-                }
-            }
-            val router = ModelRouter(mainModel, lightModel)
-            val c = caller(mainModel, router = router, flags = SpeedFlags(lightSteps = true))
-            val track = StepTrack().apply {
-                after(Verb.Observe, ok = true, guard = false, changed = null, recovery = false, app = "com.shop.app")
-                after(Verb.Observe, ok = true, guard = false, changed = null, recovery = false, app = "com.shop.app")
-            }
-            val (reply, used) = c.routed(history, observeSpec, track, step = 3, restarted = {})
-
-            assertSame(lightModel, used)
-            assertEquals("phone_observe", reply.parts.filterIsInstance<Part.ToolCall>().single().name)
-            assertEquals(2, lightServer.requestCount)
-            assertEquals(0, mainModel.calls)
-            assertEquals(true, c.lastCallDiagnostics?.timedOut)
-            assertEquals(1, c.lastCallDiagnostics?.timeoutRetries)
-            assertEquals(150L, c.lastCallDiagnostics?.timeoutMs)
-            assertEquals("network_timeout", c.lastCallDiagnostics?.retryReason)
         }
     }
 

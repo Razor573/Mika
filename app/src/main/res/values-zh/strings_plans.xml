@@ -21,7 +21,6 @@
     <string name="plans_run_now">立即执行</string>
     <string name="plans_edit_time">编辑</string>
     <string name="plans_edit_title">编辑定时任务</string>
-    <string name="plans_edit_label">首次执行：yyyy-MM-dd HH:mm</string>
     <string name="plans_preview">接下来的触发时间：</string>
     <string name="plans_need_future">请输入未来的有效时间</string>
     <string name="plans_create_title">新建定时任务</string>
@@ -33,7 +32,6 @@
     <string name="plans_repeat_interval">间隔</string>
     <string name="plans_repeat_weekly">每周</string>
     <string name="plans_interval_minutes">每隔多少分钟重复</string>
-    <string name="plans_clock">当地时刻（逗号分隔）</string>
     <string name="plans_pick_time">选择时刻</string>
     <string name="plans_add_time">添加时刻</string>
     <string name="plans_remove_time">删除这个时刻</string>
@@ -66,7 +64,6 @@
     <string name="plans_delete_title">删除这条定时任务？</string>
     <string name="plans_done">已完成</string>
     <string name="plans_checked">已检查</string>
-    <string name="plans_check_failed">检查失败</string>
     <string name="plans_result_pending">结果待确认</string>
     <string name="plans_every_day">每天</string>
     <plurals name="plans_every_minutes">
@@ -128,4 +125,14 @@
     <string name="plans_screen_off_fix">去处理</string>
     <string name="plans_screen_off_foot">提醒、网页和沙箱步骤熄屏时直接运行，不用解锁。图案锁无法自动解锁。</string>
     <string name="plans_screen_off_open_failed">打不开这个设置页，请到系统设置里找到 Mika 处理。</string>
+    <string name="plans_preauth_call_title">预先授权 AI 通话</string>
+    <string name="plans_preauth_call_sub">允许此定时任务在执行时无需再次确认即可拨打指定号码</string>
+    <string name="plans_preauth_call_number">授权号码</string>
+    <string name="plans_preauth_call_number_hint">例如 +1 202 555 0123</string>
+    <string name="plans_preauth_call_foot">仅此指定号码可在定时触发时自动拨打；其他任何号码仍需实时确认。</string>
+    <string name="plans_preauth_call_invalid">请填电话号码：7–15 位数字，可以 + 开头</string>
+    <string name="plans_completed_n">已完成 %1$d</string>
+    <string name="plans_none_completed">还没有已完成的单次任务</string>
+    <string name="plans_exit_after_title">定时任务跑完后退出 Mika</string>
+    <string name="plans_exit_after_sub">定时任务跑完、没有别的任务在跑时，Mika 自动退出并停掉后台服务（包括电脑连接和微信）。下一个定时任务照常准时运行；打开 Mika 就全部恢复。</string>
 </resources>

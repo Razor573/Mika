@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.agent
 
+import com.wangzan101.mika.core.model.TokenEstimate
 import com.wangzan101.mika.core.agent.StepSummary
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.Message
@@ -49,8 +50,6 @@ class ContextCompressor(
     /** 按轮数触发:活着的工具往返超过 [keepRecent] + [foldEvery] 时把最早的折进摘要(null=不按轮数,只按大小,即现状)。 */
     private val foldEvery: Int? = null,
     private val keepFullObservations: Int = KEEP_FULL_OBSERVATIONS,
-    /** 可选的输入 token 上限(null = 不加额外硬帽,只按模型窗口工作)。 */
-    private val maxInputTokens: Int? = null,
     private val tokenCounter: (List<Message>) -> Int = TokenEstimate::of,
 ) {
     /** 「真实 / 粗估」比值:每次用量回来就平滑更新([TokenEstimate.calibrated]);只决定什么时候压缩、压到哪一级,不改发过的内容。 */
@@ -123,33 +122,28 @@ class ContextCompressor(
         fixedOverhead: Int = 0,
         maxImages: Int = Int.MAX_VALUE,
         tokenCounter: (List<Message>) -> Int = this.tokenCounter,
-        forceCap: Boolean = false,
     ): Compressed {
-        val limits = ContextLimits.of(contextTokens, triggerOverride, maxInputTokens)
+        val limits = ContextLimits.of(contextTokens, triggerOverride)
         val last = views[contextTokens]
         val view = valid(last, history)
         val rawSent = sent(view, history)
         val sent = HistoryPruner.limitImages(rawSent, maxImages)
         val rawSize = UsageMeter.estimate(tokenCounter(sent) + fixedOverhead, scale)
         val size = currentTokens ?: rawSize
-        val effectiveCap = maxInputTokens?.let { minOf(limits.usable, it) } ?: limits.usable
-        val overCap = forceCap || size > effectiveCap
         // 回差:压缩之后至少再长一个 margin 才再压,压不到触发点以下的历史也不会每步都压;但不越过可用窗口,越过了每步都得压
         val trigger = view?.let {
             val baseAfter = it.actualPostCompactTokens ?: UsageMeter.estimate(it.estimate + fixedOverhead, scale)
-            maxOf(limits.trigger, baseAfter + limits.margin).coerceAtMost(effectiveCap)
+            maxOf(limits.trigger, baseAfter + limits.margin).coerceAtMost(limits.usable)
         } ?: limits.trigger
         val prefixInvalidated = last != null && view == null
-        val overflowTriggered = !forceCap && aggressive && view?.aggressive != true
+        val overflowTriggered = aggressive && view?.aggressive != true
         val sizeTriggered = size > trigger
         // 轮数触发:只为控历史长度。大小还没超、模型没报超长时,只把最早超出的往返折进摘要(见 [foldEvery]);
         // 大小/超长照旧走下面的阶梯。压缩后历史回到 keepRecent 轮,之后只追加,直到又攒够 foldEvery 轮才再折(锯齿,不每步都压)。
         val roundOver = foldEvery != null && toolRounds(sent) > keepRecent + foldEvery
-        val capTriggered = maxInputTokens != null && (overCap || (sizeTriggered && size <= ContextLimits.of(contextTokens, triggerOverride, null).trigger))
         val triggerReason = when {
             prefixInvalidated -> "prefix_invalidated"
             overflowTriggered -> "overflow"
-            capTriggered -> "cap_100k"
             sizeTriggered -> "size_trigger"
             roundOver -> "round_over"
             else -> null
@@ -157,17 +151,16 @@ class ContextCompressor(
         val triggerDetail = when (triggerReason) {
             "prefix_invalidated" -> "history prefix diverged from cached compaction view"
             "overflow" -> "provider reported context too long"
-            "cap_100k" -> "estimated=$size exceeded cap=$effectiveCap"
             "size_trigger" -> "estimated=$size exceeded trigger=$trigger"
             "round_over" -> "tool_rounds=${toolRounds(sent)} > keepRecent+foldEvery"
             else -> null
         }
-        val compact = prefixInvalidated || overflowTriggered || sizeTriggered || overCap
+        val compact = prefixInvalidated || overflowTriggered || sizeTriggered
         if (!compact && !roundOver) {
             return Compressed(sent, view?.folded ?: 0, estimate = tokenCounter(sent))
         }
         val next = if (compact) {
-            compact(history, limits, fixedOverhead, aggressive = aggressive || forceCap, maxImages = maxImages, tokenCounter = tokenCounter, recordAggressive = aggressive)
+            compact(history, limits, fixedOverhead, aggressive = aggressive, maxImages = maxImages, tokenCounter = tokenCounter, recordAggressive = aggressive)
         } else {
             foldToRecent(history, maxImages, tokenCounter)
         }
@@ -196,7 +189,7 @@ class ContextCompressor(
         val current = HistoryPruner.limitImages(sent(valid(views[contextTokens], history), history), maxImages)
         val next = compact(
             history,
-            ContextLimits.of(contextTokens, triggerOverride, maxInputTokens),
+            ContextLimits.of(contextTokens, triggerOverride),
             fixedOverhead,
             aggressive = true,
             maxImages = maxImages,
@@ -232,10 +225,8 @@ class ContextCompressor(
         recordAggressive: Boolean = aggressive,
     ): View {
         val overhead = UsageMeter.estimate(fixedOverhead, scale)
-        val effectiveCap = maxInputTokens?.let { minOf(limits.usable, it) } ?: limits.usable
-        val effectiveTarget = minOf(limits.target, (effectiveCap - limits.margin).coerceAtLeast(0))
-        val target = (effectiveTarget - overhead).coerceAtLeast(0)
-        val window = effectiveCap - overhead
+        val target = (limits.target - overhead).coerceAtLeast(0)
+        val window = limits.usable - overhead
 
         val toolStarts = history.indices.filter { history[it].role == Role.Assistant && history[it].parts.any { p -> p is Part.ToolCall } }
         val obsRounds = HistoryPruner.observationRounds(history, tools, toolStarts)
@@ -275,15 +266,12 @@ class ContextCompressor(
         for (c in ladder) {
             chosen = c
             if (tokens(c.messages, tokenCounter) <= target &&
-                tokens(c.messages, tokenCounter) + overhead <= effectiveCap - limits.margin &&
-                (maxInputTokens == null || (tokenCounter(c.messages) + fixedOverhead) <= maxInputTokens)
+                tokens(c.messages, tokenCounter) + overhead <= limits.usable - limits.margin
             ) break
         }
         chosen = chosen.let {
-            val capped = HistoryPruner.enforceCap(it.messages, tools, hardCap = maxInputTokens != null) { ms ->
-                tokens(ms, tokenCounter) <= window && (maxInputTokens == null || (tokenCounter(ms) + fixedOverhead) <= maxInputTokens)
-            }
-            if (capped === it.messages) it else Compressed(capped, it.foldedSteps, estimate = tokenCounter(capped))
+            val shrunk = HistoryPruner.shrinkOversized(it.messages) { ms -> tokens(ms, tokenCounter) <= window }
+            if (shrunk === it.messages) it else Compressed(shrunk, it.foldedSteps, estimate = tokenCounter(shrunk))
         }
         // 副本:什么都没裁时 chosen 可能就是调用方那份还会追加的历史
         val base = chosen.messages.toList()
@@ -463,7 +451,6 @@ class ContextCompressor(
 
     companion object {
         const val KEEP_FULL_OBSERVATIONS = 3
-        const val MAX_INPUT_TOKENS_CAP = ContextLimits.MAX_INPUT_TOKENS
         const val HEADER = "Earlier steps (compressed):"
         const val SUMMARY_REMINDER = "Only the latest user message is the current task, and the tools are still available; earlier user messages are for reference only."
         private const val SUMMARY_SOURCE = "earlier steps"

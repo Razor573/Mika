@@ -42,27 +42,20 @@ class GeminiModel(
     private val keySupplier: (() -> String?)? = null,
     /** 密钥被上游拒绝(429/401/403)时带上 HTTP 状态码回调;接线处按状态决定冷却(429)还是标耗尽(401/403)。 */
     private val onKeyRejected: ((key: String, retryAfterMs: Long?, status: Int) -> Unit)? = null,
-    private val forceToolCall: Boolean = false,
 ) : StreamingChatModel {
     override val name: String get() = model
     override val provider: String get() = "gemini"
-    private val endpoint = baseUrl.trimEnd('/') + "/v1beta/models/$model:generateContent"
-    private val streamEndpoint = baseUrl.trimEnd('/') + "/v1beta/models/$model:streamGenerateContent?alt=sse"
+    // 地址末尾带了 /v1beta 的去掉,免得拼成 /v1beta/v1beta/models/…
+    private val base = baseUrl.trim().trimEnd('/').removeSuffix("/v1beta")
+    private val endpoint = "$base/v1beta/models/$model:generateContent"
+    private val streamEndpoint = "$base/v1beta/models/$model:streamGenerateContent?alt=sse"
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun resolveKey(): String = keySupplier?.invoke()?.takeIf { it.isNotBlank() } ?: apiKey
 
-    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
-        complete(system, messages, tools, CallOptions.DEFAULT)
-
-    override suspend fun complete(
-        system: String,
-        messages: List<Message>,
-        tools: List<ToolSpec>,
-        options: CallOptions,
-    ): ModelReply {
+    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
         val (status, retryAfter, text) = requestWithKeyRotation(::resolveKey, onKeyRejected) { key ->
-            HttpSupport.execute(http, request(system, messages, tools, stream = false, key = key.orEmpty(), options = options))
+            HttpSupport.execute(http, request(system, messages, tools, stream = false, key = key.orEmpty()))
         }
         if (status !in 200..299) throw mapError(status, retryAfter, text)
         return parse(text)
@@ -70,19 +63,11 @@ class GeminiModel(
 
     override suspend fun completeStreaming(
         system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit,
-    ): ModelReply = completeStreaming(system, messages, tools, CallOptions.DEFAULT, onText)
-
-    override suspend fun completeStreaming(
-        system: String,
-        messages: List<Message>,
-        tools: List<ToolSpec>,
-        options: CallOptions,
-        onText: (String) -> Unit,
     ): ModelReply {
         var stream = GeminiStream(onText, ::parse, ::parseUsage)
         val (status, retryAfter, text) = requestWithKeyRotation(::resolveKey, onKeyRejected) { key ->
             stream = GeminiStream(onText, ::parse, ::parseUsage)
-            HttpSupport.stream(http, request(system, messages, tools, stream = true, key = key.orEmpty(), options = options), stream::accept)
+            HttpSupport.stream(http, request(system, messages, tools, stream = true, key = key.orEmpty()), stream::accept)
         }
         if (status !in 200..299) throw mapError(status, retryAfter, text)
         if (text.isNotEmpty()) return parse(text).also { reply ->
@@ -97,42 +82,29 @@ class GeminiModel(
         tools: List<ToolSpec>,
         stream: Boolean,
         key: String = resolveKey(),
-        options: CallOptions = CallOptions.DEFAULT,
     ): Request {
-        val force = forceToolCall || options.forceToolCall
-        val effectiveForce = force && tools.isNotEmpty()
-        val effectiveSystem = if (force) LightPrompt.ensure(system) else system
-        val effectiveMaxOut = options.maxOutputTokens ?: maxOutputTokens
-        val systemText = (listOf(effectiveSystem) + messages.filter { it.role == Role.System }
+        val systemText = (listOf(system) + messages.filter { it.role == Role.System }
             .map { m -> m.parts.filterIsInstance<Part.Text>().joinToString("\n") { it.text } })
             .filter { it.isNotBlank() }.joinToString("\n\n")
-        val effectiveEffort = GeminiCodec.resolveEffectiveEffort(reasoningEffort, effectiveForce, model)
+        val effectiveEffort = GeminiCodec.resolveEffectiveEffort(reasoningEffort, model)
         val payload = buildJsonObject {
             if (systemText.isNotBlank()) putJsonObject("systemInstruction") {
                 putJsonArray("parts") { add(buildJsonObject { put("text", systemText) }) }
             }
             if (tools.isNotEmpty()) put("tools", buildJsonArray {
                 add(buildJsonObject {
-                    put("functionDeclarations", buildJsonArray { tools.forEach { add(toolJson(it, stripArrayBounds = effectiveForce)) } })
+                    put("functionDeclarations", buildJsonArray { tools.forEach { add(toolJson(it)) } })
                 })
             })
-            if (effectiveForce) putJsonObject("tool_config") {
-                putJsonObject("function_calling_config") {
-                    put("mode", "ANY")
-                }
-            }
             put("contents", buildContents(messages))
-            if (effectiveMaxOut != null || effectiveEffort != null) putJsonObject("generationConfig") {
-                effectiveMaxOut?.let { put("maxOutputTokens", it) }
+            if (maxOutputTokens != null || effectiveEffort != null) putJsonObject("generationConfig") {
+                maxOutputTokens?.let { put("maxOutputTokens", it) }
                 effectiveEffort?.let { effort ->
                     putJsonObject("thinkingConfig") {
-                        when {
-                            effort == "none" -> put("thinkingBudget", 0)
-                            effectiveForce -> put("thinkingLevel", effort.uppercase())
-                            else -> {
-                                put("includeThoughts", true)
-                                put("thinkingLevel", effort.uppercase())
-                            }
+                        if (effort == "none") put("thinkingBudget", 0)
+                        else {
+                            put("includeThoughts", true)
+                            put("thinkingLevel", effort.uppercase())
                         }
                     }
                 }
@@ -166,21 +138,17 @@ class GeminiModel(
         "multipleOf", "contentEncoding", "contentMediaType",
         "readOnly", "writeOnly", "deprecated",
     )
-    private val forcedToolRejectedKeys = rejectedKeys + setOf("minItems", "maxItems")
-
-    // 只在 schema 位置剔除并降级 OpenAPI 子集之外的结构;properties 是 名称->schema 的映射,名称本身不动
-    private fun sanitize(el: JsonElement, isRoot: Boolean = false, stripArrayBounds: Boolean = false): JsonElement = when (el) {
+    private fun sanitize(el: JsonElement, isRoot: Boolean = false): JsonElement = when (el) {
         is JsonObject -> {
-            val drop = if (stripArrayBounds) forcedToolRejectedKeys else rejectedKeys
             val out = linkedMapOf<String, JsonElement>()
             val rawType = el["type"]
             val constVal = el["const"]
 
             el.forEach { (k, v) ->
                 when {
-                    k in drop -> Unit
+                    k in rejectedKeys -> Unit
                     k == "properties" && v is JsonObject ->
-                        out[k] = JsonObject(v.mapValues { sanitize(it.value, isRoot = false, stripArrayBounds = stripArrayBounds) })
+                        out[k] = JsonObject(v.mapValues { sanitize(it.value, isRoot = false) })
                     k == "default" -> out[k] = v
                     k == "enum" && v is JsonArray -> {
                         val strings = v.filter { it is JsonPrimitive && it.isString }
@@ -198,7 +166,7 @@ class GeminiModel(
                     }
                     k == "items" && v is JsonArray -> {
                         val first = v.firstOrNull() as? JsonObject
-                        out["items"] = first?.let { sanitize(it, isRoot = false, stripArrayBounds = stripArrayBounds) }
+                        out["items"] = first?.let { sanitize(it, isRoot = false) }
                             ?: buildJsonObject { put("type", "string") }
                     }
                     // oneOf 在 Gemini 里没有,按 anyOf 发(只是放宽了「恰好一个」)
@@ -210,14 +178,14 @@ class GeminiModel(
                                 (t is JsonArray && t.all { it is JsonPrimitive && it.isString && it.content == "null" })
                         }
                         if (nonNull.size < v.size && "nullable" !in el) out["nullable"] = JsonPrimitive(true)
-                        val cleanBranches = nonNull.map { sanitize(it, isRoot = false, stripArrayBounds = stripArrayBounds) }
+                        val cleanBranches = nonNull.map { sanitize(it, isRoot = false) }
                         if (cleanBranches.size == 1 && cleanBranches[0] is JsonObject) {
                             (cleanBranches[0] as JsonObject).forEach { (bk, bv) -> if (bk !in out) out[bk] = bv }
                         } else if (cleanBranches.isNotEmpty() && "anyOf" !in out) {
                             out["anyOf"] = JsonArray(cleanBranches)
                         }
                     }
-                    else -> out[k] = sanitize(v, isRoot = false, stripArrayBounds = stripArrayBounds)
+                    else -> out[k] = sanitize(v, isRoot = false)
                 }
             }
 
@@ -267,18 +235,18 @@ class GeminiModel(
             }
             JsonObject(out)
         }
-        is JsonArray -> JsonArray(el.map { sanitize(it, isRoot = false, stripArrayBounds = stripArrayBounds) })
+        is JsonArray -> JsonArray(el.map { sanitize(it, isRoot = false) })
         else -> el
     }
 
-    private fun toolJson(t: ToolSpec, stripArrayBounds: Boolean = false): JsonObject = buildJsonObject {
+    private fun toolJson(t: ToolSpec): JsonObject = buildJsonObject {
         put("name", t.name)
         put("description", t.description)
         val schema = try { json.parseToJsonElement(t.parametersJsonSchema) } catch (e: Exception) {
             throw IllegalArgumentException("工具 ${t.name} 的参数 schema 不是合法 JSON", e)
         }
         // 无参数工具:Gemini 拒绝没有 properties 的 object schema,省略 parameters
-        val clean = sanitize(schema, isRoot = true, stripArrayBounds = stripArrayBounds)
+        val clean = sanitize(schema, isRoot = true)
         val hasProps = (clean as? JsonObject)?.get("properties")?.let { it is JsonObject && it.isNotEmpty() } == true
         if (hasProps) put("parameters", clean)
     }

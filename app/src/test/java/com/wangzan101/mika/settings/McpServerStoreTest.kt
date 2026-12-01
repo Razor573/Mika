@@ -8,6 +8,8 @@ import com.wangzan101.mika.core.cap.mcp.McpStdioLauncher
 import com.wangzan101.mika.core.cap.mcp.McpStdioProcess
 import com.wangzan101.mika.core.run.ResourceScope
 import com.wangzan101.mika.core.workspace.SandboxTree
+import com.wangzan101.mika.i18n.ResFileTexts
+import com.wangzan101.mika.i18n.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -49,6 +51,21 @@ class McpServerStoreTest {
     }
 
     private fun store() = McpServerStore(tmp.root, ReverseCipher(), OkHttpClient())
+
+    @Test fun oauthCallbackPageFollowsUiLanguage() {
+        val prev = UiText.source
+        try {
+            UiText.source = ResFileTexts.english
+            val s = store()
+            assertTrue(s.oauthPage(true).contains("Sign-in complete. You can return to Mika."))
+            assertTrue(s.oauthPage(false).contains("Sign-in failed. Return to Mika and try again."))
+            assertFalse(Regex("[\\u4e00-\\u9fff]").containsMatchIn(s.oauthPage(true) + s.oauthPage(false)))
+            UiText.source = ResFileTexts.chinese
+            assertTrue(s.oauthPage(true).contains("登录成功"))
+        } finally {
+            UiText.source = prev
+        }
+    }
 
     @Test fun addsKeepsAndEncryptsToken() {
         val s = store()

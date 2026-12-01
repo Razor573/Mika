@@ -348,8 +348,8 @@ class DeskChatOpsTest {
         runCurrent()
         h.port.states.getValue("child-1").value = TaskState.Succeeded("明早 8 点")
         runCurrent()
-        // 开始、办好都给了通话
-        assertEquals(listOf("child-1", "child-1"), heard)
+        // 办好了给了通话(当场就开始的不报开始)
+        assertEquals(listOf("child-1"), heard)
         assertTrue(brain.notices.isEmpty())
 
         handle.close()
@@ -361,7 +361,7 @@ class DeskChatOpsTest {
         // 通话挂了,聊天页接回来:结果原文写成一行汇报,不经前台模型
         assertTrue(brain.notices.isEmpty())
         assertEquals("后天 9 点", h.vm.ui.value.exchanges.last().deskReply)
-        assertEquals(listOf("child-1", "child-1"), heard)
+        assertEquals(listOf("child-1"), heard)
         assertTrue(h.sunk.isEmpty())
     }
 
@@ -465,7 +465,7 @@ class DeskChatOpsTest {
         val running = MutableStateFlow<TaskState>(TaskState.Running(1, "working"))
         val vm = ChatViewModel(backgroundScope, MutableStateFlow(TaskState.Idle), MutableStateFlow(Takeover.Stage.None), actions, store,
             io = StandardTestDispatcher(testScheduler), desk = deps, sandboxReady = MutableStateFlow(true),
-            parallelFlag = { true }, activeConversations = MutableStateFlow(listOf("child-1")),
+            activeConversations = MutableStateFlow(listOf("child-1")),
             runGoal = { "帮我订明天的日料" }, runState = { running }).also { runCurrent() }
         vm.pageShown(true)
         vm.switchTo("child-1")

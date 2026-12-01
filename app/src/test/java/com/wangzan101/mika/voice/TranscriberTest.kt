@@ -70,6 +70,14 @@ class TranscriberTest {
     }
 
     @Test
+    fun geminiInlineBaseUrlEndingInV1betaIsNotDoubled() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"content":{"parts":[{"text":"hello"}]}}]}"""))
+        val out = t.transcribe(provider(ProviderConfig.Kind.Gemini, "/v1beta"), "k", "gemini-x", TranscribeMethod.GeminiInline, wav, null)
+        assertEquals("/v1beta/models/gemini-x:generateContent", server.takeRequest().path)
+        assertEquals("hello", out)
+    }
+
+    @Test
     fun chatInputAudioUriSendsDataUri() = runBlocking {
         server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"明天晴"}}]}"""))
         val out = t.transcribe(provider(ProviderConfig.Kind.OpenAiCompat, "/v1"), "k", "m", TranscribeMethod.ChatInputAudioUri, wav, null)

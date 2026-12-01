@@ -22,12 +22,18 @@
     <string name="tool_phone_run">تنفيذ عدة إجراءات على الهاتف</string>
     <string name="tool_list_device_files">تصفح ملفات الجهاز</string>
     <string name="tool_copy_device_file">نسخ ملف من الجهاز</string>
+    <string name="tool_copy_media">نسخ الصور والملفات</string>
     <string name="tool_process_files">العمل مع الملفات</string>
     <string name="tool_run_script">تشغيل نص برمجي مضمّن</string>
     <string name="tool_read_file">قراءة ملف</string>
     <string name="tool_view_image">عرض الصورة</string>
     <string name="tool_write_file">كتابة ملف</string>
     <string name="tool_search_files">البحث في الملفات</string>
+    <string name="tool_edit_file">تعديل الملف</string>
+    <string name="tool_list_files">عرض الملفات</string>
+    <string name="tool_job_status">التحقق من أمر الخلفية</string>
+    <string name="tool_job_output">قراءة مخرجات الخلفية</string>
+    <string name="tool_job_stop">إيقاف أمر الخلفية</string>
     <string name="tool_export_file">تصدير ملف</string>
     <string name="tool_open_page">فتح صفحة ويب</string>
     <string name="tool_switch_tab">تبديل علامة التبويب</string>
@@ -81,4 +87,9 @@
     <string name="tool_mika_confirm_login">تأكيد تسجيل الدخول</string>
     <string name="tool_mika_favorites">المواقع المتكررة</string>
     <string name="tool_wechat_owner">إرسال إلى WeChat الخاص بي</string>
+    <string name="tool_phone_data_read">قراءة بيانات الهاتف</string>
+    <string name="tool_phone_data_write">تعديل بيانات الهاتف</string>
+    <string name="tool_sms_send">إرسال رسالة نصية</string>
+    <string name="tool_take_user_app">تولي التطبيق المفتوح على شاشتك</string>
+    <string name="tool_present_to_user">إعادة التطبيق إلى شاشتك</string>
 </resources>

@@ -1,6 +1,11 @@
 package com.wangzan101.mika.chat.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,44 +30,34 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.settings.ModelChoice
-import com.wangzan101.mika.ui.components.GlassSurface
 import com.wangzan101.mika.ui.components.RadioRow
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 
-/** 输入框上方的主模型入口；有任务在跑时明确说明改动从下一件开始。 */
+/** 这个对话单独选了模型(或选的已失效、回退了)时,输入框里「＋」旁边的小标签:点了重选,× 回到默认。用默认模型时不出现。 */
 @Composable
-fun MainModelChip(ui: MainModelUi, busy: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    if (!ui.available) return
+fun MainModelChip(ui: MainModelUi, onClick: () -> Unit, onReset: () -> Unit, modifier: Modifier = Modifier) {
+    if (!ui.available || (ui.override == null && !ui.fallback)) return
+    val label = ui.label ?: return
     val c = MikaTheme.colors
-    Column(modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        GlassSurface(modifier = Modifier.testTag("main-model-chip").clickable(onClick = onClick)) {
-            Row(
-                Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Icon(MikaIcons.Spark, stringResource(R.string.chat_model_switch), Modifier.size(13.dp), tint = c.ink2)
-                Text(
-                    when {
-                        ui.fallback -> ui.label?.let { stringResource(R.string.chat_model_chip_fallback, it) }
-                        ui.override == null -> ui.label?.let { stringResource(R.string.chat_model_chip_follow_named, it) }
-                            ?: stringResource(R.string.chat_model_chip_follow)
-                        ui.group -> ui.label?.let { stringResource(R.string.chat_model_chip_group, it) }
-                        else -> ui.label?.let { stringResource(R.string.chat_model_chip_model, it) }
-                    } ?: stringResource(R.string.chat_model_chip_follow),
-                    style = MikaType.Hint,
-                    color = c.ink2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(MikaIcons.Chevron, null, Modifier.size(11.dp), tint = c.ink3)
-            }
-        }
-        if (busy) {
-            Text(stringResource(R.string.chat_model_next_task), Modifier.padding(top = 3.dp), style = MikaType.Hint, color = c.ink3)
+    val tint = if (ui.fallback) c.warn else c.ink2
+    Row(
+        modifier.heightIn(min = 32.dp).clip(CircleShape).background(c.neutralSoft)
+            .clickable(onClickLabel = stringResource(R.string.chat_model_switch), onClick = onClick)
+            .padding(start = 9.dp).testTag("main-model-chip"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(MikaIcons.Spark, null, Modifier.size(13.dp), tint = tint)
+        Text(label, Modifier.widthIn(max = 120.dp), style = MikaType.Hint, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(
+            Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.chat_model_reset), onClick = onReset)
+                .testTag("main-model-chip-reset"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(MikaIcons.Close, stringResource(R.string.chat_model_reset), Modifier.size(12.dp), tint = c.ink3)
         }
     }
 }

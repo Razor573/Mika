@@ -8,6 +8,7 @@ import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.StopReason
+import com.wangzan101.mika.core.model.TokenEstimate
 import com.wangzan101.mika.core.model.ToolSpec
 import com.wangzan101.mika.core.model.Usage
 import com.wangzan101.mika.core.run.RunId
@@ -217,7 +218,7 @@ class PhoneLoopBreakerAndCompactionTest {
             tools = toolDispatcher(screen, visionEnabled = true),
             basePrompt = SystemPrompt.identity(),
             maxSteps = 55,
-            flags = SpeedFlags(lightSteps = true, inputTokenCap = true),
+            flags = SpeedFlags(lightSteps = true),
             router = ModelRouter(main, failingLight),
             sink = sink,
         ).run("Browse 48 phone steps")
@@ -228,7 +229,7 @@ class PhoneLoopBreakerAndCompactionTest {
         val mainFolded = compressions.filter { it.role == "main" || it.role == null }.map { it.foldedSteps }
         assertEquals("Must have zero duplicate foldedSteps: $mainFolded", mainFolded.distinct(), mainFolded)
         val maxIn = sink.events.filterIsInstance<RunEvent.ModelReply>().maxOf { it.inputTokens ?: 0 }
-        assertTrue("Max input must stay <= 100k, was $maxIn", maxIn <= ContextLimits.MAX_INPUT_TOKENS)
+        assertTrue("Max input must stay <= usable window, was $maxIn", maxIn <= ContextLimits.of(main.capabilities.contextTokens).usable)
     }
 
     @Test

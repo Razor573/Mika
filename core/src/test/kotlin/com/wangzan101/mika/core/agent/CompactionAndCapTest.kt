@@ -8,6 +8,7 @@ import com.wangzan101.mika.core.learn.memory.TaskMemoryStore
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
+import com.wangzan101.mika.core.model.TokenEstimate
 import com.wangzan101.mika.core.model.GeminiCodec
 import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.ModelError
@@ -79,165 +80,10 @@ class CompactionAndCapTest {
         }
     }
 
-    @Test fun inputTokenCap100kEnforcedInLimitsCompressorAndModelCaller() = runTest {
-        assertEquals(100_000, ContextLimits.MAX_INPUT_TOKENS)
-        val limits128 = ContextLimits.of(128_000, maxInputTokens = ContextLimits.MAX_INPUT_TOKENS)
-        val limits1m = ContextLimits.of(1_000_000, maxInputTokens = ContextLimits.MAX_INPUT_TOKENS)
-        for (l in listOf(limits128, limits1m)) {
-            assertEquals(100_000, l.usable)
-            assertEquals(87_000, l.trigger)
-            assertEquals(50_000, l.target)
-            assertEquals(50_000, l.minTrigger)
-        }
-        assertEquals(100_000, ContextLimits.of(1_000_000, triggerOverride = 600_000, maxInputTokens = ContextLimits.MAX_INPUT_TOKENS).trigger)
-
-        val compressor = ContextCompressor(TOOLS, maxInputTokens = ContextLimits.MAX_INPUT_TOKENS)
-        val bigTree = "node-text-".repeat(12_000)
-        val over100kBefore15 = listOf(task) + (1..6).flatMap { obsRound(it, treePad = bigTree) }
-        assertTrue(TokenEstimate.of(over100kBefore15) > 100_000)
-        val compressed = compressor.compress(over100kBefore15, contextTokens = 1_000_000, fixedOverhead = 5_000)
-        assertTrue(compressed.rewritten)
-        assertTrue(TokenEstimate.of(compressed.messages) + 5_000 <= ContextLimits.MAX_INPUT_TOKENS)
-        assertTrue(UsageMeter.estimate(TokenEstimate.of(compressed.messages) + 5_000, compressor.scale) <= ContextLimits.MAX_INPUT_TOKENS)
-
-        val fake = FakeModel(answerReply("ok"), contextTokens = 1_000_000)
-        val caller = ModelCaller(fake, toolDispatcher(FakeScreen()), null, SpeedFlags(inputTokenCap = true), RetryPolicy.NONE, {}, { 0 })
-        caller.reset("SYSTEM")
-
-        val hugePayload180k = listOf(
-            task,
-            Message(Role.Assistant, listOf(Part.ToolCall("big1", "run_command", "{}")), Author.Mika),
-            Message(Role.Tool, listOf(Part.ToolResult("big1", """{"ok":false,"error":"too_big","message":"${"a".repeat(720_000)}"}""", true)), Author.Mika),
-        )
-        assertTrue(TokenEstimate.of(hugePayload180k) > 175_000)
-        caller.ask(hugePayload180k, emptyList(), step = 1)
-        val sentToolCap = fake.requests.single()
-        assertTrue("${TokenEstimate.of(sentToolCap)}", TokenEstimate.of(sentToolCap) <= ContextLimits.MAX_INPUT_TOKENS)
-        assertTrue(UsageMeter.estimate(TokenEstimate.of(sentToolCap) + TokenEstimate.of("SYSTEM"), ContextCompressor.UNCALIBRATED_SCALE) <= ContextLimits.MAX_INPUT_TOKENS)
-
-        val streamedRequests = mutableListOf<List<Message>>()
-        val streaming = object : StreamingChatModel {
-            override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 1_000_000, reasoning = false)
-            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply = error("unused")
-            override suspend fun completeStreaming(system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit): ModelReply {
-                streamedRequests += messages
-                return answerReply("ok")
-            }
-        }
-        val streamCaller = ModelCaller(streaming, toolDispatcher(FakeScreen()), null, SpeedFlags(inputTokenCap = true), RetryPolicy.NONE, {}, { 0 })
-        streamCaller.reset("SYSTEM")
-        streamCaller.ask(hugePayload180k, emptyList(), step = 1) {}
-        val sentStreamCap = streamedRequests.single()
-        assertTrue("${TokenEstimate.of(sentStreamCap)}", TokenEstimate.of(sentStreamCap) <= ContextLimits.MAX_INPUT_TOKENS)
-        assertTrue(UsageMeter.estimate(TokenEstimate.of(sentStreamCap) + TokenEstimate.of("SYSTEM"), ContextCompressor.UNCALIBRATED_SCALE) <= ContextLimits.MAX_INPUT_TOKENS)
-    }
-
-    @Test fun authorUserTextIsNeverClippedAndOversizedUserMessageFailsWithContextTooLong() = runTest {
-        val hugeUserText = "u".repeat(720_000)
-        val hugeUserMsg = Message(Role.User, listOf(Part.Text(hugeUserText)), Author.User)
-        val prunerResult = HistoryPruner.enforceCap(listOf(hugeUserMsg), TOOLS) { TokenEstimate.of(it) <= 10_000 }
-        assertEquals(hugeUserText, prunerResult.single().plainText())
-
-        val fake = FakeModel(answerReply("should-not-be-called"), contextTokens = 1_000_000)
-        val caller = ModelCaller(fake, toolDispatcher(FakeScreen()), null, SpeedFlags(inputTokenCap = true), RetryPolicy.NONE, {}, { 0 })
-        caller.reset("SYSTEM")
-        var thrown: Throwable? = null
-        try {
-            caller.ask(listOf(hugeUserMsg), emptyList(), step = 1)
-        } catch (e: Throwable) {
-            thrown = e
-        }
-        assertTrue("Expected ContextTooLong, got $thrown", thrown is ModelError.ContextTooLong)
-        assertTrue("Oversized Author.User message must not be sent or silently clipped", fake.requests.isEmpty())
-    }
-
-    @Test fun inputTokenCapIsOffByDefaultAndOnlyEnforcedWhenEnabled() = runTest {
-        assertFalse(SpeedFlags.OFF.inputTokenCap)
-        val fake = FakeModel(answerReply("ok"), contextTokens = 1_000_000)
-        val caller = ModelCaller(fake, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, RetryPolicy.NONE, {}, { 0 })
-        caller.reset("SYSTEM")
-        val bigUser120k = listOf(Message(Role.User, listOf(Part.Text("u".repeat(480_000))), Author.User))
-        assertTrue(TokenEstimate.of(bigUser120k) > ContextLimits.MAX_INPUT_TOKENS)
-        caller.ask(bigUser120k, emptyList(), step = 1)
-        assertTrue(
-            "when inputTokenCap is off (default), >100k request should not be clipped or rejected on a 1M window",
-            TokenEstimate.of(fake.requests.single()) > ContextLimits.MAX_INPUT_TOKENS,
-        )
-    }
-
-    @Test fun dropOldestRoundsPreservesPinnedCallAfterTaskProgress() {
-        val progress = Part.ToolCall("p1", "task_progress", """{"criteria":["step 1"]}""")
-        val handoff = Part.ToolCall("h1", "hand_to_user", """{"reason":"enter password"}""")
-        val pinnedRound = listOf(
-            Message(Role.Assistant, listOf(progress, handoff), Author.Mika),
-            Message(
-                Role.Tool,
-                listOf(
-                    Part.ToolResult("p1", """{"ok":true}""", false),
-                    Part.ToolResult("h1", """{"ok":true,"done":true}""", false),
-                ),
-                Author.Mika,
-            ),
-        )
-        val unpinnedRound = listOf(
-            Message(Role.Assistant, listOf(Part.ToolCall("t1", "phone_tap", """{"target":"x"}""")), Author.Mika),
-            Message(Role.Tool, listOf(Part.ToolResult("t1", "x".repeat(4_000), false)), Author.Mika),
-        )
-        val latestRound = obsRound(99, treePad = "latest")
-        val history = listOf(task) + pinnedRound + unpinnedRound + latestRound
-        // Budget tight enough to require dropping an older round, but large enough to keep task + pinnedRound + latestRound.
-        val budget = TokenEstimate.of(listOf(task) + pinnedRound + latestRound) + 50
-        val capped = HistoryPruner.enforceCap(history, TOOLS) { TokenEstimate.of(it) <= budget }
-        val keptCallNames = capped.flatMap { it.parts }.filterIsInstance<Part.ToolCall>().map { it.name }
-        assertTrue("hand_to_user after task_progress must not be dropped: $keptCallNames", "hand_to_user" in keptCallNames)
-        assertFalse("unpinned tap round should be dropped instead", "phone_tap" in keptCallNames)
-    }
-
-    @Test fun inputCapCountsTransformedSystemPrompt() = runTest {
-        val fake = FakeModel(answerReply("ok"), contextTokens = 1_000_000)
-        // Original prompt is tiny, but promptTransform expands it to ~80k tokens.
-        val expanded = "p".repeat(320_000)
-        val caller = ModelCaller(
-            fake, toolDispatcher(FakeScreen()), null, SpeedFlags(inputTokenCap = true), RetryPolicy.NONE, {}, { 0 },
-        )
-        caller.promptTransform = { expanded }
-        caller.reset("TINY")
-        val mika50k = listOf(task, Message(Role.User, listOf(Part.Text("u".repeat(200_000))), Author.Mika))
-        caller.ask(mika50k, emptyList(), step = 1)
-        val sent = fake.requests.single()
-        val totalWithTransformedPrompt = TokenEstimate.of(sent) + TokenEstimate.of(expanded)
-        assertTrue(
-            "sent ($totalWithTransformedPrompt) must stay within 100k cap including transformed prompt",
-            totalWithTransformedPrompt <= ContextLimits.MAX_INPUT_TOKENS,
-        )
-    }
-
-    @Test fun inputCapFailsClearlyWhenUserImagesCannotFit() = runTest {
-        val fake = FakeModel(answerReply("should-not-be-called"), contextTokens = 1_000_000)
-        val caller = ModelCaller(fake, toolDispatcher(FakeScreen()), null, SpeedFlags(inputTokenCap = true), RetryPolicy.NONE, {}, { 0 })
-        caller.reset("SYSTEM")
-        // 80 user images (~1500 tokens each -> ~120k tokens) cannot fit under 100k even after pruning.
-        val manyUserImages = listOf(
-            Message(
-                Role.User,
-                listOf(Part.Text("compare these")) + List(150) { Part.Image("image/png", "AQID") },
-                Author.User,
-            ),
-        )
-        var failed: Throwable? = null
-        try {
-            caller.ask(manyUserImages, emptyList(), step = 1)
-        } catch (e: Throwable) {
-            failed = e
-        }
-        assertTrue("expected ContextTooLong, got $failed", failed is com.wangzan101.mika.core.model.ModelError.ContextTooLong)
-        assertTrue("over-cap request must not be dispatched to model", fake.requests.isEmpty())
-    }
-
     private fun geminiWireTokenCount(system: String, messages: List<Message>, tools: List<ToolSpec>, vision: Boolean = true): Int {
         val toolTokens = tools.sumOf { spec ->
             val el = Json.parseToJsonElement(spec.parametersJsonSchema)
-            val clean = GeminiCodec.sanitize(el, stripArrayBounds = false)
+            val clean = GeminiCodec.sanitize(el)
             val hasProps = (clean as? JsonObject)?.get("properties")?.let { it is JsonObject && it.isNotEmpty() } == true
             val params = if (hasProps) clean.toString() else ""
             TokenEstimate.of(spec.name + spec.description + params)
@@ -343,7 +189,7 @@ class CompactionAndCapTest {
         for (r in replies.drop(1)) {
             val est = r.estimatedInputTokens ?: 0
             val actual = r.inputTokens ?: 0
-            assertTrue("Step ${r.step}: actual=$actual must be <= 100k", actual <= ContextLimits.MAX_INPUT_TOKENS)
+            assertTrue("Step ${r.step}: actual=$actual must be <= 100k", actual <= 100_000)
             val diffRatio = abs(est - actual).toDouble() / actual.coerceAtLeast(1)
             assertTrue("Step ${r.step}: est=$est diverged from actual=$actual (ratio=$diffRatio)", diffRatio <= 0.15)
         }
@@ -353,102 +199,6 @@ class CompactionAndCapTest {
         assertEquals(emptyList<Pair<Int, String?>>(), compactedSteps)
         val compressedEvents = events.filterIsInstance<RunEvent.Compressed>()
         assertEquals(0, compressedEvents.size)
-    }
-
-    @Test fun cap100kCompactsThenDropsOlderObservationsAndMemoryReadsAndNeverSendsOver100k() = runTest {
-        var reads = 0
-        val hugeTreeChildren = (1..120).map { i ->
-            UiTreeNode("TextView", listOf(0, i * 30, 1000, i * 30 + 25), text = "Entry-$i " + "payload-".repeat(150))
-        }
-        val screen = object : ScreenPort by FakeScreen() {
-            override suspend fun snapshot(): ScreenSnapshot {
-                reads++
-                val win = UiWindowTree(1, "application", 1, "Big-$reads", "com.big.app", true, true, hugeTreeChildren)
-                val els = listOf(UiElement("@e1", "button", "Next-$reads", 100, 100, listOf(0, 100, 300, 180), null, true, false, false))
-                return ScreenSnapshot("big-$reads", "com.big.app", els, 1080, 2400, windows = listOf(win))
-            }
-            override suspend fun screenshotPng() = byteArrayOf(1, 2, 3, 4)
-            override suspend fun tapRef(ref: String, snapshotId: String) = ActionResult.Ok(changed = true)
-        }
-        val observedActualInputs = mutableListOf<Int>()
-        var stepNum = 0
-        val model = object : ChatModel {
-            override val name = "gemini-4-hydrogen"
-            override val provider = "vertex"
-            override val capabilities = Capabilities(vision = true, contextTokens = 1_000_000, toolCalls = true, reasoning = false)
-            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
-                val cur = ++stepNum
-                val actualIn = geminiWireTokenCount(system, messages, tools, vision = true)
-                observedActualInputs += actualIn
-                val usage = Usage(actualIn, 40, (actualIn * 0.5).toInt())
-                return when {
-                    cur <= 12 && cur % 2 == 1 -> ModelReply(listOf(Part.ToolCall("cap$cur", "phone_observe", "{}")), StopReason.ToolUse, usage)
-                    cur <= 12 -> ModelReply(listOf(Part.ToolCall("cap$cur", "phone_tap", """{"ref":"@e1","snapshotId":"big-$reads"}""")), StopReason.ToolUse, usage)
-                    else -> ModelReply(listOf(Part.Text("Completed under 100k")), StopReason.EndTurn, usage)
-                }
-            }
-        }
-        val events = mutableListOf<RunEvent>()
-        val end = AgentLoop(
-            model = model,
-            tools = toolDispatcher(screen, visionEnabled = true),
-            basePrompt = SystemPrompt.identity(),
-            flags = SpeedFlags(inputTokenCap = true),
-            maxSteps = 20,
-            sink = object : RunSink {
-                override fun event(e: RunEvent) { events += e }
-            },
-        ).run("Observe large trees without exceeding 100k")
-
-        assertTrue("Expected Succeeded, got $end", end is TaskState.Succeeded)
-        assertTrue("Every request sent must be <= 100,000 tokens (max=${observedActualInputs.maxOrNull()})", observedActualInputs.all { it <= ContextLimits.MAX_INPUT_TOKENS })
-        val replies = events.filterIsInstance<RunEvent.ModelReply>()
-        val capReplies = replies.filter { it.compactionTrigger == "cap_100k" }
-        assertTrue("Expected at least one cap_100k compaction before step 15", capReplies.isNotEmpty())
-        for (r in capReplies) {
-            val reason = r.compactionReason
-            assertNotNull(reason)
-            assertFalse("cap_100k must never log overflow reason: $reason", reason!!.contains("provider reported context too long"))
-            assertTrue("cap_100k reason must log pre-cap estimate > 100k: $reason", reason.endsWith("exceeded cap=100000"))
-            val loggedEst = reason.substringAfter("estimated=").substringBefore(" ").toInt()
-            assertTrue("pre-cap estimate in reason ($loggedEst) must be > 100000", loggedEst > ContextLimits.MAX_INPUT_TOKENS)
-        }
-        // Non-compaction final step must not leak cap_100k trigger/reason
-        val lastReply = replies.last()
-        if (lastReply.compactionTrigger == null) {
-            assertNull(lastReply.compactionReason)
-        }
-    }
-
-    @Test fun anchoredCurrentTokensPreventsFalseCapAndEnforceCapBlocksUnshrinkableOver100k() = runTest {
-        // 1) Anchored currentTokens=45k must NOT fire cap_100k even if unanchored TokenEstimate > 100k.
-        val compressor = ContextCompressor(TOOLS, maxInputTokens = ContextLimits.MAX_INPUT_TOKENS)
-        val bigThinking = Message(Role.Assistant, listOf(Part.Thinking("z".repeat(420_000)), Part.ToolCall("t1", "phone_tap", "{}")), Author.Mika)
-        val toolRes = Message(Role.Tool, listOf(Part.ToolResult("t1", """{"ok":true}""", false)), Author.Mika)
-        val h = listOf(task, bigThinking, toolRes)
-        assertTrue("unanchored TokenEstimate exceeds 100k", TokenEstimate.of(h) > ContextLimits.MAX_INPUT_TOKENS)
-        val res = compressor.compress(h, contextTokens = 1_000_000, currentTokens = 45_000, fixedOverhead = 4_000)
-        assertFalse("anchored currentTokens=45k must not falsely trigger cap_100k", res.rewritten)
-        assertNull(res.trigger)
-
-        // 2) Unshrinkable >100k request fails with ModelError.ContextTooLong without sending over the wire.
-        val fake = FakeModel(answerReply("never-sent"), contextTokens = 1_000_000)
-        val caller = ModelCaller(fake, toolDispatcher(FakeScreen()), null, SpeedFlags(inputTokenCap = true), RetryPolicy.NONE, {}, { 0 })
-        caller.reset("SYSTEM")
-        val hugeUnshrinkableImages = listOf(
-            Message(Role.User, listOf(Part.Text("user images")) + List(120) { Part.Image("image/png", "AQID") }, Author.User),
-        )
-        var thrown: Throwable? = null
-        try {
-            caller.ask(hugeUnshrinkableImages, emptyList(), step = 1)
-        } catch (e: Throwable) {
-            thrown = e
-        }
-        assertTrue("Expected ContextTooLong, got $thrown", thrown is ModelError.ContextTooLong)
-        assertTrue("Over-100k request must never be sent over wire", fake.requests.isEmpty())
-        assertEquals("too_long", caller.lastCallDiagnostics?.capCheckResult)
-        assertEquals("cap_100k", caller.lastCallDiagnostics?.compactionTrigger)
-        assertTrue(caller.lastCallDiagnostics?.compactionReason?.contains("exceeded cap=100000") == true)
     }
 
     @Test fun multiRoleLightAndMainAnchorsAreIsolatedWhenLightCompacts() = runTest {

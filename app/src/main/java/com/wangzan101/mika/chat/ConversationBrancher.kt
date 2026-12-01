@@ -225,6 +225,7 @@ private fun copyTree(source: File, target: File, sub: String, maxBytes: Long, tm
     if (!target.isDirectory && !target.mkdirs()) return null
     val dest = File(target, sub)
     if (dest.exists() || Files.isSymbolicLink(dest.toPath())) return BranchCopyResult(copied = 0, skipped = 1)
+    // 新分支的工作区还没有 out/,不先建的话最后改名会失败
     dest.parentFile?.let { mkdirs(it.toPath()) }
     val tmp = File(target, "$tmpPrefix${UUID.randomUUID()}")
     if (!tmp.mkdirs()) return null
@@ -290,82 +291,10 @@ private fun copyTree(source: File, target: File, sub: String, maxBytes: Long, tm
 }
 
 internal fun copyGeneratedAudioTree(source: File, target: File, maxBytes: Long): BranchCopyResult? =
-    copyGeneratedTree(source, target, "out/audio", "audio", maxBytes)
+    copyTree(source, target, "out/audio", maxBytes, ".audio-tmp-")
 
 internal fun copyGeneratedVideoTree(source: File, target: File, maxBytes: Long): BranchCopyResult? =
-    copyGeneratedTree(source, target, "out/video", "video", maxBytes)
-
-private fun copyGeneratedTree(source: File, target: File, outDir: String, tag: String, maxBytes: Long): BranchCopyResult? {
-    val sourceInbox = File(source, outDir)
-    if (!sourceInbox.isDirectory || Files.isSymbolicLink(sourceInbox.toPath())) return null
-    val sourceRoot = sourceInbox.canonicalFile.toPath()
-    if (!target.isDirectory && !target.mkdirs()) return null
-    val dest = File(target, outDir)
-    if (dest.exists() || Files.isSymbolicLink(dest.toPath())) return BranchCopyResult(copied = 0, skipped = 1)
-    // 新分支的工作区还没有 out/,不先建的话最后改名会失败
-    dest.parentFile?.let { mkdirs(it.toPath()) }
-    val tmp = File(target, ".$tag-tmp-${UUID.randomUUID()}")
-    if (!tmp.mkdirs()) return null
-    val tmpRoot = tmp.canonicalFile.toPath()
-    var copied = 0
-    var skipped = 0
-    var bytes = 0L
-    var truncated = false
-
-    fun walk(dir: File, rel: Path) {
-        val children = dir.listFiles() ?: throw IOException("cannot list: $dir")
-        for (child in children.sortedBy { it.name }) {
-            if (truncated) return
-            if (Files.isSymbolicLink(child.toPath())) {
-                skipped++
-                continue
-            }
-            val real = child.canonicalFile.toPath()
-            if (!real.startsWith(sourceRoot)) {
-                skipped++
-                continue
-            }
-            val dst = tmpRoot.resolve(rel.resolve(child.name)).normalize()
-            if (!dst.startsWith(tmpRoot)) {
-                skipped++
-                continue
-            }
-            when {
-                child.isDirectory -> {
-                    mkdirs(dst)
-                    walk(child, rel.resolve(child.name))
-                }
-                child.isFile -> {
-                    val written = copyFile(child, dst, maxBytes - bytes)
-                    if (written == null) {
-                        truncated = true
-                        return
-                    }
-                    bytes += written
-                    copied++
-                }
-                // 管道、套接字等用户附件没有的东西不复制
-                else -> skipped++
-            }
-        }
-    }
-
-    try {
-        walk(sourceInbox, Paths.get(""))
-    } catch (e: Exception) {
-        tmp.deleteRecursively()
-        return null
-    }
-    if (truncated) {
-        tmp.deleteRecursively()
-        return BranchCopyResult(copied = 0, truncated = true)
-    }
-    if (!tmp.renameTo(dest)) {
-        tmp.deleteRecursively()
-        return null
-    }
-    return BranchCopyResult(copied, skipped)
-}
+    copyTree(source, target, "out/video", maxBytes, ".video-tmp-")
 
 /** 复制一个普通文件,最多写 [max] 字节;超了返回 null(临时目录由调用方整个删掉)。 */
 private fun copyFile(source: File, dest: Path, max: Long): Long? {

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.agent
 
+import com.wangzan101.mika.core.model.TokenEstimate
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.Part
@@ -69,7 +70,6 @@ object HistoryPruner {
     private const val SCREEN = "screen"
     private val INTERFACE_KEYS = setOf("elements", ScreenElementTable.KEY, "tree", "treeChanges", "windows", "nodes")
     private val BATCH_VIEW_MARKERS = listOf("\"elements\"", "\"elementTables\"", "\"tree\"", "\"snapshotId\"")
-    private val PINNED_VERBS = setOf(Verb.HandToUser, Verb.AskUser, Verb.RequestConfirmation)
     /** 缩短时一定留着的结局字段。 */
     private val OUTCOME = setOf("ok", "error", "message", "recoverable", "exitCode")
 
@@ -217,29 +217,6 @@ object HistoryPruner {
         return if (changed) out else messages
     }
 
-    fun enforceCap(
-        messages: List<Message>,
-        tools: ToolIndex,
-        hardCap: Boolean = true,
-        fits: (List<Message>) -> Boolean,
-    ): List<Message> {
-        if (fits(messages)) return messages
-        if (!hardCap) return shrinkOversized(messages, fits)
-        var out = pruneOlderObservations(messages, tools, ContextCompressor.KEEP_FULL_OBSERVATIONS)
-        if (fits(out)) return out
-        out = shrinkOversized(out, fits)
-        if (fits(out)) return out
-        out = pruneOlderObservations(out, tools, 1)
-        if (fits(out)) return out
-        out = pruneOlderObservations(out, tools, 0)
-        if (fits(out)) return out
-        out = stripNonUserImages(out)
-        if (fits(out)) return out
-        out = dropOldestRounds(out, tools, fits)
-        if (fits(out)) return out
-        return clipOversizedParts(out, fits)
-    }
-
     internal fun observationRounds(messages: List<Message>, tools: ToolIndex, toolStarts: List<Int>): List<Int> {
         if (toolStarts.isEmpty()) return emptyList()
         val verbs = callVerbs(messages, tools)
@@ -301,145 +278,6 @@ object HistoryPruner {
             "text" -> verb == Verb.Collect
             else -> false
         }
-    }
-
-    private fun stripNonUserImages(messages: List<Message>): List<Message> {
-        var changed = false
-        val out = messages.map { m ->
-            if (m.author == Author.User || m.parts.none { it is Part.Image }) m
-            else {
-                changed = true
-                m.copy(parts = m.parts.map { p ->
-                    if (p is Part.Image) Part.Text(p.screenshotId?.let(::olderImage) ?: OMITTED_IMAGE) else p
-                })
-            }
-        }
-        return if (changed) out else messages
-    }
-
-    private fun isSummaryMessage(m: Message): Boolean =
-        m.author == Author.Mika && m.role == Role.User &&
-            (ContextBuilder.bodyOf(m)?.startsWith(ContextCompressor.HEADER) == true ||
-                m.parts.any { it is Part.Text && it.text.startsWith(ContextCompressor.HEADER) })
-
-    private fun isPinnedMessage(m: Message): Boolean =
-        m.author == Author.User || ContextBuilder.kindOf(m)?.pinned == true || isSummaryMessage(m)
-
-    private fun dropOldestRounds(
-        messages: List<Message>,
-        tools: ToolIndex,
-        fits: (List<Message>) -> Boolean,
-    ): List<Message> {
-        var work = messages
-        while (!fits(work)) {
-            val toolStarts = work.indices.filter { work[it].role == Role.Assistant && work[it].parts.any { p -> p is Part.ToolCall } }
-            if (toolStarts.size <= 1) break
-            val aIdx = toolStarts.dropLast(1).firstOrNull { idx ->
-                work[idx].parts.filterIsInstance<Part.ToolCall>().none { tools.verb(it.name) in PINNED_VERBS }
-            } ?: break
-            val end = work.indices.firstOrNull { it > aIdx && work[it].role == Role.Assistant } ?: work.size
-            val callIds = work[aIdx].parts.filterIsInstance<Part.ToolCall>().map { it.id }.toSet()
-            val next = ArrayList<Message>(work.size)
-            next.addAll(work.subList(0, aIdx))
-            for (j in (aIdx + 1) until end) {
-                val m = work[j]
-                when {
-                    m.role == Role.Tool -> {
-                        val remaining = m.parts.filterNot { it is Part.ToolResult && it.callId in callIds }
-                        if (remaining.isNotEmpty()) next += m.copy(parts = remaining)
-                    }
-                    isPinnedMessage(m) -> {
-                        val stripped = ContextBuilder.withoutRuntimeState(m)
-                        if (stripped.parts.isNotEmpty()) next += stripped
-                    }
-                }
-            }
-            next.addAll(work.subList(end, work.size))
-            work = next
-        }
-        while (!fits(work)) {
-            val idx = (0 until work.lastIndex).firstOrNull { j ->
-                val m = work[j]
-                m.role != Role.Tool && !isPinnedMessage(m) && m.parts.none { it is Part.ToolCall }
-            } ?: break
-            work = work.toMutableList().also { it.removeAt(idx) }
-        }
-        return work
-    }
-
-    private fun clipOversizedParts(
-        messages: List<Message>,
-        fits: (List<Message>) -> Boolean,
-    ): List<Message> {
-        val work = messages.toMutableList()
-        fun applyPart(msgIdx: Int, partIdx: Int, s: String) {
-            val m = work[msgIdx]
-            val updated = m.parts.toMutableList()
-            updated[partIdx] = when (val p = updated[partIdx]) {
-                is Part.Thinking -> p.copy(text = s)
-                is Part.ToolResult -> p.copy(content = s)
-                is Part.Text -> p.copy(text = s)
-                else -> p
-            }
-            work[msgIdx] = m.copy(parts = updated)
-        }
-        fun partText(p: Part): String? = when (p) {
-            is Part.Thinking -> p.text
-            is Part.ToolResult -> p.content
-            is Part.Text -> p.text
-            else -> null
-        }
-        if (!fits(emptyList())) {
-            for (i in work.indices) {
-                if (work[i].author == Author.User) continue
-                for (j in work[i].parts.indices) {
-                    val raw = partText(work[i].parts[j]) ?: continue
-                    if (TokenEstimate.of(raw) > BIG_RESULT_TOKENS) {
-                        applyPart(i, j, TokenEstimate.clip(raw, BIG_RESULT_TOKENS))
-                    }
-                }
-            }
-            return work
-        }
-        fun clipCandidateList(candidates: List<Pair<Int, Int>>) {
-            for ((msgIdx, partIdx) in candidates) {
-                if (fits(work)) return
-                val raw = partText(work[msgIdx].parts[partIdx]) ?: continue
-                if (TokenEstimate.of(raw) == 0) continue
-                applyPart(msgIdx, partIdx, TokenEstimate.clip(raw, 0))
-                if (!fits(work)) continue
-                var lo = 0
-                var hi = TokenEstimate.of(raw)
-                while (lo < hi) {
-                    val mid = (lo + hi + 1) / 2
-                    applyPart(msgIdx, partIdx, TokenEstimate.clip(raw, mid))
-                    if (fits(work)) lo = mid else hi = mid - 1
-                }
-                applyPart(msgIdx, partIdx, TokenEstimate.clip(raw, lo))
-                return
-            }
-        }
-        fun ranked(predicate: (Message, Part) -> Boolean): List<Pair<Int, Int>> =
-            work.indices.flatMap { i ->
-                work[i].parts.indices.mapNotNull { j ->
-                    val p = work[i].parts[j]
-                    if (!predicate(work[i], p)) null else {
-                        val size = partText(p)?.let(TokenEstimate::of) ?: 0
-                        if (size > 0) Triple(i, j, size) else null
-                    }
-                }
-            }.sortedByDescending { it.third }.map { it.first to it.second }
-
-        clipCandidateList(ranked { _, p -> p is Part.Thinking })
-        if (fits(work)) return work
-        clipCandidateList(ranked { m, p -> m.author != Author.User && p is Part.ToolResult })
-        if (fits(work)) return work
-        clipCandidateList(ranked { m, p -> m.author != Author.User && !isPinnedMessage(m) && p is Part.Text })
-        if (fits(work)) return work
-        clipCandidateList(ranked { m, p -> m.author != Author.User && isPinnedMessage(m) && !isSummaryMessage(m) && p is Part.Text })
-        if (fits(work)) return work
-        clipCandidateList(ranked { m, p -> isSummaryMessage(m) && p is Part.Text })
-        return work
     }
 
     /** 长字段(长字符串、大数组/对象)换成 [OMITTED_READ],结局字段留着;不是 JSON 的整段换掉。 */

@@ -14,6 +14,7 @@ import com.wangzan101.mika.core.screen.uistate.UiElement
 import com.wangzan101.mika.core.tool.FakeScreen
 import com.wangzan101.mika.core.assembly.toolDispatcher
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -117,7 +118,8 @@ class AgentLoopScreenMapTest {
             if (i % 3 == 0) reply(call("phone_tap", """{"x":100,"y":200}""")) else reply(call("wait", """{"seconds":${i / 10.0}}"""))
         }
         val model = FakeModel(reply(call("phone_observe")), *steps.toTypedArray(), finish, contextTokens = 100)
-        runBlocking {
+        // 虚拟时间:wait 不真等
+        runTest {
             AgentLoop(model, toolDispatcher(screen),
                 "B", knowledge = KnowledgeStore(listOf(KnowledgeEntry("alpha", "alpha", Surface.Android, listOf("p.a"),
                     emptyList(), listOf("alpha"), null, "", "APP.md正文"))),

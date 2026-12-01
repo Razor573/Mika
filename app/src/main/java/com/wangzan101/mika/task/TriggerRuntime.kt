@@ -83,7 +83,7 @@ object TriggerRuntime {
     }
 
     @Synchronized fun rearm(context: Context) {
-        if (FeatureFlags.get(context).quitRequested()) arm(context, null)
+        if (FeatureFlags.get(context).schedulesSuspended()) arm(context, null)
         else engine(context, store(context)).rearm(System.currentTimeMillis())
     }
 
@@ -92,9 +92,14 @@ object TriggerRuntime {
 
     @Synchronized fun fire(context: Context) {
         // 已发出的广播可能晚于退出到达:不要认领时段,也不要发提醒,重新打开后仍可按原账本恢复
-        if (FeatureFlags.get(context).quitRequested()) {
-            arm(context, null)
-            return
+        val flags = FeatureFlags.get(context)
+        if (flags.quitRequested()) {
+            if (!flags.quitKeepsSchedules()) {
+                arm(context, null)
+                return
+            }
+            // 定时任务跑完后自动退出的:下一个定时任务到点,Mika 自己恢复再开跑
+            com.wangzan101.mika.MikaQuit.resumeForSchedule(context)
         }
         engine(context, store(context)).fire(System.currentTimeMillis())
     }
@@ -171,7 +176,7 @@ object TriggerRuntime {
             return
         }
         store.mark(window.key, TriggerWindowState.ActionDispatched)
-        try { TaskService.startTrigger(context, goal, threadId, key, null, null) }
+        try { TaskService.startTrigger(context, goal, threadId, key, null, null, trigger.preauthorizedCallNumber) }
         catch (e: Exception) { reportStartFailure(context, store, trigger, window.key, e, before = trigger) }
     }
 
@@ -213,7 +218,7 @@ object TriggerRuntime {
         try {
             if (trigger.reminderText != null) deliverReminder(context, store, trigger, window.key)
             else TaskService.startTrigger(context, trigger.goal, trigger.threadId, window.key,
-                trigger.conditionCheckGoal(ZoneId.systemDefault()), trigger.conditionGoal)
+                trigger.conditionCheckGoal(ZoneId.systemDefault()), trigger.conditionGoal, trigger.preauthorizedCallNumber)
             store.mark(window.key, TriggerWindowState.Dispatched)
         } catch (e: Exception) {
             reportStartFailure(context, store, trigger, window.key, e)
@@ -254,7 +259,7 @@ object TriggerRuntime {
         paused = MikaPause.get(context)) { trigger, window ->
             if (trigger.reminderText != null) deliverReminder(context, store, trigger, window.key)
             else try { TaskService.startTrigger(context, trigger.goal, trigger.threadId, window.key,
-                    trigger.conditionCheckGoal(ZoneId.systemDefault()), trigger.conditionGoal) }
+                    trigger.conditionCheckGoal(ZoneId.systemDefault()), trigger.conditionGoal, trigger.preauthorizedCallNumber) }
                 catch (e: Exception) { reportStartFailure(context, store, trigger, window.key, e); throw e }
         }
 
@@ -321,7 +326,7 @@ object TriggerRuntime {
         val intent = Intent(context, TriggerAlarmReceiver::class.java).setAction(ACTION)
         val pending = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         alarms.cancel(pending)
-        val at = atMs?.takeUnless { FeatureFlags.get(context).quitRequested() }
+        val at = atMs?.takeUnless { FeatureFlags.get(context).schedulesSuspended() }
         if (at != null) {
             if (canScheduleExactly(context)) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
             else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)

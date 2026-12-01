@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.model
 
+import com.wangzan101.mika.core.net.jsonObjectOrNull
+import com.wangzan101.mika.core.net.str
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -67,7 +69,6 @@ class ResponsesModel(
     private val accountLogin: String? = null,
     private val serviceTier: OpenAiServiceTier? = null,
     private val maxOutputTokens: Int? = null,
-    private val forceToolCall: Boolean = false,
 ) : StreamingChatModel {
     override val name: String get() = model
     override val provider: String get() = "openai_responses"
@@ -75,30 +76,12 @@ class ResponsesModel(
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
-        completeStreaming(system, messages, tools, CallOptions.DEFAULT) {}
-
-    override suspend fun complete(
-        system: String,
-        messages: List<Message>,
-        tools: List<ToolSpec>,
-        options: CallOptions,
-    ): ModelReply = completeStreaming(system, messages, tools, options) {}
+        completeStreaming(system, messages, tools) {}
 
     override suspend fun completeStreaming(
         system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit,
-    ): ModelReply = completeStreaming(system, messages, tools, CallOptions.DEFAULT, onText)
-
-    override suspend fun completeStreaming(
-        system: String,
-        messages: List<Message>,
-        tools: List<ToolSpec>,
-        options: CallOptions,
-        onText: (String) -> Unit,
     ): ModelReply {
-        val force = forceToolCall || options.forceToolCall
-        var effectiveForce = force && tools.isNotEmpty()
-        val effectiveSystem = if (effectiveForce) LightPrompt.ensure(system) else system
-        var effectiveMaxOut = (options.maxOutputTokens ?: maxOutputTokens)?.takeIf { !chatGptPlan }
+        var effectiveMaxOut = maxOutputTokens?.takeIf { !chatGptPlan }
         var includeReasoning = true
         var fresh = false
         while (true) {
@@ -106,7 +89,7 @@ class ResponsesModel(
             val bearer = token.get(fresh)
             val (status, retryAfter, text) = HttpSupport.stream(
                 http,
-                request(bearer, effectiveSystem, messages, tools, includeReasoning, effectiveForce, effectiveMaxOut),
+                request(bearer, system, messages, tools, includeReasoning, effectiveMaxOut),
                 stream::accept,
             )
             if (status in 200..299) {
@@ -120,8 +103,6 @@ class ResponsesModel(
                 status == 401 && token.refreshable && !fresh -> fresh = true
                 status == 400 && includeReasoning && (err?.param == "include" || text.contains("reasoning.encrypted_content")) ->
                     includeReasoning = false
-                (status == 400 || status == 422) && effectiveForce && (err?.param == "tool_choice" || text.contains("tool_choice", ignoreCase = true)) ->
-                    effectiveForce = false
                 (status == 400 || status == 422) && effectiveMaxOut != null && (err?.param == "max_output_tokens" || text.contains("max_output_tokens", ignoreCase = true)) ->
                     effectiveMaxOut = null
                 else -> throw httpError(status, retryAfter, text, err)
@@ -134,17 +115,13 @@ class ResponsesModel(
         messages: List<Message>,
         tools: List<ToolSpec>,
         includeReasoning: Boolean = true,
-        forceToolChoice: Boolean = false,
         maxOutputTokens: Int? = null,
     ): JsonObject =
         buildJsonObject {
             put("model", model)
             if (system.isNotEmpty()) put("instructions", system)
             put("input", JsonArray(messages.flatMap(::serialize)))
-            if (tools.isNotEmpty()) {
-                putJsonArray("tools") { tools.forEach { add(toolJson(it)) } }
-                if (forceToolChoice) put("tool_choice", "required")
-            }
+            if (tools.isNotEmpty()) putJsonArray("tools") { tools.forEach { add(toolJson(it)) } }
             if (maxOutputTokens != null) put("max_output_tokens", maxOutputTokens)
             put("store", false)
             put("stream", true)
@@ -159,14 +136,13 @@ class ResponsesModel(
         messages: List<Message>,
         tools: List<ToolSpec>,
         includeReasoning: Boolean,
-        forceToolChoice: Boolean = false,
         maxOutputTokens: Int? = null,
     ): Request =
         Request.Builder().url(endpoint)
             .withHeaders(headers)
             .apply { if (!bearer.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $bearer") }
             .header("Accept", "text/event-stream")
-            .postInference(InferenceProtocol.Responses, body(system, messages, tools, includeReasoning, forceToolChoice, maxOutputTokens)) {
+            .postInference(InferenceProtocol.Responses, body(system, messages, tools, includeReasoning, maxOutputTokens)) {
                 if (chatGptPlan || endpoint.toHttpUrlOrNull()?.host == "api.openai.com") "openai" else "openai_compatible"
             }
             .build()
@@ -269,8 +245,7 @@ class ResponsesModel(
             status == 402 -> ModelError.QuotaExceeded()
             ModelHttp.contextTooLong(status, body) -> ModelError.ContextTooLong()
             status == 404 -> ModelError.ModelNotFound(model, ModelAccessErrors.jsonDetail(body))
-            status in 500..599 -> ModelError.Server(status)
-            else -> if (status >= 400) ModelError.Server(status, ModelAccessErrors.detail(body)) else ModelError.BadResponse("HTTP $status ${body.take(200)}")
+            else -> ModelHttp.fallback(status, body)
         }).withDiagnostics(status, ModelErrorDiagnostics.extractJsonCode(body) ?: err?.code, body)
 
     private companion object {
@@ -279,7 +254,6 @@ class ResponsesModel(
     }
 }
 
-private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
 /**
  * 读 Responses 的事件流:`response.output_text.delta` 是逐段文字,`response.output_item.done` 是做完的一项
@@ -297,7 +271,7 @@ private class ResponsesStream(
 
     fun accept(data: String): Boolean {
         if (data == "[DONE]") return false
-        val root = try { json.parseToJsonElement(data) as? JsonObject } catch (e: Exception) { null }
+        val root = json.jsonObjectOrNull(data)
             ?: throw ModelError.BadResponse("流式响应不是合法 JSON")
         when (root.str("type")) {
             "response.output_text.delta" -> root.str("delta")?.takeIf { it.isNotEmpty() }?.let {
@@ -331,7 +305,7 @@ private class ResponsesStream(
 
     /** 服务端没按流式回、直接给了整个 response 对象。 */
     fun fromBody(text: String): ModelReply {
-        val root = try { json.parseToJsonElement(text) as? JsonObject } catch (e: Exception) { null }
+        val root = json.jsonObjectOrNull(text)
             ?: throw ModelError.BadResponse("返回内容不是合法 JSON")
         (root["error"] as? JsonObject)?.let { throw failure(it) }
         final = root

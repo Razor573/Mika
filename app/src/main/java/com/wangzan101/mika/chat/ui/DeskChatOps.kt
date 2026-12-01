@@ -3,6 +3,7 @@ package com.wangzan101.mika.chat.ui
 import com.wangzan101.mika.R
 import com.wangzan101.mika.chat.BranchWorkspace
 import com.wangzan101.mika.chat.RetryAttachmentStatus
+import com.wangzan101.mika.chat.SharedFile
 import com.wangzan101.mika.core.agent.DeskTurn
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.agent.UserWords
@@ -380,8 +381,9 @@ internal class DeskChatOps(
             }
             kept()
             withContext(NonCancellable) {
-                update(runId) { it.copy(deskReply = text, status = ExchangeStatus.Done(text, null)) }
-                persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = startedAt, deskTasks = tasks))
+                val files = taskFiles(taskId)
+                update(runId) { it.copy(deskReply = text, status = ExchangeStatus.Done(text, null), files = files) }
+                persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = startedAt, deskTasks = tasks), files)
             }
             true
         }
@@ -398,7 +400,10 @@ internal class DeskChatOps(
                 startedAt = at, deskReply = text, deskTasks = listOf(taskId)))
         }
         withContext(NonCancellable) {
-            persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = at, deskTasks = listOf(taskId)))
+            // 文件卡片后补:读子会话要走 IO,不能挡在结果原文前面,也不随停止丢掉
+            val files = taskFiles(taskId)
+            if (files.isNotEmpty()) update(runId) { it.copy(files = files) }
+            persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = at, deskTasks = listOf(taskId)), files)
         }
         return true
     }
@@ -521,9 +526,13 @@ internal class DeskChatOps(
         }
     }
 
-    private suspend fun persist(turn: Turn) {
-        withContext(vm.io) { runCatching { vm.store.append(conversationId, turn) } }
+    private suspend fun persist(turn: Turn, files: List<SharedFile> = emptyList()) {
+        withContext(vm.io) { runCatching { vm.store.append(conversationId, turn, files) } }
     }
+
+    /** 后台任务 [taskId](它的子会话)最近一轮导出的文件:汇报那一行跟着出文件卡片,和在子会话里看到的一样。 */
+    private suspend fun taskFiles(taskId: String): List<SharedFile> =
+        withContext(vm.io) { DeskNotifier.taskFiles(vm.store, taskId) }
 
     private fun newRunId() = DeskTurn.RUN_PREFIX + UUID.randomUUID()
 

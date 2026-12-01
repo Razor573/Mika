@@ -6,10 +6,11 @@ import com.wangzan101.mika.core.run.record.RunMetricsStore
 import com.wangzan101.mika.core.model.usage.ConversationMeter
 import com.wangzan101.mika.core.model.usage.ConversationUsage
 import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.core.workspace.AtomicFiles
 import com.wangzan101.mika.settings.ModelChoice
 import com.wangzan101.mika.settings.PersonaStore
-import com.wangzan101.mika.core.chat.GeneratedAudio
-import com.wangzan101.mika.core.chat.GeneratedPhoto
+import com.wangzan101.mika.core.agent.GeneratedAudio
+import com.wangzan101.mika.core.agent.GeneratedPhoto
 import com.wangzan101.mika.core.learn.memory.MemoryNote
 import com.wangzan101.mika.core.learn.memory.NoteKind
 import com.wangzan101.mika.core.learn.skills.SkillNote
@@ -40,7 +41,6 @@ import kotlinx.serialization.json.put
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.nio.file.LinkOption
 import java.util.UUID
 
@@ -98,10 +98,7 @@ class ConversationStore(
         val next = change(old)
         if (old == next) return false
         dir.mkdirs()
-        val dest = usageFile(id)
-        val tmp = File(dir, "${dest.name}.tmp")
-        tmp.writeText(usageJson.encodeToString(ConversationUsage.serializer(), next))
-        Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        AtomicFiles.write(usageFile(id), usageJson.encodeToString(ConversationUsage.serializer(), next), durable = false)
         return true
     }
 
@@ -262,7 +259,7 @@ class ConversationStore(
         usageRevision.value++
         deleted += safe(conversationId)
         liveDeskParents.remove(safe(conversationId))
-        pendingMainChoices.remove(safe(conversationId))
+        pendingSettings.remove(safe(conversationId))
         firstMessages.remove(main)
         messageTimes.remove(main)
         // 删掉的正是用户此刻在的那个:不再指着它,胶囊回落到最近那个
@@ -466,13 +463,8 @@ class ConversationStore(
             })
         }
         dir.mkdirs()
-        val tmp = File(dir, "${f.name}.tmp")
         val ok = runCatching {
-            tmp.writeText(json.toString())
-            if (!tmp.renameTo(f)) {
-                f.writeText(json.toString())
-                tmp.delete()
-            }
+            AtomicFiles.write(f, json.toString(), durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
         }.isSuccess
         if (ok) _changes.tryEmit(conversationId)
         return ok
@@ -527,17 +519,8 @@ class ConversationStore(
         }
         if (!ProjectStore.isValidId(projectId)) return false
         dir.mkdirs()
-        val tmp = File(dir, "${f.name}.tmp")
         val ok = runCatching {
-            tmp.writeText(projectId)
-            try {
-                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (_: Exception) {
-                if (!tmp.renameTo(f)) {
-                    f.writeText(projectId)
-                    tmp.delete()
-                }
-            }
+            AtomicFiles.write(f, projectId, durable = false, move = AtomicFiles.Move.AtomicThenRename, fallback = AtomicFiles.Fallback.WriteDirect)
         }.isSuccess
         if (ok) _changes.tryEmit(conversationId)
         return ok
@@ -547,24 +530,30 @@ class ConversationStore(
      * 未物化对话的主模型选择；进程内保存，null 键表示尚未编号的新对话。
      * 与旁文件同属这个进程级存储，界面重建不会丢掉，也不会把 ViewModel 生命周期带进模型设置。
      */
-    private val pendingMainChoices = mutableMapOf<String?, ModelChoice?>()
+    private val pendingSettings = mutableMapOf<String?, ConversationSettings>()
 
-    @Synchronized internal fun hasPendingMainChoice(id: String?): Boolean = pendingMainChoices.containsKey(id)
+    @Synchronized internal fun hasPendingMainChoice(id: String?): Boolean = pendingSettings.containsKey(id)
 
-    @Synchronized internal fun pendingMainChoice(id: String?): ModelChoice? = pendingMainChoices[id]
+    @Synchronized internal fun pendingMainChoice(id: String?): ModelChoice? = pendingSettings[id]?.main
+
+    /** 未物化对话暂存的整份设置（主模型、思考档位）；没有为 null。 */
+    @Synchronized internal fun pendingSettings(id: String?): ConversationSettings? = pendingSettings[id]
+
+    @Synchronized internal fun setPendingSettings(id: String?, settings: ConversationSettings) {
+        pendingSettings[id] = settings
+    }
 
     @Synchronized internal fun setPendingMainChoice(id: String?, choice: ModelChoice?) {
-        pendingMainChoices[id] = choice
+        pendingSettings[id] = (pendingSettings[id] ?: ConversationSettings()).copy(main = choice)
     }
 
     @Synchronized internal fun clearPendingMainChoice(id: String?) {
-        pendingMainChoices.remove(id)
+        pendingSettings.remove(id)
     }
 
     @Synchronized internal fun movePendingMainChoice(from: String?, to: String?) {
-        if (!pendingMainChoices.containsKey(from)) return
-        val choice = pendingMainChoices.remove(from)
-        pendingMainChoices[to] = choice
+        val settings = pendingSettings.remove(from) ?: return
+        pendingSettings[to] = settings
     }
 
     /** 全局角色、备援或组成员变动时，对话直接引用的模型配置仍属于有效所有权。 */
@@ -574,7 +563,7 @@ class ConversationStore(
             val id = f.name.removeSuffix(SETTINGS_SUFFIX)
             (settings(id).main as? ModelChoice.Model)?.configId
         }
-        val pending = pendingMainChoices.values.mapNotNull { (it as? ModelChoice.Model)?.configId }
+        val pending = pendingSettings.values.mapNotNull { (it.main as? ModelChoice.Model)?.configId }
         return (saved + pending).toSet()
     }
 
@@ -587,6 +576,13 @@ class ConversationStore(
         settings(conversationId).main?.let { return it }
         val parent = deskParent(conversationId)?.takeIf { it != safe(conversationId) } ?: return null
         return if (hasPendingMainChoice(parent)) pendingMainChoice(parent) else settings(parent).main
+    }
+
+    /** 这个对话下一次任务主模型的思考档位，规则同 [runMainChoice]；还没写进旁文件的选择也算。null 跟随全局。 */
+    fun runReasoningEffort(conversationId: String): String? {
+        (pendingSettings(conversationId) ?: settings(conversationId)).effort?.let { return it }
+        val parent = deskParent(conversationId)?.takeIf { it != safe(conversationId) } ?: return null
+        return (pendingSettings(parent) ?: settings(parent)).effort
     }
 
     /** 这个对话自己的运行设置；没有旁文件或读不懂时全部跟随全局。 */
@@ -602,7 +598,7 @@ class ConversationStore(
                 else -> null
             }
         }
-        ConversationSettings(main)
+        ConversationSettings(main, str(o, "effort")?.takeIf(String::isNotEmpty))
     }.getOrDefault(ConversationSettings())
 
     /**
@@ -628,10 +624,9 @@ class ConversationStore(
                             })
                         })
                     }
+                    settings.effort?.let { put("effort", it) }
                 }
-                val tmp = File(dir, "${f.name}.tmp")
-                tmp.writeText(json.toString())
-                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                AtomicFiles.write(f, json.toString(), durable = false)
                 true
             }
         }.getOrDefault(false)
@@ -683,7 +678,7 @@ class ConversationStore(
         persona(sourceId)?.let { setPersona(targetId, it.personaId) }
         projectId(sourceId)?.let { setProject(targetId, it) }
         // 分支只复制创建时的选择；之后源对话和分支各自独立修改。
-        settings(sourceId).main?.let { setSettings(targetId, ConversationSettings(it)) }
+        settings(sourceId).takeIf { it != ConversationSettings() }?.let { setSettings(targetId, it) }
         origin?.let { writeBranchOrigin(targetId, it) }
         return true
     }
@@ -706,14 +701,9 @@ class ConversationStore(
         val json = buildJsonObject {
             put("parent", origin.parentId); put("turn", origin.parentTurn); put("after", origin.afterTurn); put("at", origin.at)
         }
-        val f = branchFile(conversationId)
-        val tmp = File(dir, "${f.name}.tmp")
         runCatching {
-            tmp.writeText(json.toString())
-            if (!tmp.renameTo(f)) {
-                f.writeText(json.toString())
-                tmp.delete()
-            }
+            AtomicFiles.write(branchFile(conversationId), json.toString(), durable = false,
+                move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
         }
     }
 
@@ -736,11 +726,8 @@ class ConversationStore(
         if (safe(conversationId) in deleted) return
         val next = calls(conversationId).upsert(call)
         dir.mkdirs()
-        val dest = callsFile(conversationId)
-        val tmp = File(dir, "${dest.name}.tmp")
         val ok = runCatching {
-            tmp.writeText(callsJson.encodeToString(ListSerializer(ConversationCall.serializer()), next))
-            Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            AtomicFiles.write(callsFile(conversationId), callsJson.encodeToString(ListSerializer(ConversationCall.serializer()), next), durable = false)
         }.isSuccess
         if (ok) _changes.tryEmit(conversationId)
     }
@@ -842,9 +829,9 @@ class ConversationStore(
         return GeneratedPhoto(path, str(o, "width")?.toIntOrNull() ?: 0, str(o, "height")?.toIntOrNull() ?: 0, str(o, "prompt"), str(o, "atMs")?.toLongOrNull())
     }
 
-    private fun videoOf(o: JsonObject): com.wangzan101.mika.core.chat.GeneratedVideo? {
+    private fun videoOf(o: JsonObject): com.wangzan101.mika.core.agent.GeneratedVideo? {
         val path = str(o, "path") ?: return null
-        return com.wangzan101.mika.core.chat.GeneratedVideo(
+        return com.wangzan101.mika.core.agent.GeneratedVideo(
             path,
             str(o, "durationMs")?.toLongOrNull(),
             str(o, "width")?.toIntOrNull() ?: 0,
@@ -864,11 +851,23 @@ class ConversationStore(
         val prior = if (f.isFile) read(f) else emptyList()
         if (prior == null) {
             // 损坏的文件挪到一边留着,不拿新内容覆盖掉
-            f.renameTo(File(dir, "${f.name}.corrupt-${System.currentTimeMillis()}"))
+            AtomicFiles.quarantine(f, AtomicFiles.Quarantine.RenameCorrupt, dedupe = false)
         }
-        // 新的一轮记下存进来的时刻;带时间戳的(分支复制、恢复)照原样保留
+        // 新的一轮记下存进来的时刻;自带时间戳的照原样保留
         val stored = if (turn.atMs == null) turn.copy(atMs = clock()) else turn
-        write(conversationId, prior.orEmpty() + (stored to files))
+        write(conversationId, insertByTime(prior.orEmpty(), stored to files))
+    }
+
+    /**
+     * 按说话的时刻插进会话:放在最后一条不晚于它的那一轮后面,同一时刻的按存进来的先后。
+     * 寻常一轮(时刻就是现在)仍然接在最后;晚到的一轮(通话里那一轮挂断时才写、聊天回话说完才写)
+     * 排回它被说出的位置,不跑到期间先写进来的任务汇报后面。没有时刻的老记录不挡位置。
+     */
+    private fun insertByTime(records: List<Pair<Turn, List<SharedFile>>>, record: Pair<Turn, List<SharedFile>>): List<Pair<Turn, List<SharedFile>>> {
+        val at = record.first.atMs ?: return records + record
+        val after = records.indexOfLast { (it.first.atMs ?: Long.MIN_VALUE) <= at }
+        if (after == records.lastIndex) return records + record
+        return records.take(after + 1) + record + records.drop(after + 1)
     }
 
     /** 改运行编号为 [runId] 的那一轮(任务结束后补上判的结局、记忆与技能提示);找不到就不动。 */
@@ -952,12 +951,8 @@ class ConversationStore(
             }
         })
         // 先写临时文件再改名,写到一半被杀不会留下半个文件
-        val tmp = File(dir, "${file(conversationId).name}.tmp")
-        tmp.writeText(json.toString())
-        if (!tmp.renameTo(file(conversationId))) {
-            file(conversationId).writeText(json.toString())
-            tmp.delete()
-        }
+        AtomicFiles.write(file(conversationId), json.toString(), durable = false,
+            move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
         firstMessages.remove(file(conversationId).name)
         _changes.tryEmit(conversationId)
     }

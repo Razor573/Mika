@@ -167,6 +167,61 @@ class StopSummaryTest {
         assertTrue(esText, esText.contains("Visitado: jobs.example.com"))
     }
 
+    // 繁体界面:头尾和正文的标签都是繁体;运行记录里的字(工具说法、标题、用意)原样
+    @Test fun traditionalChinesePlainSummaryUsesTraditionalLabelsInTheBody() {
+        val text = StopSummary.plain("把推荐里的岗位都打个招呼", greeting, null, ::label, ::app, language = "zh-Hant")
+        assertEquals(
+            listOf(
+                "已經停下。停止前：",
+                "- 去過：jobs.example.com",
+                "- 看過：jobs.example.com的推荐职位",
+                "- 做過：打开网页",
+                "- 對外發出了 3 次(jobs.example.com):给张三的产品经理岗位打招呼、给李四的运营岗位打招呼、给王五的设计岗位打招呼",
+                "- 有 1 步沒成功",
+                "「把推荐里的岗位都打个招呼」還沒做完的部分沒有接著做。",
+            ).joinToString("\n"),
+            text,
+        )
+        // 简体的结果不变
+        val simplified = StopSummary.plain("把推荐里的岗位都打个招呼", greeting, null, ::label, ::app)
+        for (language in listOf("zh", "zh-Hans", "zh-CN")) {
+            assertEquals(language, simplified, StopSummary.plain("把推荐里的岗位都打个招呼", greeting, null, ::label, ::app, language = language))
+        }
+    }
+
+    @Test fun traditionalChinesePlainSummaryKeepsAcceptanceProgressOverflowAndDraftInTraditional() {
+        val events = ('a'..'e').mapIndexed { i, site -> act(i + 1, "web_open", "网站 $site.example.com") } +
+            RunEvent.Criteria(6, listOf("地址", "店名", "推荐"), emptyList(), confirmedIds = setOf(1, 2))
+        for (language in listOf("zh-Hant", "zh-TW", "zh-HK")) {
+            val text = StopSummary.plain("找咖啡馆", events, "网络页有 WLAN", ::label, ::app, language = language)
+            assertEquals(
+                language,
+                listOf(
+                    "已經停下。停止前：",
+                    "- 去過：a.example.com、b.example.com、c.example.com、d.example.com 等 5 處",
+                    "- 做過：打开网页 5 次",
+                    "- 驗收：地址；店名；推荐",
+                    "- 已確認進度：目標 2/3",
+                    "- 停下時正在寫：网络页有 WLAN",
+                    "「找咖啡馆」還沒做完的部分沒有接著做。",
+                ).joinToString("\n"),
+                text,
+            )
+        }
+        assertEquals(
+            listOf(
+                "已经停下,停止前做了这些:",
+                "- 去过:a.example.com、b.example.com、c.example.com、d.example.com 等 5 处",
+                "- 做过:打开网页 5 次",
+                "- 验收:地址；店名；推荐",
+                "- 已确认进度:目标 2/3",
+                "- 停下时正在写:网络页有 WLAN",
+                "「找咖啡馆」还没做完的部分没有接着做。",
+            ).joinToString("\n"),
+            StopSummary.plain("找咖啡馆", events, "网络页有 WLAN", ::label, ::app, language = "zh-Hans"),
+        )
+    }
+
     @Test fun localizeCancelledHeaderHandlesSpacingAndFullWidthPunctuation() {
         val expected = "Stopped. Actions before stop:\n- WhatsApp"
         val rawHeaders = listOf(

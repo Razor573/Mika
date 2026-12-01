@@ -17,11 +17,28 @@ object LinkPolicy {
         "android.settings.INTERNAL_STORAGE_SETTINGS", "android.settings.ACCESSIBILITY_SETTINGS",
     )
 
-    private val BLOCKED_SCHEMES = setOf("intent", "file", "content", "javascript", "data", "about", "blob")
+    /** 拒绝的协议;真机测试按这张表逐个验外壳侧也拦得住。 */
+    val BLOCKED_SCHEMES: Set<String> = setOf("intent", "file", "content", "javascript", "data", "about", "blob")
     private val SCHEME = Regex("^([A-Za-z][A-Za-z0-9+.-]*):")
     /** 安卓包名的形状;分发器检查 package / app 参数也用它。 */
     val PACKAGE = Regex("^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$")
     private const val MAX_URI = 2000
+
+    /**
+     * [uri] 是不是 [sites] 里某个(包名, 域名)上的网页链接,并且指定由那个包打开:http(s)、主机就是那个域名或它的子域名,
+     * 不带用户名、端口。只看「是不是这个服务自家的网址」;那个 App 接不接这个网址,打开时由系统按它声明的链接范围判断
+     * (外壳带着包名查,没人接就返回 link_unresolved,不会落到浏览器)。
+     */
+    fun onSite(uri: String?, pkg: String?, sites: Set<Pair<String, String>>): Boolean {
+        if (uri == null || pkg == null || sites.isEmpty()) return false
+        val u = runCatching { java.net.URI(uri) }.getOrNull() ?: return false
+        if (u.scheme?.lowercase() !in setOf("http", "https") || u.rawUserInfo != null || u.port != -1) return false
+        val host = u.host?.lowercase()?.removeSuffix(".")?.takeIf { it.isNotEmpty() } ?: return false
+        return sites.any { (p, d) ->
+            val domain = d.trim().lowercase().removeSuffix(".")
+            p == pkg && domain.isNotEmpty() && (host == domain || host.endsWith(".$domain"))
+        }
+    }
 
     /** null = 允许;否则是给模型看的错误说明。 */
     fun check(action: String?, uri: String?, pkg: String?): String? {

@@ -33,29 +33,21 @@ internal sealed interface LightValidation {
 }
 
 /**
- * 轻量模型回复的宽松校验器:
- * - 接受任何合法、已提供、非特权的工具调用(即使与主模型可能选择的工具或元素略有不同,也不因输出 token 超过 200 而拒绝);
- * - 仅在无工具调用、工具未提供/参数不合法、特权或不可逆操作、目标元素不存在时拒绝并升级到主模型。
+ * 轻量模型工具调用的参数安全校验与引用修复器(不做强制工具调用):
+ * - 检查工具是否已提供、非主模型专属、参数 JSON 与类型合法、目标元素/坐标有效且非不可逆操作;
+ * - 若 `ref` 合法且在当前快照中存在但缺少 `snapshotId`,自动补齐 `snapshotId`;对描述式元素定位解析并校验不可逆目标;
+ * - 校验不通过时立即拒绝并升级到主模型(无轻量侧重试)。
  */
 internal object LightCallValidator {
     private val DESCRIBED_CONFLICT_KEYS = listOf("ref", "snapshotId", "x", "y")
 
     suspend fun validate(
-        reply: ModelReply?,
+        call: Part.ToolCall,
+        reply: ModelReply,
         specs: List<ToolSpec>,
         tools: ToolDispatcher,
         autonomous: Boolean,
-        retried: Boolean = false,
     ): LightValidation {
-        if (reply == null) {
-            return LightValidation.Rejected("light_error", "model_error", null)
-        }
-        val call = reply.parts.firstActionCall()
-            ?: return LightValidation.Rejected(
-                reason = "no_tool",
-                validatorReason = if (retried) "no_tool_after_retry" else "no_tool",
-                tool = null,
-            )
 
         val declared = tools.declared(call.name)
         val verb = declared?.verb ?: tools.verb(call.name)

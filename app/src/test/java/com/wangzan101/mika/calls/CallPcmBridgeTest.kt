@@ -323,6 +323,8 @@ class CallPcmBridgeTest {
         assertTrue(callAudioHasStarted("", downBytes = 640, upBytes = 0))
         assertFalse(callAudioHasStarted("开场白", downBytes = 640, upBytes = 0))
         assertTrue(callAudioHasStarted("开场白", downBytes = 640, upBytes = 960))
+        // 对方先说了话、开场白还没出声:已经听到对方,也算通了
+        assertTrue(callAudioHasStarted("开场白", downBytes = 640, upBytes = 0, heardOther = true))
     }
 
     private class BlockingCapture : InputStream() {

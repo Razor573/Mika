@@ -55,6 +55,11 @@ enum class SttProtocol {
     TencentSentence,
     /** iFlytek dictation WebSocket (signed URL). */
     XfyunDictation,
+    /**
+     * Alibaba Cloud DashScope Qwen ASR (qwen3-asr-flash, Qwen-Audio-ASR such as Token Plan's qwen-audio-3.0-asr-flash):
+     * the whole clip as a base64 data URI to `multimodal-generation/generation`. `endpoint` is that URL (or its host).
+     */
+    BailianQwenAsr,
     /** 本机离线识别(已安装的语音包,`endpoint` 是包 id);整段录音转写,不联网。 */
     OnDevice,
 }
@@ -90,7 +95,7 @@ enum class CallEngine {
 
 /** Which chat model the front desk thinks with, in chat and in calls. */
 @Serializable
-enum class ThinkModel { Light, Main }
+enum class ThinkModel { Light, Main, Own }
 
 @Serializable
 enum class RealtimeProtocol { VolcDuplex, OpenAiRealtime }
@@ -202,6 +207,12 @@ data class VoiceSelections(
     /** Null means never chosen: an existing Realtime choice keeps Realtime, otherwise Standard. */
     val engine: CallEngine? = null,
     val think: ThinkModel = ThinkModel.Light,
+    /** When true, Think also tries the selected source's configured failover chain in order. */
+    val thinkUseFallbackChain: Boolean = true,
+    /** ProviderStore config id when [think] is [ThinkModel.Own]. */
+    val thinkOwnConfigId: String? = null,
+    /** Ordered backup ProviderStore config ids when [think] is [ThinkModel.Own]. */
+    val thinkOwnFallbacks: List<String> = emptyList(),
     /** Silence that ends a caller's turn in a Standard call. */
     val silenceMs: Int = DEFAULT_SILENCE_MS,
     /** Stop speaking when the other side starts talking. */
@@ -223,7 +234,15 @@ data class VoiceSelections(
     /** The engine AI phone calls use. */
     val resolvedCallEngine: CallEngine get() = callEngine ?: if (callRealtime != null) CallEngine.Realtime else resolvedEngine
 
+    /** ProviderStore config ids referenced directly by Think's Own mode so ProviderStore.prune() keeps them. */
+    fun referencedProviderConfigIds(): Set<String> =
+        buildSet {
+            thinkOwnConfigId?.takeIf { it.isNotBlank() }?.let(::add)
+            thinkOwnFallbacks.filterTo(this) { it.isNotBlank() }
+        }
+
     companion object {
+        const val MAX_THINK_FALLBACKS = 5
         const val DEFAULT_SILENCE_MS = 1500
         const val MIN_SILENCE_MS = 500
         const val MAX_SILENCE_MS = 4000

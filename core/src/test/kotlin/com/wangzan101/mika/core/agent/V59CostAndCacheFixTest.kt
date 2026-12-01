@@ -8,6 +8,7 @@ import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.MemberKey
 import com.wangzan101.mika.core.model.ModelNeed
+import com.wangzan101.mika.core.model.TokenEstimate
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.StopReason
@@ -62,35 +63,6 @@ class V59CostAndCacheFixTest {
             offeredToolNames += tools.map { it.name }
             return inner.complete(system, messages, tools)
         }
-    }
-
-    @Test
-    fun lightRetriesOnceAndSucceedsWithoutFallingBackToMain() = runTest {
-        val main = NamedFake("gemini-4-hydrogen", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish()), vision = true)
-        val light = NamedFake(
-            "gemini-3.8-flash",
-            FakeModel(
-                ModelError.Server(500), // first attempt fails
-                tools(call("phone_observe")), // immediate retry succeeds!
-                finish(),
-            ),
-            vision = true,
-        )
-        val events = mutableListOf<RunEvent>()
-        val sink = object : RunSink { override fun event(e: RunEvent) { events += e } }
-        val r = AgentLoop(
-            main,
-            toolDispatcher(FakeScreen(), visionEnabled = true),
-            "BASE",
-            flags = SpeedFlags(lightSteps = true),
-            router = ModelRouter(main, light),
-            sink = sink,
-        ).run("t")
-        assertTrue("$r", r is TaskState.Succeeded)
-        // Step 1: Main; Step 2: Light (1 error + 1 retry success); Step 3: Light returns finish -> rejected -> Main finishes
-        assertEquals(4, light.requests.size)
-        assertTrue(events.any { it is RunEvent.State && it.name == "light_retry" && it.detail == "model_error" })
-        assertTrue(events.any { it is RunEvent.State && it.name == "light_skipped" && "step=1" in it.detail })
     }
 
     @Test
@@ -257,7 +229,7 @@ class V59CostAndCacheFixTest {
             tools = toolDispatcher(screen, visionEnabled = true),
             basePrompt = SystemPrompt.identity(),
             maxSteps = 50,
-            flags = SpeedFlags(lightSteps = true, inputTokenCap = true),
+            flags = SpeedFlags(lightSteps = true),
             router = ModelRouter(main, light),
             sink = sink,
         )
@@ -317,6 +289,6 @@ class V59CostAndCacheFixTest {
         assertTrue("Light call rate should be >= 80%, was ${lightRate * 100}%", lightRate >= 0.80)
         assertTrue("Cache hit rate should be >= 70%, was ${cacheRate * 100}%", cacheRate >= 0.70)
         assertTrue("Compressed events should be <= 4, was ${compressions.size}", compressions.size <= 4)
-        assertTrue("Max input tokens must be <= 100000, was $maxIn", maxIn <= ContextLimits.MAX_INPUT_TOKENS)
+        assertTrue("Max input tokens must be <= usable window, was $maxIn", maxIn <= ContextLimits.of(main.capabilities.contextTokens).usable)
     }
 }

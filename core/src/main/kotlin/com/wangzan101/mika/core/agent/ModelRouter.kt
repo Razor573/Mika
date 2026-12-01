@@ -164,7 +164,10 @@ class ModelRouter(
             Verb.RootCommand,
         ) +
             // 沙箱里跑的是模型写的命令:只让主模型写
-            setOf(Verb.RunCommand, Verb.RunBundledScript, Verb.ReadFile, Verb.WriteFile, Verb.SearchFiles, Verb.ShareFile, Verb.ViewImage, Verb.ListFolderFiles)
+            setOf(
+                Verb.RunCommand, Verb.RunBundledScript, Verb.ReadFile, Verb.WriteFile, Verb.SearchFiles, Verb.ShareFile, Verb.ViewImage, Verb.ListFolderFiles,
+                Verb.EditFile, Verb.ListFiles, Verb.JobStatus, Verb.JobOutput, Verb.JobStop,
+            )
 
         private val MAIN_ONLY_NAMES = setOf(
             DO_STEPS_TOOL,
@@ -193,7 +196,6 @@ class ModelRouter(
             "run_command",
             "ask_user",
         )
-
         /** 只能由主模型给出的调用([name] 是工具名,[verb] 是它做的动作)。 */
         fun mainOnly(name: String, verb: Verb?): Boolean = name in MAIN_ONLY_NAMES || verb in MAIN_ONLY_VERBS
 

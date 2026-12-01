@@ -98,8 +98,18 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
             .onFailure { error = it.message ?: tr(R.string.op_failed) }
             .isSuccess
 
-    val (running, stopped) = snapshot.triggers.sortedBy { it.nextAtMs }.partition { it.enabled }
-    val shown = if (segment == 0) running else stopped
+    // 运行中:开着的。已完成:单次计划(没有间隔、没有日历时间)关着且时刻已过——到点跑完后调度器会把它关掉。
+    // 已停止:其余关着的,包括用户手动暂停、还没到点的单次计划(它还能再打开)。
+    val nowMs = System.currentTimeMillis()
+    val sorted = snapshot.triggers.sortedBy { it.nextAtMs }
+    val running = sorted.filter { it.enabled }
+    val completed = sorted.filter { !it.enabled && it.intervalMs == null && it.calendarTime == null && it.nextAtMs <= nowMs }
+    val stopped = sorted.filter { !it.enabled && it !in completed }
+    val shown = when (segment) {
+        0 -> running
+        2 -> completed
+        else -> stopped
+    }
 
     SubPage(
         tr(R.string.drawer_plans), onBack,
@@ -116,27 +126,51 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
             ) { MikaButton(tr(R.string.turn_on_go), { act { context.startActivity(TriggerRuntime.exactAlarmSettings(context)) } }, kind = ButtonKind.Primary, size = ButtonSize.Small) }
         }
         SegmentedControl(
-            listOf(tr(R.string.plans_running_n, running.size), tr(R.string.plans_stopped_n, stopped.size)), segment, { segment = it },
-            tags = listOf("plans-segment-running", "plans-segment-stopped"),
+            listOf(
+                tr(R.string.plans_running_n, running.size),
+                tr(R.string.plans_stopped_n, stopped.size),
+                tr(R.string.plans_completed_n, completed.size),
+            ),
+            segment, { segment = it },
+            tags = listOf("plans-segment-running", "plans-segment-stopped", "plans-segment-completed"),
         )
         error?.let { Text(it, Modifier.padding(top = 8.dp), style = MikaType.Caption, color = MikaTheme.colors.bad) }
         if (shown.isEmpty()) {
             GroupLabel("")
             EmptyNote(
-                if (snapshot.triggers.isEmpty()) tr(R.string.plans_empty)
-                else if (segment == 0) tr(R.string.plans_none_running) else tr(R.string.plans_none_stopped),
+                when {
+                    snapshot.triggers.isEmpty() -> tr(R.string.plans_empty)
+                    segment == 0 -> tr(R.string.plans_none_running)
+                    segment == 2 -> tr(R.string.plans_none_completed)
+                    else -> tr(R.string.plans_none_stopped)
+                },
             )
         } else {
             GroupLabel(trPlural(R.plurals.settings_count_tasks, shown.size))
             GroupCard {
                 shown.forEachIndexed { i, plan ->
                     val last = snapshot.windows.filter { it.triggerId == plan.id }.maxByOrNull { it.dueAtMs }
-                    PlanRow(plan, last, first = i == 0, canToggle = plan.canToggle(snapshot.windows),
+                    // Completed one-shots (segment == 2) shouldn't be re-enabled via toggle: their
+                    // nextAtMs is in the past, and enabling them would immediately misfire or be a
+                    // no-op. The user should use "Copy as new plan" to reschedule instead.
+                    val canToggleHere = segment != 2 && plan.canToggle(snapshot.windows)
+                    PlanRow(plan, last, first = i == 0, canToggle = canToggleHere,
                         onClick = { acting = plan }, onToggle = { on -> act { TriggerRuntime.setEnabled(context, plan.id, on) } })
                 }
             }
         }
         FooterNote(tr(R.string.plans_footer))
+        // 定时任务跑完后退出 Mika(#962):默认关,闹钟照排
+        var exitAfter by remember { mutableStateOf(com.wangzan101.mika.settings.FeatureFlags.get(context).exitAfterScheduled()) }
+        GroupLabel("")
+        GroupCard {
+            ListRow(null, tr(R.string.plans_exit_after_title), tr(R.string.plans_exit_after_sub), first = true) {
+                MikaSwitch(exitAfter, { on ->
+                    com.wangzan101.mika.settings.FeatureFlags.get(context).setExitAfterScheduled(on)
+                    exitAfter = on
+                })
+            }
+        }
         // 精确闹钟没开时顶上已有提示卡,这里只列电池和解锁
         if (deviceAccess != null) ScreenOffSetupCard(deviceAccess, showAlarm = false)
     }

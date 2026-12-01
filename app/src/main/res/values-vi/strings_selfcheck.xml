@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="selfcheck_title">Tự kiểm tra tương thích</string>
-    <string name="selfcheck_row_sub">Xem những gì hoạt động trên điện thoại này và báo cáo</string>
     <string name="selfcheck_intro">Mất khoảng 1 phút. Nó không đụng tới các ứng dụng khác của bạn, không thay đổi cài đặt và không dùng mạng. Vui lòng ở lại trang này trong khi nó chạy.</string>
     <string name="selfcheck_start">Bắt đầu</string>
     <string name="selfcheck_again">Chạy lại</string>
@@ -50,6 +49,7 @@
     <string name="selfcheck_advice_battery">Việc dùng pin bị hạn chế, nên Mika có thể bị dừng ở chế độ nền. Bạn có thể gỡ hạn chế này trong mục Khôi phục &amp; sửa chữa.</string>
     <string name="selfcheck_advice_setup">Trợ thủ tích hợp sẵn không chạy. Hoàn thành thiết lập trong Cài đặt › Điều khiển điện thoại, rồi chạy lại mục này.</string>
     <string name="selfcheck_advice_display">Không tạo được màn hình ảo của Mika. Kết nối lại trợ thủ và thử lại; nếu vẫn thất bại, vui lòng báo cáo.</string>
+    <string name="selfcheck_advice_root_helper">Trợ thủ của Mika đang chạy với quyền root, mà Android không cho root tạo màn hình ảo. Hãy khởi động Shizuku bằng gỡ lỗi không dây thay vì root, hoặc trong Mika đặt «Phương thức truyền shell» thành «Gỡ lỗi qua Wi-Fi».</string>
     <string name="selfcheck_advice_focus">Màn hình ảo của Mika không có tiêu điểm riêng, nên màn hình của bạn có thể tạm mất tiêu điểm nhập trong khi Mika làm việc. Mọi thứ vẫn hoạt động.</string>
     <string name="selfcheck_advice_launch">Một trang đã không mở trên màn hình ảo của Mika. Vui lòng báo cáo việc này.</string>
     <string name="selfcheck_advice_on_main">Cài đặt hệ thống đã mở trên màn hình của bạn thay vì màn hình ảo của Mika. Vui lòng báo cáo việc này.</string>

@@ -3,6 +3,7 @@ package com.wangzan101.mika.settings
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelCatalog
+import com.wangzan101.mika.core.model.ModelFacts
 import com.wangzan101.mika.core.model.oauth.AntigravityAuth
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -196,7 +197,8 @@ object ModelOptions {
         } else rawSaved
         val byModel = saved.associateBy { it.model }
         val base = baseOf(p)
-        val listed = merge(p.models.orEmpty(), base, p.kind, includeUnsupported = includeTts)
+        // 列表没给的能力先用内置模型资料补,再落到预设初值
+        val listed = merge(p.models.orEmpty().map { ModelFacts.fill(p.baseUrl, it) }, base, p.kind, includeUnsupported = includeTts)
             .map { o -> byModel[o.id]?.let { o.copy(capabilities = it.capabilities) } ?: o }
         val rawTyped = if (p.kind == ProviderConfig.Kind.Antigravity) {
             p.typedModels.map(::collapseAntigravityId).filter(::isSupportedAntigravityModel).toSet()

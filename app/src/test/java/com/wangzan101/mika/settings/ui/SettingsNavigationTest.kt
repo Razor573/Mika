@@ -21,6 +21,7 @@ class SettingsNavigationTest {
         )) assertEquals("$page 应返回设置首页", SettingsPage.Home, page.parent())
 
         assertEquals(SettingsPage.DuringWork, SettingsPage.AppPace.parent())
+        assertEquals(SettingsPage.Capsule, SettingsPage.CapsuleEntries.parent())
         assertEquals(SettingsPage.Recommendations, SettingsPage.Checklists.parent())
         assertEquals(SettingsPage.Recommendations, SettingsPage.Workflows.parent())
 

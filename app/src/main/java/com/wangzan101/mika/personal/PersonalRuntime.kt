@@ -184,7 +184,7 @@ class PersonalRuntime(private val app: MikaApp) {
                     is TaskState.WaitingInput -> "needs_you" to current.prompt
                     is TaskState.WaitingConfirmation -> "needs_you" to "Needs your confirmation; open the task to handle it"
                     is TaskState.WaitingTakeover -> "needs_you" to current.message
-                    is TaskState.Held -> (if (current.reason.queued) "queued" else "paused") to current.reason.why
+                    is TaskState.Held -> (when { current.reason.queued -> "queued"; current.reason.waitingSeat -> "running"; else -> "paused" }) to current.reason.why
                     is TaskState.Terminal -> "finishing" to "Saving result"
                     else -> "queued" to "Waiting to start"
                 }

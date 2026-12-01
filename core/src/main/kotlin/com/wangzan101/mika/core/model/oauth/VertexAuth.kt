@@ -3,6 +3,7 @@ package com.wangzan101.mika.core.model.oauth
 import com.wangzan101.mika.core.model.BearerToken
 import com.wangzan101.mika.core.model.HttpSupport
 import com.wangzan101.mika.core.model.ModelError
+import com.wangzan101.mika.core.net.str
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -409,6 +410,3 @@ class VertexTokenProvider private constructor(
         const val REFRESH_AHEAD_MS = 60_000L
     }
 }
-
-private fun JsonObject.str(key: String): String? =
-    (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull

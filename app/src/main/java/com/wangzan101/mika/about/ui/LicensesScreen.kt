@@ -81,6 +81,7 @@ object Licenses {
         Entry("SenseVoice Small (offline speech pack)", "FunASR Model License 1.1", "Not bundled in the APK; downloaded separately as a voice pack stored on device. FunAudioLLM (Alibaba Tongyi Lab). https://github.com/FunAudioLLM/SenseVoice"),
         Entry("Dolphin Base (offline speech pack)", "Apache-2.0", "Not bundled in the APK; downloaded separately as a voice pack stored on device. Copyright 2025 DataoceanAI. https://github.com/DataoceanAI/Dolphin"),
         Entry("Whisper (offline speech pack)", "MIT", "Not bundled in the APK; downloaded separately as a voice pack stored on device. Copyright (c) 2022 OpenAI. https://github.com/openai/whisper"),
+        Entry("models.dev", "MIT", "Built-in model metadata (context window, vision, tool calling, reasoning) is generated from its data. Copyright (c) 2025 models.dev. https://models.dev"),
     )
 }
 

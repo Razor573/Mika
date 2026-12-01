@@ -83,7 +83,7 @@ class FileTriggerStoreTest {
         assertEquals(listOf("08:00", "20:00"), FileTriggerStore(file).get("multi")!!.calendarClocks())
         sidecar.writeText("""{"states":{"multi":{"calendarTimes":["08:00","bad"]}}}""")
         assertEquals(listOf("08:00"), FileTriggerStore(file).get("multi")!!.calendarClocks())
-        assertEquals(false, File(file.parentFile, file.name + ".corrupt").exists())
+        assertEquals(emptyList<File>(), file.corruptCopies())
         sidecar.writeText("""{"states":{"multi":{"calendarTimes":["09:00","20:00"]}}}""")
         assertEquals(listOf("08:00"), FileTriggerStore(file).get("multi")!!.calendarClocks())
     }
@@ -126,6 +126,15 @@ class FileTriggerStoreTest {
     }
 
     // 来源属于扩展状态:存进 sidecar,不写进主文件,旧版严格解码仍能读整份计划。
+    @Test fun preauthorizedCallNumberSurvivesReopenWithoutEnteringTheMainFile() {
+        val file = Files.createTempDirectory("trigger-preauth").resolve("triggers.json").toFile()
+        FileTriggerStore(file).upsert(TriggerDefinition("call", "thread", "打电话", 1_000, preauthorizedCallNumber = "+12025550123"))
+
+        assertEquals("+12025550123", FileTriggerStore(file).get("call")!!.preauthorizedCallNumber)
+        assertEquals(false, file.readText().contains("preauthorized"))
+        Json.decodeFromString<TriggerSnapshot>(file.readText())
+    }
+
     @Test fun sourceSurvivesStoreReopenWithoutEnteringTheMainFile() {
         val file = Files.createTempDirectory("trigger-source").resolve("triggers.json").toFile()
         val store = FileTriggerStore(file)
@@ -148,7 +157,7 @@ class FileTriggerStoreTest {
         assertEquals(true, restored.lastConditionMet)
         assertEquals(ConditionNotify.BecomesMet, restored.notifyWhen)
         assertEquals(null, restored.baselineValue)
-        assertEquals(false, File(file.parentFile, file.name + ".corrupt").exists())
+        assertEquals(emptyList<File>(), file.corruptCopies())
     }
 
     @Test fun oldReaderCanStillReadEveryPlanAfterConditionStateIsSaved() {
@@ -192,7 +201,7 @@ class FileTriggerStoreTest {
         val restored = FileTriggerStore(file).get("windowed")!!
         assertEquals("windowed", restored.id)
         assertTrue(restored.executionWindows.isEmpty())
-        assertEquals(false, File(file.parentFile, file.name + ".corrupt").exists())
+        assertEquals(emptyList<File>(), file.corruptCopies())
     }
 
     @Test fun damagedConditionSidecarDoesNotDamageMainPlans() {
@@ -203,7 +212,7 @@ class FileTriggerStoreTest {
 
         val restored = FileTriggerStore(file)
         assertEquals("fixed", restored.all().single().id)
-        assertEquals(true, File(file.parentFile, sidecar.name + ".corrupt").isFile)
-        assertEquals(false, File(file.parentFile, file.name + ".corrupt").exists())
+        assertEquals(1, sidecar.corruptCopies().size)
+        assertEquals(emptyList<File>(), file.corruptCopies())
     }
 }

@@ -95,6 +95,12 @@ class AppAccessScreenPort(
     override suspend fun screenshotPng() = checked { inner.screenshotPng() }
     override suspend fun readVisibleText() = checked { inner.readVisibleText() }
     override suspend fun frameGrid() = checked { inner.frameGrid() }
+    override suspend fun skipScan(thorough: Boolean, ids: List<String>) = checked { inner.skipScan(thorough, ids) }
+    override val splashMemory get() = inner.splashMemory
+    override suspend fun pageContent(cap: Int) = checked { inner.pageContent(cap) }
+    override suspend fun clickSkip(key: Int) = checked { inner.clickSkip(key) }
+    override fun uiChanges() = inner.uiChanges()
+    override suspend fun tapSkip(x: Int, y: Int) = checked { inner.tapSkip(x, y) }
     override suspend fun isProtected() = checked { inner.isProtected() }
     override suspend fun checkScreen() = checked { inner.checkScreen() }
 
@@ -185,6 +191,9 @@ class AppAccessScreenPort(
     override suspend fun otherProfiles() = inner.otherProfiles()
     override suspend fun appCopies() = inner.appCopies()
     override val afterTask: AfterTaskMarks? get() = inner.afterTask
+    /** 接手前后都看名单:接过来的是受限 App 时照样拒,模型可再 presentToUser 放回去。 */
+    override suspend fun takeUserApp() = checked { inner.takeUserApp() }
+    override suspend fun presentToUser() = inner.presentToUser()
 
     companion object {
         /** 有认不出归属的窗口时,隔多久再问一次(刚开的窗口要一会儿才读得到)。 */

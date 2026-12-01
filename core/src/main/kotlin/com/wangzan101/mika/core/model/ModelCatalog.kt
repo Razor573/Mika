@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.model
 
+import com.wangzan101.mika.core.net.jsonObjectOrNull
+import com.wangzan101.mika.core.net.str
 import com.wangzan101.mika.core.net.ProxyFailure
 import com.wangzan101.mika.core.model.oauth.AntigravityAuth
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
@@ -179,18 +181,26 @@ class ModelCatalog(private val http: OkHttpClient) {
     }
 
     suspend fun anthropic(baseUrl: String, apiKey: String, headers: Map<String, String> = emptyMap()): ModelListResult = run {
-        val base = endpoint(baseUrl, "/v1/models") ?: return@run badUrl()
+        val base = endpoint(baseUrl.trim().trimEnd('/').removeSuffix("/v1"), "/v1/models") ?: return@run badUrl()
         val all = mutableListOf<ListedModel>()
         val seenTokens = hashSetOf<String>()
         var after: String? = null
+        // 有的中转网关不认 `limit` 或干脆没有列模型接口,回一个笼统的 400:先去掉参数再要一次,还是 400 就当不支持列模型,让用户手填
+        var limit = true
         repeat(MAX_PAGES) {
-            val url = base.newBuilder().addQueryParameter("limit", "1000")
+            val url = base.newBuilder().apply { if (limit) addQueryParameter("limit", "1000") }
                 .apply { if (after != null) addQueryParameter("after_id", after) }.build()
             val req = buildRequest {
                 Request.Builder().url(url).get().withHeaders(headers)
                     .headerOrReject("x-api-key", apiKey).header("anthropic-version", "2023-06-01").build()
             } ?: return@run illegalKey()
-            val root = fetch(req).getOrElse { return@run it.asFailure() }
+            var page = fetch(req)
+            if (after == null && page.isBadRequest()) {
+                limit = false
+                page = fetch(req.newBuilder().url(url.newBuilder().removeAllQueryParameters("limit").build()).build())
+                if (page.isBadRequest()) return@run ModelListResult.Failed(ListFailure.NotSupported, page.exceptionOrNull()!!.asFailure().detail)
+            }
+            val root = page.getOrElse { return@run it.asFailure() }
             val data = root["data"] as? JsonArray ?: return@run ModelListResult.Failed(ListFailure.BadResponse)
             all += data.mapNotNull { (it as? JsonObject)?.let(::anthropicModel) }
             val next = root.str("last_id")?.takeIf { it.isNotEmpty() }
@@ -203,7 +213,7 @@ class ModelCatalog(private val http: OkHttpClient) {
     }
 
     suspend fun gemini(baseUrl: String, apiKey: String, headers: Map<String, String> = emptyMap()): ModelListResult = run {
-        val base = endpoint(baseUrl, "/v1beta/models") ?: return@run badUrl()
+        val base = endpoint(baseUrl.trim().trimEnd('/').removeSuffix("/v1beta"), "/v1beta/models") ?: return@run badUrl()
         val all = mutableListOf<ListedModel>()
         val seenTokens = hashSetOf<String>()
         var token: String? = null
@@ -668,6 +678,11 @@ class ModelCatalog(private val http: OkHttpClient) {
     }
     private class Failure(val result: ModelListResult.Failed) : Exception(result.message)
 
+    /** 归不进已知原因的 400(见 [failureFor] 的最后一档)。 */
+    private fun Result<JsonObject>.isBadRequest(): Boolean = (exceptionOrNull() as? Failure)?.result?.let {
+        it.reason == ListFailure.BadResponse && (it.detail == "HTTP 400" || it.detail.startsWith("HTTP 400:"))
+    } == true
+
     private fun Throwable.asFailure(): ModelListResult.Failed =
         (this as? Failure)?.result ?: ModelListResult.Failed(ListFailure.Network)
 
@@ -680,7 +695,7 @@ class ModelCatalog(private val http: OkHttpClient) {
             return Result.failure(Failure(ModelListResult.Failed(ListFailure.of(e))))
         }
         if (raw.status !in 200..299) return Result.failure(Failure(failureFor(raw.status, raw.body)))
-        val root = try { json.parseToJsonElement(raw.body).jsonObject } catch (e: Exception) { null }
+        val root = json.jsonObjectOrNull(raw.body)
             ?: return Result.failure(Failure(ModelListResult.Failed(ListFailure.BadResponse)))
         return Result.success(root)
     }
@@ -695,7 +710,11 @@ class ModelCatalog(private val http: OkHttpClient) {
         status == 404 || status == 405 || status == 501 -> ModelListResult.Failed(ListFailure.NotSupported)
         status in 500..599 -> ModelListResult.Failed(ListFailure.Server, "HTTP $status")
         status == 403 -> ModelListResult.Failed(ListFailure.Auth)
-        else -> ModelListResult.Failed(ListFailure.BadResponse, "HTTP $status")
+        // 归不进上面任何一种:带上服务端 JSON 里的原话;不是 JSON 的(反向代理的 HTML 页)只留状态码
+        else -> ModelListResult.Failed(
+            ListFailure.BadResponse,
+            "HTTP $status" + ModelAccessErrors.jsonDetail(body).let { if (it.isEmpty()) "" else ": $it" },
+        )
     }
 
     private fun badUrl() = ModelListResult.Failed(ListFailure.BadUrl)
@@ -716,7 +735,6 @@ class ModelCatalog(private val http: OkHttpClient) {
 
     private fun endpoint(baseUrl: String, path: String) = (baseUrl.trim().trimEnd('/') + path).toHttpUrlOrNull()
 
-    private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     private fun JsonObject.obj(k: String): JsonObject? = this[k] as? JsonObject
     private fun JsonObject.bool(k: String): Boolean? = (this[k] as? JsonPrimitive)?.booleanOrNull
     private fun JsonObject.int(k: String): Int? = (this[k] as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 }

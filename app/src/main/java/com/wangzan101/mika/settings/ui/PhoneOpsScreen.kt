@@ -97,13 +97,20 @@ fun PhoneOpsScreen(
                     status.shellTransport == ShellTransport.Shizuku -> ValueTone.Bad
                     else -> ValueTone.Plain
                 }
+                val shizukuTileTone = when (shizukuTone) {
+                    ValueTone.Ok -> TileTone.Ok
+                    ValueTone.Bad -> TileTone.Bad
+                    ValueTone.Warn -> TileTone.Warn
+                    else -> TileTone.Neutral
+                }
                 ListRow(
                     MikaIcons.Shield,
                     stringResource(R.string.phone_shizuku_group),
-                    null,
+                    subtitle = shizukuValue,
+                    tone = shizukuTileTone,
                     onClick = if (shizuku.installed || shizuku.running) onGrantShizuku else onOpenShizukuGuide,
                     modifier = Modifier.testTag("phone-shizuku-status").focusHighlightTarget(SettingsFocusKey.SHIZUKU),
-                ) { RowValue(shizukuValue, shizukuTone) }
+                ) { RowChevron() }
             }
             val tooOld = status.sdkInt < Prerequisites.MIN_SDK
             val focusWarning = Problem.FocusMayLeak in check.problems
@@ -149,16 +156,21 @@ fun PhoneOpsScreen(
             FooterNote(stringResource(R.string.phone_transport_sub))
 
             val shizuku = status.shizuku
+            val permNeeded = shizuku.running && !shizuku.permissionGranted
             GroupLabel(stringResource(R.string.phone_shizuku_group))
             GroupCard {
                 val actionTitle = stringResource(
-                    if (shizuku.running && !shizuku.permissionGranted) R.string.phone_shizuku_grant
+                    if (permNeeded) R.string.phone_shizuku_grant
                     else R.string.phone_shizuku_open_app
                 )
                 ListRow(
                     MikaIcons.Shield,
                     actionTitle,
+                    // Surface the status text as subtitle when permission is needed so
+                    // the user immediately understands why the row is highlighted red.
+                    subtitle = if (permNeeded) stringResource(R.string.phone_shizuku_perm_needed) else null,
                     first = true,
+                    tone = if (permNeeded) TileTone.Bad else TileTone.Neutral,
                     onClick = if (shizuku.installed || shizuku.running) onGrantShizuku else onOpenShizukuGuide,
                     modifier = Modifier.testTag("phone-shizuku-action"),
                 ) { RowChevron() }
@@ -172,6 +184,8 @@ fun PhoneOpsScreen(
                 }
             }
             FooterNote(stringResource(R.string.phone_shizuku_footer))
+
+            PhoneDataSection()
 
             GroupLabel(stringResource(R.string.phone_channel))
             GroupCard {

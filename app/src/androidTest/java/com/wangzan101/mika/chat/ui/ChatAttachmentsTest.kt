@@ -427,6 +427,26 @@ class ChatAttachmentsTest {
         compose.onNodeWithText("流程").assertExists()
     }
 
+    @Test fun plusSheetHasChangeModelRow() {
+        RecentPhotos.markAsked(compose.activity)
+        var opened = 0
+        compose.setContent {
+            MikaTheme {
+                ChatPlusSheet(
+                    selected = emptyList(),
+                    mainModel = MainModelUi(available = true, label = "DeepSeek V3"),
+                    onMainModel = { opened++ },
+                    onDismiss = {}, onPicked = {}, onToggle = { false }, onFull = {}, onDeviceFiles = null, onPaste = {},
+                    onTeach = {}, onChecklists = {}, onWorkflows = {}, tasks = emptyList(), onPickTask = {}, onPickSkill = {},
+                )
+            }
+        }
+        compose.onNodeWithText("换模型").assertExists()
+        compose.onNodeWithText("默认 · DeepSeek V3").assertExists()
+        compose.onNodeWithTag("plus-model").performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals(1, opened) }
+    }
+
     private fun bubble(text: String) = compose.setContent {
         MikaTheme {
             CompositionLocalProvider(LocalAttachImages provides images) {

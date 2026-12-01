@@ -49,6 +49,20 @@ class GeminiModelTest {
         assertEquals("gk", req.getHeader("x-goog-api-key"))
     }
 
+    @Test fun baseUrlEndingInV1betaIsNotDoubled() = runTest {
+        server.enqueue(ok(cand("""[{"text":"ok"}]""")))
+        GeminiModel(server.url("/google/v1beta/").toString(), "gk", "gemini-x", Capabilities(true, false, 1000000, false), OkHttpClient())
+            .complete("s", user, emptyList())
+        assertEquals("/google/v1beta/models/gemini-x:generateContent", server.takeRequest().path)
+    }
+
+    @Test fun streamingBaseUrlEndingInV1betaIsNotDoubled() = runTest {
+        server.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody("data: " + cand("""[{"text":"ok"}]""") + "\n\n"))
+        GeminiModel(server.url("/google/v1beta/").toString(), "gk", "gemini-x", Capabilities(true, false, 1000000, false), OkHttpClient())
+            .completeStreaming("s", user, emptyList()) {}
+        assertEquals("/google/v1beta/models/gemini-x:streamGenerateContent?alt=sse", server.takeRequest().path)
+    }
+
     /** 密钥被拒的回调要带上 HTTP 状态码(接线处据此区分 429 冷却与 401/403 耗尽),并就地换下一把 key 重试。 */
     @Test fun keyRejectionCallbackCarriesStatusAndRotates() = runTest {
         server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":{"message":"permission denied"}}"""))

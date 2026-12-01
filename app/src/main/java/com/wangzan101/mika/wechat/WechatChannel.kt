@@ -3,6 +3,7 @@ package com.wangzan101.mika.wechat
 import android.util.Log
 import com.wangzan101.mika.core.agent.AttachmentLines
 import com.wangzan101.mika.core.run.Channel
+import com.wangzan101.mika.core.run.ChannelCommands
 import com.wangzan101.mika.core.run.ChannelInput
 import com.wangzan101.mika.core.run.ChannelInputSink
 import com.wangzan101.mika.core.run.ChannelPeer
@@ -121,7 +122,9 @@ class WechatChannel(
             val images = resolveImages(content, peer, account)
             if (images != null && images.isEmpty()) {
                 if (content.text.isBlank()) return@forEach
-                store.journal(messageId, peer, content.text, askId, expectedAccount = account,
+                // 提问开着时,没引用消息的整句停止指令不当作回答,交给通用渠道层停下这个对话的任务
+                val replyTo = askId.takeUnless { content.references.isEmpty() && ChannelCommands.isStop(content.text) }
+                store.journal(messageId, peer, content.text, replyTo, expectedAccount = account,
                     requireMatchingAsk = false, sourceImages = emptyList())
             } else {
                 try {

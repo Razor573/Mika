@@ -113,6 +113,25 @@ class AgentLoopTimingTest {
         assertEquals(1000L, RunMetrics.of(events)!!.firstFeedbackMs)
     }
 
+    @Test fun discussionRerouteStartsLatencyAtDirectAnswer() {
+        val inner = FakeModel(reply(call("phone_list_apps")), com.wangzan101.mika.core.testing.answerReply("可以先讨论。"))
+        val durations = ArrayDeque(listOf(500L, 1200L))
+        val main = object : ChatModel by inner {
+            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+                now += durations.removeFirst()
+                return inner.complete(system, messages, tools)
+            }
+        }
+        val judge = slow(FakeModel(com.wangzan101.mika.core.testing.answerReply("DISCUSS")), 300)
+        runBlocking {
+            AgentLoop(main, toolDispatcher(FakeScreen(), false), "BASE", intentJudge = judge, sink = sink, clock = { now })
+                .run("以后可以帮我同步发布，对吧？")
+        }
+        val reply = events.filterIsInstance<RunEvent.ModelReply>().single()
+        assertEquals(1200L, reply.latencyMs)
+        assertEquals(2000L, reply.repliedAtMs)
+    }
+
     // 失败的结局带上类别
     @Test fun failedEndCarriesItsKind() {
         val broken = object : ChatModel by FakeModel(com.wangzan101.mika.core.testing.answerReply("x")) {

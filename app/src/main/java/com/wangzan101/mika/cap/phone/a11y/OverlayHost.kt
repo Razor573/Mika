@@ -59,6 +59,8 @@ data class OverlayPlacement(val gravity: Int, val x: Int = 0, val y: Int = 0)
 data class OverlayArea(
     val width: Int, val height: Int,
     val insetLeft: Int = 0, val insetTop: Int = 0, val insetRight: Int = 0, val insetBottom: Int = 0,
+    /** 屏幕底部系统一定截走的手势区有多高(上滑回桌面那一带,手势导航时比导航栏高);读不到时为 0。 */
+    val gestureBottom: Int = 0,
 )
 
 /**
@@ -82,6 +84,8 @@ interface OverlayHold {
     fun end(rawX: Float, rawY: Float)
     /** 系统把这串触摸收走了(例如窗口被拆、来电):这次长按不算数。 */
     fun cancel()
+    /** 长按成立时轻震一下;只是把长按吞掉、什么都不做的接收方给 false,不震。 */
+    val haptic: Boolean get() = true
 }
 
 /**
@@ -122,6 +126,9 @@ class OverlayHost internal constructor(private val service: ScreenAccessibility)
     private val injectedGestures = InjectedGestures { isolate ->
         forEachGestureWindow(windows.toList()) { it.isolateInjectedGestures(isolate) }
     }
+
+    /** 正在注入手势:这时所有窗口都临时不接触摸(见 [OverlayWindow.isolateInjectedGestures])。 */
+    internal val gesturesIsolated: Boolean get() = injectedGestures.isolated
 
     /**
      * 加一个包住内容大小的浮层窗口。平时不抢焦点、点不到的地方照常交给下面的 App;
@@ -186,7 +193,8 @@ class OverlayHost internal constructor(private val service: ScreenAccessibility)
     fun area(): OverlayArea = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) fallbackArea() else runCatching {
         val m = wm().currentWindowMetrics
         val i = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        OverlayArea(m.bounds.width(), m.bounds.height(), i.left, i.top, i.right, i.bottom)
+        val g = runCatching { m.windowInsets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom }.getOrDefault(0)
+        OverlayArea(m.bounds.width(), m.bounds.height(), i.left, i.top, i.right, i.bottom, gestureBottom = g)
     }.getOrElse { fallbackArea() }
 
     private fun fallbackArea(): OverlayArea {
@@ -258,7 +266,7 @@ class OverlayWindow internal constructor(
     private val frame: OverlayFrame,
     private val params: WindowManager.LayoutParams,
     private val owners: OverlayOwners,
-    private val touchable: Boolean,
+    private var touchable: Boolean,
 ) {
     var isOpen = true
         private set
@@ -316,7 +324,17 @@ class OverlayWindow internal constructor(
         if (isOpen) frame.onTouch = onTouch
     }
 
-    /** 注入手势期间临时不接触摸;结束时按这个窗口创建时的 [touchable] 恢复。 */
+    /**
+     * 接不接触摸:不接时只画,按在上面等于按在下面的 App 上(创建时的 [OverlayHost.open] 的 touchable)。
+     * 正在注入手势时先记下,注入完按这个恢复。
+     */
+    fun setTouchable(touchable: Boolean) {
+        if (!isOpen || this.touchable == touchable) return
+        this.touchable = touchable
+        isolateInjectedGestures(host.gesturesIsolated)
+    }
+
+    /** 注入手势期间临时不接触摸;结束时按这个窗口此刻的 [touchable] 恢复。 */
     internal fun isolateInjectedGestures(isolate: Boolean) {
         if (!isOpen) return
         val flags = if (touchable && !isolate) params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
@@ -337,8 +355,21 @@ class OverlayWindow internal constructor(
      */
     fun setVisible(visible: Boolean) {
         if (!isOpen) return
+        if (!visible && frame.visibility == View.VISIBLE) hiddenAt = SystemClock.uptimeMillis()
         frame.visibility = if (visible) View.VISIBLE else View.INVISIBLE
     }
+
+    /** 窗口此刻显示着:还没拆掉,也没被 [setVisible] 藏起来。 */
+    val visible: Boolean get() = isOpen && frame.visibility == View.VISIBLE
+
+    /** 上次被 [setVisible] 藏起来的时刻([SystemClock.uptimeMillis])。 */
+    private var hiddenAt = 0L
+
+    /**
+     * 刚被 [setVisible] 藏起来,系统可能还没把它从屏幕上撤下:藏起来后的那次排版才把窗口设为隐藏,合成器下一个刷新才换上。
+     * 藏起来超过 [GONE_SETTLE_MS] 的、显示着的、拆掉了的都不算。要它真的不在屏幕上(截屏)时见 [awaitOverlaysGone]。
+     */
+    val settling: Boolean get() = isOpen && frame.visibility != View.VISIBLE && SystemClock.uptimeMillis() - hiddenAt < GONE_SETTLE_MS
 
     /**
      * 能不能接收键盘:要在浮层里打字时打开(输入法才会弹出来对着它),收起时立刻关上,把焦点还给下面的 App。
@@ -371,9 +402,7 @@ class OverlayWindow internal constructor(
                     frame.invalidate()
                 }
             }
-            repeat(GONE_FRAMES) {
-                suspendCancellableCoroutine { cont -> Choreographer.getInstance().postFrameCallback { if (cont.isActive) cont.resume(Unit) } }
-            }
+            repeat(GONE_FRAMES) { nextFrame() }
             return block()
         } finally {
             if (isOpen) content.visibility = View.VISIBLE
@@ -393,11 +422,26 @@ class OverlayWindow internal constructor(
         runCatching { host.wm().updateViewLayout(frame, params) }.onFailure { close() }
     }
 
-    private companion object {
+    internal companion object {
         /** 藏起来的那一帧交给系统后再等几个刷新:合成器在下一个刷新才换上它。 */
         const val GONE_FRAMES = 2
         const val GONE_WAIT_MS = 300L
+        /** 用 [setVisible] 藏起来过了这么久,系统一定已经把它撤下了(几个刷新就够,这里宽一些)。 */
+        const val GONE_SETTLE_MS = 200L
     }
+}
+
+private suspend fun nextFrame() {
+    suspendCancellableCoroutine { cont -> Choreographer.getInstance().postFrameCallback { if (cont.isActive) cont.resume(Unit) } }
+}
+
+/**
+ * 几个刚被 [OverlayWindow.setVisible] 藏起来的窗口([OverlayWindow.settling]),等它们真的从屏幕上下去:藏起来后那一刷新排版把窗口设为隐藏,
+ * 再等 [OverlayWindow.GONE_FRAMES] 个刷新合成器换上。一起等一次,不一个个等;都早已藏好(或显示着,由 [OverlayWindow.hiddenWhile] 管)时不等。
+ */
+suspend fun awaitOverlaysGone(windows: List<OverlayWindow?>) {
+    if (windows.none { it?.settling == true }) return
+    repeat(OverlayWindow.GONE_FRAMES + 1) { nextFrame() }
 }
 
 /**
@@ -553,7 +597,7 @@ internal class OverlayFrame(context: Context) : FrameLayout(context) {
         val h = hold ?: return
         if (!tracking || dragging || gesture.timeout() != HoldGesture.Kind.Hold) return
         holding = true
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (h.haptic) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val now = SystemClock.uptimeMillis()
         val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
         ownCancel = true

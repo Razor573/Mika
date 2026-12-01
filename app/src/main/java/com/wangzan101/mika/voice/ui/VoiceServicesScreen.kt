@@ -553,7 +553,16 @@ private fun PresetForm(kind: PresetKind, onBack: () -> Unit, onSave: (VoicePrese
             }
             PresetKind.SelfHosted -> {
                 GroupCard {
-                    InputRow(stringResource(R.string.voice_field_url), url, { url = it }, "192.168.1.5:10095", first = true, keyboard = KeyboardType.Uri)
+                    InputRow(
+                        stringResource(R.string.voice_field_url),
+                        url,
+                        { url = it },
+                        stringResource(R.string.speech_funasr_enter_address),
+                        first = true,
+                        keyboard = KeyboardType.Uri,
+                        onClear = { url = "" },
+                        clearDescription = stringResource(R.string.clear),
+                    )
                     // 识别语言:默认「自动」,不指定、由服务自己判断;服务能认哪些语言看它跑的模型
                     AsrLanguageRow(AsrLanguage.of(language), { language = it.code })
                 }
@@ -590,6 +599,7 @@ private fun PresetResult(
 ) {
     val c = MikaTheme.colors
     val probes by viewModel.probes.collectAsState()
+    val transcripts by viewModel.transcripts.collectAsState()
     val voiceSettings = VoiceSettings.get(LocalContext.current)
     val sample = stringResource(R.string.voice_try_sample)
     Page(stringResource(R.string.voice_result_title), onDone) {
@@ -597,39 +607,63 @@ private fun PresetResult(
         GroupCard {
             refs.forEachIndexed { index, ref ->
                 val model = snapshot.modelOf(ref) ?: return@forEachIndexed
-                val probe = viewModel.probeFingerprint(ref)?.let { probes[it] } ?: VoiceProbeUi.Idle
+                val fp = viewModel.probeFingerprint(ref)
+                val probe = fp?.let { probes[it] } ?: VoiceProbeUi.Idle
+                val transcript = fp?.let { transcripts[it] }.orEmpty()
                 val inUse = when (ref.capability) {
                     VoiceCapability.STT -> snapshot.selections.stt == SttSelection.Model(ref)
                     VoiceCapability.TTS -> snapshot.selections.tts == ref
                     VoiceCapability.REALTIME -> snapshot.selections.realtime == ref
                 }
                 ListRow(null, voiceModelDisplayName(model), capabilityLine(setOf(ref.capability)), first = index == 0) {
-                    MikaButton(
-                        stringResource(
-                            when (ref.capability) {
-                                VoiceCapability.STT -> R.string.voice_try_stt
-                                VoiceCapability.TTS -> R.string.voice_try_tts
-                                VoiceCapability.REALTIME -> R.string.voice_try_realtime
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (probe is VoiceProbeUi.Listening && probe.canFinish && !probe.converting) {
+                            MikaButton(
+                                stringResource(R.string.voice_result_done),
+                                onClick = { viewModel.finishStt(ref) },
+                                kind = ButtonKind.Primary,
+                                size = ButtonSize.Small,
+                            )
+                        }
+                        MikaButton(
+                            stringResource(
+                                if (probe.isActive) R.string.chat_audio_stop
+                                else when (ref.capability) {
+                                    VoiceCapability.STT -> R.string.voice_try_stt
+                                    VoiceCapability.TTS -> R.string.voice_try_tts
+                                    VoiceCapability.REALTIME -> R.string.voice_try_realtime
+                                },
+                            ),
+                            onClick = {
+                                if (probe.isActive) {
+                                    viewModel.stopProbe(ref)
+                                } else {
+                                    when (ref.capability) {
+                                        VoiceCapability.STT -> viewModel.verifyStt(ref)
+                                        VoiceCapability.TTS -> viewModel.verifyTts(ref, com.wangzan101.mika.core.model.TtsRequest(sample))
+                                        VoiceCapability.REALTIME -> viewModel.verifyRealtime(ref)
+                                    }
+                                }
                             },
-                        ),
-                        onClick = {
-                            when (ref.capability) {
-                                VoiceCapability.STT -> viewModel.verifyStt(ref)
-                                VoiceCapability.TTS -> viewModel.verifyTts(ref, com.wangzan101.mika.core.model.TtsRequest(sample))
-                                VoiceCapability.REALTIME -> viewModel.verifyRealtime(ref)
-                            }
-                        },
-                        kind = ButtonKind.Tonal, size = ButtonSize.Small,
-                        enabled = probe !is VoiceProbeUi.Running && probe !is VoiceProbeUi.Listening,
-                    )
+                            kind = if (probe.isActive) ButtonKind.Secondary else ButtonKind.Tonal,
+                            size = ButtonSize.Small,
+                        )
+                    }
+                }
+                if (probe is VoiceProbeUi.Listening && !probe.converting) {
+                    androidx.compose.foundation.layout.Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) {
+                        VoiceWave(probe.level, flat = false, reduceMotion = MikaTheme.reduceMotion, color = c.accent)
+                    }
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val line = when (probe) {
                         VoiceProbeUi.Idle -> null
                         VoiceProbeUi.Running -> stringResource(R.string.voice_catalog_testing)
-                        is VoiceProbeUi.Listening -> probe.transcript.ifBlank { stringResource(R.string.voice_catalog_listening) }
-                        is VoiceProbeUi.Failed -> probe.error.detail
-                        VoiceProbeUi.Verified -> stringResource(R.string.voice_catalog_verified)
+                        is VoiceProbeUi.Listening -> if (probe.converting) stringResource(R.string.voice_catalog_testing) else probe.transcript.ifBlank { stringResource(R.string.voice_catalog_listening) }
+                        VoiceProbeUi.Playing -> stringResource(R.string.voice_playing)
+                        is VoiceProbeUi.Failed -> voiceErrorText(probe.error)
+                        VoiceProbeUi.Verified -> if (transcript.isNotBlank()) "${stringResource(R.string.voice_catalog_verified)} · “$transcript”"
+                        else stringResource(R.string.voice_catalog_verified)
                     }
                     Text(
                         line.orEmpty(), Modifier.weight(1f).padding(top = 6.dp), style = MikaType.Hint,

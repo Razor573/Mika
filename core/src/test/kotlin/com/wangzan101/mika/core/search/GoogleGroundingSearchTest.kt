@@ -103,6 +103,14 @@ class GoogleGroundingSearchTest {
     }
 
     @Test
+    fun baseUrlEndingInV1betaIsNotDoubled() = runTest {
+        server.enqueue(ok("""{"candidates":[{"content":{"role":"model","parts":[{"text":"answer"}]},"finishReason":"STOP"}]}"""))
+        GoogleGroundingSearch.forGemini(baseUrl = baseUrl() + "/v1beta/", apiKey = "gk", model = "search-x", client = client)
+            .search("q", count = 1)
+        assertEquals("/v1beta/models/search-x:generateContent", server.takeRequest().path)
+    }
+
+    @Test
     fun parsesByteOffsetSegmentsWithoutExplicitSegmentText() = runTest {
         server.enqueue(
             ok(

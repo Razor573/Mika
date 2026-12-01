@@ -69,13 +69,24 @@ class TaskUnlockPolicyTest {
         assertEquals(4, checks)
     }
 
-    /** Mcp 来源在任何开关组合下都拿不到解锁授权。 */
-    @Test fun mcpTasksStayUnauthorizedWhateverTheLocalSwitchSays() {
-        for (on in listOf(false, true)) {
-            assertNull(taskUnlockAuthorization(RunOrigin.Mcp, null, localUnlockEnabled = { on }) {
-                error("Mcp tasks must not read WeChat permission")
-            })
-        }
+    /** Mcp 任务只跟远程开关走:本机开关开着也不算;远程开关开着时判定每次重查。 */
+    @Test fun mcpTasksFollowTheRemoteUnlockSwitch() {
+        assertNull(taskUnlockAuthorization(RunOrigin.Mcp, null, localUnlockEnabled = { true }, remoteUnlockEnabled = { false }) {
+            error("Mcp tasks must not read WeChat permission")
+        })
+        var on = true
+        val authorized = requireNotNull(taskUnlockAuthorization(RunOrigin.Mcp, null, remoteUnlockEnabled = { on }) {
+            error("Mcp tasks must not read WeChat permission")
+        })
+        assertTrue(authorized())
+        on = false
+        assertFalse(authorized())
+    }
+
+    @Test fun childTasksStayUnauthorizedWhateverTheSwitchesSay() {
+        assertNull(taskUnlockAuthorization(RunOrigin.Child, null, localUnlockEnabled = { true }, remoteUnlockEnabled = { true }) {
+            error("Child tasks must not read WeChat permission")
+        })
     }
 
     @Test fun authorizedWechatTaskRechecksItsPeerAfterPermissionIsRevoked() {

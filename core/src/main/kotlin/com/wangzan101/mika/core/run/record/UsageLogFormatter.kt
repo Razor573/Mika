@@ -224,7 +224,7 @@ object UsageLogFormatter {
             val sanitized = sanitizeValue(key, value) ?: continue
             filtered[key] = sanitized
         }
-        if (type == "model_reply" && (filtered["role"] as? JsonPrimitive)?.contentOrNull == "light") {
+        if (type == "model_reply" && (filtered["role"] as? JsonPrimitive)?.contentOrNull in setOf("light", "light_rejected")) {
             filtered.putIfAbsent("retryWaitMs", JsonPrimitive(0))
             if (filtered.containsKey("attempt")) filtered.putIfAbsent("retryCount", JsonPrimitive(0))
         }

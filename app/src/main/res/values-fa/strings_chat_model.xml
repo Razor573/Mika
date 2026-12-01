@@ -1,17 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="chat_model_chip_follow">Following Settings</string>
-    <string name="chat_model_chip_follow_named">Following · %1$s</string>
-    <string name="chat_model_chip_model">Model: %1$s</string>
-    <string name="chat_model_chip_group">Group: %1$s</string>
-    <string name="chat_model_chip_fallback">Fell back: %1$s</string>
-    <string name="chat_model_sheet_title">Main model for this chat</string>
-    <string name="chat_model_sheet_note">Applies to the next task in this chat. A running task keeps its model.</string>
-    <string name="chat_model_follow_note">Main model: %1$s</string>
-    <string name="chat_model_follow_none">No main model selected</string>
-    <string name="chat_model_group_members">%1$d members</string>
-    <string name="chat_model_more">More models</string>
-    <string name="chat_model_next_task">Applies to the next task</string>
-    <string name="chat_model_unavailable">This choice is no longer available; the next task follows Settings.</string>
-    <string name="chat_model_switch">Change main model</string>
+    <string name="chat_model_chip_follow">پیروی از تنظیمات</string>
+    <string name="chat_model_sheet_title">مدل اصلی این گفتگو</string>
+    <string name="chat_model_sheet_note">برای کار بعدی در این گفتگو اعمال می‌شود. کار در حال اجرا مدل خود را نگه می‌دارد.</string>
+    <string name="chat_model_follow_note">مدل اصلی: %1$s</string>
+    <string name="chat_model_follow_none">مدل اصلی انتخاب نشده است</string>
+    <string name="chat_model_group_members">%1$d عضو</string>
+    <string name="chat_model_more">مدل‌های بیشتر</string>
+    <string name="chat_model_unavailable">این انتخاب دیگر در دسترس نیست؛ کار بعدی از تنظیمات پیروی می‌کند.</string>
+    <string name="chat_model_switch">تغییر مدل اصلی</string>
+    <string name="chat_model_reset">استفاده از پیش‌فرض</string>
+    <string name="chat_thinking_switch">میزان تفکر</string>
+    <string name="chat_thinking_title">میزان تفکر این گفتگو</string>
+    <string name="chat_thinking_note">فقط روی کار بعدی این گفتگو اثر دارد. با پیروی از تنظیمات، میزان مدل اصلی به کار می‌رود.</string>
 </resources>

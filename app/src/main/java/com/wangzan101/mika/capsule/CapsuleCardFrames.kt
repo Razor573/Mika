@@ -52,7 +52,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.task.ConfirmationCopy
+import com.wangzan101.mika.task.jumpTarget
 import com.wangzan101.mika.chat.ui.ScreenCopy
+import com.wangzan101.mika.settings.RecommendedTask
+import com.wangzan101.mika.settings.TaskTemplate
+import com.wangzan101.mika.ui.components.ButtonSize
+import com.wangzan101.mika.ui.components.MikaButton
+import com.wangzan101.mika.ui.components.MikaTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.MikaLogo
 import com.wangzan101.mika.ui.theme.MikaIcons
@@ -150,6 +164,96 @@ internal fun QuitCard(actions: CardActions, height: Dp = Dp.Unspecified) {
     }
 }
 
+/**
+ * 常用任务的小列表(扇形里点了「常用任务」):和 [QuitCard] 一样替掉卡片内容,按内容高、最高 [height],放不下时列表自己滚。
+ * 每行是任务标题,右边写点了会怎样(「直接发」或「先填再发」,见 [CapsuleLauncher.savedAction]),点一行交给 [onPick];
+ * 一条都没有时说一句,给一个去 Mika 里添加的入口([onManage])。读屏下每行是一个按钮,读标题和右边那句。
+ */
+@Composable
+internal fun SavedCard(
+    tasks: List<RecommendedTask>, onPick: (RecommendedTask) -> Unit, onManage: () -> Unit, onClose: () -> Unit, height: Dp = Dp.Unspecified,
+) {
+    val c = MikaTheme.colors
+    CardFrame(height, fixed = false) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MikaLogo(28.dp, corner = 14.dp)
+            Text(tr(R.string.recommendations_title), Modifier.weight(1f), style = Title, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconButton(MikaIcons.Close, CardCopy.COLLAPSE, onClose)
+        }
+        if (tasks.isEmpty()) {
+            Text(tr(R.string.capsule_arc_saved_empty), Modifier.padding(top = 10.dp), style = Body, color = c.ink2)
+            Box(Modifier.padding(top = 12.dp).testTag("capsule-saved-add")) { Action(tr(R.string.capsule_arc_saved_add), ButtonKind.Tonal, onManage) }
+        } else Column(Modifier.testTag("capsule-saved").padding(top = 6.dp).weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            tasks.forEachIndexed { i, task ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hair))
+                val fill = CapsuleLauncher.savedAction(task) == SavedAction.Fill
+                Row(
+                    // clickable 把一行的字合成一个按钮
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MikaShapes.Chip).clickable(role = Role.Button) { onPick(task) }
+                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(task.title, Modifier.weight(1f), style = Body, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        tr(if (fill) R.string.capsule_arc_saved_fill else R.string.capsule_arc_saved_send),
+                        style = Sub, color = if (fill) c.accent else c.ink3, maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 填一条常用任务的空(列表里点了「先填再发」那行,或换进固定四格的那条):和 [SavedCard] 一样替掉卡片内容。
+ * 每个待填项一个带名字的输入框,规则和对话页的填写框一样([SavedFill]):每项都填了发送键才能点,发出的是填好的提示词。
+ * [focusable] 是卡片窗口此刻能拿焦点(见 [CapsuleController.openInput]):能拿时第一个框拿到焦点、键盘弹出;
+ * 某个框拿到焦点时 [onFocus] 让窗口能拿焦点。
+ */
+@Composable
+internal fun FillCard(
+    fill: SavedFill, focusable: Boolean, onValue: (Int, String) -> Unit, onFocus: () -> Unit, onSend: () -> Unit, onClose: () -> Unit,
+    height: Dp = Dp.Unspecified,
+) {
+    val c = MikaTheme.colors
+    val first = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    CardFrame(height, fixed = false) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MikaLogo(28.dp, corner = 14.dp)
+            Text(fill.task.title, Modifier.weight(1f), style = Title, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconButton(MikaIcons.Close, CardCopy.COLLAPSE, onClose)
+        }
+        Column(Modifier.testTag("capsule-fill").padding(top = 8.dp).weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            val last = fill.fields.lastIndex
+            fill.fields.forEachIndexed { i, field ->
+                MikaTextField(
+                    fill.values[i], { onValue(i, it) },
+                    Modifier.fillMaxWidth().padding(top = if (i == 0) 0.dp else 8.dp).testTag("capsule-fill-$i")
+                        .then(if (i == 0) Modifier.focusRequester(first) else Modifier)
+                        .onFocusChanged { if (it.isFocused) onFocus() },
+                    label = { Text(field) }, maxLines = 4,
+                    keyboardOptions = KeyboardOptions(imeAction = if (i == last) ImeAction.Send else ImeAction.Next),
+                    keyboardActions = KeyboardActions(onSend = { if (fill.text != null) onSend() }),
+                )
+            }
+            if (fill.tooMany) Text(
+                tr(R.string.task_fields_too_many, TaskTemplate.MAX_FIELDS), Modifier.padding(top = 8.dp), style = Sub, color = c.bad,
+            )
+        }
+        MikaButton(
+            CardCopy.SEND, onSend, Modifier.padding(top = 12.dp).fillMaxWidth().testTag("capsule-fill-send"),
+            kind = ButtonKind.Primary, size = ButtonSize.Medium, enabled = fill.text != null,
+        )
+    }
+    LaunchedEffect(focusable) {
+        if (focusable && fill.fields.isNotEmpty()) {
+            first.requestFocus()
+            keyboard?.show()
+        }
+    }
+}
+
 /** 任务卡片:此刻在操作 App 或网页的那件事;按内容高,中间那段取左边小画面和右边文字里高的那个(步骤最多和小画面一样高)。 */
 @Composable
 internal fun Detail(
@@ -201,7 +305,7 @@ internal fun Detail(
         }
         QueuedLine(queuedCount, onQueued)
         input()
-        FooterLinks(actions, CardCopy.SEE_PROCESS to { actions.openMika(r.run.conversationId) })
+        FooterLinks(actions, CardCopy.SEE_PROCESS to { actions.openMika(r.run.state.jumpTarget(r.run.conversationId)) })
     }
 }
 

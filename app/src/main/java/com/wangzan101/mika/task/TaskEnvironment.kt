@@ -53,7 +53,12 @@ class TaskEnvironment {
      * 任务开始唯一的模型快照。默认来源按对话覆盖解析；替换主模型的测试/评测完全不触真实 ProviderStore，
      * 只使用显式注入的其余工厂，避免默认工厂偷偷回调设置里的服务商。
      */
-    fun modelSnapshot(context: Context, session: ModelSession, mainOverride: ModelChoice? = null): TaskModelSnapshot {
+    fun modelSnapshot(
+        context: Context,
+        session: ModelSession,
+        mainOverride: ModelChoice? = null,
+        mainEffort: String? = null,
+    ): TaskModelSnapshot {
         if (modelFactory !== defaultModelFactory) {
             return TaskModelSnapshot(
                 main = modelFactory(context, session),
@@ -65,7 +70,7 @@ class TaskEnvironment {
                 conversationChoice = mainOverride,
             )
         }
-        val captured = TaskModelSnapshot.capture(ProviderStore.get(context), session, mainOverride)
+        val captured = TaskModelSnapshot.capture(ProviderStore.get(context), session, mainOverride, mainEffort)
         return captured.copy(
             light = if (lightModelFactory !== defaultLightModelFactory) lightModelFactory(context, session) else captured.light,
             vision = if (visionModelFactory !== defaultVisionModelFactory) visionModelFactory(context, session) else captured.vision,

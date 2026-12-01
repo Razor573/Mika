@@ -58,9 +58,18 @@ Any app installed on your phone works, with no per-app integration: Mika looks a
 
 ## The screen you are looking at
 
-- While you are in another app, a floating Mika capsule at the screen edge shows background task progress, things that need you, and results. Tap it to add a message, answer, approve or stop. If you don't want it, open it and tap "Turn off capsule" at the bottom; you can turn it back on in Settings › Floating capsule.
-- After dragging the capsule to an edge, it fades into a half circle while idle; tap to restore it. Add the Floating capsule tile in Android Quick Settings to switch it on or off. Settings › Floating capsule has optional fullscreen hiding. The expanded chat preview supports pinch resizing and size/reset buttons. See [capsule controls](dev/capsule-controls.md).
-- **Double-tap the capsule** to send the screen you are looking at to Mika, e.g. "how should I reply to this" or "note this down". You can also take a screenshot from the card and add a line before sending.
+- While you are in another app, a floating Mika capsule at the screen edge shows background task progress, things that need you, and results.
+- **Tap the capsule** and an arc of shortcuts opens along the capsule's edge. From top to bottom:
+  - "See progress" / "See result": only while a task is running or just finished. Tap it to open that task's card, where you can add a message, stop it or read the result. While a background page is running, or there are new reminders, it becomes "See background page" or "See reminders".
+  - "Ask about this screen": sends the screen you are looking at to Mika. Add a line in the card, such as "how should I reply to this" or "note this down", and send.
+  - "Talk": tap to start listening; it sends when you stop talking. Not shown when voice input is off.
+  - "Type": opens the card ready for typing.
+  - "Saved tasks": lists your saved tasks. Tap one to send it right away; a task with blanks opens a form in the card so you fill them in first.
+  - "Hide": turns the capsule off. Turn it back on in Settings › Floating capsule, or from the Quick Settings tile if you have turned on "Available in Quick Settings" and added the tile. An open card also has "Turn off capsule" at the bottom.
+- Tap a blank spot in the arc, or where the capsule was, to close it; that tap does not reach the app underneath. While a task is running, Ask about this screen, Talk, Type and Saved tasks start a new chat instead of interrupting that task.
+- When something needs you (a confirmation, an answer, taking over, or a quick step on the phone), the capsule turns into an orange one-line reminder. Tap it to go straight to that card, without the arc. When Mika hands the phone to you, the capsule is the bar at the top of the screen, and it does not open the arc either. If any of these happens while the arc is open, the arc closes.
+- In Settings › Floating capsule › Capsule shortcuts, drag the middle four shortcuts to reorder them, or swap any of them for New chat, Voice call, Teach Mika, Open Mika or one of your saved tasks. The status shortcut at the top and Hide at the bottom are marked "Shows up on its own" and cannot be swapped or removed. The same page has the "Hold capsule to talk" switch.
+- After dragging the capsule to an edge, it fades into a half circle while idle; tap to restore it, and tap again to open the arc. Add the Floating capsule tile in Android Quick Settings to switch it on or off. Settings › Floating capsule has optional fullscreen hiding. The expanded chat preview supports pinch resizing and size/reset buttons. See [capsule controls](dev/capsule-controls.md).
 
 ## Scheduled and conditional tasks
 
@@ -90,7 +99,7 @@ Any app installed on your phone works, with no per-app integration: Mika looks a
 ## Hold to talk
 
 - When you are not typing, hold the chat input to speak. When you let go the words land in the input for you to edit; nothing is sent by itself. While a task runs, sending it adds to the task. To send right away, slide up into the "Listening" card; when it turns green and says "Let go to send", let go and the words are sent together with anything already in the input. Slide further up past the card until it says "Let go to cancel" and let go to throw that take away.
-- In other apps, long-press the floating capsule to speak and let go to send it straight to Mika (it adds to a running task, or answers when Mika is asking you). Let go on "Edit" to open the card with the words in its input.
+- In other apps, long-press the floating capsule to speak and let go to send it straight to Mika (it adds to a running task, or answers when Mika is asking you). Let go on "Edit" to open the card with the words in its input. If you do not want hold-to-talk, turn off "Hold capsule to talk" in Settings › Floating capsule › Capsule shortcuts; holding the capsule then does nothing, and Talk in the arc still works.
 - By default it uses the phone's built-in speech recognition, which shows words as you speak and costs nothing. If the phone has none, or it is not accurate enough, pick a provider's speech model under Settings › Models › Speech to text; see [models and sign-in](models.en.md#speech-to-text).
 
 ## Ask / Autonomous

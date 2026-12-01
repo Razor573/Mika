@@ -14,6 +14,7 @@ object SettingsFocusKey {
     const val POCKET_GUARD = "pocket_guard"
     const val POCKET_COMPLETION_LOCK = "pocket_completion_lock"
     const val MUTE_TARGET = "mute_target"
+    const val ANIMATIONS_OFF = "animations_off"
     const val STEP_LIMIT = "step_limit"
     const val TRIGGER_RUN_LIMIT = "trigger_run_limit"
     const val SANDBOX_BUDGET = "sandbox_budget"
@@ -47,6 +48,7 @@ object SettingsFocusKey {
     const val CAPSULE_HIDE_AT_EDGE = "capsule_hide_at_edge"
     const val CAPSULE_HIDE_FULLSCREEN = "capsule_hide_fullscreen"
     const val CAPSULE_QUICK_SETTINGS = "capsule_quick_settings"
+    const val CAPSULE_HOLD_TO_TALK = "capsule_hold_to_talk"
 
     // 通知
     const val SCHEDULED_QUIET = "scheduled_quiet"
@@ -76,6 +78,7 @@ object SettingsFocusKey {
         POCKET_GUARD,
         POCKET_COMPLETION_LOCK,
         MUTE_TARGET,
+        ANIMATIONS_OFF,
         STEP_LIMIT,
         TRIGGER_RUN_LIMIT,
         SANDBOX_BUDGET,
@@ -103,6 +106,7 @@ object SettingsFocusKey {
         CAPSULE_HIDE_AT_EDGE,
         CAPSULE_HIDE_FULLSCREEN,
         CAPSULE_QUICK_SETTINGS,
+        CAPSULE_HOLD_TO_TALK,
         SCHEDULED_QUIET,
         LIVE_TASK_UPDATES,
         RECENTS_EXCLUSION,

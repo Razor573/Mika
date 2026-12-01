@@ -21,10 +21,6 @@ class SpeedFlagsTest {
         assertEquals(SpeedFlags(adaptiveVision = true), SpeedFlags.parse("adaptiveVision"))
         val tables = SpeedFlags(tablesAtBirth = true)
         assertEquals(tables, SpeedFlags.parse(tables.describe()))
-        assertEquals(false, SpeedFlags.OFF.inputTokenCap)
-        val cap = SpeedFlags(inputTokenCap = true)
-        assertEquals(cap, SpeedFlags.parse("inputTokenCap"))
-        assertEquals("inputTokenCap", cap.describe())
     }
 
     @Test fun unknownKeyRejected() {
@@ -35,5 +31,12 @@ class SpeedFlagsTest {
     @Test fun retiredKeyIgnored() {
         // 阶梯式裁剪已转正,存着的旧设置照样读得出其余开关
         assertEquals(SpeedFlags(replay = true), SpeedFlags.parse("cacheFriendlyPrune,replay"))
+    }
+
+    @Test fun legacyParallelTasksKeyIsIgnored() {
+        // 「不同对话同时进行」开关已撤掉,旧存储里打开过的照样读得出其余开关
+        assertEquals(SpeedFlags(replay = true, tablesAtBirth = true), SpeedFlags.parse("parallelTasks,replay,tablesAtBirth"))
+        assertEquals(SpeedFlags(replay = true), SpeedFlags.parse("parallelTasks=on,replay=on"))
+        assertEquals("replay", SpeedFlags.parse("parallelTasks,replay").describe())
     }
 }

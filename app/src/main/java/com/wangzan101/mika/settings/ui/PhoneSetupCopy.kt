@@ -19,6 +19,10 @@ import com.wangzan101.mika.ui.components.ValueTone
 object PhoneSetupCopy {
     val TITLE: String get() = tr(R.string.phone_title)
     val INTRO: String get() = tr(R.string.phone_intro)
+    /** 引导页清单下面的一句脚注。 */
+    val INTRO_SHORT: String get() = tr(R.string.phone_intro_short)
+    /** 清单上方的「第 N 步，共 M 步」。 */
+    fun progress(n: Int, total: Int): String = tr(R.string.phone_progress, n, total)
     val DIAGNOSTICS: String get() = tr(R.string.diagnostics_copy)
     val LATER: String get() = tr(R.string.phone_later)
     /** 引导页顶栏上的短标题。 */
@@ -66,6 +70,23 @@ object PhoneSetupCopy {
 
     val ACCESSIBILITY_SKIP: String get() = tr(R.string.phone_a11y_skip)
     val ACCESSIBILITY_SKIPPED: String get() = tr(R.string.phone_a11y_skipped)
+    /** 能自动协助时无障碍一步的「跳过」链接:跳过就是自己一步步设置。 */
+    val ACCESSIBILITY_SKIP_MANUAL: String get() = tr(R.string.phone_a11y_skip_manual)
+    /** 开发者选项能自动打开时,自己去「关于手机」的那条链接。 */
+    val DEV_MANUAL: String get() = tr(R.string.phone_dev_manual)
+    val TROUBLE: String get() = tr(R.string.phone_trouble)
+
+    /** 当前一步「遇到问题?」里收着的几行:少见的情况怎么办。 */
+    fun trouble(s: SetupStep, assistedDeveloper: Boolean, autoRead: Boolean): List<String> = when (s) {
+        SetupStep.DeveloperOptions ->
+            if (assistedDeveloper) listOf(tr(R.string.phone_trouble_lock))
+            else listOf(tr(R.string.phone_trouble_dev), tr(R.string.phone_trouble_lock))
+        SetupStep.UsbDebugging -> listOf(tr(R.string.phone_trouble_usb_ok), tr(R.string.phone_trouble_usb_cable))
+        SetupStep.Accessibility -> listOf(tr(R.string.phone_trouble_a11y_overlay))
+        SetupStep.WirelessDebugging -> listOf(tr(R.string.phone_trouble_wireless_allow), tr(R.string.phone_trouble_wireless_wifi))
+        SetupStep.PairingCode -> if (autoRead) listOf(AUTO_READ_FALLBACK) else emptyList()
+        SetupStep.Connect -> emptyList()
+    }
     /** 系统拦着不让打开无障碍时(没从应用商店装的 App 常见)的去处。 */
     val APP_INFO: String get() = tr(R.string.phone_app_info)
 
@@ -120,6 +141,7 @@ object PhoneSetupCopy {
     val CONNECT_PORT_HINT: String get() = tr(R.string.phone_connect_port_hint)
     val CONNECT_PORT_SUBMIT: String get() = tr(R.string.phone_connect_port_submit)
     val SUCCESS_LINE: String get() = tr(R.string.phone_success)
+    val SUCCESS_SUB: String get() = tr(R.string.phone_success_sub)
     /** 成功页底部的提醒:手机重启后怎么让助手回来,看它上次是怎么起的。 */
     fun successNote(restart: HelperRestart): String = when (restart) {
         HelperRestart.UsbCommand -> tr(R.string.phone_success_note_usb)

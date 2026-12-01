@@ -194,7 +194,13 @@ internal class PhoneRuntime(
         val side = sideScope() ?: return
         side.launch(Dispatchers.IO) {
             p.screen.foregroundApps().collect { t ->
-                if (handoverRef()?.handedOver != true) p.audio.opened(t.packageName, copyUser(t.userId))
+                if (handoverRef()?.handedOver == true) return@collect
+                // 用户在主屏上点通知、图标打开的 App 落到了 Mika 屏上(焦点在这块屏时系统往这儿开):挪回用户主屏,任务不被顶掉
+                if (p.screen.openedByUser(t) && p.screen.sendToMain(t)) {
+                    Log.i(TAG, "user-opened ${t.packageName} moved off Mika's display")
+                    return@collect
+                }
+                p.audio.opened(t.packageName, copyUser(t.userId))
                 delay(FOREGROUND_GAP_MS)
             }
         }

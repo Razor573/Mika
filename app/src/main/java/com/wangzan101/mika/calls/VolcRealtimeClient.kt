@@ -111,10 +111,8 @@ class VolcRealtimeClient internal constructor(
         config: VolcRealtimeConfig = VolcRealtimeConfig(),
     ): VolcRealtimeSession {
         val request = if (config.protocol == CallVoiceProtocol.OPENAI_REALTIME) {
-            require(endpoint == OpenAiCallProtocol.ENDPOINT)
             require(credentials.valid && credentials.apiKey.isNotBlank())
-            val url = okhttp3.HttpUrl.Builder().scheme("https").host("api.openai.com")
-                .addPathSegments("v1/realtime").addQueryParameter("model", config.model).build()
+            val url = OpenAiCallProtocol.url(endpoint, config.model)
             Request.Builder().url(url).header("Authorization", "Bearer " + credentials.apiKey).build()
         } else Request.Builder().url(endpoint).apply { credentials.applyHeaders(this) }.build()
         val session = VolcRealtimeSession(config, closeTimeoutMs, noticeMatchTimeoutMs)

@@ -388,6 +388,55 @@ class BackupEngineTest {
         assertTrue(manifest.entries.any { it.path == "files/settings/provider-keys.json" })
     }
 
+    @Test fun roundTripRestoresAppLanguageAndFallbacks() {
+        val srcFiles = tmp.newFolder("src-files")
+        val srcPrefs = tmp.newFolder("src-prefs")
+        buildSource(srcFiles, srcPrefs)
+        srcFiles.write("settings/model-groups.json", """{"groups":[{"id":"g1","strategy":"failover"}]}""")
+        srcPrefs.write(
+            "mika_voice_model_catalog.xml",
+            """<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name="tts_fallback_order">["v1","v2"]</string></map>""",
+        )
+
+        val out = ByteArrayOutputStream()
+        val exportManifest = BackupEngine(
+            srcFiles, srcPrefs, { exportCipher },
+            readAppLanguage = { "ja" },
+        ).export(out)
+        assertEquals("ja", exportManifest.appLanguageTag)
+
+        val dstFiles = tmp.newFolder("dst-files")
+        val dstPrefs = tmp.newFolder("dst-prefs")
+        var appliedLanguage: String? = null
+        BackupEngine(
+            dstFiles, dstPrefs, { importCipher },
+            applyAppLanguage = { appliedLanguage = it },
+        ).import(ByteArrayInputStream(out.toByteArray()), replace = true)
+
+        assertEquals("ja", appliedLanguage)
+        assertTrue(File(dstFiles, "settings/model-groups.json").readText().contains("failover"))
+        assertTrue(File(dstPrefs, "mika_voice_model_catalog.xml").readText().contains("tts_fallback_order"))
+    }
+
+    @Test fun backslashZipEntryIsRejected() {
+        val srcFiles = tmp.newFolder("slip-src-files")
+        val srcPrefs = tmp.newFolder("slip-src-prefs")
+        buildSource(srcFiles, srcPrefs)
+        val entries = readZip(exportBytes(srcFiles, srcPrefs)).toMutableMap()
+        entries["files\\..\\evil.txt"] = "bad".toByteArray(Charsets.UTF_8)
+        val malicious = writeZip(entries)
+
+        val dstFiles = tmp.newFolder("slip-dst-files")
+        val dstPrefs = tmp.newFolder("slip-dst-prefs")
+        try {
+            engine(dstFiles, dstPrefs, importCipher).import(ByteArrayInputStream(malicious), replace = true)
+            fail("zip entry containing backslash must be refused")
+        } catch (e: BackupException) {
+            assertTrue(e.message!!.contains("unsafe entry name"))
+        }
+        assertTrue(dstFiles.listFiles().isNullOrEmpty())
+    }
+
     private fun readZip(zip: ByteArray): Map<String, ByteArray> {
         val entries = mutableMapOf<String, ByteArray>()
         java.util.zip.ZipInputStream(ByteArrayInputStream(zip)).use { input ->

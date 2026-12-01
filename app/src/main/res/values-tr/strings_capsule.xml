@@ -50,4 +50,5 @@
     <string name="and_more">" ve daha fazlası"</string>
     <string name="capsule_hide">Kapsülü kapat</string>
     <string name="capsule_hidden_hint">Yüzen kapsül kapatıldı. %1$s › %2$s\'de yeniden açabilirsiniz.</string>
+    <string name="capsule_hidden_hint_tile">Yüzen kapsül kapatıldı. %1$s › %2$s bölümünden ya da Hızlı Ayarlar\'daki “%3$s” kutucuğuna dokunarak yeniden açabilirsiniz.</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.run.record
 
+import com.wangzan101.mika.core.workspace.AtomicFiles
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.io.File
@@ -40,12 +41,13 @@ class PricingCacheStore(
             cached = snapshot
             UsageCostEstimator.installCatalog(snapshot)
             file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, "${file.name}.tmp")
-            tmp.writeText(json.encodeToString(PricingSnapshot.serializer(), snapshot))
-            if (!tmp.renameTo(file)) {
-                file.writeText(json.encodeToString(PricingSnapshot.serializer(), snapshot))
-                tmp.delete()
-            }
+            AtomicFiles.write(
+                target = file,
+                text = json.encodeToString(PricingSnapshot.serializer(), snapshot),
+                durable = false,
+                move = AtomicFiles.Move.Rename,
+                fallback = AtomicFiles.Fallback.WriteDirect,
+            )
         }
     }
 

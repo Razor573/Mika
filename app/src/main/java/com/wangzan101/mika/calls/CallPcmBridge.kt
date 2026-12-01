@@ -21,7 +21,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
-/** Pipes carry 16 kHz input and 24 kHz output, PCM16 LE mono. Nothing is written to storage. */
+/** Pipes carry 16 kHz input and 24 kHz output, PCM16 LE mono. Only an opted-in [CallRecorder] writes audio to storage. */
 internal class CallPcmBridge(
     private val capture: InputStream,
     private val playback: OutputStream,
@@ -40,6 +40,8 @@ internal class CallPcmBridge(
         onStage: (CallVoiceStage) -> Unit = {},
         /** 拨号键以外的工具交给电话前台([PhoneDesk.execute]);没有前台时一律 unsupported。 */
         desk: (suspend (String, JsonObject) -> JsonObject)? = null,
+        /** 用户开了通话录音时:对方送出去的帧、AI 真正写进上行的块各抄一份(#820)。 */
+        recorder: CallRecorder? = null,
     ): Unit = coroutineScope {
         var stage = CallVoiceStage.Listening
         val playbackQueue = CallPlaybackQueue()
@@ -74,7 +76,9 @@ internal class CallPcmBridge(
                 try {
                     writerLock.withLock {
                         if (playbackQueue.isCurrent(block)) {
+                            val at = if (recorder != null) android.os.SystemClock.elapsedRealtimeNanos() else 0L
                             callPipeIo { playback.write(pcm, 0, block.byteCount) }
+                            recorder?.assistant(pcm, block.byteCount, at)
                             counters?.outputWritten(block.byteCount)
                         }
                     }
@@ -99,6 +103,7 @@ internal class CallPcmBridge(
                     if (position == frame.size) {
                         if (!inputPacer.send { session.sendPcm16(frame) }) throw CallMediaFailure("Realtime voice audio input interrupted")
                         counters?.inputAccepted(frame, System.nanoTime())
+                        recorder?.caller(frame)
                         position = 0
                     }
                 }
@@ -330,8 +335,12 @@ internal class CallPlaybackQueue(capacityBytes: Int = MAX_PENDING_BYTES) {
     }
 }
 
-internal fun callAudioHasStarted(greeting: String, downBytes: Long, upBytes: Long): Boolean =
-    downBytes > 0 && (greeting.isBlank() || upBytes > 0)
+/**
+ * 双向音频算建好了:收到了对方的声音,并且开场白已经送出去声音,或者已经听出对方说的话。
+ * 对方一接起来就说话时开场白会晚出声,等一轮「听、想、说」常超过门狗的 7 秒;听得出对方的话就说明电话是通的。
+ */
+internal fun callAudioHasStarted(greeting: String, downBytes: Long, upBytes: Long, heardOther: Boolean = false): Boolean =
+    downBytes > 0 && (greeting.isBlank() || upBytes > 0 || heardOther)
 
 /** Closing a cancelled worker's pipe is expected; its IOException must not replace the cancellation. */
 internal suspend inline fun <T> callPipeIo(action: () -> T): T {

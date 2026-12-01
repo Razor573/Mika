@@ -94,7 +94,7 @@ class GoogleGroundingSearch private constructor(
         if (cleanModel.isEmpty()) {
             return ExecuteResult.Failure(WebSearchResult.Failure("invalid_config", "The Gemini model ID is empty."))
         }
-        val url = (t.baseUrl.trim().trimEnd('/') + "/v1beta/models/$cleanModel:generateContent").toHttpUrlOrNull()
+        val url = (t.baseUrl.trim().trimEnd('/').removeSuffix("/v1beta") + "/v1beta/models/$cleanModel:generateContent").toHttpUrlOrNull()
             ?: return ExecuteResult.Failure(WebSearchResult.Failure("invalid_config", "The Gemini search endpoint URL is invalid."))
         val trimmedKey = t.apiKey.trim()
         if (trimmedKey.isEmpty()) {

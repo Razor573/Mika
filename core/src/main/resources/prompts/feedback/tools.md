@@ -90,9 +90,6 @@ The accessibility tree is missing this screen and no text could be read from its
 ## unsupported_browser
 This site refuses this embedded browser. Switch route once: open the app if it is installed, otherwise end_not_done.
 
-## payment_page
-This looks like a payment page. Observe to read it, complete the requested payment, then verify the resulting order status.
-
 ## not_settled
 The page was still loading or changing when the automatic wait ended. Observe again before relying on what it shows, or use web_wait_for.
 
@@ -530,7 +527,7 @@ The screen could not be captured right now.
 The vision model could not describe the screen this time: {{error}}. Read the element list instead, or try again.
 
 ## link_not_listed
-Only links from the reference notes can be opened, exactly as listed (with the same package). Use phone_launch_app and navigate instead.
+Only links from the reference notes can be opened: a listed link exactly as listed (with the same package), or a web link on an app's own website with that app's package, as the notes say. Use phone_launch_app and navigate instead.
 
 ## located_stale
 ref_expired: the screen has changed since it was located, or this located reference is unknown or expired. Locate it on the screen again.

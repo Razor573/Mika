@@ -89,6 +89,7 @@ import com.wangzan101.mika.about.ui.AboutCopy
 import com.wangzan101.mika.about.ui.TrailingValue
 import com.wangzan101.mika.backup.ui.BackupScreen
 import com.wangzan101.mika.calls.ui.CallSettingsScreen
+import com.wangzan101.mika.capsule.ui.CapsuleEntriesScreen
 import com.wangzan101.mika.capsule.ui.CapsuleScreen
 import com.wangzan101.mika.capsule.ui.CapsuleSettingsCopy
 import com.wangzan101.mika.chat.ui.AutoArchiveDialog
@@ -137,6 +138,8 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit = {},
     /** 通话设置迁移后打开统一语音模型目录。 */
     onOpenVoiceCatalog: () -> Unit = {},
+    /** 打开某次运行的过程(远程任务记录里点进去用)。 */
+    onOpenRun: ((String) -> Unit)? = null,
     /** 外部 MCP server 设置(outbound);为空时不显示入口。 */
     mcpServers: com.wangzan101.mika.settings.McpServerStore? = null,
     openPhoneOps: Boolean = false,
@@ -192,7 +195,6 @@ fun SettingsScreen(
     }
     val onProblem: (Problem) -> Unit = { p -> StatusCopy.directFix(p)?.let(::fix) ?: run { explaining = p } }
 
-    // 并行任务的上限只在实验开关 parallelTasks 打开时出现;设备能力按此刻算,第二块屏建失败过就按失败算
     val context = LocalContext.current
     val recommendedTasks = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).recommendedTasks }
     val savedChecklists = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).savedChecklists }
@@ -206,6 +208,7 @@ fun SettingsScreen(
     val mikaPaused by com.wangzan101.mika.settings.MikaPause.get(context).state.collectAsState()
     val flags = remember { FeatureFlags.get(context) }
     var personalStart by remember { mutableStateOf(flags.personalStart()) }
+    var splashSkip by remember { mutableStateOf(flags.splashSkip()) }
     var parallelMax by remember { mutableIntStateOf(flags.parallelMax()) }
     var keepScreenOn by remember { mutableStateOf(flags.keepScreenOn()) }
     val pocketPrefs = remember { context.getSharedPreferences(com.wangzan101.mika.pocket.PocketGuardManager.PREFS, 0) }
@@ -213,6 +216,7 @@ fun SettingsScreen(
     var pocketCompletionLock by remember { mutableStateOf(pocketPrefs.getBoolean(com.wangzan101.mika.pocket.PocketGuardManager.LOCK_ON_COMPLETION, false)) }
     var showTaskCost by remember { mutableStateOf(flags.showTaskCost()) }
     var muteTarget by remember { mutableStateOf(flags.muteTarget()) }
+    var animationsOff by remember { mutableStateOf(flags.animationsOffInTasks()) }
     var operatingPace by remember { mutableStateOf(flags.operatingPace()) }
     var stepLimit by remember { mutableStateOf(flags.taskStepLimit()) }
     var triggerRunMinutes by remember { mutableStateOf(flags.triggerRunMinutes()) }
@@ -232,7 +236,6 @@ fun SettingsScreen(
     var capsuleCardScale by remember { mutableStateOf(flags.capsuleCardScale()) }
     // 换语言时界面会重建,这里每次进来读一次即可
     val language = remember { AppLanguage.current(context) }
-    val runtimeLimit by (context.applicationContext as com.wangzan101.mika.MikaApp).taskState.parallelLimit.collectAsState()
     var speed by remember { mutableStateOf(flags.speedFlags()) }
     val scope = rememberCoroutineScope()
     val sandboxStatus by remember { SandboxState.get(context) }.status.collectAsState()
@@ -256,11 +259,11 @@ fun SettingsScreen(
     val mcpOn = mcpNetworkOn || mcpUsbOn
     val pluginRegistry = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).plugins }
     val pluginRecords by pluginRegistry.plugins.collectAsState()
-    val parallel = if (!speed.parallelTasks) null else ParallelSetting(
+    // 同时操作手机的任务数(手机座位):所有版本都有;设备能力按此刻算
+    val parallel = ParallelSetting(
         parallelMax,
         ParallelCapability.detect(
             status.sdkInt, context.getSystemService(ActivityManager::class.java).isLowRamDevice, parallelMax,
-            secondDisplayFailed = runtimeLimit.reason == ParallelCapability.SECOND_DISPLAY_FAILED,
         ),
     )
     // 开发者选项只在调试版和性能测试版里列出:发布版的各开关按评测结果统一定默认值。
@@ -283,7 +286,6 @@ fun SettingsScreen(
         if (onOpenPersonas != null) add(SettingsRequirement.Personas)
         if (onOpenMemory != null) add(SettingsRequirement.Memory)
         if (onOpenModelRoute != null) add(SettingsRequirement.ModelSubPages)
-        if (parallel != null) add(SettingsRequirement.ParallelTasks)
         if (status.sdkInt >= 36) add(SettingsRequirement.LiveTaskUpdates)
     }
     val openSearchResult: (SettingsDestination) -> Unit = { d ->
@@ -338,6 +340,8 @@ fun SettingsScreen(
             language = language, onOpenLanguage = { page = SettingsPage.Language },
             personalStart = personalStart,
             onPersonalStart = { flags.setPersonalStart(it); personalStart = it },
+            splashSkip = splashSkip,
+            onSplashSkip = { flags.setSplashSkip(it); splashSkip = it },
             autoArchiveDays = autoArchiveDays,
             onOpenAutoArchive = { editingAutoArchive = true },
             onOpenMemory = onOpenMemory,
@@ -399,6 +403,7 @@ fun SettingsScreen(
             muteTarget, onMuteTarget = { flags.setMuteTarget(it); muteTarget = it },
             parallel, onParallelMax = { flags.setParallelMax(it); parallelMax = it }, onBack = back,
             autonomous = autonomous, onAutonomous = onAutonomous,
+            animationsOff = animationsOff, onAnimationsOff = { flags.setAnimationsOffInTasks(it); animationsOff = it },
             operatingPace = operatingPace, onOperatingPace = { flags.setOperatingPace(it); operatingPace = it },
             stepLimit = stepLimit, onStepLimit = { flags.setTaskStepLimit(it); stepLimit = it },
             triggerRunMinutes = triggerRunMinutes, onTriggerRunMinutes = { flags.setTriggerRunMinutes(it); triggerRunMinutes = it },
@@ -433,7 +438,9 @@ fun SettingsScreen(
             onIdleOpacity = { flags.setCapsuleIdleOpacity(it); capsuleIdleOpacity = it },
             cardScale = capsuleCardScale,
             onCardScale = { flags.setCapsuleCardScale(it); capsuleCardScale = it },
+            onOpenEntries = { page = SettingsPage.CapsuleEntries },
         )
+        SettingsPage.CapsuleEntries -> CapsuleEntriesScreen(onBack = back)
         SettingsPage.Plugins -> PluginsScreen(pluginRegistry, onBack = back)
         SettingsPage.EnvVars -> EnvVarSettingsScreen(remember { com.wangzan101.mika.settings.EnvVarStore.get(context) }, onBack = back)
         SettingsPage.Sandbox -> SandboxScreen(onBack = back)
@@ -441,7 +448,7 @@ fun SettingsScreen(
             onBack = back, onOpenSelfCheck = { page = SettingsPage.SelfCheck }, scrollState = pageScrolls.of(SettingsPage.Recovery),
         )
         SettingsPage.SelfCheck -> SelfCheckScreen(status, onBack = back)
-        SettingsPage.ComputerAccess -> McpScreen(mcp, onBack = back)
+        SettingsPage.ComputerAccess -> McpScreen(mcp, onBack = back, onOpenRun = onOpenRun)
         SettingsPage.McpServers -> mcpServers?.let { McpServersScreen(it, onBack = back) }
         SettingsPage.Root -> RootScreen(helperRow = status.sdkInt >= Prerequisites.MIN_SDK, onBack = back)
         SettingsPage.Developer -> DeveloperOptionsScreen(
@@ -591,6 +598,8 @@ internal fun SettingsContent(
     onOpenAbout: () -> Unit = {},
     personalStart: Boolean = false,
     onPersonalStart: ((Boolean) -> Unit)? = null,
+    splashSkip: Boolean = true,
+    onSplashSkip: ((Boolean) -> Unit)? = null,
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
     autoArchiveDays: Int = 0,
     onOpenAutoArchive: () -> Unit = {},
@@ -684,6 +693,12 @@ internal fun SettingsContent(
                     MikaSwitch(personalStart, change, Modifier.semantics { contentDescription = label })
                 }
             }
+            onSplashSkip?.let { change ->
+                val label = stringResource(R.string.settings_splash_skip)
+                ListRow(MikaIcons.Phone, label, stringResource(R.string.settings_splash_skip_sub)) {
+                    MikaSwitch(splashSkip, change, Modifier.semantics { contentDescription = label })
+                }
+            }
         }
 
         GroupLabel(stringResource(R.string.settings_data))
@@ -713,6 +728,17 @@ internal fun SettingsContent(
             ) { RowChevron() }
             ListRow(MikaIcons.Shield, stringResource(R.string.appaccess_title), onClick = onOpenAppAccess) { RowChevron() }
             ListRow(MikaIcons.Shield, stringResource(R.string.sms_login_title), onClick = onOpenSmsLogin) { RowChevron() }
+            val runContext = LocalContext.current
+            var keepScreens by remember { mutableStateOf(FeatureFlags.get(runContext).keepRunScreens()) }
+            val setKeepScreens: (Boolean) -> Unit = { on ->
+                keepScreens = on
+                FeatureFlags.get(runContext).setKeepRunScreens(on)
+                if (!on) Thread { RunStore(runContext).clearScreens() }.start()
+            }
+            ListRow(
+                MikaIcons.EyeOff, stringResource(R.string.settings_keep_run_screens), note = stringResource(R.string.settings_keep_run_screens_sub),
+                onClick = { setKeepScreens(!keepScreens) },
+            ) { MikaSwitch(keepScreens, setKeepScreens, Modifier.testTag("keep-run-screens")) }
         }
 
         GroupLabel(stringResource(R.string.settings_advanced))

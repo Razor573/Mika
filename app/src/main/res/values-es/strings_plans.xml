@@ -21,7 +21,6 @@
     <string name="plans_run_now">Ejecutar ahora</string>
     <string name="plans_edit_time">Editar</string>
     <string name="plans_edit_title">Editar tarea programada</string>
-    <string name="plans_edit_label">Primera ejecución: aaaa-MM-dd HH:mm</string>
     <string name="plans_preview">Próximas ejecuciones:</string>
     <string name="plans_need_future">Introduce una hora válida en el futuro</string>
     <string name="plans_create_title">Nueva tarea programada</string>
@@ -33,7 +32,6 @@
     <string name="plans_repeat_interval">Intervalo</string>
     <string name="plans_repeat_weekly">Semanal</string>
     <string name="plans_interval_minutes">Repetir cada (minutos)</string>
-    <string name="plans_clock">Horas locales (separadas por comas)</string>
     <string name="plans_pick_time">Elegir una hora</string>
     <string name="plans_add_time">Añadir una hora</string>
     <string name="plans_remove_time">Quitar esta hora</string>
@@ -66,7 +64,6 @@
     <string name="plans_delete_title">¿Eliminar esta tarea programada?</string>
     <string name="plans_done">Hecha</string>
     <string name="plans_checked">Comprobada</string>
-    <string name="plans_check_failed">Falló la comprobación</string>
     <string name="plans_result_pending">Hay que revisar el resultado</string>
     <string name="plans_every_day">Todos los días</string>
     <plurals name="plans_every_minutes">
@@ -130,4 +127,14 @@
     <string name="plans_screen_off_fix">Resolver</string>
     <string name="plans_screen_off_foot">Los recordatorios y los pasos web y de sandbox se ejecutan con la pantalla apagada sin desbloquear. El bloqueo por patrón no se puede quitar automáticamente.</string>
     <string name="plans_screen_off_open_failed">No se pudo abrir esa página de ajustes. Busca Mika en los Ajustes del sistema.</string>
+    <string name="plans_preauth_call_title">Preautorizar llamada IA</string>
+    <string name="plans_preauth_call_sub">Permitir que esta tarea programada marque un número exacto sin confirmación en vivo</string>
+    <string name="plans_preauth_call_number">Número aprobado</string>
+    <string name="plans_preauth_call_number_hint">ej. +1 202 555 0123</string>
+    <string name="plans_preauth_call_foot">Solo este número exacto podrá marcarse automáticamente al ejecutarse el plan. Cualquier otro número seguirá requiriendo confirmación.</string>
+    <string name="plans_preauth_call_invalid">Introduce un número de teléfono: de 7 a 15 dígitos, puede empezar con +</string>
+    <string name="plans_completed_n">Listo %1$d</string>
+    <string name="plans_none_completed">No hay tareas puntuales completadas aún</string>
+    <string name="plans_exit_after_title">Salir de Mika al terminar las tareas programadas</string>
+    <string name="plans_exit_after_sub">Cuando termina una tarea programada y no hay otra en curso, Mika se cierra y detiene sus servicios en segundo plano, incluida la conexión con el ordenador y WeChat. La siguiente tarea programada se ejecuta a su hora; abre Mika para restaurarlo todo.</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.task
 
+import com.wangzan101.mika.core.run.RunOrigin
 import android.app.Service.STOP_FOREGROUND_REMOVE
 
 import com.wangzan101.mika.i18n.tr
@@ -103,6 +104,11 @@ internal fun TaskService.onRunEnded(run: TaskRun, store: ConversationStore) {
         val id = lastStartId
         taskState._busy.value = false
         stopSelf(id)
+        // 定时任务跑完、没别的任务、Mika 界面也不在前台:用户开了「跑完后退出」就退(闹钟照排,#962)
+        val app = application as com.wangzan101.mika.MikaApp
+        val flags = com.wangzan101.mika.settings.FeatureFlags.get(app)
+        if (run.provenance.origin == RunOrigin.Trigger && flags.exitAfterScheduled() && !flags.quitRequested() &&
+            !app.foreground.visible.value) com.wangzan101.mika.MikaQuit.exitAfterSchedule(app)
         return
     }
     // 先换成「正在准备」:放出来的任务可能正好接过前台,通知不能还写着排队
@@ -168,9 +174,9 @@ internal fun TaskService.withKeptState(t: Turn): Turn =
 
 /** 任务结束时记一轮,后续消息可带上它作参考。写盘失败不影响任务结果。 */
 internal fun TaskService.recordTurn(store: ConversationStore, run: TaskRun, end: TaskState, runId: String?, files: List<SharedFile> = emptyList(),
-    audios: List<com.wangzan101.mika.core.chat.GeneratedAudio> = emptyList(),
-    photos: List<com.wangzan101.mika.core.chat.GeneratedPhoto> = emptyList(),
-    videos: List<com.wangzan101.mika.core.chat.GeneratedVideo> = emptyList(),
+    audios: List<com.wangzan101.mika.core.agent.GeneratedAudio> = emptyList(),
+    photos: List<com.wangzan101.mika.core.agent.GeneratedPhoto> = emptyList(),
+    videos: List<com.wangzan101.mika.core.agent.GeneratedVideo> = emptyList(),
     steers: List<String> = emptyList(), groups: List<String> = emptyList(), interrupted: List<String> = emptyList(),
     finished: List<String> = emptyList()) {
     val goal = run.triggerCondition ?: run.goal

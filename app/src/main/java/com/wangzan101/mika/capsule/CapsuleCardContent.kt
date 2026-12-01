@@ -81,7 +81,10 @@ object CardCopy {
     val HIDE_CAPSULE: String get() = tr(R.string.capsule_hide)
 
     /** 关掉胶囊后的提示:到哪里重新打开(「设置 › 悬浮胶囊」,名字和设置里的一致)。 */
-    fun hiddenHint(): String = tr(R.string.capsule_hidden_hint, tr(R.string.settings_title), tr(R.string.capsule_settings_title))
+    /** 关掉胶囊后的提示:在哪里重新打开;[tile] 时(打开了「允许添加到快捷设置」)也说可以点快捷设置磁贴。 */
+    fun hiddenHint(tile: Boolean = false): String =
+        if (tile) tr(R.string.capsule_hidden_hint_tile, tr(R.string.settings_title), tr(R.string.capsule_settings_title), tr(R.string.capsule_tile_label))
+        else tr(R.string.capsule_hidden_hint, tr(R.string.settings_title), tr(R.string.capsule_settings_title))
 }
 
 /** 卡片上的按钮;都转成任务服务现有的动作(见 [CapsuleController])。[runKey] 是按下时那件事的编号。 */

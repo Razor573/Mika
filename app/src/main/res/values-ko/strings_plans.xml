@@ -21,7 +21,6 @@
     <string name="plans_run_now">지금 실행</string>
     <string name="plans_edit_time">편집</string>
     <string name="plans_edit_title">예약 작업 편집</string>
-    <string name="plans_edit_label">첫 실행: yyyy-MM-dd HH:mm</string>
     <string name="plans_preview">다음 실행 시각:</string>
     <string name="plans_need_future">올바른 미래 시간을 입력하세요</string>
     <string name="plans_create_title">새 예약 작업</string>
@@ -33,7 +32,6 @@
     <string name="plans_repeat_interval">간격</string>
     <string name="plans_repeat_weekly">매주</string>
     <string name="plans_interval_minutes">반복 간격(분)</string>
-    <string name="plans_clock">현지 시간(쉼표로 구분)</string>
     <string name="plans_pick_time">시간 선택</string>
     <string name="plans_add_time">시간 추가</string>
     <string name="plans_remove_time">이 시간 삭제</string>
@@ -66,7 +64,6 @@
     <string name="plans_delete_title">이 예약 작업을 삭제할까요?</string>
     <string name="plans_done">완료</string>
     <string name="plans_checked">확인함</string>
-    <string name="plans_check_failed">확인 실패</string>
     <string name="plans_result_pending">결과 확인 필요</string>
     <string name="plans_every_day">매일</string>
     <plurals name="plans_every_minutes">
@@ -128,4 +125,14 @@
     <string name="plans_screen_off_fix">해결</string>
     <string name="plans_screen_off_foot">알림, 웹, 샌드박스 단계는 화면이 꺼진 상태에서 잠금 해제 없이 실행됩니다. 패턴 잠금은 자동으로 해제할 수 없습니다.</string>
     <string name="plans_screen_off_open_failed">설정 화면을 열 수 없습니다. 시스템 설정에서 Mika를 찾아 변경하세요.</string>
+    <string name="plans_preauth_call_title">AI 전화 사전 승인</string>
+    <string name="plans_preauth_call_sub">이 예약 작업이 실행 시 확인 없이 지정된 단일 번호로 전화를 걸 수 있도록 허용합니다</string>
+    <string name="plans_preauth_call_number">승인된 번호</string>
+    <string name="plans_preauth_call_number_hint">예: +1 202 555 0123</string>
+    <string name="plans_preauth_call_foot">예약 실행 시 이 정확한 번호로만 자동 발신할 수 있습니다. 다른 번호는 계속 실시간 확인이 필요합니다.</string>
+    <string name="plans_preauth_call_invalid">전화번호를 입력하세요: 숫자 7–15자리, + 로 시작 가능</string>
+    <string name="plans_completed_n">완료 %1$d</string>
+    <string name="plans_none_completed">완료된 일회성 작업이 없습니다</string>
+    <string name="plans_exit_after_title">예약 작업이 끝나면 Mika 종료</string>
+    <string name="plans_exit_after_sub">예약 작업이 끝나고 다른 작업이 실행 중이 아니면 Mika가 종료되고 백그라운드 서비스(컴퓨터 연결, WeChat 포함)를 중지합니다. 다음 예약 작업은 제시간에 실행됩니다. Mika를 열면 모두 복원됩니다.</string>
 </resources>

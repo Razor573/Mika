@@ -21,7 +21,6 @@
     <string name="plans_run_now">Запустить сейчас</string>
     <string name="plans_edit_time">Изменить</string>
     <string name="plans_edit_title">Изменить задачу по расписанию</string>
-    <string name="plans_edit_label">Первый запуск: гггг-ММ-дд ЧЧ:мм</string>
     <string name="plans_preview">Следующие запуски:</string>
     <string name="plans_need_future">Введите корректное время в будущем</string>
     <string name="plans_create_title">Новая задача по расписанию</string>
@@ -33,7 +32,6 @@
     <string name="plans_repeat_interval">Интервал</string>
     <string name="plans_repeat_weekly">Еженедельно</string>
     <string name="plans_interval_minutes">Повторять каждые (минуты)</string>
-    <string name="plans_clock">Местное время (через запятую)</string>
     <string name="plans_pick_time">Выбрать время</string>
     <string name="plans_add_time">Добавить время</string>
     <string name="plans_remove_time">Удалить это время</string>
@@ -66,7 +64,6 @@
     <string name="plans_delete_title">Удалить эту задачу по расписанию?</string>
     <string name="plans_done">Выполнено</string>
     <string name="plans_checked">Проверено</string>
-    <string name="plans_check_failed">Проверка не удалась</string>
     <string name="plans_result_pending">Нужно проверить результат</string>
     <string name="plans_every_day">Каждый день</string>
     <plurals name="plans_every_minutes">
@@ -131,4 +128,14 @@
     <string name="plans_screen_off_fix">Исправить</string>
     <string name="plans_screen_off_foot">Напоминания, веб-шаги и шаги в песочнице выполняются при выключенном экране без разблокировки. Графический ключ нельзя снять автоматически.</string>
     <string name="plans_screen_off_open_failed">Не удалось открыть эту страницу настроек. Найдите Mika в системных настройках.</string>
+    <string name="plans_preauth_call_title">Предварительно разрешить AI-звонок</string>
+    <string name="plans_preauth_call_sub">Разрешить запланированной задаче звонить на один точный номер без подтверждения во время запуска</string>
+    <string name="plans_preauth_call_number">Разрешённый номер</string>
+    <string name="plans_preauth_call_number_hint">напр. +1 202 555 0123</string>
+    <string name="plans_preauth_call_foot">При срабатывании расписания автоматический звонок разрешён только на этот точный номер. Любой другой номер по-прежнему требует подтверждения.</string>
+    <string name="plans_preauth_call_invalid">Введите номер телефона: от 7 до 15 цифр, можно начать с +</string>
+    <string name="plans_completed_n">Выполнено %1$d</string>
+    <string name="plans_none_completed">Завершённых разовых заданий пока нет</string>
+    <string name="plans_exit_after_title">Выходить из Mika после запланированных задач</string>
+    <string name="plans_exit_after_sub">Когда запланированная задача завершена и других задач нет, Mika закрывается и останавливает фоновые службы, включая подключение к компьютеру и WeChat. Следующая запланированная задача выполнится вовремя; откройте Mika, чтобы всё вернуть.</string>
 </resources>

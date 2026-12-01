@@ -21,7 +21,6 @@
     <string name="plans_run_now">تشغيل الآن</string>
     <string name="plans_edit_time">تعديل</string>
     <string name="plans_edit_title">تعديل المهمة المجدولة</string>
-    <string name="plans_edit_label">التشغيل الأول: yyyy-MM-dd HH:mm</string>
     <string name="plans_preview">مواعيد التشغيل التالية:</string>
     <string name="plans_need_future">أدخل وقتًا مستقبليًا صالحًا</string>
     <string name="plans_create_title">مهمة مجدولة جديدة</string>
@@ -33,7 +32,6 @@
     <string name="plans_repeat_interval">فترة</string>
     <string name="plans_repeat_weekly">أسبوعيًا</string>
     <string name="plans_interval_minutes">التكرار كل (بالدقائق)</string>
-    <string name="plans_clock">الأوقات المحلية (مفصولة بفواصل)</string>
     <string name="plans_pick_time">اختيار وقت</string>
     <string name="plans_add_time">إضافة وقت</string>
     <string name="plans_remove_time">إزالة هذا الوقت</string>
@@ -66,7 +64,6 @@
     <string name="plans_delete_title">هل تريد حذف هذه المهمة المجدولة؟</string>
     <string name="plans_done">مكتملة</string>
     <string name="plans_checked">تم التحقق</string>
-    <string name="plans_check_failed">تعذر التحقق</string>
     <string name="plans_result_pending">يجب التحقق من النتيجة</string>
     <string name="plans_every_day">كل يوم</string>
     <plurals name="plans_every_minutes">
@@ -133,4 +130,14 @@
     <string name="plans_screen_off_fix">إصلاح</string>
     <string name="plans_screen_off_foot">تعمل التذكيرات وخطوات الويب ووضع الحماية والشاشة مطفأة دون فتح القفل. لا يمكن فتح قفل النمط تلقائيًا.</string>
     <string name="plans_screen_off_open_failed">تعذر فتح صفحة الإعدادات هذه. ابحث عن Mika في إعدادات النظام.</string>
+    <string name="plans_preauth_call_title">تفويض مكالمة AI مسبقاً</string>
+    <string name="plans_preauth_call_sub">السماح لهذه المهمة المجدولة بالاتصال برقم محدد واحد دون تأكيد مباشر</string>
+    <string name="plans_preauth_call_number">الرقم المفوض</string>
+    <string name="plans_preauth_call_number_hint">مثال: +1 202 555 0123</string>
+    <string name="plans_preauth_call_foot">لا يمكن الاتصال تلقائياً إلا بهذا الرقم المحدد عند تشغيل الجدول. أي رقم آخر لا يزال يتطلب تأكيداً مباشراً.</string>
+    <string name="plans_preauth_call_invalid">أدخل رقم هاتف: من 7 إلى 15 رقمًا، ويمكن أن يبدأ بـ +</string>
+    <string name="plans_completed_n">منجز %1$d</string>
+    <string name="plans_none_completed">لا توجد مهام فردية منجزة حتى الآن</string>
+    <string name="plans_exit_after_title">الخروج من Mika بعد انتهاء المهام المجدولة</string>
+    <string name="plans_exit_after_sub">عند انتهاء مهمة مجدولة وعدم وجود مهمة أخرى قيد التشغيل، يخرج Mika ويوقف خدماته في الخلفية، بما فيها الاتصال بالكمبيوتر وWeChat. تعمل المهمة المجدولة التالية في موعدها؛ افتح Mika لاستعادة كل شيء.</string>
 </resources>

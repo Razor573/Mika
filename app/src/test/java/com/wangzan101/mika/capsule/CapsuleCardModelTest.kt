@@ -14,6 +14,7 @@ import com.wangzan101.mika.chat.ui.ExchangeStatus
 import com.wangzan101.mika.chat.ui.StepRow
 import com.wangzan101.mika.chat.ui.StepState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -226,5 +227,15 @@ class CapsuleCardModelTest {
         // 没有任务、后台还留着一页:照旧是那一页的卡片,不被空闲卡片顶掉
         val kept = KeptPage(3, "c-k", "r-k", "播放课程", "course.example.com", null, null, 0, 7_200_000)
         assertEquals(CardView.Kept(kept), CapsuleCards.of(emptyList(), null, idle = fresh, kept = kept))
+    }
+
+    @Test fun hideHintMentionsTheTileOnlyWhenItCanBeAdded() {
+        // 没打开「允许添加到快捷设置」时只说去设置里打开;打开了也提快捷设置磁贴
+        val plain = CardCopy.hiddenHint()
+        assertTrue(plain, "设置 › 悬浮胶囊" in plain)
+        assertFalse(plain, "磁贴" in plain)
+        val tile = CardCopy.hiddenHint(tile = true)
+        assertTrue(tile, "设置 › 悬浮胶囊" in tile)
+        assertTrue(tile, "「Mika 胶囊」磁贴" in tile)
     }
 }

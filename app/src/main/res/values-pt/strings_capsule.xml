@@ -52,4 +52,5 @@
     <string name="and_more">" e mais"</string>
     <string name="capsule_hide">Desativar cápsula</string>
     <string name="capsule_hidden_hint">Cápsula flutuante desativada. Você pode reativá-la em %1$s › %2$s.</string>
+    <string name="capsule_hidden_hint_tile">Cápsula flutuante desativada. Você pode reativá-la em %1$s › %2$s ou tocando no bloco “%3$s” das Configurações rápidas.</string>
 </resources>

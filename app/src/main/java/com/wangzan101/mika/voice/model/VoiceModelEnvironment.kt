@@ -135,6 +135,22 @@ class VoiceModelEnvironment(
             shared ?: create(context.applicationContext).also { shared = it }
         }
 
+        /**
+         * Reads Think's referenced ProviderStore config IDs without initializing [VoiceModelEnvironment]
+         * (which itself depends on [ProviderStore.get], avoiding a circular `by lazy` deadlock at startup).
+         */
+        fun referencedThinkConfigIds(context: Context): Set<String> {
+            shared?.let { return it.catalog.state.value.selections.referencedProviderConfigIds() }
+            val prefs = context.applicationContext.getSharedPreferences("mika_voice_model_catalog", Context.MODE_PRIVATE)
+            val raw = prefs.getString("snapshot", null) ?: return emptySet()
+            return runCatching {
+                kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                    .decodeFromString<VoiceCatalogSnapshot>(raw)
+                    .selections
+                    .referencedProviderConfigIds()
+            }.getOrDefault(emptySet())
+        }
+
         private fun create(context: Context): VoiceModelEnvironment {
             val prefs = context.getSharedPreferences("mika_voice_model_catalog", Context.MODE_PRIVATE)
             val backend = object : VoiceCatalogBackend {

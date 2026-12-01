@@ -30,18 +30,23 @@ data class TaskModelSnapshot(
 ) {
     companion object {
         /** 在同一个 ProviderStore 锁内解析一次完整路由，避免设置写入拼出半新半旧的快照。 */
-        fun capture(store: ProviderStore, session: ModelSession, mainOverride: ModelChoice? = null): TaskModelSnapshot =
+        fun capture(
+            store: ProviderStore,
+            session: ModelSession,
+            mainOverride: ModelChoice? = null,
+            mainEffort: String? = null,
+        ): TaskModelSnapshot =
             synchronized(store) {
-                val choices = store.effectiveRoles(mainOverride)
-                val (mainFallbacks, fallbackProviders) = store.mainFallbackChain(session, mainOverride)
+                val choices = store.effectiveRoles(mainOverride, mainEffort)
+                val (mainFallbacks, fallbackProviders) = store.mainFallbackChain(session, mainOverride, mainEffort)
                 TaskModelSnapshot(
-                    main = store.modelFor(ModelRole.Main, session, mainOverride),
-                    light = store.modelFor(ModelRole.Light, session, mainOverride),
-                    vision = store.modelFor(ModelRole.Vision, session, mainOverride),
+                    main = store.modelFor(ModelRole.Main, session, mainOverride, mainEffort),
+                    light = store.modelFor(ModelRole.Light, session, mainOverride, mainEffort),
+                    vision = store.modelFor(ModelRole.Vision, session, mainOverride, mainEffort),
                     mainFallbacks = mainFallbacks.toList(),
                     mainProviderIds = (listOf(store.mainProviderId(mainOverride)) + fallbackProviders).toList(),
-                    lightFallbacks = store.lightFallbackChain(session, mainOverride).toList(),
-                    visionFallbacks = store.visionFallbackChain(session, mainOverride).toList(),
+                    lightFallbacks = store.lightFallbackChain(session, mainOverride, mainEffort).toList(),
+                    visionFallbacks = store.visionFallbackChain(session, mainOverride, mainEffort).toList(),
                     retestProvider = store.untestedMainProvider(mainOverride),
                     routeLightSeparately = !choices.sameModel(ModelRole.Main, ModelRole.Light),
                     conversationChoice = store.usableMainChoice(mainOverride),

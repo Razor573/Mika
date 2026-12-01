@@ -136,6 +136,12 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     internal val runningCalls get() = if (callRuntime.isInitialized()) calls else null
     val callPort by lazy { com.wangzan101.mika.calls.AndroidPhoneCallPort(calls) }
 
+    /** 手机数据工具(短信、通话记录、联系人、日历、健康、设置……)的 App 侧实现。 */
+    val phoneData by lazy {
+        val phone = com.wangzan101.mika.cap.phone.PhoneServices.of(this)
+        com.wangzan101.mika.cap.phonedata.AndroidPhoneData(this, { phone.shellManager.commandRunner }, { phone.hub.shell.value })
+    }
+
     /** Web 控制台读的对话与运行中任务;只读,不参与任务执行。 */
     val remoteCompanion by lazy {
         com.wangzan101.mika.chat.RemoteConversationReader(conversations) { taskState.runs.value }
@@ -228,7 +234,12 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     override val providers: ProviderStore by lazy {
         ProviderStore.create(this, usage, "Mika/${BuildConfig.VERSION_NAME}", usage::providerTokensToday,
             proactiveUsage = usage::proactiveTokensToday, proactiveLimit = { FeatureFlags.get(this).proactiveDailyTokenBudget() },
-            proactiveCalls = usage::proactiveCallsToday, externalConfigReferences = conversations::referencedModelConfigIds).also { store ->
+            proactiveCalls = usage::proactiveCallsToday,
+            externalConfigReferences = {
+                conversations.referencedModelConfigIds() +
+                    com.wangzan101.mika.voice.model.VoiceModelEnvironment.referencedThinkConfigIds(this)
+            },
+        ).also { store ->
             voiceSettings.reconcileTtsChoice(store)
             store.onModelsRefreshed = {
                 refreshPricing(force = true)
@@ -439,7 +450,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     val approvalControl: ApprovalControl by lazy { ApprovalControl(approvals) }
 
     /** 各 Run 的队列与展示状态跟 App 进程走，Service 重建时继续使用同一份。 */
-    val taskState = TaskCenterState()
+    val taskState: TaskCenterState by lazy {
+        TaskCenterState(getSystemService(android.app.ActivityManager::class.java).isLowRamDevice)
+    }
 
     /** 长期个人主会话与其独立任务，由进程持有。 */
     val personal by lazy { com.wangzan101.mika.personal.PersonalRuntime(this) }
@@ -604,7 +617,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             // 通话里在等主人回话时,这个对话里的下一句就是回话
             ownerAnswer = { id, text -> ownerQuestions.answerIn(id, text) },
             followUps = followUpQueue.changes,
-            serviceBusy = taskState.busy,
             appLabel = { ConfirmationNotifier.appLabel(app, it) },
             // 虚拟屏上打开过 App,或在用内置浏览器:画中画才有画面可看(只建了空屏的不算)
             screenOpen = tasks.previewOpen
@@ -613,7 +625,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             // 按对话取它自己的任务,不用服务对外那一份(并行时那是显示中的别的任务)
             liveRunId = { taskState.run(it)?.runId?.value },
             endedRunIds = taskState.endedRunIds,
-            parallelFlag = { FeatureFlags.get(app).speedFlags().parallelTasks },
             shownTask = taskState.shownTask,
             activeConversations = taskState.activeConversations,
             runGoal = { taskState.run(it)?.goal },
@@ -689,7 +700,8 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 executor = { id, words -> desks.executor(id, words) },
                 brain = { id, mainOverride ->
                     com.wangzan101.mika.frontdesk.deskModel(app,
-                        com.wangzan101.mika.core.model.ModelSession.of(id), mainOverride)?.let { model ->
+                        com.wangzan101.mika.core.model.ModelSession.of(id), mainOverride,
+                        conversations.runReasoningEffort(id))?.let { model ->
                         com.wangzan101.mika.core.frontdesk.LlmBrain(
                             model,
                             com.wangzan101.mika.core.frontdesk.DeskPrompt.user(

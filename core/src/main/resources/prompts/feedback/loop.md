@@ -107,6 +107,9 @@ earlier way of doing this
 ## parallel_call_skipped
 Phone actions run one at a time. Observe the result of the first action, then try again.
 
+## truncated_call
+Your reply hit the output length limit, so this call's arguments may be cut off. Nothing was run. Call it again with complete arguments; keep long text shorter or split it into several calls.
+
 ## replay.completed
 All steps of the earlier way of doing this were run ({{total}} steps):
 {{steps}}
@@ -210,7 +213,7 @@ The user sent a screen they were looking at ({{id}}), but that screenshot is no 
 Screen id: {{id}}
 App: {{app}}{{package}}
 Captured at: {{time}}
-Text on the screen (each line starts with the position of its centre x,y, 0–999, top-left is 0,0; in a chat, bubbles on the left are from the other person and bubbles on the right are the user's own):
+Text on the screen (each line starts with the position of its centre x,y, 0–999, top-left is 0,0; in a chat, bubbles on the left are from the other person and bubbles on the right are the user's own; button and icon names are only labels for the controls, so a greyed-out button such as "can't send" usually just means its field is empty, not that something is wrong):
 {{lines}}
 
 ## user_screen.no_text

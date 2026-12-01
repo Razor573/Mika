@@ -90,6 +90,12 @@ class CascadeVoiceSession internal constructor(
 
     // Speaking state.
     @Volatile private var reply: Job? = null
+    /**
+     * 开场白(和道别)这段回复:对方一接起来常先说一句「喂」,开场白还没出声时不被它打断;
+     * Mika 想好的回复也不打断它,排在它后面说:声音已经全部送出、还没播完时也一样。
+     * 只有开场白已经在播、对方插话时才停。guarded by lock
+     */
+    private var greeting: Job? = null
     // Keep cancelled replies until they finish, even if a replacement is itself interrupted while waiting.
     private val replyJobs = mutableSetOf<Job>() // guarded by lock
     // 等着说的后台消息及各自的收尾回调:手上的回复说完、用户也没在说时才轮到;排着的用户插话也不丢。guarded by lock
@@ -134,9 +140,12 @@ class CascadeVoiceSession internal constructor(
 
     override fun sendGreeting(text: String): Boolean {
         if (closed || text.isBlank()) return false
-        startReply {
-            brain.remember(text)
-            it.say(text)
+        synchronized(lock) {
+            startReply {
+                brain.remember(text)
+                it.say(text)
+            }
+            greeting = reply
         }
         return true
     }
@@ -199,7 +208,7 @@ class CascadeVoiceSession internal constructor(
     // ---- listen ----
 
     private fun startUtterance(preroll: ShortArray) {
-        interrupt()
+        interrupt(byUser = true)
         emit(VolcRealtimeEvent.UserSpeaking)
         val feed = FeedRecorder()
         val heard = CompletableDeferred<Heard>()
@@ -316,8 +325,24 @@ class CascadeVoiceSession internal constructor(
 
     private fun isAudible(): Boolean = audibleUntil > clock()
 
-    /** Stops the current reply; the bridge is told so it drops audio already queued. */
-    private fun interrupt() {
+    /**
+     * Stops the current reply; the bridge is told so it drops audio already queued.
+     * 开场白例外(见 [greeting]):[byUser] 为对方开口,开场白已经在播才停;Mika 自己的新回复不停开场白,
+     * 开场白没播完之前都不停。Called under [lock].
+     */
+    private fun interrupt(byUser: Boolean) {
+        val opening = greeting?.takeIf { it.isActive }
+        if (opening != null && (!byUser || !isAudible())) {
+            // 留着开场白,只撤掉排在它后面、还没出声的回复
+            reply?.takeIf { it !== opening }?.cancel()
+            reply = opening
+            return
+        }
+        // 开场白这段回复已经结束,送出去的声音还没播完:新回复接在后面说,不清掉还没播的开场白
+        if (!byUser && reply != null && reply === greeting && isAudible()) return
+        greeting = null
+        // 开场白后面排着回复时 reply 指向那条回复,开场白得一起停
+        opening?.cancel()
         val job = reply ?: return
         reply = null
         job.cancel()
@@ -343,7 +368,7 @@ class CascadeVoiceSession internal constructor(
     ) {
         synchronized(lock) {
             // The new reply waits for the old one to unwind (it closes its tool calls in the brain's history).
-            if (interruptCurrent) interrupt()
+            if (interruptCurrent) interrupt(byUser = false)
             val previous = replyJobs.toList()
             var spoken = false
             val next = scope.launch {

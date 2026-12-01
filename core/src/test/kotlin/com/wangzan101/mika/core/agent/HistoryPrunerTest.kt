@@ -222,39 +222,4 @@ class HistoryPrunerTest {
         val keptIds = pruned.flatMap { it.parts }.filterIsInstance<Part.Image>().map { it.screenshotId }
         assertEquals(listOf<Int?>(2, 3, 4), keptIds)
     }
-
-    @Test fun enforceCapGraduallyShrinksDropsAndClipsUntilFits() {
-        val small = listOf(task) + obs("c1")
-        assertSame(small, HistoryPruner.enforceCap(small, TOOLS) { true })
-
-        val bigMessageResult = listOf(
-            task,
-            Message(Role.Assistant, listOf(Part.ToolCall("m1", "run_command", "{}")), Author.Mika),
-            Message(Role.Tool, listOf(Part.ToolResult("m1", """{"ok":false,"error":"bad","message":"${"z".repeat(40_000)}"}""", true)), Author.Mika),
-        )
-        val shrunkMsg = HistoryPruner.enforceCap(bigMessageResult, TOOLS) { TokenEstimate.of(it) <= 1_500 }
-        assertTrue(TokenEstimate.of(shrunkMsg) <= 1_500)
-        assertTrue(results(shrunkMsg).single().content.contains("\"error\":\"bad\""))
-
-        val manyRounds = listOf(task) +
-            listOf(Message(Role.User, listOf(Part.Text(ContextBuilder.envelope(ContextKind.Memory, "memory", "keep me"))), Author.Mika)) +
-            (1..8).flatMap { obs("r$it") + shot(it) }
-        val dropped = HistoryPruner.enforceCap(manyRounds, TOOLS) { TokenEstimate.of(it) <= 300 }
-        assertTrue(TokenEstimate.of(dropped) <= 300)
-        assertTrue(task in dropped)
-        assertTrue(dropped.any { ContextBuilder.kindOf(it) == ContextKind.Memory })
-        val calls = dropped.flatMap { it.parts }.filterIsInstance<Part.ToolCall>().map { it.id }
-        val res = dropped.flatMap { it.parts }.filterIsInstance<Part.ToolResult>().map { it.callId }
-        assertEquals(calls, res)
-        assertTrue(calls.contains("r8"))
-
-        val hugeSingle = listOf(
-            task,
-            Message(Role.Assistant, listOf(Part.Thinking("t".repeat(120_000)), Part.ToolCall("h1", "phone_observe", "{}")), Author.Mika),
-            Message(Role.Tool, listOf(Part.ToolResult("h1", """{"ok":true,"message":"${"y".repeat(200_000)}"}""", false)), Author.Mika),
-        )
-        val clipped = HistoryPruner.enforceCap(hugeSingle, TOOLS) { TokenEstimate.of(it) <= 2_000 }
-        assertTrue(TokenEstimate.of(clipped) <= 2_000)
-        assertTrue(task in clipped)
-    }
 }

@@ -21,7 +21,6 @@
     <string name="plans_run_now">Executar agora</string>
     <string name="plans_edit_time">Editar</string>
     <string name="plans_edit_title">Editar tarefa agendada</string>
-    <string name="plans_edit_label">Primeira execução: yyyy-MM-dd HH:mm</string>
     <string name="plans_preview">Próximas execuções:</string>
     <string name="plans_need_future">Digite um horário válido no futuro</string>
     <string name="plans_create_title">Nova tarefa agendada</string>
@@ -33,7 +32,6 @@
     <string name="plans_repeat_interval">Intervalo</string>
     <string name="plans_repeat_weekly">Semanal</string>
     <string name="plans_interval_minutes">Repetir a cada (minutos)</string>
-    <string name="plans_clock">Horários locais (separados por vírgulas)</string>
     <string name="plans_pick_time">Escolher um horário</string>
     <string name="plans_add_time">Adicionar um horário</string>
     <string name="plans_remove_time">Remover este horário</string>
@@ -66,7 +64,6 @@
     <string name="plans_delete_title">Excluir esta tarefa agendada?</string>
     <string name="plans_done">Concluída</string>
     <string name="plans_checked">Verificada</string>
-    <string name="plans_check_failed">Falha na verificação</string>
     <string name="plans_result_pending">O resultado precisa ser verificado</string>
     <string name="plans_every_day">Todo dia</string>
     <plurals name="plans_every_minutes">
@@ -130,4 +127,14 @@
     <string name="plans_screen_off_fix">Resolver</string>
     <string name="plans_screen_off_foot">Lembretes e etapas da web e do sandbox são executados com a tela desligada, sem desbloquear. O bloqueio por padrão não pode ser desbloqueado automaticamente.</string>
     <string name="plans_screen_off_open_failed">Não foi possível abrir essa página. Procure o Mika nas Configurações do sistema.</string>
+    <string name="plans_preauth_call_title">Pré-autorizar ligação de IA</string>
+    <string name="plans_preauth_call_sub">Permitir que esta tarefa agendada ligue para um número exato sem confirmação ao vivo</string>
+    <string name="plans_preauth_call_number">Número aprovado</string>
+    <string name="plans_preauth_call_number_hint">ex. +1 202 555 0123</string>
+    <string name="plans_preauth_call_foot">Apenas este número exato pode ser discado automaticamente quando o agendamento rodar. Qualquer outro número ainda exige confirmação.</string>
+    <string name="plans_preauth_call_invalid">Informe um número de telefone: de 7 a 15 dígitos, pode começar com +</string>
+    <string name="plans_completed_n">Concluído %1$d</string>
+    <string name="plans_none_completed">Nenhuma tarefa pontual concluída ainda</string>
+    <string name="plans_exit_after_title">Sair do Mika após as tarefas agendadas</string>
+    <string name="plans_exit_after_sub">Quando uma tarefa agendada termina e nada mais está em execução, o Mika sai e para os serviços em segundo plano, incluindo a conexão com o computador e o WeChat. A próxima tarefa agendada roda no horário; abra o Mika para restaurar tudo.</string>
 </resources>

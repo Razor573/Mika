@@ -36,6 +36,7 @@ internal fun chatItemKeys(
         if (ex.deskReply != null) {
             if (ex.goal.isNotEmpty()) add("u$index")
             add("r$index")
+            if (ex.files.isNotEmpty()) add("f$index")
             return@forEachIndexed
         }
         if (ex.goal.isNotEmpty()) add("u$index")

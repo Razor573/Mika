@@ -122,7 +122,8 @@ class VoiceReplyCancellationTest {
             session.talk()
             runCurrent()
             // Queue a replacement, then interrupt it before its coroutine can start.
-            session.sendGreeting("Hello")
+            // 用打字回复当替补:开场白在出声前不让对方开口打断(见 CascadeVoiceSession.greeting),当不了被撤掉的那条。
+            session.sendUserText("typed")
             session.talk()
             runCurrent()
             assertEquals(listOf("turn1"), brain.started)

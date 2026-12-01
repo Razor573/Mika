@@ -2,12 +2,25 @@ package com.wangzan101.mika.calls
 
 import com.wangzan101.mika.calls.VolcRealtimeProtocol.string
 import kotlinx.serialization.json.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** OpenAI GA Realtime WebSocket messages. The phone audio bridge supplies 16 kHz PCM. */
 internal object OpenAiCallProtocol {
     const val ENDPOINT = "wss://api.openai.com/v1/realtime"
     const val MODEL = "gpt-realtime"
     const val VOICE = "marin"
+
+    /**
+     * 连接地址:用配置里填的 wss 地址(兼容 OpenAI Realtime 事件协议的服务也能接,如阿里云百炼),
+     * 地址里没带 `model` 参数时补上配置的模型。
+     */
+    fun url(endpoint: String, model: String): okhttp3.HttpUrl {
+        val base = endpoint.trim().ifEmpty { ENDPOINT }
+        require(base.startsWith("wss://")) { "接口地址必须是有效的 wss 地址" }
+        val parsed = requireNotNull(("https://" + base.removePrefix("wss://")).toHttpUrlOrNull()) { "接口地址必须是有效的 wss 地址" }
+        return if (parsed.queryParameter("model") != null) parsed
+        else parsed.newBuilder().addQueryParameter("model", model).build()
+    }
 
     fun configure(config: VolcRealtimeConfig) = buildJsonObject {
         put("type", "session.update")
@@ -23,7 +36,7 @@ internal object OpenAiCallProtocol {
                 }
                 putJsonObject("output") { put("format", format); put("voice", config.speaker) }
             }
-            if (config.enablePhoneDtmf) put("tools", VolcRealtimeProtocol.phoneCallTools())
+            if (config.enablePhoneDtmf) put("tools", VolcRealtimeProtocol.phoneCallTools(config.languageTag))
         }
     }.toString()
 

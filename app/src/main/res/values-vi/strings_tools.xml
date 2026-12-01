@@ -22,12 +22,18 @@
     <string name="tool_phone_run">Nhiều hành động trên điện thoại</string>
     <string name="tool_list_device_files">Duyệt tệp trên thiết bị</string>
     <string name="tool_copy_device_file">Sao chép tệp trên thiết bị</string>
+    <string name="tool_copy_media">Sao chép ảnh và tệp</string>
     <string name="tool_process_files">Làm việc với tệp</string>
     <string name="tool_run_script">Chạy tập lệnh tích hợp sẵn</string>
     <string name="tool_read_file">Đọc tệp</string>
     <string name="tool_view_image">Xem hình ảnh</string>
     <string name="tool_write_file">Ghi tệp</string>
     <string name="tool_search_files">Tìm kiếm tệp</string>
+    <string name="tool_edit_file">Sửa tệp</string>
+    <string name="tool_list_files">Liệt kê tệp</string>
+    <string name="tool_job_status">Kiểm tra lệnh chạy nền</string>
+    <string name="tool_job_output">Đọc kết quả chạy nền</string>
+    <string name="tool_job_stop">Dừng lệnh chạy nền</string>
     <string name="tool_export_file">Xuất tệp</string>
     <string name="tool_open_page">Mở trang web</string>
     <string name="tool_switch_tab">Chuyển tab</string>
@@ -81,4 +87,9 @@
     <string name="tool_mika_confirm_login">Xác nhận đăng nhập</string>
     <string name="tool_mika_favorites">Các trang thường dùng</string>
     <string name="tool_wechat_owner">Gửi tới WeChat của tôi</string>
+    <string name="tool_phone_data_read">Đọc dữ liệu điện thoại</string>
+    <string name="tool_phone_data_write">Thay đổi dữ liệu điện thoại</string>
+    <string name="tool_sms_send">Gửi tin nhắn</string>
+    <string name="tool_take_user_app">Tiếp quản ứng dụng trên màn hình của bạn</string>
+    <string name="tool_present_to_user">Trả ứng dụng về màn hình của bạn</string>
 </resources>

@@ -169,6 +169,9 @@ class ProactiveRuntime(
     val learnDigestMonths = learn.digestMonths
 
     @Volatile private var service: NoticeListenerService? = null
+
+    /** 通知栏里现有的通知(phone_data_read kind=notifications 用);监听服务没连上时 null。 */
+    fun activeNotifications(): Array<StatusBarNotification>? = service?.let { runCatching { it.activeNotifications }.getOrNull() }
     private val connected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = connected.asStateFlow()
 
@@ -355,12 +358,6 @@ class ProactiveRuntime(
         in _learnOptOut.value -> SourceTier.Low
         in _learnHigh.value -> SourceTier.High
         else -> SourceTier.Mid
-    }
-
-    /** 改一个 App 的来源档位。调成低是「不从它归纳」:它已收的事件、原文、句子一并去掉(在串行协程上做)。 */
-    fun setLearnTier(packageName: String, tier: SourceTier) {
-        storeTier(packageName, tier)
-        scope.launch { if (tier == SourceTier.Low) learn.forgetApps(setOf(packageName)) else learn.poke() }
     }
 
     /** 记下档位(状态流先改,串行协程上的事后做:它们读的是改好的值)。 */

@@ -97,6 +97,30 @@ class PersonalSkillFilesTest {
         assertTrue(File(tmp.root, "skills/archive").listFiles().orEmpty().isNotEmpty())
     }
 
+    @Test fun singleRestoreBringsBackOverwrittenText() {
+        val f = files()
+        f.put(skill("my-trip", body = "旧版本"))
+        assertTrue(f.revisions("my-trip").isEmpty()) // 第一次写入没有旧版
+        f.put(skill("my-trip", body = "新版本"))
+        val revision = f.revisions("my-trip").first()
+        assertEquals("put", revision.operation)
+        assertTrue("restore put revision", f.restore(revision.id))
+        assertTrue(files().get("my-trip")!!.markdown.endsWith("旧版本"))
+    }
+
+    @Test fun restoreCanBeUndoneByRestoringAgain() {
+        val f = files()
+        f.put(skill("my-trip", body = "旧版本"))
+        f.put(skill("my-trip", body = "新版本"))
+        assertTrue("first restore", f.restore(f.revisions("my-trip").first().id))
+        assertTrue(f.get("my-trip")!!.markdown.endsWith("旧版本"))
+        // 再恢复一次:回到第一次恢复换掉的那份
+        assertTrue("second restore", f.restore(f.revisions("my-trip").first().id))
+        assertTrue(f.get("my-trip")!!.markdown.endsWith("新版本"))
+        assertTrue("third restore", f.restore(f.revisions("my-trip").first().id))
+        assertTrue(files().get("my-trip")!!.markdown.endsWith("旧版本"))
+    }
+
     @Test fun missingSkillFileStillListed() {
         files().put(skill("lao-ma-msg"))
         File(tmp.root, "skills/personal/lao-ma-msg/SKILL.md").delete()

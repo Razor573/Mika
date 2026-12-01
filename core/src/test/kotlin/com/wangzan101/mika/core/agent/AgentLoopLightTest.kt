@@ -4,11 +4,9 @@ import com.wangzan101.mika.core.assembly.toolDispatcher
 import com.wangzan101.mika.core.model.AnthropicModel
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.BearerToken
-import com.wangzan101.mika.core.model.CallOptions
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.GeminiModel
-import com.wangzan101.mika.core.model.LightPrompt
 import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.OpenAiCompatModel
@@ -46,17 +44,10 @@ import java.io.File
 
 private class Named(override val name: String, private val inner: FakeModel) : ChatModel by inner {
     val requests get() = inner.requests
-    val callOptions get() = inner.callOptions
     val systems get() = inner.systems
     val offeredTools get() = inner.offeredTools
     override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
         inner.complete(system, messages, tools)
-    override suspend fun complete(
-        system: String,
-        messages: List<Message>,
-        tools: List<ToolSpec>,
-        options: CallOptions,
-    ): ModelReply = inner.complete(system, messages, tools, options)
 }
 
 private class Events : RunSink {
@@ -117,94 +108,43 @@ class AgentLoopLightTest {
     @Test fun cleanStepsGoToLightAndAreRecorded() = runTest {
         // 第 1 步主模型;第 2 步前台 App 只见过一次,主模型;第 3 步起两步同 App、无错 → 轻量
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish()))
-        val light = Named("light", FakeModel(tools(call("phone_observe")), finish(), finish()))
+        val light = Named("light", FakeModel(tools(call("phone_observe")), finish()))
         val sink = Events()
         val r = loop(main, light, sink).run("t")
         assertTrue(r is TaskState.Succeeded)
-        // 第 4 步轻量模型不带工具回复,重试一次提醒后仍不带工具,改问主模型
-        assertEquals(3, light.requests.size)
+        // 第 4 步轻量模型不带工具回复,直接走 light_rejected 改问主模型(无重试)
+        assertEquals(2, light.requests.size)
         assertEquals(3, main.requests.size)
         val replies = sink.list.filterIsInstance<RunEvent.ModelReply>()
-        assertEquals(listOf("main", "main", "light", "light", "light", "main"), replies.map { it.role })
-        assertEquals(listOf(true, true, true, false, false, true), replies.map { it.acted })
-        assertEquals(listOf("main", "main", "light", "light", "light", "main"), replies.map { it.model })
+        assertEquals(listOf("main", "main", "light", "light_rejected", "main"), replies.map { it.role })
+        assertEquals(listOf(true, true, true, false, true), replies.map { it.acted })
+        assertEquals(listOf("main", "main", "light", "light", "main"), replies.map { it.model })
     }
 
-    // 不带调用的回复先用一行提醒在轻量模型上重试一次;仍不带工具才改问主模型
+    // 不带调用的回复直接走 light_rejected 改问主模型(无重试)
     @Test fun lightAnswerIsAskedAgainOfMain() = runTest {
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish()))
         val light = Named(
             "light",
-            FakeModel(
-                com.wangzan101.mika.core.testing.answerReply("LIGHT_ANSWER"),
-                com.wangzan101.mika.core.testing.answerReply("LIGHT_ANSWER_RETRY"),
-            ),
+            FakeModel(com.wangzan101.mika.core.testing.answerReply("LIGHT_ANSWER")),
         )
         val sink = Events()
         val r = loop(main, light, sink).run("t")
         assertTrue(r is TaskState.Succeeded)
-        assertEquals(2, light.requests.size)
+        assertEquals(1, light.requests.size)
         assertEquals(3, main.requests.size)
-        assertTrue(sink.list.any { it is RunEvent.State && it.name == "light_retry" && it.detail == "no_tool" })
+        assertFalse(sink.list.any { it is RunEvent.State && it.name == "light_retry" })
         assertTrue(sink.list.any { it is RunEvent.State && it.name == "light_to_main" && it.detail == "no_tool" })
-        val rejected = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.role == "light" && it.accepted == false }
-        assertEquals(2, rejected.size)
-        assertEquals("no_tool", rejected[0].reason)
-        assertEquals("no_tool", rejected[0].validatorReason)
+        val rejected = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.role == ModelCaller.ROLE_LIGHT_REJECTED && it.accepted == false }
+        assertEquals(1, rejected.size)
+        assertEquals("light_rejected", rejected[0].reason)
+        assertEquals("None", rejected[0].lightTool)
         assertEquals(false, rejected[0].lightRetried)
-        assertEquals("no_tool", rejected[1].reason)
-        assertEquals("no_tool_after_retry", rejected[1].validatorReason)
-        assertEquals("None", rejected[1].lightTool)
-        assertEquals(true, rejected[1].lightRetried)
-        assertEquals(listOf("main", "main", "light", "light", "main"), sink.list.filterIsInstance<RunEvent.ModelReply>().map { it.role })
-        // 改派后主模型看到的历史里没有那条没执行的回复,也没有轻量重试提醒
+        assertEquals(listOf("main", "main", "light_rejected", "main"), sink.list.filterIsInstance<RunEvent.ModelReply>().map { it.role })
+        // 改派后主模型看到的历史里没有那条没执行的回复
         val asked = main.requests.last()
         assertTrue(asked.flatMap { it.parts }.filterIsInstance<Part.Text>().none { "LIGHT_ANSWER" in it.text })
         assertEquals(asked.size, light.requests.first().size)
-        assertEquals(asked.size + 1, light.requests.last().size)
-    }
-
-    @Test fun lightNoToolAnswerRecoversOnSingleLineRetryWithoutCallingMain() = runTest {
-        val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish("全部完成")))
-        val light = Named(
-            "light",
-            FakeModel(
-                ModelReply(listOf(Part.Text("I think I should tap the button now")), StopReason.EndTurn, Usage(100, 20, 40)),
-                toolsWithUsage(Usage(120, 15, 80), call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")),
-                finish(),
-                finish(),
-            ),
-        )
-        val sink = Events()
-        val r = loop(main, light, sink, SafeActionScreen()).run("点击详情")
-        assertTrue(r is TaskState.Succeeded)
-        assertTrue(sink.list.any { it is RunEvent.State && it.name == "light_retry" && it.detail == "no_tool" })
-        val step3Replies = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.step == 3 }
-        assertEquals(2, step3Replies.size)
-        assertEquals(false, step3Replies[0].accepted)
-        assertEquals(1, step3Replies[0].attempt)
-        assertEquals(100, step3Replies[0].inputTokens)
-        assertEquals(20, step3Replies[0].outputTokens)
-        assertEquals(40, step3Replies[0].cachedTokens)
-        val step3Accepted = step3Replies[1]
-        assertEquals("light", step3Accepted.role)
-        assertEquals(true, step3Accepted.accepted)
-        assertEquals(2, step3Accepted.attempt)
-        assertEquals(1, step3Accepted.retryCount)
-        assertEquals("phone_tap", step3Accepted.tool)
-        assertEquals(120, step3Accepted.inputTokens)
-        assertEquals(15, step3Accepted.outputTokens)
-        assertEquals(80, step3Accepted.cachedTokens)
-
-        val step3Metrics = RunMetrics.of(sink.list.filter { it !is RunEvent.ModelReply || it.step == 3 }, "retry-usage")!!
-        assertEquals(220L, step3Metrics.inputTokens)
-        assertEquals(35L, step3Metrics.outputTokens)
-        assertEquals(120L, step3Metrics.cachedTokens)
-        assertEquals(255L, step3Metrics.tokens)
-
-        val retryMessages = light.requests[1]
-        val reminderText = retryMessages.last().parts.filterIsInstance<Part.Text>().first().text
-        assertEquals(LightPrompt.RETRY_REMINDER, reminderText)
     }
 
     @Test fun lightAcceptsTaskProgressPseudoCallFollowedByOfferedAction() = runTest {
@@ -229,28 +169,22 @@ class AgentLoopLightTest {
         assertEquals("phone_observe", step3Reply.tool)
     }
 
-    @Test fun lightSimpleTapStepProducesToolCallUnder200TokensWithForcedToolOptionsAndNoProse() = runTest {
+    @Test fun lightSimpleTapStepProducesToolCall() = runTest {
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish()))
         val light = Named(
             "light",
             FakeModel(
                 toolsWithUsage(Usage(400, 24, 300), call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")),
                 finish(),
-                finish(),
             ),
         )
         val sink = Events()
         val r = loop(main, light, sink, SafeActionScreen()).run("点一下详情")
         assertTrue(r is TaskState.Succeeded)
-        assertEquals(CallOptions.LIGHT_TOOL_ONLY, light.callOptions.first())
-        assertEquals(true, light.callOptions.first().forceToolCall)
-        assertEquals(200, light.callOptions.first().maxOutputTokens)
-        assertTrue(light.systems.first().contains("no prose, no explanation, no summary, no thinking out loud", ignoreCase = true))
         val step3 = sink.list.filterIsInstance<RunEvent.ModelReply>().first { it.step == 3 }
         assertEquals("light", step3.role)
         assertEquals("phone_tap", step3.tool)
         assertEquals("", step3.text)
-        assertTrue((step3.outputTokens ?: 0) < 200)
     }
 
     @Test fun lightCheckAndActionStepsAcceptDescribeObserveHistoryReadAndPermissiveVariants() = runTest {
@@ -304,7 +238,7 @@ class AgentLoopLightTest {
         val sink = Events()
         val r = loop(main, light, sink, SafeActionScreen()).run("测试拒绝")
         assertTrue(r is TaskState.Succeeded)
-        val rejected = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.role == "light" && it.accepted == false }
+        val rejected = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.role == ModelCaller.ROLE_LIGHT_REJECTED && it.accepted == false }
         assertEquals(2, rejected.size)
         assertEquals("missing_target", rejected[0].reason)
         assertEquals("target_not_found:@e99", rejected[0].validatorReason)
@@ -349,118 +283,11 @@ class AgentLoopLightTest {
         assertEquals(0, light.requests.size)
     }
 
-    @Test fun providerForcedToolCallingPayloadsAcrossGeminiOpenAiResponsesAndClaude() = runTest {
-        val spec = listOf(ToolSpec("phone_tap", "Tap an element", """{"type":"object","properties":{"ref":{"type":"string"}}}"""))
-        val userMsg = listOf(Message(Role.User, listOf(Part.Text("tap")), Author.User))
-        val http = OkHttpClient()
-
-        // 1. GeminiModel
-        MockWebServer().use { server ->
-            server.enqueue(
-                MockResponse().setHeader("Content-Type", "application/json")
-                    .setBody("""{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"phone_tap","args":{"ref":"@e1"}}}]},"finishReason":"STOP"}]}"""),
-            )
-            val gemini = GeminiModel(
-                baseUrl = server.url("/").toString().trimEnd('/'),
-                apiKey = "gk",
-                model = "gemini-2.5-flash",
-                capabilities = Capabilities(toolCalls = true, vision = true, contextTokens = 1_000_000, reasoning = false),
-                http = http,
-            )
-            gemini.complete("BASE", userMsg, spec, CallOptions.LIGHT_TOOL_ONLY)
-            val bodyStr = server.takeRequest().body.readUtf8()
-            val body = Json.parseToJsonElement(bodyStr).jsonObject
-            assertEquals("ANY", body["tool_config"]!!.jsonObject["function_calling_config"]!!.jsonObject["mode"]!!.jsonPrimitive.content)
-            assertEquals(200, body["generationConfig"]!!.jsonObject["maxOutputTokens"]!!.jsonPrimitive.content.toInt())
-            assertFalse(bodyStr.contains("tool_choice"))
-        }
-
-        // 3. OpenAiCompatModel (plus fallback when server rejects tool_choice with 400)
-        MockWebServer().use { server ->
-            server.enqueue(
-                MockResponse().setResponseCode(400).setHeader("Content-Type", "application/json")
-                    .setBody("""{"error":{"message":"tool_choice is unsupported by this model"}}"""),
-            )
-            server.enqueue(
-                MockResponse().setHeader("Content-Type", "application/json")
-                    .setBody("""{"choices":[{"finish_reason":"tool_calls","message":{"content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"phone_tap","arguments":"{\"ref\":\"@e1\"}"}}]}}]}"""),
-            )
-            val openAi = OpenAiCompatModel(
-                baseUrl = server.url("/v1").toString().trimEnd('/'),
-                apiKey = "sk-test",
-                model = "gpt-4o-mini",
-                capabilities = Capabilities(toolCalls = true, vision = true, contextTokens = 128_000, reasoning = false),
-                http = http,
-            )
-            val reply = openAi.complete("BASE", userMsg, spec, CallOptions.LIGHT_TOOL_ONLY)
-            assertEquals("phone_tap", reply.parts.filterIsInstance<Part.ToolCall>().single().name)
-            val firstReqStr = server.takeRequest().body.readUtf8()
-            val firstReq = Json.parseToJsonElement(firstReqStr).jsonObject
-            assertEquals("required", firstReq["tool_choice"]!!.jsonPrimitive.content)
-            assertEquals(200, firstReq["max_tokens"]!!.jsonPrimitive.content.toInt())
-            assertFalse(firstReqStr.contains("tool_config"))
-            assertFalse(firstReqStr.contains("function_calling_config"))
-
-            val fallbackReq = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
-            assertFalse(fallbackReq.containsKey("tool_choice"))
-        }
-
-        // 4. ResponsesModel
-        MockWebServer().use { server ->
-            server.enqueue(
-                MockResponse().setHeader("Content-Type", "text/event-stream")
-                    .setBody(
-                        "data: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"function_call\",\"call_id\":\"c1\",\"name\":\"phone_tap\",\"arguments\":\"{\\\"ref\\\":\\\"@e1\\\"}\"}}\n\n" +
-                            "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":50,\"output_tokens\":15}}}\n\n",
-                    ),
-            )
-            val responses = ResponsesModel(
-                baseUrl = server.url("/v1").toString().trimEnd('/'),
-                token = BearerToken.fixed("sk-resp"),
-                model = "gpt-4.1-mini",
-                capabilities = Capabilities(toolCalls = true, vision = true, contextTokens = 128_000, reasoning = false),
-                http = http,
-            )
-            responses.complete("BASE", userMsg, spec, CallOptions.LIGHT_TOOL_ONLY)
-            val bodyStr = server.takeRequest().body.readUtf8()
-            val body = Json.parseToJsonElement(bodyStr).jsonObject
-            assertEquals("required", body["tool_choice"]!!.jsonPrimitive.content)
-            assertEquals(200, body["max_output_tokens"]!!.jsonPrimitive.content.toInt())
-            assertFalse(bodyStr.contains("tool_config"))
-            assertFalse(bodyStr.contains("function_calling_config"))
-        }
-
-        // 5. AnthropicModel
-        MockWebServer().use { server ->
-            server.enqueue(
-                MockResponse().setHeader("Content-Type", "application/json")
-                    .setBody("""{"content":[{"type":"tool_use","id":"t1","name":"phone_tap","input":{"ref":"@e1"}}],"stop_reason":"tool_use"}"""),
-            )
-            val claude = AnthropicModel(
-                baseUrl = server.url("/").toString().trimEnd('/'),
-                apiKey = "sk-ant",
-                model = "claude-haiku-4-5",
-                capabilities = Capabilities(toolCalls = true, vision = true, contextTokens = 200_000, reasoning = true),
-                http = http,
-                reasoningEffort = "medium",
-            )
-            claude.complete("BASE", userMsg, spec, CallOptions.LIGHT_TOOL_ONLY)
-            val bodyStr = server.takeRequest().body.readUtf8()
-            val body = Json.parseToJsonElement(bodyStr).jsonObject
-            assertEquals("any", body["tool_choice"]!!.jsonObject["type"]!!.jsonPrimitive.content)
-            assertEquals(200, body["max_tokens"]!!.jsonPrimitive.content.toInt())
-            assertFalse(body.containsKey("thinking"))
-            assertFalse(bodyStr.contains("tool_config"))
-            assertFalse(bodyStr.contains("function_calling_config"))
-        }
-    }
-
-    @Test fun fortyTwoStepTaskWithLightForcedToolCallingProducesUsageReceipt() = runTest {
+    @Test fun fortyTwoStepTaskWithLightRoutingProducesUsageReceipt() = runTest {
         // 42-step end-to-end task:
         // Step 1-2: Main (initial observe in app)
-        // Steps 3..41: Light executes tap/scroll/swipe/type/observe steps (<200 output tokens each, 0 prose),
-        //   including 1 no-tool response that recovers on the 1-line retry (Step 15),
-        //   and 1 rejection on an irreversible payment button (@e5 "确认支付") at Step 28 that escalates to Main (followed by 2 trouble steps on Main at Steps 29-30),
+        // Steps 3..41: Light executes tap/scroll/swipe/type/observe steps,
+        //   with 1 rejection on an irreversible payment button (@e5 "确认支付") at Step 28 that escalates to Main (followed by 2 trouble steps on Main at Steps 29-30),
         //   then Light resumes for Steps 31..41,
         // Step 42: Main produces the final summary answer.
         val mainReplies = mutableListOf<ModelReply>()
@@ -472,11 +299,6 @@ class AgentLoopLightTest {
 
         for (step in 3..41) {
             when (step) {
-                15 -> {
-                    // Attempt 1 returns no tool call -> retried once with 1-line reminder -> Attempt 2 returns valid tool call!
-                    lightReplies += ModelReply(listOf(Part.Text("checking next item")), StopReason.EndTurn, Usage(2400, 12, 2100))
-                    lightReplies += toolsWithUsage(Usage(2420, 26, 2100), call("phone_observe"))
-                }
                 28 -> {
                     // Light attempts to tap irreversible button @e5 ("确认支付") -> rejected by LightCallValidator -> Main handles step 28
                     lightReplies += toolsWithUsage(Usage(2900, 32, 2500), call("phone_tap", """{"ref":"@e5","snapshotId":"s1"}"""))
@@ -499,8 +321,6 @@ class AgentLoopLightTest {
             }
         }
 
-        // Step 42: Light is asked or routed to Main for final summary. Let's have step 42 finish on Main after Light no-tool or upfront Main:
-        // To avoid an extra rejection on step 42, let's have step 41 switch app or trigger final summary on Main, OR let step 41 be phone_launch_app so step 42 is on Main!
         lightReplies[lightReplies.lastIndex] = toolsWithUsage(Usage(3120, 29, 2800), call("phone_launch_app", """{"package":"com.notes.app"}"""))
         mainReplies += ModelReply(listOf(Part.Text("已完成全部 42 步笔记整理与核对。")), StopReason.EndTurn, Usage(3400, 180, 2900))
 
@@ -512,9 +332,9 @@ class AgentLoopLightTest {
 
         val metrics = RunMetrics.of(sink.list, "20261119-42steps-light")!!
         assertEquals(42, metrics.steps)
-        assertEquals(38, metrics.lightCalls)
-        assertEquals(2, metrics.lightRejectedCalls)
-        assertEquals(1, metrics.lightRetriedCalls)
+        assertEquals(37, metrics.lightCalls)
+        assertEquals(1, metrics.lightRejectedCalls)
+        assertEquals(0, metrics.lightRetriedCalls)
         assertTrue("Expected rejection rate < 6%, got ${metrics.lightRejectionRate}", metrics.lightRejectionRate < 0.06)
 
         val usageFields = mapOf(
@@ -561,10 +381,10 @@ class AgentLoopLightTest {
         // 第 2 步主模型点「提交订单」被确认关卡拦下:之后两步主模型,第 5 步才轮到轻量模型
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")),
             tools(call("phone_list_elements")), tools(call("phone_observe")), finish()))
-        val light = Named("light", FakeModel(tools(call("phone_observe")), finish(), finish()))
+        val light = Named("light", FakeModel(tools(call("phone_observe")), finish()))
         val sink = Events()
         loop(main, light, sink, SendScreen("提交订单")).run("t")
-        assertEquals(listOf("main", "main", "main", "main", "light", "light", "light", "main"),
+        assertEquals(listOf("main", "main", "main", "main", "light", "light_rejected", "main"),
             sink.list.filterIsInstance<RunEvent.ModelReply>().map { it.role })
         assertTrue((sink.list.filterIsInstance<RunEvent.ToolResult>().first { it.tool == "phone_tap" }).resultJson.contains("confirmation_required"))
     }
@@ -580,9 +400,9 @@ class AgentLoopLightTest {
             val sink = Events()
             val r = loop(main, light, sink, SendScreen()).run("t")
             assertTrue("$error: $r", r is TaskState.Succeeded)
-            // 轻量模型出错重试一次后进入 2 步冷却，而非整场永久停用
-            assertEquals(4, light.requests.size)
-            assertEquals(4, sink.list.filterIsInstance<RunEvent.ModelReply>().count { it.role == "light" && it.accepted == false })
+            // 轻量模型出错后直接改问主模型并进入 2 步冷却(无重试)
+            assertEquals(2, light.requests.size)
+            assertEquals(2, sink.list.filterIsInstance<RunEvent.ModelReply>().count { it.role == ModelCaller.ROLE_LIGHT_REJECTED && it.accepted == false })
         }
     }
 
@@ -639,8 +459,8 @@ class AgentLoopLightTest {
         val light = Named("light", FakeModel(com.wangzan101.mika.core.model.ModelError.Network()))
         val r = loop(main, light).run("t")
         assertTrue(r is TaskState.Succeeded)
-        // 轻量模型出错重试一次,仍失败再由主模型接
-        assertEquals(2, light.requests.size)
+        // 轻量模型出错直接改问主模型(无重试)
+        assertEquals(1, light.requests.size)
         assertEquals(3, main.requests.size)
     }
 
@@ -649,8 +469,7 @@ class AgentLoopLightTest {
         val light = Named("light", FakeModel(com.wangzan101.mika.core.model.ModelError.Server(503)))
         val r = loop(main, light).run("t")
         assertTrue(r is TaskState.Succeeded)
-        // 503 重试轻量模型一次,仍失败再由主模型接
-        assertEquals(2, light.requests.size)
+        assertEquals(1, light.requests.size)
         assertEquals(3, main.requests.size)
     }
 
@@ -659,36 +478,8 @@ class AgentLoopLightTest {
         val light = Named("light", FakeModel(com.wangzan101.mika.core.model.ModelError.RateLimited(300_000)))
         val r = loop(main, light).run("t")
         assertTrue(r is TaskState.Succeeded)
-        assertEquals(2, light.requests.size)
+        assertEquals(1, light.requests.size)
         assertEquals(3, main.requests.size)
-    }
-
-    @Test fun plainTextCallWithNoToolsDoesNotInjectLightPromptOrToolChoice() = runTest {
-        val server = okhttp3.mockwebserver.MockWebServer()
-        server.start()
-        try {
-            server.enqueue(
-                okhttp3.mockwebserver.MockResponse()
-                    .setResponseCode(200)
-                    .setHeader("Content-Type", "application/json")
-                    .setBody("""{"choices":[{"message":{"role":"assistant","content":"finance"},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":2}}""")
-            )
-            val model = com.wangzan101.mika.core.model.OpenAiCompatModel(
-                baseUrl = server.url("/v1").toString().removeSuffix("/"),
-                apiKey = "test-key",
-                model = "gpt-light",
-                capabilities = Capabilities(vision = false, contextTokens = 128_000, reasoning = false, toolCalls = true),
-                http = okhttp3.OkHttpClient(),
-                forceToolCall = true,
-            )
-            val reply = model.complete("Classify this app", listOf(Message(Role.User, listOf(Part.Text("HSBC")), com.wangzan101.mika.core.model.Author.User)), emptyList(), CallOptions.LIGHT_TOOL_ONLY)
-            assertEquals("finance", reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text })
-            val body = server.takeRequest().body.readUtf8()
-            assertFalse("plain-text call must not inject tool_choice", body.contains("tool_choice"))
-            assertFalse("plain-text call must not inject LightPrompt", body.contains("Do not write explanations"))
-        } finally {
-            server.shutdown()
-        }
     }
 
     @Test fun unsafeIrreversibleTargetEscalatesImmediatelyToMainWithEphemeralNoticeAndExecutesConfirmTap() = runTest {
@@ -737,8 +528,6 @@ class AgentLoopLightTest {
 
         // No Light retry after unsafe_tool rejection
         assertEquals(1, light.requests.size)
-        assertEquals(CallOptions.LIGHT_TOOL_ONLY, light.callOptions.first())
-        assertTrue(light.systems.first().contains("no prose, no explanation, no summary, no thinking out loud", ignoreCase = true))
 
         // Ephemeral notice appears ONLY in escalated Main request (main.requests[2]), NOT in Step 4 Main request or Light requests
         val escalatedReqText = main.requests[2].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
@@ -762,7 +551,7 @@ class AgentLoopLightTest {
         val step3Replies = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.step == 3 }
         assertEquals(2, step3Replies.size)
         val lightRej = step3Replies[0]
-        assertEquals("light", lightRej.role)
+        assertEquals(ModelCaller.ROLE_LIGHT_REJECTED, lightRej.role)
         assertEquals(false, lightRej.accepted)
         assertEquals("unsafe_tool", lightRej.reason)
         assertEquals("irreversible_target:phone_tap", lightRej.validatorReason)

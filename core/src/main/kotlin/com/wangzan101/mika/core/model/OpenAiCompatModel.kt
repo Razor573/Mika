@@ -45,7 +45,6 @@ class OpenAiCompatModel(
     /** 密钥被上游拒绝(429/401/403)时带上 HTTP 状态码回调;接线处按状态决定冷却(429)还是标耗尽(401/403)。 */
     private val onKeyRejected: ((key: String, retryAfterMs: Long?, status: Int) -> Unit)? = null,
     private val maxOutputTokens: Int? = null,
-    private val forceToolCall: Boolean = false,
 ) : StreamingChatModel {
     override val name: String get() = model
     override val provider: String get() = "openai_compat"
@@ -62,39 +61,12 @@ class OpenAiCompatModel(
         const val STREAM_DONE = "[DONE]"
     }
 
-    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
-        complete(system, messages, tools, CallOptions.DEFAULT)
-
-    override suspend fun complete(
-        system: String,
-        messages: List<Message>,
-        tools: List<ToolSpec>,
-        options: CallOptions,
-    ): ModelReply {
-        val force = forceToolCall || options.forceToolCall
-        var sendForce = force && tools.isNotEmpty()
-        val effectiveSystem = if (sendForce) LightPrompt.ensure(system) else system
-        var sendMaxOut = options.maxOutputTokens ?: maxOutputTokens
+    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
         val response = requestWithKeyRotation(::resolveKey, onKeyRejected) { key ->
-            var raw = HttpSupport.execute(
+            HttpSupport.execute(
                 http,
-                request(effectiveSystem, messages, tools, stream = false, key = key, forceToolChoice = sendForce, maxTokens = sendMaxOut),
+                request(system, messages, tools, stream = false, key = key, maxTokens = maxOutputTokens),
             )
-            if ((sendForce || sendMaxOut != null) && rejectsForcedOptions(raw.status, raw.body)) {
-                if (raw.body.contains("max_tokens", ignoreCase = true) && !raw.body.contains("tool_choice", ignoreCase = true)) {
-                    sendMaxOut = null
-                } else if (raw.body.contains("tool_choice", ignoreCase = true) && !raw.body.contains("max_tokens", ignoreCase = true)) {
-                    sendForce = false
-                } else {
-                    sendForce = false
-                    sendMaxOut = null
-                }
-                raw = HttpSupport.execute(
-                    http,
-                    request(effectiveSystem, messages, tools, stream = false, key = key, forceToolChoice = sendForce, maxTokens = sendMaxOut),
-                )
-            }
-            raw
         }
         val (status, retryAfter, text) = response
         if (status !in 200..299) throw mapError(status, retryAfter, text)
@@ -107,26 +79,14 @@ class OpenAiCompatModel(
 
     override suspend fun completeStreaming(
         system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit,
-    ): ModelReply = completeStreaming(system, messages, tools, CallOptions.DEFAULT, onText)
-
-    override suspend fun completeStreaming(
-        system: String,
-        messages: List<Message>,
-        tools: List<ToolSpec>,
-        options: CallOptions,
-        onText: (String) -> Unit,
     ): ModelReply {
-        val force = forceToolCall || options.forceToolCall
-        var sendForce = force && tools.isNotEmpty()
-        val effectiveSystem = if (sendForce) LightPrompt.ensure(system) else system
-        var sendMaxOut = options.maxOutputTokens ?: maxOutputTokens
         var includeUsage = true
         var stream = OpenAiStream(onText, ::parseUsage, ::thinking)
         val response = requestWithKeyRotation(::resolveKey, onKeyRejected) { key ->
             stream = OpenAiStream(onText, ::parseUsage, ::thinking)
             var raw = HttpSupport.stream(
                 http,
-                request(effectiveSystem, messages, tools, stream = true, includeUsage = includeUsage, key = key, forceToolChoice = sendForce, maxTokens = sendMaxOut),
+                request(system, messages, tools, stream = true, includeUsage = includeUsage, key = key, maxTokens = maxOutputTokens),
                 stream::accept,
             )
             if (raw.status == 400 && raw.body.contains("stream_options")) {
@@ -135,23 +95,7 @@ class OpenAiCompatModel(
                 stream = OpenAiStream(onText, ::parseUsage, ::thinking)
                 raw = HttpSupport.stream(
                     http,
-                    request(effectiveSystem, messages, tools, stream = true, includeUsage = includeUsage, key = key, forceToolChoice = sendForce, maxTokens = sendMaxOut),
-                    stream::accept,
-                )
-            }
-            if ((sendForce || sendMaxOut != null) && rejectsForcedOptions(raw.status, raw.body)) {
-                if (raw.body.contains("max_tokens", ignoreCase = true) && !raw.body.contains("tool_choice", ignoreCase = true)) {
-                    sendMaxOut = null
-                } else if (raw.body.contains("tool_choice", ignoreCase = true) && !raw.body.contains("max_tokens", ignoreCase = true)) {
-                    sendForce = false
-                } else {
-                    sendForce = false
-                    sendMaxOut = null
-                }
-                stream = OpenAiStream(onText, ::parseUsage, ::thinking)
-                raw = HttpSupport.stream(
-                    http,
-                    request(effectiveSystem, messages, tools, stream = true, includeUsage = includeUsage, key = key, forceToolChoice = sendForce, maxTokens = sendMaxOut),
+                    request(system, messages, tools, stream = true, includeUsage = includeUsage, key = key, maxTokens = maxOutputTokens),
                     stream::accept,
                 )
             }
@@ -160,7 +104,7 @@ class OpenAiCompatModel(
         val (status, retryAfter, text) = response
         if (status !in 200..299) {
             // 不支持流式传输的兼容端点仍可按原接口完成任务。
-            if (status == 400 && text.contains("stream", ignoreCase = true)) return complete(system, messages, tools, options).also {
+            if (status == 400 && text.contains("stream", ignoreCase = true)) return complete(system, messages, tools).also {
                 it.parts.filterIsInstance<Part.Text>().joinToString("") { part -> part.text }.takeIf(String::isNotEmpty)?.let(onText)
             }
             throw mapError(status, retryAfter, text)
@@ -171,12 +115,6 @@ class OpenAiCompatModel(
         return stream.finish()
     }
 
-    private fun rejectsForcedOptions(status: Int, body: String): Boolean =
-        (status == 400 || status == 422) &&
-            (body.contains("tool_choice", ignoreCase = true) ||
-                body.contains("max_tokens", ignoreCase = true) ||
-                body.contains("unsupported", ignoreCase = true))
-
     private suspend fun request(
         system: String,
         messages: List<Message>,
@@ -184,7 +122,6 @@ class OpenAiCompatModel(
         stream: Boolean,
         includeUsage: Boolean = true,
         key: String? = resolveKey(),
-        forceToolChoice: Boolean = false,
         maxTokens: Int? = null,
     ): Request {
         val payload = buildJsonObject {
@@ -198,10 +135,7 @@ class OpenAiCompatModel(
                 messages.take(stable).flatMap { serialize(it, replayReasoning) }
             val tail = messages.drop(stable).flatMap { serialize(it, replayReasoning) }
             put("messages", JsonArray((if (capabilities.promptCaching == PromptCaching.Explicit) withCacheMarks(wire) else wire) + tail))
-            if (tools.isNotEmpty()) {
-                putJsonArray("tools") { tools.forEach { add(toolJson(it)) } }
-                if (forceToolChoice) put("tool_choice", "required")
-            }
+            if (tools.isNotEmpty()) putJsonArray("tools") { tools.forEach { add(toolJson(it)) } }
             if (maxTokens != null) put("max_tokens", maxTokens)
             if (stream) {
                 put("stream", true)
@@ -349,20 +283,9 @@ class OpenAiCompatModel(
     /** 把整份 SSE 回复拆成一件件事件;内容已经收完,缺结束标记时补一个,当作正常说完。 */
     private fun eventsOf(body: String): List<String> {
         val out = mutableListOf<String>()
-        val data = mutableListOf<String>()
-        fun dispatch() {
-            if (data.isNotEmpty()) {
-                out += data.joinToString("\n")
-                data.clear()
-            }
-        }
-        body.lineSequence().forEach { line ->
-            when {
-                line.isEmpty() -> dispatch()
-                line.startsWith("data:") -> data += line.removePrefix("data:").removePrefix(" ")
-            }
-        }
-        dispatch()
+        val framer = SseFramer()
+        body.lineSequence().forEach { line -> framer.feed(line)?.let { out += it } }
+        framer.flush()?.let { out += it }
         if (out.lastOrNull() != STREAM_DONE) out += STREAM_DONE
         return out
     }

@@ -6,7 +6,7 @@ import java.util.Locale
 import kotlin.random.Random
 
 /**
- * 空对话底部两条滚动条的案例库(`assets/chat/empty_ideas.json`)。按界面语言各一套:
+ * 空对话的案例库(`assets/chat/empty_ideas.json`)。按界面语言各一套:
  * 中文界面用国内 App 的那套(简体、繁体两种写法),其他语言用海外 App 的那套,文字是该语言的。
  * 每条绑定具体 App 的包名,手机上装了才显示,图标用那个 App 自己的。
  */
@@ -18,8 +18,31 @@ internal object IdeaLibrary {
 
     @Volatile private var cached: JSONObject? = null
 
+    private fun root(context: Context): JSONObject =
+        cached ?: JSONObject(context.assets.open(ASSET_PATH).use { it.readBytes().toString(Charsets.UTF_8) }).also { cached = it }
+
+    /** 门面示例:能放在问候下面那条的。领金币、签到这类(perk)不上门面,只在点输入框后那一排里出现。 */
+    fun isHero(entry: Entry): Boolean = entry.scene != "perk"
+
+    /**
+     * 星云里只做背景的 App:两套案例库里出现过的,加上 `background` 名单里的常见大众 App。
+     * 只从这份名单里挑,不把手机上装的随便什么 App 都摆出来(银行、医疗这类不该出现在首页)。
+     */
+    fun knownPackages(context: Context): List<String> = runCatching {
+        val root = root(context)
+        val out = LinkedHashSet<String>()
+        listOf("zh", "intl").forEach { set ->
+            val list = root.getJSONArray(set)
+            for (i in 0 until list.length()) list.getJSONObject(i).getJSONArray("packages").let { a -> for (j in 0 until a.length()) out += a.getString(j) }
+        }
+        root.optJSONObject("background")?.let { bg ->
+            bg.keys().forEach { k -> bg.getJSONArray(k).let { a -> for (j in 0 until a.length()) out += a.getString(j) } }
+        }
+        out.toList()
+    }.getOrDefault(emptyList())
+
     fun load(context: Context, locale: Locale): List<Entry> = runCatching {
-        val root = cached ?: JSONObject(context.assets.open(ASSET_PATH).use { it.readBytes().toString(Charsets.UTF_8) }).also { cached = it }
+        val root = root(context)
         val (set, key) = setFor(locale)
         val list = root.getJSONArray(set)
         (0 until list.length()).mapNotNull { i ->

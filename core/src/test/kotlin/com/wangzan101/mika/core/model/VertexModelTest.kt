@@ -472,7 +472,7 @@ class VertexModelTest {
                 .setBody("""{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Invalid value at 'generation_config.thinking_config.thinking_level'","details":[{"@type":"type.googleapis.com/google.rpc.BadRequest","fieldViolations":[{"field":"generation_config.thinking_config.thinking_level","description":"bad"}]}]}}"""),
         )
         try {
-            model(modelId = "gemini-3.8-flash").complete("s", user, listOf(ToolSpec("phone_tap", "Tap", """{"type":"object","properties":{"x":{"type":"integer"}}}""")), CallOptions.LIGHT_TOOL_ONLY)
+            model(modelId = "gemini-3.8-flash").complete("s", user, listOf(ToolSpec("phone_tap", "Tap", """{"type":"object","properties":{"x":{"type":"integer"}}}""")))
             fail("expected ModelError")
         } catch (e: ModelError) {
             assertEquals(400, e.httpStatus)
@@ -486,11 +486,11 @@ class VertexModelTest {
                 .setBody("""{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Request contains an invalid argument."}}"""),
         )
         try {
-            model(modelId = "gemini-3.8-flash").complete("s", user, listOf(ToolSpec("phone_tap", "Tap", """{"type":"object","properties":{"x":{"type":"integer"}}}""")), CallOptions.LIGHT_TOOL_ONLY)
+            model(modelId = "gemini-3.8-flash", reasoningEffort = "low").complete("s", user, listOf(ToolSpec("phone_tap", "Tap", """{"type":"object","properties":{"x":{"type":"integer"}}}""")))
             fail("expected ModelError")
         } catch (e: ModelError) {
             assertEquals(400, e.httpStatus)
-            assertTrue(e.errorField?.contains("tool_config.function_calling_config.mode=ANY") == true)
+            assertTrue(e.errorField?.contains("generationConfig.thinkingConfig=low") == true)
             server.takeRequest()
         }
     }

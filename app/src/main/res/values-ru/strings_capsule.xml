@@ -54,4 +54,5 @@
     <string name="and_more">" и ещё"</string>
     <string name="capsule_hide">Выключить капсулу</string>
     <string name="capsule_hidden_hint">Плавающая капсула выключена. Включить её снова можно в разделе «%1$s › %2$s».</string>
+    <string name="capsule_hidden_hint_tile">Плавающая капсула выключена. Включить её снова можно в разделе «%1$s › %2$s» или плиткой «%3$s» в быстрых настройках.</string>
 </resources>

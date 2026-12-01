@@ -21,7 +21,6 @@
     <string name="plans_run_now">Chạy ngay</string>
     <string name="plans_edit_time">Sửa</string>
     <string name="plans_edit_title">Sửa tác vụ theo lịch</string>
-    <string name="plans_edit_label">Lần chạy đầu tiên: yyyy-MM-dd HH:mm</string>
     <string name="plans_preview">Các lần chạy tiếp theo:</string>
     <string name="plans_need_future">Nhập thời gian hợp lệ trong tương lai</string>
     <string name="plans_create_title">Tác vụ theo lịch mới</string>
@@ -33,7 +32,6 @@
     <string name="plans_repeat_interval">Khoảng lặp</string>
     <string name="plans_repeat_weekly">Hàng tuần</string>
     <string name="plans_interval_minutes">Lặp lại mỗi (phút)</string>
-    <string name="plans_clock">Giờ địa phương (cách nhau bằng dấu phẩy)</string>
     <string name="plans_pick_time">Chọn giờ</string>
     <string name="plans_add_time">Thêm giờ</string>
     <string name="plans_remove_time">Xóa giờ này</string>
@@ -66,7 +64,6 @@
     <string name="plans_delete_title">Xóa tác vụ theo lịch này?</string>
     <string name="plans_done">Xong</string>
     <string name="plans_checked">Đã kiểm tra</string>
-    <string name="plans_check_failed">Kiểm tra thất bại</string>
     <string name="plans_result_pending">Kết quả cần kiểm tra</string>
     <string name="plans_every_day">Mỗi ngày</string>
     <plurals name="plans_every_minutes">
@@ -128,4 +125,14 @@
     <string name="plans_screen_off_fix">Khắc phục</string>
     <string name="plans_screen_off_foot">Lời nhắc, bước web và sandbox chạy khi tắt màn hình mà không cần mở khóa. Khóa hình vẽ không thể tự động mở.</string>
     <string name="plans_screen_off_open_failed">Không mở được trang cài đặt này. Hãy tìm Mika trong Cài đặt hệ thống.</string>
+    <string name="plans_preauth_call_title">Cấp phép trước cuộc gọi AI</string>
+    <string name="plans_preauth_call_sub">Cho phép tác vụ đã lên lịch gọi đến một số chính xác mà không cần xác nhận trực tiếp</string>
+    <string name="plans_preauth_call_number">Số đã duyệt</string>
+    <string name="plans_preauth_call_number_hint">vd. +1 202 555 0123</string>
+    <string name="plans_preauth_call_foot">Chỉ số chính xác này mới được gọi tự động khi lịch chạy. Mọi số khác vẫn cần xác nhận trực tiếp.</string>
+    <string name="plans_preauth_call_invalid">Nhập số điện thoại: 7–15 chữ số, có thể bắt đầu bằng +</string>
+    <string name="plans_completed_n">Xong %1$d</string>
+    <string name="plans_none_completed">Chưa có nhiệm vụ một lần nào hoàn thành</string>
+    <string name="plans_exit_after_title">Thoát Mika sau khi tác vụ hẹn giờ xong</string>
+    <string name="plans_exit_after_sub">Khi một tác vụ hẹn giờ xong và không còn tác vụ nào khác đang chạy, Mika sẽ thoát và dừng các dịch vụ nền, kể cả kết nối máy tính và WeChat. Tác vụ hẹn giờ tiếp theo vẫn chạy đúng giờ; mở Mika để khôi phục tất cả.</string>
 </resources>

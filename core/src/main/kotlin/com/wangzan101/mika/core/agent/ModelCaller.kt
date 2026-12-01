@@ -1,13 +1,12 @@
 package com.wangzan101.mika.core.agent
 
+import com.wangzan101.mika.core.model.TokenEstimate
 import com.wangzan101.mika.core.run.trace.RunTrace
 import com.wangzan101.mika.core.model.Author
-import com.wangzan101.mika.core.model.CallOptions
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.GeminiCodec
 import com.wangzan101.mika.core.model.GeminiModel
 import com.wangzan101.mika.core.model.InferenceTimeoutOverride
-import com.wangzan101.mika.core.model.LightPrompt
 import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.ModelErrorDiagnostics
@@ -94,7 +93,6 @@ internal class ModelCaller(
     private val chainProviderIds: List<String?> = emptyList(),
 ) {
     /** 按角色(main / light)各持一份压缩器、压缩状态与粘性池成员，避免 ModelPool/GroupPool 换对象身份时反复新建压缩器。 */
-    private val inputTokenCap: Int? = if (flags.inputTokenCap) ContextLimits.MAX_INPUT_TOKENS else null
     private val compressors = HashMap<String, ContextCompressor>()
     private fun roleKey(m: ChatModel): String = if (router?.isLight(m) == true) ROLE_LIGHT else ROLE_MAIN
     private fun compressorFor(m: ChatModel): ContextCompressor {
@@ -106,7 +104,6 @@ internal class ModelCaller(
                 diffScreens = tools.inlineScreen,
                 triggerOverride = m.capabilities.compactionTriggerTokens,
                 foldEvery = m.capabilities.compactionEveryRounds,
-                maxInputTokens = inputTokenCap,
             )
         }
     }
@@ -247,16 +244,15 @@ internal class ModelCaller(
         }
     }
 
-    private fun specsOverhead(m: ChatModel, specs: List<ToolSpec>, forceToolCall: Boolean): Int {
+    private fun specsOverhead(m: ChatModel, specs: List<ToolSpec>): Int {
         if (specs.isEmpty()) return 0
         if (!isGeminiFamily(m)) {
             return specs.sumOf { TokenEstimate.of(it.name + it.description + it.parametersJsonSchema) }
         }
-        val stripArrayBounds = forceToolCall && specs.isNotEmpty()
         return specs.sumOf { spec ->
             val cleanParams = runCatching {
                 val el = Json.parseToJsonElement(spec.parametersJsonSchema)
-                val clean = GeminiCodec.sanitize(el, stripArrayBounds)
+                val clean = GeminiCodec.sanitize(el)
                 val hasProps = (clean as? JsonObject)?.get("properties")?.let { it is JsonObject && it.isNotEmpty() } == true
                 if (hasProps) clean.toString() else ""
             }.getOrDefault(spec.parametersJsonSchema)
@@ -299,7 +295,7 @@ internal class ModelCaller(
         lastAttemptModel = null
         lastCallDiagnostics = null
         return try {
-            val (reply, used) = complete(messages, specs, picked.asPool(), RetryPolicy.NONE, step, onText, CallOptions.LIGHT_TOOL_ONLY)
+            val (reply, used) = complete(messages, specs, picked.asPool(), RetryPolicy.NONE, step, onText)
             LightAttempt(
                 reply = reply,
                 model = used,
@@ -352,7 +348,7 @@ internal class ModelCaller(
         val lightOutTokens = attemptReply?.usage?.outputTokens
             ?: attemptReply?.let { TokenEstimate.of(listOf(Message(Role.Assistant, it.parts, Author.Mika))) }
             ?: 0
-        val rejectedTool = rejection.tool ?: "None"
+        val rejectedTool = rejection.tool
         val diag = attempt.diag
         val resolvedProvider = attemptModel.provider ?: diag?.provider
         val costEstimate = UsageCostEstimator.estimate(
@@ -374,14 +370,14 @@ internal class ModelCaller(
             cachedTokens = cacheTok,
             latencyMs = (attempt.endedAt - attempt.startedAt).coerceAtLeast(0L),
             model = attemptModel.name,
-            role = ROLE_LIGHT,
+            role = ROLE_LIGHT_REJECTED,
             group = group,
             retryWaitMs = retryWaitMs,
             repliedAtMs = null,
             reason = rejection.reason,
             decisionScore = rejection.decisionScore,
             validatorReason = rejection.validatorReason,
-            lightTool = rejectedTool,
+            lightTool = rejectedTool ?: "None",
             lightOutputTokens = lightOutTokens,
             lightRetried = lightRetried,
             provider = resolvedProvider,
@@ -509,7 +505,69 @@ internal class ModelCaller(
         val asked = now()
         restarted(asked)
         val attempt1 = runLightAttempt(history, specs, picked, step, onText, asked)
-        when (val v1 = LightCallValidator.validate(attempt1.reply, specs, tools, autonomous, retried = false)) {
+        val attempt1Reply = attempt1.reply
+        if (attempt1Reply == null) {
+            val attempt1IsTimeout = attempt1.error?.let(ModelErrors::isTimeout) == true
+            val attempt1TimeoutMs = if (attempt1IsTimeout) {
+                attempt1.diag?.timeoutMs ?: (attempt1.error as? ModelError.Network)?.timeoutMs
+            } else null
+            val attempt1RetryReason = if (attempt1IsTimeout) {
+                attempt1.diag?.retryReason ?: RetryPolicy.label(attempt1.error!!)
+            } else null
+            val rejection = LightValidation.Rejected("light_error", "model_error", null)
+            emitRejectedLightReply(
+                attempt = attempt1,
+                rejection = rejection,
+                step = step,
+                stepCtx = stepCtx,
+                picked = picked,
+                group = r.groupOf(picked),
+                attemptNum = 1,
+                retryCount = 0,
+                retryWaitMs = 0L,
+                lightRetried = false,
+                timedOut = if (attempt1IsTimeout) true else null,
+                timeoutRetries = if (attempt1IsTimeout) 0 else null,
+                timeoutMs = attempt1TimeoutMs,
+                retryReason = attempt1RetryReason,
+            )
+            r.noteLightError()
+            r.noteTrouble()
+            emit(RunEvent.State(now(), "light_to_main", "light_error"))
+            onText?.invoke("")
+            restarted(now())
+            return fallbackToMain(
+                forcedMain = true,
+                escalatedFromLight = true,
+                lightRejectionReason = "light_error:model_error",
+            )
+        }
+        val firstCall = attempt1Reply.parts.firstActionCall()
+        if (firstCall == null) {
+            val rejection = LightValidation.Rejected("light_rejected", "text_only_reply", null)
+            emitRejectedLightReply(
+                attempt = attempt1,
+                rejection = rejection,
+                step = step,
+                stepCtx = stepCtx,
+                picked = picked,
+                group = r.groupOf(picked),
+                attemptNum = 1,
+                retryCount = 0,
+                retryWaitMs = 0L,
+                lightRetried = false,
+            )
+            r.noteTrouble()
+            emit(RunEvent.State(now(), "light_to_main", "no_tool"))
+            onText?.invoke("")
+            restarted(now())
+            return fallbackToMain(
+                forcedMain = true,
+                escalatedFromLight = true,
+                lightRejectionReason = "light_rejected",
+            )
+        }
+        return when (val v1 = LightCallValidator.validate(firstCall, attempt1Reply, specs, tools, autonomous)) {
             is LightValidation.Accepted -> {
                 r.noteLightAccepted()
                 lastCallDiagnostics = (attempt1.diag ?: CallDiagnostics(provider = attempt1.model.provider)).copy(
@@ -523,16 +581,9 @@ internal class ModelCaller(
                     forcedMain = false,
                     lightRetried = false,
                 )
-                return v1.reply to attempt1.model
+                v1.reply to attempt1.model
             }
             is LightValidation.Rejected -> {
-                val attempt1IsTimeout = attempt1.error?.let(ModelErrors::isTimeout) == true
-                val attempt1TimeoutMs = if (attempt1IsTimeout) {
-                    attempt1.diag?.timeoutMs ?: (attempt1.error as? ModelError.Network)?.timeoutMs
-                } else null
-                val attempt1RetryReason = if (attempt1IsTimeout) {
-                    attempt1.diag?.retryReason ?: RetryPolicy.label(attempt1.error!!)
-                } else null
                 emitRejectedLightReply(
                     attempt = attempt1,
                     rejection = v1,
@@ -544,118 +595,17 @@ internal class ModelCaller(
                     retryCount = 0,
                     retryWaitMs = 0L,
                     lightRetried = false,
-                    timedOut = if (attempt1IsTimeout) true else null,
-                    timeoutRetries = if (attempt1IsTimeout) 0 else null,
-                    timeoutMs = attempt1TimeoutMs,
-                    retryReason = attempt1RetryReason,
                 )
-                val firstReply = attempt1.reply
-                val shouldRetryError = firstReply == null
-                val shouldRetryNoTool = firstReply != null && firstReply.parts.firstActionCall() == null
-                if (!shouldRetryError && !shouldRetryNoTool) {
-                    if (v1.reason == "unsafe_tool") r.noteUnsafeEscalation() else r.noteTrouble()
-                    emit(RunEvent.State(now(), "light_to_main", v1.tool ?: "no_tool"))
-                    onText?.invoke("")
-                    restarted(now())
-                    return fallbackToMain(
-                        forcedMain = true,
-                        escalatedFromLight = true,
-                        lightRejectionReason = "${v1.reason}:${v1.validatorReason}",
-                        ephemeralTail = buildEscalationNotice(v1, attempt1.reply),
-                    )
-                }
-
-                emit(RunEvent.State(now(), "light_retry", if (shouldRetryError) "model_error" else "no_tool"))
+                if (v1.reason == "unsafe_tool") r.noteUnsafeEscalation() else r.noteTrouble()
+                emit(RunEvent.State(now(), "light_to_main", v1.tool ?: firstCall.name))
                 onText?.invoke("")
-                val retryHistory = if (shouldRetryNoTool) {
-                    val statePart = history.lastOrNull()?.parts?.filterIsInstance<Part.Text>()
-                        ?.lastOrNull { it.text.startsWith("Current place:") }
-                    val retryParts = listOfNotNull(Part.Text(LightPrompt.RETRY_REMINDER), statePart)
-                    history + Message(Role.User, retryParts, Author.Mika)
-                } else {
-                    history
-                }
-                val attempt2Start = now()
-                val retryWaitMs = (attempt2Start - asked).coerceAtLeast(0L)
-                val attempt2 = if (attempt1IsTimeout) {
-                    withContext(
-                        InferenceTimeoutOverride(
-                            connectTimeoutMs = retry.timeoutRetryConnectMs,
-                            readTimeoutMs = retry.timeoutRetryMs,
-                        )
-                    ) {
-                        runLightAttempt(retryHistory, specs, picked, step, onText, attempt2Start)
-                    }
-                } else {
-                    runLightAttempt(retryHistory, specs, picked, step, onText, attempt2Start)
-                }
-                when (val v2 = LightCallValidator.validate(attempt2.reply, specs, tools, autonomous, retried = true)) {
-                    is LightValidation.Accepted -> {
-                        r.noteLightAccepted()
-                        lastRetryWaitMs = retryWaitMs
-                        lastCallDiagnostics = (attempt2.diag ?: CallDiagnostics(provider = attempt2.model.provider)).copy(
-                            attempt = 2,
-                            retryCount = 1,
-                            retryWaitMs = retryWaitMs,
-                            hasImages = stepCtx.hasImages,
-                            vision = picked.capabilities.vision,
-                            sameApp = stepCtx.sameAppAsLast,
-                            lastChanged = stepCtx.lastChanged,
-                            forcedMain = false,
-                            lightRetried = true,
-                            timedOut = if (attempt1IsTimeout) true else attempt2.diag?.timedOut,
-                            timeoutRetries = if (attempt1IsTimeout) 1 else attempt2.diag?.timeoutRetries,
-                            timeoutMs = if (attempt1IsTimeout) retry.timeoutRetryMs else attempt2.diag?.timeoutMs,
-                            retryReason = if (attempt1IsTimeout) attempt1RetryReason else attempt2.diag?.retryReason,
-                        )
-                        return v2.reply to attempt2.model
-                    }
-                    is LightValidation.Rejected -> {
-                        val attempt2IsTimeout = attempt2.error?.let(ModelErrors::isTimeout) == true
-                        val anyLightTimeout = attempt1IsTimeout || attempt2IsTimeout
-                        val attempt2TimeoutMs = when {
-                            attempt2IsTimeout -> attempt2.diag?.timeoutMs
-                                ?: (attempt2.error as? ModelError.Network)?.timeoutMs
-                                ?: if (attempt1IsTimeout) retry.timeoutRetryMs else null
-                            attempt1IsTimeout -> retry.timeoutRetryMs
-                            else -> null
-                        }
-                        val attempt2RetryReason = when {
-                            attempt2IsTimeout -> attempt2.diag?.retryReason ?: RetryPolicy.label(attempt2.error!!)
-                            attempt1IsTimeout -> attempt1RetryReason
-                            else -> null
-                        }
-                        emitRejectedLightReply(
-                            attempt = attempt2,
-                            rejection = v2,
-                            step = step,
-                            stepCtx = stepCtx,
-                            picked = picked,
-                            group = r.groupOf(picked),
-                            attemptNum = 2,
-                            retryCount = 1,
-                            retryWaitMs = retryWaitMs,
-                            lightRetried = true,
-                            timedOut = if (anyLightTimeout) true else null,
-                            timeoutRetries = if (anyLightTimeout) (if (attempt1IsTimeout) 1 else 0) else null,
-                            timeoutMs = attempt2TimeoutMs,
-                            retryReason = attempt2RetryReason,
-                        )
-                        if (v2.reason == "unsafe_tool") r.noteUnsafeEscalation() else r.noteTrouble()
-                        if (attempt2.reply == null && attempt2.error != null) {
-                            r.noteLightError()
-                        }
-                        emit(RunEvent.State(now(), "light_to_main", v2.tool ?: if (attempt2.reply == null) "light_error" else "no_tool"))
-                        onText?.invoke("")
-                        restarted(now())
-                        return fallbackToMain(
-                            forcedMain = true,
-                            escalatedFromLight = true,
-                            lightRejectionReason = "${v2.reason}:${v2.validatorReason}",
-                            ephemeralTail = buildEscalationNotice(v2, attempt2.reply),
-                        )
-                    }
-                }
+                restarted(now())
+                fallbackToMain(
+                    forcedMain = true,
+                    escalatedFromLight = true,
+                    lightRejectionReason = "${v1.reason}:${v1.validatorReason}",
+                    ephemeralTail = buildEscalationNotice(v1, attempt1Reply),
+                )
             }
         }
     }
@@ -687,7 +637,11 @@ internal class ModelCaller(
         while (true) {
             val current = chain[chainIndex]
             try {
-                val result = complete(viewFor(history, current), specs, current.asPool(), retry, step, onText, clock = clock, ephemeralTail = ephemeralTail)
+                val result = complete(
+                    viewFor(history, current), specs, current.asPool(), retry, step, onText,
+                    clock = clock, ephemeralTail = ephemeralTail,
+                    hasFallback = chainIndex + 1 < chain.size,
+                )
                 lastMainUsed = result.second
                 return result
             } catch (e: ModelError) {
@@ -755,10 +709,11 @@ internal class ModelCaller(
     /**
      * 一次调用:按策略排好成员,逐个尝试;成功返回回复和实际用的模型。
      * 组里有多个候选时,同一成员最多只重试一次,把机会留给下一个;单模型保持原来的重试次数。
+     * 限流要等的时间超过 [RATE_LIMIT_FAILOVER_WAIT_BUDGET_MS] 时,后面还有成员就不等、直接换;最后一个成员看 [hasFallback](主模型链上还有没有备援,由 [askRouted] 给)。
      */
     private suspend fun complete(
         history: List<Message>, specs: List<ToolSpec>, pool: ModelPool, policy: RetryPolicy, step: Int,
-        onText: ((String) -> Unit)? = null, options: CallOptions = CallOptions.DEFAULT,
+        onText: ((String) -> Unit)? = null, hasFallback: Boolean = false,
         clock: AttemptClock = AttemptClock(), ephemeralTail: Message? = null,
     ): Pair<ModelReply, ChatModel> {
         if (clock.firstAttemptAt == null) lastRetryWaitMs = 0
@@ -778,7 +733,7 @@ internal class ModelCaller(
                 val reply = attemptMember(
                     viewFor(history, using), specs, using, policy, step, onText, clock,
                     maxRetries = if (candidates.size > 1) minOf(policy.maxRetries, 1) else policy.maxRetries,
-                    options = options,
+                    hasNext = index < candidates.lastIndex || hasFallback,
                     ephemeralTail = ephemeralTail,
                 )
                 stickyMembers[roleKey(using)] = using
@@ -824,26 +779,25 @@ internal class ModelCaller(
         else -> null
     }
 
-    /** 对 [using] 的一次完整尝试:压缩、发请求、同成员重试、超长再压。 */
+    /** 对 [using] 的一次完整尝试:压缩、发请求、同成员重试、超长再压。[hasNext]:它放弃之后还有组里下一个成员或链上的备援可换。 */
     private suspend fun attemptMember(
         history: List<Message>, specs: List<ToolSpec>, using: ChatModel, policy: RetryPolicy, step: Int,
-        onText: ((String) -> Unit)?, clock: AttemptClock, maxRetries: Int, options: CallOptions = CallOptions.DEFAULT,
+        onText: ((String) -> Unit)?, clock: AttemptClock, maxRetries: Int, hasNext: Boolean,
         ephemeralTail: Message? = null,
     ): ModelReply {
         var retries = 0
         var timeoutRetries = 0
         var useShortTimeout = false
-        val effectivePrompt = promptTransform?.invoke(systemPrompt) ?: systemPrompt
+        val prompt = promptTransform?.invoke(systemPrompt) ?: systemPrompt
         val promptTransformEffect = when {
             promptTransform == null -> "none"
-            effectivePrompt == systemPrompt -> "unchanged"
+            prompt == systemPrompt -> "unchanged"
             else -> "modified"
         }
-        val prompt = if (options.forceToolCall) LightPrompt.ensure(effectivePrompt) else effectivePrompt
         val sysHash = sha256Hex12(prompt)
         val toolHash = sha256Hex12(specs.joinToString("") { "\n\n" + it.name + "\n" + it.description + "\n" + it.parametersJsonSchema })
         val counter = tokenCounterFor(using)
-        val overhead = TokenEstimate.of(prompt) + specsOverhead(using, specs, options.forceToolCall)
+        val overhead = TokenEstimate.of(prompt) + specsOverhead(using, specs)
         val maxImages = using.capabilities.maxImages
         val contextTokens = using.capabilities.contextTokens
         val role = roleKey(using)
@@ -858,98 +812,23 @@ internal class ModelCaller(
         while (true) {
             val current = ContextRecovery.ensure(history, compressor.current(history, contextTokens, maxImages))
             val currentTokens = requestTokens(current, using, overhead, compressor.scale, counter)
-            var raw = compressor.compress(history, contextTokens, currentTokens, compaction.aggressive, overhead, maxImages, counter)
+            val raw = compressor.compress(history, contextTokens, currentTokens, compaction.aggressive, overhead, maxImages, counter)
             if (raw.rewritten) clearAnchorsFor(role)
-            var restored = ContextRecovery.ensure(history, raw.messages)
-            var sent = if (restored === raw.messages) raw else raw.copy(messages = restored, estimate = counter(restored))
+            val restored = ContextRecovery.ensure(history, raw.messages)
+            val sent = if (restored === raw.messages) raw else raw.copy(messages = restored, estimate = counter(restored))
             if (raw.rewritten && restored !== raw.messages) {
                 compressor.adopt(history, contextTokens, sent.messages, sent.foldedSteps, aggressive = compaction.aggressive, tokenCounter = counter)
             }
-            fun withTail(ms: List<Message>): List<Message> = if (ephemeralTail == null) ms else ms + ephemeralTail
-            fun estimatedTotal(ms: List<Message>): Int = requestTokens(ms, using, overhead, compressor.scale, counter)
-            fun exceedsCap(ms: List<Message>): Boolean =
-                inputTokenCap != null && estimatedTotal(ms) > inputTokenCap
-            var finalMessages = withTail(sent.messages)
-            var capTrigger: String? = null
-            var capCheckResult = "ok"
-            var preCapEstimated: Int? = null
-            if (inputTokenCap != null && exceedsCap(finalMessages)) {
-                val preCap = estimatedTotal(finalMessages)
-                preCapEstimated = preCap
-                capTrigger = "cap_100k"
-                capCheckResult = "compacted"
-                if (!compaction.aggressive || !raw.rewritten) {
-                    raw = compressor.compress(
-                        history,
-                        contextTokens,
-                        currentTokens = preCap,
-                        aggressive = compaction.aggressive,
-                        fixedOverhead = overhead,
-                        maxImages = maxImages,
-                        tokenCounter = counter,
-                        forceCap = true,
-                    )
-                    if (raw.rewritten) clearAnchorsFor(role)
-                    restored = ContextRecovery.ensure(history, raw.messages)
-                    sent = if (restored === raw.messages) raw else raw.copy(messages = restored, estimate = counter(restored))
-                    if (restored !== raw.messages) {
-                        compressor.adopt(history, contextTokens, sent.messages, sent.foldedSteps, aggressive = compaction.aggressive, tokenCounter = counter)
-                    }
-                    finalMessages = withTail(sent.messages)
-                }
-                if (exceedsCap(finalMessages)) {
-                    capCheckResult = "pruned"
-                    val capped = HistoryPruner.enforceCap(sent.messages, tools.index) { !exceedsCap(withTail(it)) }
-                    if (capped !== sent.messages) {
-                        clearAnchorsFor(role)
-                        sent = sent.copy(messages = capped, estimate = counter(capped), rewritten = true)
-                        compressor.adopt(history, contextTokens, capped, sent.foldedSteps, aggressive = compaction.aggressive, tokenCounter = counter)
-                        finalMessages = withTail(sent.messages)
-                    }
-                }
-                if (exceedsCap(finalMessages)) {
-                    capCheckResult = "too_long"
-                    val prev = prevPrefixByRole[role]
-                    val preMiss = computeCacheMissReason(prev, null, modelProviderKey, sysHash, toolHash, promptTransformEffect, null)
-                    lastAttemptModel = using
-                    lastCallDiagnostics = CallDiagnostics(
-                        provider = using.provider,
-                        attempt = clock.attempts + 1,
-                        retryCount = clock.attempts,
-                        retryWaitMs = lastRetryWaitMs,
-                        cacheMissReason = preMiss,
-                        systemPromptHash = sysHash,
-                        promptVersion = lastPromptVersion,
-                        toolListHash = toolHash,
-                        promptTransformEffect = promptTransformEffect,
-                        compactionTrigger = capTrigger ?: sent.trigger ?: pendingTrigger,
-                        compactionReason = "estimated=$preCap exceeded cap=$inputTokenCap",
-                        foldedSteps = sent.foldedSteps,
-                        capCheckResult = capCheckResult,
-                        estimatedInputTokens = estimatedTotal(finalMessages),
-                        hasImages = hasImages,
-                        vision = using.capabilities.vision,
-                    )
-                    throw ModelError.ContextTooLong()
-                }
-            }
-            val effectiveTrigger = when {
-                overflowRewrote -> "overflow"
-                capTrigger != null -> capTrigger
-                else -> sent.trigger ?: pendingTrigger
-            }
-            val effectiveCompactionReason = when {
-                overflowRewrote -> "provider reported context too long"
-                effectiveTrigger == "cap_100k" -> preCapEstimated?.let { "estimated=$it exceeded cap=$inputTokenCap" } ?: sent.reason ?: pendingReason
-                else -> sent.reason ?: pendingReason
-            }
+            val finalMessages = if (ephemeralTail == null) sent.messages else sent.messages + ephemeralTail
+            val effectiveTrigger = if (overflowRewrote) "overflow" else (sent.trigger ?: pendingTrigger)
+            val effectiveCompactionReason = if (overflowRewrote) "provider reported context too long" else (sent.reason ?: pendingReason)
             if (effectiveTrigger != null) {
                 pendingTrigger = effectiveTrigger
                 pendingReason = effectiveCompactionReason
                 clock.pendingCompactionTrigger = effectiveTrigger
                 clock.pendingCompactionReason = effectiveCompactionReason
             }
-            val estInputTokens = estimatedTotal(finalMessages)
+            val estInputTokens = requestTokens(finalMessages, using, overhead, compressor.scale, counter)
             val (nextCompaction, reportCompressed) = CompactionPolicy.sent(compaction, sent.foldedSteps)
             try {
                 // 差异的 base 被裁掉或折叠时,下一次写操作要发全量
@@ -977,7 +856,7 @@ internal class ModelCaller(
                     compactionTrigger = effectiveTrigger,
                     compactionReason = effectiveCompactionReason,
                     foldedSteps = sent.foldedSteps,
-                    capCheckResult = capCheckResult,
+                    capCheckResult = "ok",
                     estimatedInputTokens = estInputTokens,
                     hasImages = hasImages,
                     vision = using.capabilities.vision,
@@ -988,15 +867,11 @@ internal class ModelCaller(
                 )
                 suspend fun invokeModel(): ModelReply = withContext(LoopCallScope()) {
                     if (onText == null) {
-                        if (options == CallOptions.DEFAULT) using.complete(prompt, finalMessages, specs)
-                        else using.complete(prompt, finalMessages, specs, options)
+                        using.complete(prompt, finalMessages, specs)
                     } else if (using is StreamingChatModel) {
-                        if (options == CallOptions.DEFAULT) using.completeStreaming(prompt, finalMessages, specs, onText)
-                        else using.completeStreaming(prompt, finalMessages, specs, options, onText)
+                        using.completeStreaming(prompt, finalMessages, specs, onText)
                     } else {
-                        val res = if (options == CallOptions.DEFAULT) using.complete(prompt, finalMessages, specs)
-                        else using.complete(prompt, finalMessages, specs, options)
-                        res.also { result ->
+                        using.complete(prompt, finalMessages, specs).also { result ->
                             result.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
                                 .takeIf(String::isNotEmpty)?.let(onText)
                         }
@@ -1073,11 +948,16 @@ internal class ModelCaller(
                         retryReason = clock.lastRetryReason,
                     )
                 }
-                if (e is ModelError.RateLimited && chainIndex < chain.lastIndex && (e.retryAfterMs ?: 0L) > RATE_LIMIT_FAILOVER_WAIT_BUDGET_MS) {
+                val effectiveMaxRetries = if (e is ModelError.RateLimited && hasNext) {
+                    minOf(maxRetries, RATE_LIMIT_FAILOVER_RETRIES)
+                } else {
+                    maxRetries
+                }
+                val wait = policy.delayFor(e, retries, taskRetryWaitMs, effectiveMaxRetries, timeoutRetriesSoFar = timeoutRetries) ?: run {
                     updateDiagnosticsOnFailure()
                     throw e
                 }
-                val wait = policy.delayFor(e, retries, taskRetryWaitMs, maxRetries, timeoutRetriesSoFar = timeoutRetries) ?: run {
+                if (e is ModelError.RateLimited && hasNext && wait > RATE_LIMIT_FAILOVER_WAIT_BUDGET_MS) {
                     updateDiagnosticsOnFailure()
                     throw e
                 }
@@ -1115,9 +995,9 @@ internal class ModelCaller(
         const val ROLE_LIGHT = "light"
         /** 轻量模型的回复没执行,这一步改问了主模型;仍是一次模型调用,用量照记。 */
         const val ROLE_LIGHT_REJECTED = "light_rejected"
-        /** 有备援时只给当前主模型一次 429 重试机会，避免在单模型冷却里耗尽任务预算。 */
+        /** 后面还有组内成员或备援可换时，只给当前模型一次 429 重试机会，避免在单模型冷却里耗尽任务预算。 */
         private const val RATE_LIMIT_FAILOVER_RETRIES = 1
-        /** 有备援时，超过这段 Retry-After 就直接切换备援。 */
+        /** 后面还有组内成员或备援可换时，超过这段 Retry-After 就直接切换。 */
         private const val RATE_LIMIT_FAILOVER_WAIT_BUDGET_MS = 5_000L
         private val GEMINI_PROVIDERS = setOf("gemini", "vertex", "antigravity")
         private const val GEMINI_IMAGE_TOKENS = 258

@@ -238,7 +238,7 @@ class VoiceCatalogStoreTest {
         store.upsertService(testService)
         store.upsertModel(testModel(stt = sttBinding, tts = ttsBinding))
         store.setTtsSelection(ttsRef)
-        val old = backend.value!!.replace(Regex(""","?"(stt|tts)Fallbacks":\[[^\]]*\]"""), "")
+        val old = backend.value!!.replace(Regex(""","?"(stt|tts|thinkOwn)Fallbacks":\[[^\]]*\]"""), "")
         assertFalse(old.contains("Fallbacks"))
 
         val restored = VoiceCatalogStore(FakeBackend(old))

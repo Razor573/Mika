@@ -48,4 +48,5 @@
     <string name="and_more">" và hơn nữa"</string>
     <string name="capsule_hide">Tắt viên nang</string>
     <string name="capsule_hidden_hint">Đã tắt viên nang nổi. Bạn có thể bật lại trong %1$s › %2$s.</string>
+    <string name="capsule_hidden_hint_tile">Đã tắt viên nang nổi. Bạn có thể bật lại trong %1$s › %2$s hoặc chạm vào ô “%3$s” trong Cài đặt nhanh.</string>
 </resources>

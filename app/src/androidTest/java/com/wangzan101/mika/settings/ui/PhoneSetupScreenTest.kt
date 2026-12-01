@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,6 +15,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.wangzan101.mika.R
 import com.wangzan101.mika.core.device.shell.BuiltinShellFailure
 import com.wangzan101.mika.core.device.shell.BuiltinShellFix
 import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
@@ -24,6 +27,8 @@ import com.wangzan101.mika.core.device.shell.SetupInputs
 import com.wangzan101.mika.core.device.shell.SetupStep
 import com.wangzan101.mika.core.device.shell.SetupSuspect
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,7 +39,16 @@ class PhoneSetupScreenTest {
     @get:Rule val compose = createComposeRule()
     private val calls = mutableListOf<String>()
 
-    private fun show(inputs: SetupInputs, headsUpLowered: Boolean = false, diagnostics: Boolean = false, scanning: Boolean = false) = compose.setContent {
+    private fun show(
+        inputs: SetupInputs,
+        headsUpLowered: Boolean = false,
+        diagnostics: Boolean = false,
+        scanning: Boolean = false,
+        assistPairing: Boolean = false,
+        assistDeveloperOptions: Boolean = false,
+        assistAccessibility: Boolean = false,
+        assistFailed: Boolean = false,
+    ) = compose.setContent {
         PhoneSetupContent(
             view = PhoneSetupFlow.view(inputs),
             onStepAction = { calls += "step $it" },
@@ -52,6 +66,11 @@ class PhoneSetupScreenTest {
             onDiagnostics = if (diagnostics) ({ calls += "diagnostics" }) else null,
             scanning = scanning,
             onConnectPort = { calls += "port $it" },
+            assistPairing = assistPairing,
+            assistDeveloperOptions = assistDeveloperOptions,
+            onManualDeveloperOptions = { calls += "manual developer" },
+            assistAccessibility = assistAccessibility,
+            assistFailed = assistFailed,
         )
     }
 
@@ -103,20 +122,32 @@ class PhoneSetupScreenTest {
     /** 走到配对一步、无障碍跳过了:配对码只能填在通知里。 */
     private val pairingWithoutA11y = SetupInputs(true, true, BuiltinShellStatus.NotPaired, accessibility = false, accessibilitySkipped = true)
 
-    /** 「复制诊断信息」底部一直在;失败时出错的那一步里也有一个。 */
+    /** 「复制诊断信息」一直在顶栏「…」里;失败时出错的那一步里也有一条链接。 */
     @Test
-    fun diagnosticsButtonAtBottomAndInFailedStep() {
+    fun diagnosticsInTopBarMenuAndInFailedStep() {
         show(SetupInputs(true, true, BuiltinShellStatus.Failed(BuiltinShellFailure.ConnectFailed)), diagnostics = true)
         compose.onNodeWithTag("setup-diagnostics-failed").performScrollTo().performClick()
-        compose.onNodeWithTag("setup-diagnostics").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("setup-more").assertIsDisplayed().performClick()
+        // 菜单里那一项(出错那一步里的链接带 tag,排除掉)
+        compose.onNode(hasText(PhoneSetupCopy.DIAGNOSTICS) and !hasTestTag("setup-diagnostics-failed")).performClick()
         assertEquals(listOf("diagnostics", "diagnostics"), calls)
     }
 
     @Test
-    fun diagnosticsButtonInGuidePhase() {
+    fun diagnosticsMenuInGuidePhase() {
         show(SetupInputs(false, false, BuiltinShellStatus.NotPaired), diagnostics = true)
-        compose.onNodeWithTag("setup-diagnostics").assertIsDisplayed()
+        compose.onNodeWithTag("setup-more").assertIsDisplayed()
         compose.onNodeWithTag("setup-diagnostics-failed").assertDoesNotExist()
+    }
+
+    /** 少见情况收在「遇到问题?」里,点开才出现。 */
+    @Test
+    fun troubleTipsAreFoldedUntilTapped() {
+        show(SetupInputs(true, false, BuiltinShellStatus.NotPaired, usbDebugging = false))
+        val tip = PhoneSetupCopy.trouble(SetupStep.UsbDebugging, assistedDeveloper = false, autoRead = false).first()
+        compose.onNodeWithText(tip, substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("setup-trouble").performScrollTo().performClick()
+        compose.onNodeWithText(tip, substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -124,8 +155,18 @@ class PhoneSetupScreenTest {
         show(SetupInputs(false, false, BuiltinShellStatus.NotPaired))
         compose.onNodeWithText(PhoneSetupCopy.step(SetupStep.DeveloperOptions).title).assertIsDisplayed()
         compose.onNodeWithTag("setup-action").performClick()
+        compose.onNodeWithTag("setup-dev-manual").assertDoesNotExist()
         compose.onNodeWithTag("setup-later").performClick()
         assertEquals(listOf("step DeveloperOptions", "close"), calls)
+    }
+
+    @Test
+    fun supportedDeveloperStepOffersAutomaticAndManualRoutes() {
+        show(SetupInputs(false, false, BuiltinShellStatus.NotPaired), assistDeveloperOptions = true)
+        val action = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.phone_step_dev_assisted_action)
+        compose.onNodeWithText(action).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("setup-dev-manual").performScrollTo().performClick()
+        assertEquals(listOf("step DeveloperOptions", "manual developer"), calls)
     }
 
     @Test
@@ -142,9 +183,29 @@ class PhoneSetupScreenTest {
     }
 
     @Test
+    fun assistedAccessibilityComesFirstAndCanStillBeSkipped() {
+        show(
+            SetupInputs(false, false, BuiltinShellStatus.NotPaired, accessibility = false, accessibilityFirst = true, accessibilityConfirmationPending = true),
+            assistAccessibility = true,
+        )
+        compose.onNodeWithTag("setup-step-Accessibility").assertIsDisplayed()
+        compose.onNodeWithTag("setup-action").performScrollTo().performClick()
+        compose.onNodeWithTag("setup-skip-a11y").performScrollTo().performClick()
+        assertEquals(listOf("step Accessibility", "skipA11y"), calls)
+    }
+
+    @Test
+    fun failedAssistFallsBackToTheManualStep() {
+        show(SetupInputs(false, false, BuiltinShellStatus.NotPaired), assistFailed = true)
+        compose.onNodeWithTag("setup-assist-failed").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(PhoneSetupCopy.step(SetupStep.DeveloperOptions).action!!).performScrollTo().performClick()
+        compose.onNodeWithTag("setup-confirm").performScrollTo().assertIsDisplayed()
+        assertEquals(listOf("step DeveloperOptions"), calls)
+    }
+
+    @Test
     fun everySwitchStepHasAManualNext() {
-        // 什么都读成关着:第一步就能点「我已经打开了,下一步」
-        show(SetupInputs(false, false, BuiltinShellStatus.NotPaired, usbDebugging = false, accessibility = false))
+        show(SetupInputs(false, false, BuiltinShellStatus.NotPaired, usbDebugging = false))
         compose.onNodeWithText(PhoneSetupCopy.TURNED_ON_NEXT).assertIsDisplayed()
         compose.onNodeWithTag("setup-confirm").performClick()
         assertEquals(listOf("confirm DeveloperOptions"), calls)
@@ -158,12 +219,20 @@ class PhoneSetupScreenTest {
     }
 
     @Test
+    fun wirelessStepOffersAssistedPairingWithManualNext() {
+        show(SetupInputs(true, false, BuiltinShellStatus.NotPaired), assistPairing = true)
+        val action = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.phone_pair_assisted_action)
+        compose.onNodeWithText(action).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("setup-confirm").performScrollTo().performClick()
+        assertEquals(listOf("step WirelessDebugging", "confirm WirelessDebugging"), calls)
+    }
+
+    @Test
     fun doneStepsCanBeTappedToRedo() {
         show(SetupInputs(true, true, BuiltinShellStatus.NotPaired))
-        compose.onNodeWithTag("setup-step-UsbDebugging").performClick()
+        compose.onNodeWithTag("setup-step-UsbDebugging").performScrollTo().performClick()
         // 后面没做的不能点
-        compose.onNodeWithTag("setup-step-Connect").performClick()
-        compose.onNodeWithText(PhoneSetupCopy.REVISIT_NOTE).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("setup-step-Connect").assertHasNoClickAction()
         assertEquals(listOf("revisit UsbDebugging"), calls)
     }
 
@@ -240,9 +309,9 @@ class PhoneSetupScreenTest {
     @Test
     fun pairingStepTakesAManualCode() {
         show(SetupInputs(true, true, BuiltinShellStatus.NotPaired, PairingDiscovery.Searching))
-        compose.onNodeWithTag("setup-manual").performClick()
-        compose.onNodeWithTag("setup-code").performTextInput("123 456")
-        compose.onNodeWithTag("setup-port").performTextInput("37001")
+        compose.onNodeWithTag("setup-manual").performScrollTo().performClick()
+        compose.onNodeWithTag("setup-code").performScrollTo().performTextInput("123 456")
+        compose.onNodeWithTag("setup-port").performScrollTo().performTextInput("37001")
         // 真机上键盘弹出来会把按钮挤到可见区下面,先滚过去再点
         compose.onNodeWithTag("setup-submit").performScrollTo().performClick()
         assertEquals(listOf("submit 123456 37001"), calls)

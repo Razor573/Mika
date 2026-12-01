@@ -1,6 +1,5 @@
 package com.wangzan101.mika.settings
 
-import com.wangzan101.mika.core.model.CallOptions
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.ListedModel
@@ -9,10 +8,7 @@ import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.StopReason
 import com.wangzan101.mika.core.model.ToolSpec
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -37,7 +33,7 @@ class ProviderStoreLightTest {
     }
 
     @Test
-    fun modelForLightLeavesClientUnconstrainedForNonToolCallersWhileLightToolOnlyEnforcesToolAndTokenCap() {
+    fun modelForLightMainAndVisionLeaveOutputTokensUnconstrained() {
         val s = store()
         val p = s.connect("P", ProviderConfig.Kind.OpenAiCompat, "https://example.test/v1", "k",
             listOf(ListedModel("m1"), ListedModel("m2")))
@@ -49,9 +45,6 @@ class ProviderStoreLightTest {
         s.modelFor(ModelRole.Light)
         val lightSetup = setups.single()
         assertNull(lightSetup.maxOutputTokens)
-
-        assertTrue(CallOptions.LIGHT_TOOL_ONLY.forceToolCall)
-        assertEquals(200, CallOptions.LIGHT_TOOL_ONLY.maxOutputTokens)
 
         setups.clear()
         s.modelFor(ModelRole.Main)

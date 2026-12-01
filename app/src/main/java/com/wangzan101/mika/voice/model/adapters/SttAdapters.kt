@@ -236,9 +236,7 @@ private val defaultSystemSession: SttSessionFactory = { context, _, tag, hooks -
         languageTag = tag,
         onNoResponse = hooks.onNoResponse,
         onAnswered = hooks.onAnswered,
-        attempts = hooks.attempts ?: SystemSpeech.attempts(
-            SystemSpeech.services(context), hooks.rememberedService, hooks.compatibility,
-        ),
+        attempts = hooks.attempts ?: SystemSpeech.attempts(context, hooks.rememberedService, hooks.compatibility),
         compatibility = hooks.compatibility,
         serviceWithoutMic = hooks.serviceWithoutMic,
     )

@@ -259,6 +259,63 @@ class VoiceCatalogStore(
         }
     }
 
+    @Synchronized
+    fun setThinkUseFallbackChain(enabled: Boolean) {
+        commit { it.copy(selections = it.selections.copy(thinkUseFallbackChain = enabled)) }
+    }
+
+    @Synchronized
+    fun setThinkOwnModel(configId: String?) {
+        val clean = configId?.takeIf { it.isNotBlank() }
+        commit {
+            val s = it.selections
+            val nextFallbacks = if (clean == null) s.thinkOwnFallbacks else s.thinkOwnFallbacks.filter { id -> id != clean }
+            it.copy(selections = s.copy(thinkOwnConfigId = clean, thinkOwnFallbacks = nextFallbacks))
+        }
+    }
+
+    @Synchronized
+    fun addThinkFallback(configId: String): Boolean {
+        val clean = configId.trim().takeIf { it.isNotEmpty() } ?: return false
+        var added = false
+        commit {
+            val s = it.selections
+            if (clean == s.thinkOwnConfigId || clean in s.thinkOwnFallbacks || s.thinkOwnFallbacks.size >= VoiceSelections.MAX_THINK_FALLBACKS) {
+                return@commit it
+            }
+            added = true
+            it.copy(selections = s.copy(thinkOwnFallbacks = s.thinkOwnFallbacks + clean))
+        }
+        return added
+    }
+
+    @Synchronized
+    fun removeThinkFallback(index: Int) {
+        commit {
+            val s = it.selections
+            if (index !in s.thinkOwnFallbacks.indices) return@commit it
+            val next = s.thinkOwnFallbacks.toMutableList().apply { removeAt(index) }
+            it.copy(selections = s.copy(thinkOwnFallbacks = next))
+        }
+    }
+
+    @Synchronized
+    fun moveThinkFallback(from: Int, to: Int): Boolean {
+        var moved = false
+        commit {
+            val s = it.selections
+            if (from !in s.thinkOwnFallbacks.indices || to !in s.thinkOwnFallbacks.indices || from == to) {
+                return@commit it
+            }
+            val next = s.thinkOwnFallbacks.toMutableList()
+            val item = next.removeAt(from)
+            next.add(to, item)
+            moved = true
+            it.copy(selections = s.copy(thinkOwnFallbacks = next))
+        }
+        return moved
+    }
+
     /**
      * AI phone calls' own engine and listen/speak models. Every argument is the full new value: null follows the
      * voice-call choice. The call voice is dropped when calls follow the shared speak model.

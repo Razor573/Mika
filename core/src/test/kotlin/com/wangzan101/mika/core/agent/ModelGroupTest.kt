@@ -18,6 +18,7 @@ import com.wangzan101.mika.core.model.Usage
 import com.wangzan101.mika.core.testing.FakeChatModel
 import com.wangzan101.mika.core.tool.FakeScreen
 import com.wangzan101.mika.core.assembly.toolDispatcher
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -296,6 +297,86 @@ class ModelCallerGroupTest {
         assertEquals(listOf(Part.Text("from b")), answer.parts)
         assertEquals(2, aCalls)
         assertEquals(1, b.requests.size)
+    }
+
+    /** 一直限流的成员,每次都带 [retryAfterMs];[calls] 记被请求了几次,每次被请求时调 [onCall]。 */
+    private class RateLimitedModel(
+        override val name: String, private val retryAfterMs: Long, private val onCall: () -> Unit = {},
+    ) : ChatModel {
+        override val capabilities = caps()
+        var calls = 0
+        override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+            calls++
+            onCall()
+            throw ModelError.RateLimited(retryAfterMs)
+        }
+    }
+
+    @Test
+    fun longRetryAfterSwitchesToTheNextMemberWithoutWaiting() = runTest {
+        val a = RateLimitedModel("group-long-wait-a", 30_000L)
+        var bFirstAskedAt: Long? = null
+        val b = RateLimitedModel("group-long-wait-b", 30_000L) { if (bFirstAskedAt == null) bFirstAskedAt = currentTime }
+        val pool = GroupPool(
+            group(GroupMember("a", priority = 0), GroupMember("b", priority = 1)),
+            listOf(poolMember("a", a, 0), poolMember("b", b, 1)),
+            ModelHealthRegistry(), StickyTable(), "g/s",
+        )
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF,
+            RetryPolicy(maxRetries = 3, jitter = { 0.0 }), {}, { 0 })
+        caller.reset("system")
+        var thrown: Throwable? = null
+        try {
+            caller.ask(emptyList(), emptyList(), 1)
+        } catch (e: ModelError) {
+            thrown = e
+        }
+        assertTrue(thrown is ModelError.RateLimited)
+        // 要等 30 秒:组里还有 b,a 不等、不重试;b 是最后一个,也没有备援,照旧等一次再试
+        assertEquals(1, a.calls)
+        assertEquals(0L, bFirstAskedAt)
+        assertEquals(2, b.calls)
+    }
+
+    @Test
+    fun lastMemberWithLongRetryAfterHandsOverToTheFallback() = runTest {
+        val a = RateLimitedModel("group-long-wait-chain-a", 30_000L)
+        val b = RateLimitedModel("group-long-wait-chain-b", 30_000L)
+        val backup = answering("group-long-wait-chain-backup", "from backup")
+        val pool = GroupPool(
+            group(GroupMember("a", priority = 0), GroupMember("b", priority = 1)),
+            listOf(poolMember("a", a, 0), poolMember("b", b, 1)),
+            ModelHealthRegistry(), StickyTable(), "g/s",
+        )
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF,
+            RetryPolicy(maxRetries = 3, jitter = { 0.0 }), {}, { 0 }, fallbacks = listOf(backup))
+        caller.reset("system")
+        val answer = caller.ask(emptyList(), emptyList(), 1)
+        assertEquals(listOf(Part.Text("from backup")), answer.parts)
+        // 主模型后面还有备援:组里最后一个成员也不等,直接交给备援
+        assertEquals(1, a.calls)
+        assertEquals(1, b.calls)
+        assertEquals(1, backup.requests.size)
+        assertEquals(0L, currentTime)
+    }
+
+    @Test
+    fun soleMemberWithLongRetryAfterHandsOverToTheFallback() = runTest {
+        val a = RateLimitedModel("group-long-wait-sole-a", 30_000L)
+        val backup = answering("group-long-wait-sole-backup", "from backup")
+        val pool = GroupPool(
+            group(GroupMember("a")), listOf(poolMember("a", a)),
+            ModelHealthRegistry(), StickyTable(), "g/s",
+        )
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF,
+            RetryPolicy(maxRetries = 3, jitter = { 0.0 }), {}, { 0 }, fallbacks = listOf(backup))
+        caller.reset("system")
+        val answer = caller.ask(emptyList(), emptyList(), 1)
+        assertEquals(listOf(Part.Text("from backup")), answer.parts)
+        // 组里只有一个候选,主模型后面有备援:和单个主模型配备援一样,不等、不重试
+        assertEquals(1, a.calls)
+        assertEquals(1, backup.requests.size)
+        assertEquals(0L, currentTime)
     }
 
     @Test

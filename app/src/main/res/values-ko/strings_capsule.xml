@@ -48,4 +48,5 @@
     <string name="and_more">" 외"</string>
     <string name="capsule_hide">캡슐 끄기</string>
     <string name="capsule_hidden_hint">플로팅 캡슐을 껐어요. %1$s › %2$s에서 다시 켤 수 있어요</string>
+    <string name="capsule_hidden_hint_tile">플로팅 캡슐을 껐어요. %1$s › %2$s에서 다시 켜거나 빠른 설정의 “%3$s” 타일을 누르면 돼요</string>
 </resources>

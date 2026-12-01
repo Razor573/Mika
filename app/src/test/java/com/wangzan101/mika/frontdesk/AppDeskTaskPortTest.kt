@@ -6,6 +6,8 @@ import com.wangzan101.mika.core.agent.GateReason
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.frontdesk.DispatchOutcome
+import com.wangzan101.mika.task.TaskCapacity
+import com.wangzan101.mika.task.TaskCenterState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -82,10 +84,39 @@ class AppDeskTaskPortTest {
     }
 
     // 刚派出、服务还没登记的也占着位置,接连派两件不会都当成开始了。
+    // 上限是任务总数(不是手机座位数):已有一个在跑时,第二件照样预判为开始。
+    @Test fun startedWhileUnderTaskTotal() = runTest {
+        val rig = Rig(this, limit = com.wangzan101.mika.task.TaskCapacity.TOTAL)
+        rig.runs.value = listOf(FakeRun("other", TaskState.Running(1, "在做")))
+        assertTrue(rig.port.dispatch("查天气", "", "p") is DispatchOutcome.Started)
+    }
+
     @Test fun unregisteredDispatchCountsTowardLimit() = runTest {
         val rig = Rig(this, limit = 1)
         assertTrue(rig.port.dispatch("查天气", "", "p") is DispatchOutcome.Started)
         assertEquals(1, (rig.port.dispatch("订票", "", "p") as DispatchOutcome.Queued).position)
+    }
+
+    // 进程刚启动、任务服务还没登记过任务时,预判用的就是登记处的任务总数上限:接连派两件都预判为开始。
+    @Test fun freshStateLimitIsTheTaskTotal() = runTest {
+        val rig = Rig(this, limit = TaskCenterState(lowRam = false).parallelLimit.value.max)
+        val first = rig.port.dispatch("查天气", "", "p")
+        val second = rig.port.dispatch("订票", "", "p")
+        assertTrue("第一件:$first", first is DispatchOutcome.Started)
+        assertTrue("第二件:$second", second is DispatchOutcome.Started)
+    }
+
+    // 上限就是登记处用的那个数(低内存设备更紧):派满之前都预判为开始,再派一件排第一。
+    @Test fun freshStateLimitFollowsDeviceMemory() = runTest {
+        for (lowRam in listOf(false, true)) {
+            val rig = Rig(this, limit = TaskCenterState(lowRam).parallelLimit.value.max)
+            repeat(TaskCapacity.max(lowRam)) {
+                val outcome = rig.port.dispatch("查天气", "", "p")
+                assertTrue("lowRam=$lowRam 第 ${it + 1} 件:$outcome", outcome is DispatchOutcome.Started)
+            }
+            val extra = rig.port.dispatch("订票", "", "p")
+            assertEquals("lowRam=$lowRam:$extra", 1, (extra as? DispatchOutcome.Queued)?.position)
+        }
     }
 
     @Test fun stateFollowsRegisteredRunUntilTerminal() = runTest {

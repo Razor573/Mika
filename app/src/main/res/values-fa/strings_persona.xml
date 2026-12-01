@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="persona_title">شخصیت</string>
-    <string name="persona_sub">نحوهٔ صحبت کردن میکا با شما را انتخاب کنید</string>
     <string name="persona_default">پیش‌فرض</string>
     <string name="persona_default_sub">لحن معمول میکا</string>
     <string name="persona_empty">هنوز شخصیتی وجود ندارد</string>

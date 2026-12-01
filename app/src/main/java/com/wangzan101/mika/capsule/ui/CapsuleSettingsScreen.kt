@@ -1,5 +1,6 @@
 package com.wangzan101.mika.capsule.ui
 
+import com.wangzan101.mika.assistant.ui.AssistantRoleRow
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.R
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,7 @@ import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.RadioRow
+import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.components.RowValue
 import com.wangzan101.mika.settings.ui.SettingsFocusKey
 import com.wangzan101.mika.ui.components.focusHighlightTarget
@@ -69,7 +71,7 @@ object CapsuleSettingsCopy {
     }
 }
 
-/** 设置 › 悬浮胶囊:关闭 / 有任务时显示(默认) / 一直显示,选了当场生效;静置不透明度与展开卡片的大小。 */
+/** 设置 › 悬浮胶囊:关闭 / 有任务时显示(默认) / 一直显示,选了当场生效;静置不透明度与展开卡片的大小;点开胶囊后的入口([onOpenEntries] 进那一页)。 */
 @Composable
 fun CapsuleScreen(
     mode: CapsuleMode,
@@ -79,6 +81,7 @@ fun CapsuleScreen(
     onIdleOpacity: (CapsuleIdleOpacity) -> Unit = {},
     cardScale: CapsuleCardScale = CapsuleCardScale.DEFAULT,
     onCardScale: (CapsuleCardScale) -> Unit = {},
+    onOpenEntries: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val flags = remember { FeatureFlags.get(context) }
@@ -97,6 +100,10 @@ fun CapsuleScreen(
                     subtitle = CapsuleSettingsCopy.detail(m), first = i == 0,
                 )
             }
+        }
+        GroupCard {
+            ListRow(MikaIcons.More, stringResource(R.string.capsule_entries_title), first = true, onClick = onOpenEntries,
+                modifier = Modifier.testTag("capsule-entries")) { RowChevron() }
         }
         GroupLabel(CapsuleSettingsCopy.IDLE_OPACITY)
         GroupCard {
@@ -155,6 +162,7 @@ fun CapsuleScreen(
                 MikaSwitch(quickSettings, ::setQuickSettings, Modifier.testTag("capsule-quick-settings"))
             }
         }
+        AssistantRoleRow()
         FooterNote(CapsuleSettingsCopy.FOOTNOTE)
         FooterNote(CapsuleSettingsCopy.BACKGROUND)
     }

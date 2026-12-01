@@ -60,6 +60,7 @@ class CallSettings(
         val committed = prefs.edit()
             .putBoolean("enabled", next.enabled)
             .putBoolean("summary_enabled", next.summaryEnabled)
+            .putBoolean("record_audio", next.recordAudio)
             .putBoolean("auto_answer", next.autoAnswer)
             .putBoolean(BACKGROUND_AUTHORIZED, next.backgroundStandbyAuthorized)
             .putInt("auto_answer_delay_seconds", next.autoAnswerDelaySeconds)
@@ -108,41 +109,6 @@ class CallSettings(
     }
 
     @Synchronized
-    fun saveCredentials(appId: String, accessKey: String, apiKey: String) {
-        val legacyId = appId.trim()
-        val legacyKey = accessKey.trim()
-        val modern = apiKey.trim()
-        require(listOf(legacyId, legacyKey, modern).all { value ->
-            value.length <= 1_024 && value.all { it.code in 33..126 }
-        }) { "Invalid Volcengine credential format" }
-        val clear = legacyId.isEmpty() && legacyKey.isEmpty() && modern.isEmpty()
-        require(clear || (modern.isNotEmpty() && legacyId.isEmpty() && legacyKey.isEmpty()) ||
-            (modern.isEmpty() && legacyId.isNotEmpty() && legacyKey.isNotEmpty())) {
-            "Enter either the API key only, or both the legacy App ID and Access Key"
-        }
-        val edit = prefs.edit()
-        if (clear) {
-            edit.remove(CREDENTIALS).putBoolean("auto_answer", false).putBoolean(BACKGROUND_AUTHORIZED, false)
-        } else {
-            val bytes = "${modern}\n${legacyId}\n${legacyKey}".toByteArray()
-            try {
-                val encrypted = runCatching { cipher.encrypt(bytes) }.getOrElse { error("Could not encrypt Volcengine credentials") }
-                edit.putString(CREDENTIALS, Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            } finally {
-                bytes.fill(0)
-            }
-        }
-        val committed = edit.commit()
-        if (committed || clear) {
-            mutable.value = mutable.value.copy(credentialsConfigured = !clear,
-                autoAnswer = !clear && mutable.value.autoAnswer,
-                backgroundStandbyAuthorized = !clear && mutable.value.backgroundStandbyAuthorized)
-            credentialsRevision.value++
-        }
-        check(committed) { "Could not save Volcengine credentials" }
-    }
-
-    @Synchronized
     internal fun readLegacyCredentials(): VolcRealtimeCredentials? {
         val stored = prefs.getString(CREDENTIALS, null) ?: return null
         val bytes = cipher.decrypt(Base64.decode(stored, Base64.NO_WRAP))
@@ -186,6 +152,7 @@ class CallSettings(
             audioVerified = verified,
             credentialsConfigured = runCatching { readLegacyCredentials() }.getOrNull() != null,
             summaryEnabled = prefs.getBoolean("summary_enabled", false),
+            recordAudio = prefs.getBoolean("record_audio", false),
             greeting = CallPolicy.migrateDefaultGreeting(prefs.getString("greeting", defaults.greeting).orEmpty())
                 .take(CallPolicy.MAX_GREETING_CHARS),
             systemPrompt = prefs.getString("prompt", "").orEmpty().take(CallPolicy.MAX_PROMPT_CHARS),

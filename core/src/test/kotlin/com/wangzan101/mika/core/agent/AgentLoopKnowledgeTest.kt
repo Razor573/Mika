@@ -100,7 +100,8 @@ class AgentLoopKnowledgeTest {
             if (i % 3 == 0) reply(call("phone_tap", """{"x":100,"y":200}""")) else reply(call("wait", """{"seconds":${i / 10.0}}"""))
         }
         val model = FakeModel(reply(call("phone_observe")), *steps.toTypedArray(), finish, contextTokens = 100)
-        kotlinx.coroutines.runBlocking { AgentLoop(model, toolDispatcher(screen), "B", knowledge = store).run("随便") }
+        // 虚拟时间:wait 不真等
+        runTest { AgentLoop(model, toolDispatcher(screen), "B", knowledge = store).run("随便") }
         val last = model.requests.last()
         assertEquals(1, last.refs().size)
         assertTrue(last.any { m -> m.plainText().startsWith(ContextCompressor.HEADER) })

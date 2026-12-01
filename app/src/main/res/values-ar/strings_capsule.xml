@@ -58,4 +58,5 @@
     <string name="and_more">" والمزيد"</string>
     <string name="capsule_hide">إيقاف الكبسولة العائمة</string>
     <string name="capsule_hidden_hint">تم إيقاف الكبسولة العائمة. يمكنك إعادة تشغيلها من «%1$s › %2$s»</string>
+    <string name="capsule_hidden_hint_tile">تم إيقاف الكبسولة العائمة. يمكنك إعادة تشغيلها من «%1$s › %2$s» أو بالضغط على مربع «%3$s» في الإعدادات السريعة</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.wangzan101.mika.chat.ui
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,7 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 输入框上方的主模型 chip：选择、回退和「下一件事生效」。 */
+/** 输入框里「＋」旁的模型小标签和换模型面板。 */
 @RunWith(AndroidJUnit4::class)
 class MainModelChipTest {
     @get:Rule(order = Int.MIN_VALUE) val chinese = ChineseUi()
@@ -26,35 +27,22 @@ class MainModelChipTest {
     private val model = ModelChoice.Model("cfg-1")
     private val group = ModelChoice.Group("group-1")
 
-    private fun chip(ui: MainModelUi, busy: Boolean = false, onClick: () -> Unit = {}) {
-        compose.setContent { MikaTheme { Column { MainModelChip(ui, busy = busy, onClick = onClick) } } }
-    }
-
-    @Test fun showsTheChosenModelAndForwardsClicks() {
+    @Test fun chipOnlyShowsWhenThisChatHasItsOwnModel() {
+        val ui = mutableStateOf(MainModelUi(available = true, label = "DeepSeek V3"))
         var clicked = 0
-        chip(MainModelUi(available = true, override = model, label = "DeepSeek V3"), onClick = { clicked++ })
-        compose.onNodeWithText("模型：DeepSeek V3").assertIsDisplayed()
-        compose.onNodeWithTag("main-model-chip").performClick()
-        compose.runOnIdle { assertEquals(1, clicked) }
+        var reset = 0
+        compose.setContent { MikaTheme { Row { MainModelChip(ui.value, onClick = { clicked++ }, onReset = { reset++ }) } } }
+        compose.onNodeWithTag("main-model-chip").assertDoesNotExist()
+        compose.runOnIdle { ui.value = MainModelUi(available = true, override = model, label = "Claude") }
+        compose.onNodeWithText("Claude").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("main-model-chip-reset").performClick()
+        compose.runOnIdle {
+            assertEquals(1, clicked)
+            assertEquals(1, reset)
+        }
     }
 
-    @Test fun showsGroupAndFollowingSettings() {
-        chip(MainModelUi(available = true, override = group, label = "主力兜底", group = true))
-        compose.onNodeWithText("组：主力兜底").assertIsDisplayed()
-    }
-
-    @Test fun followingShowsTheSettingsMainModel() {
-        chip(MainModelUi(available = true, label = "DeepSeek V3"))
-        compose.onNodeWithText("跟随 · DeepSeek V3").assertIsDisplayed()
-    }
-
-    @Test fun unavailableChoiceShowsTheFallbackAndNextTaskNote() {
-        chip(MainModelUi(available = true, override = model, label = "DeepSeek V3", fallback = true), busy = true)
-        compose.onNodeWithText("已回退：DeepSeek V3").assertIsDisplayed()
-        compose.onNodeWithText("下一件事生效").assertIsDisplayed()
-    }
-
-    @Test fun sheetPicksFollowSettingsAndCloses() {
+    @Test fun sheetPicksDefaultAndCloses() {
         var picked: ModelChoice? = model
         var closed = false
         compose.setContent {
@@ -63,7 +51,7 @@ class MainModelChipTest {
                     onPick = { picked = it }, onMore = {}, onDismiss = { closed = true })
             }
         }
-        compose.onNodeWithText("跟随设置").performClick()
+        compose.onNodeWithText("默认").performClick()
         compose.runOnIdle {
             assertNull(picked)
             assertTrue(closed)
