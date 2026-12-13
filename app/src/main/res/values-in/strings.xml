@@ -49,7 +49,7 @@
     <string name="speech_doubao_provider">Volcengine · pengenalan suara</string>
     <string name="speech_doubao_model">Doubao ASR streaming 2.0</string>
     <string name="speech_doubao_note">Volcengine · kredensial tersendiri</string>
-    <string name="speech_doubao_missing">Atur kredensial suara Doubao di Pengaturan › Model › Ucapan ke teks.</string>
+    <string name="speech_doubao_missing">Atur kredensial suara Doubao di Pengaturan › Model › Input suara.</string>
     <string name="speech_doubao_new">Konsol baru</string>
     <string name="speech_doubao_legacy">Konsol lama</string>
     <string name="speech_doubao_enter_app">App ID aplikasi suara</string>
@@ -85,7 +85,7 @@
     <string name="speech_bailian_model_label">Model</string>
     <string name="speech_bailian_other_model">Lainnya</string>
     <string name="speech_bailian_privacy">Saat menyimpan, aplikasi terhubung sekali dengan kunci ini untuk memeriksa tanpa mengirim suara. Selama Anda menahan untuk berbicara, suara dikirim ke Alibaba Cloud dan ditagih berdasarkan durasi. Kunci disimpan terenkripsi di ponsel ini.</string>
-    <string name="speech_bailian_missing">Atur kunci API Bailian di Pengaturan › Model › Ucapan ke teks.</string>
+    <string name="speech_bailian_missing">Atur kunci API Bailian di Pengaturan › Model › Input suara.</string>
     <string name="speech_bailian_remove">Hapus kunci API tersimpan</string>
     <string name="speech_live_save">Hubungkan dan gunakan</string>
     <string name="speech_live_testing">Menghubungkan…</string>
@@ -144,12 +144,17 @@
     <string name="drawer_new_project">Proyek baru</string>
     <string name="drawer_project_new_title">Proyek baru</string>
     <string name="drawer_project_name_hint">Nama proyek</string>
+    <string name="drawer_project_name_too_long">Nama proyek terlalu panjang (maksimal %1$d karakter).</string>
     <string name="drawer_project_rename_title">Ganti nama proyek</string>
     <string name="drawer_project_new_chat">Obrolan baru di proyek</string>
     <string name="drawer_project_empty">Belum ada obrolan</string>
     <string name="drawer_project_delete_title">Hapus proyek ini?</string>
     <string name="drawer_project_delete_body">Semua obrolan dan berkas ruang kerja bersama di "%1$s" akan dihapus dan tidak dapat dipulihkan.</string>
     <string name="drawer_project_actions">Tindakan proyek</string>
+    <string name="drawer_project_env">Variabel lingkungan</string>
+    <string name="drawer_project_env_title">Variabel lingkungan · %1$s</string>
+    <string name="drawer_project_env_hint">Satu NAMA=nilai per baris. Setiap perintah yang berjalan di proyek ini, termasuk tugas dan subtugas yang dimulai dari obrolannya, mendapatkannya. Disimpan terenkripsi di ponsel ini.</string>
+    <string name="drawer_project_env_invalid">Baris %1$s tidak valid: gunakan NAMA=nilai; nama hanya berisi huruf, angka, dan _, serta tidak boleh PATH, HOME, proxy, atau nama bawaan lainnya.</string>
     <string name="chat_project_shared">Proyek</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">Dimulai</string>
@@ -162,4 +167,7 @@
     <string name="desk_report_cancelled">Dibatalkan</string>
     <string name="desk_task_not_started">Tugas tidak sempat dimulai. Buka Mika lalu coba lagi.</string>
     <string name="sheet_no_matches">Tidak ada yang cocok</string>
+    <string name="drawer_project_new_short">Baru</string>
+    <string name="drawer_project_new_desc">Obrolan dalam satu proyek berbagi file yang sama: file yang diunduh atau dibuat satu obrolan bisa langsung dipakai obrolan berikutnya. Cocok untuk pekerjaan yang diselesaikan dalam beberapa kali.</string>
+    <string name="drawer_project_name_example">Nama proyek, mis. \"Anggaran rumah\"</string>
 </resources>

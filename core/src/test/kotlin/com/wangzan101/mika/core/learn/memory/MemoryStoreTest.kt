@@ -55,6 +55,8 @@ class MemoryStoreTest {
         assertEquals("sensitive", rejectCode(s.add(MemoryKind.fact, "支付密码是123456", emptyList(), said)))
         assertEquals("sensitive", rejectCode(s.add(MemoryKind.fact, "用户喜欢清淡", listOf("验证码 8842"), said)))
         assertTrue(s.items.value.isEmpty())
+        // 用户亲口让记的不拦
+        assertTrue(s.add(MemoryKind.fact, "用户家 wifi 密码是 abc12345", emptyList(), said, userAsked = true).isSuccess)
     }
 
     @Test fun updateKeepsBeforeAndUndoRestores() {
@@ -108,6 +110,132 @@ class MemoryStoreTest {
         assertFalse(s.approve("nope"))
         s.setPinned(p.item.id, true)
         assertTrue(s.items.value.single().pinned)
+    }
+
+    /** 拒绝模型对已有做法的修改:恢复原来那份并保持生效,而不是把整条删掉。 */
+    @Test fun revertPendingRestoresTheApprovedProcedure() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(added.item.id))
+        now = 2_000L
+        val auto = MemorySource(type = "auto", quote = "以后先看优惠券", conversationId = "c1", atMs = 2L)
+        val updated = s.update(added.item.id, "点外卖先看优惠券", emptyList(), auto).getOrThrow()
+        assertEquals(MemoryStatus.pending, updated.item.status)
+        assertEquals("点外卖先比价", updated.item.replaces)
+
+        assertTrue(s.revertPending(added.item.id))
+        val restored = s.items.value.single()
+        assertEquals("点外卖先比价", restored.content)
+        assertEquals(MemoryStatus.active, restored.status)
+        assertNull(restored.replaces)
+        assertFalse(s.revertPending(added.item.id)) // 已经生效
+    }
+
+    /** 结果卡片上的「不要」,撤销令牌还在:撤销这次修改,原来批准的做法照旧生效。 */
+    @Test fun rejectPendingUndoesTheChangeWhileTheTokenIsValid() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(added.item.id))
+        val auto = MemorySource(type = "user_said", quote = "以后先看优惠券", conversationId = "c1", atMs = 2L)
+        val updated = s.update(added.item.id, "点外卖先看优惠券", emptyList(), auto).getOrThrow()
+        assertTrue(s.rejectPending(added.item.id, updated.undoToken))
+        val restored = s.items.value.single()
+        assertEquals("点外卖先比价", restored.content)
+        assertEquals(MemoryStatus.active, restored.status)
+    }
+
+    /** 重启过后撤销令牌失效:改已有做法的「不要」恢复原来那份,新做法的「不要」才是删除。 */
+    @Test fun rejectPendingAfterRestartRestoresTheApprovedProcedureOrDeletesANewOne() {
+        val p = FakePersistence()
+        val before = store(p)
+        val edited = before.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        before.approve(edited.item.id)
+        before.update(edited.item.id, "点外卖先看优惠券", emptyList(), said)
+        val fresh = before.add(MemoryKind.procedure, "订奶茶去冰", emptyList(), said).getOrThrow()
+
+        // 重启:同一个文件,新的存储,之前的撤销令牌都不认了
+        val s = store(p)
+        assertFalse(s.undo(edited.undoToken!!)); assertFalse(s.undo(fresh.undoToken!!))
+        assertTrue(s.rejectPending(edited.item.id, edited.undoToken))
+        val restored = s.items.value.first { it.id == edited.item.id }
+        assertEquals("点外卖先比价", restored.content)
+        assertEquals(MemoryStatus.active, restored.status)
+
+        assertTrue(s.rejectPending(fresh.item.id, fresh.undoToken))
+        assertEquals(listOf("点外卖先比价"), s.items.value.map { it.content })
+    }
+
+    /** 这条已经在别处批准生效:结果卡片上过时的「不要」不删它。 */
+    @Test fun rejectPendingLeavesAnApprovedProcedureAlone() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(added.item.id))
+        assertFalse(s.rejectPending(added.item.id, "expired"))
+        assertEquals(listOf(added.item.copy(status = MemoryStatus.active)), s.items.value)
+    }
+
+    /** 撤销令牌还有效、但已在设置页批准过:新增的不删,修改的不退回,批准后的内容照旧生效。 */
+    @Test fun rejectPendingKeepsAnApprovedChangeEvenWithAValidToken() {
+        val s = store()
+        val fresh = s.add(MemoryKind.procedure, "订奶茶去冰", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(fresh.item.id))
+        assertFalse(s.rejectPending(fresh.item.id, fresh.undoToken))
+
+        val edited = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(edited.item.id))
+        val updated = s.update(edited.item.id, "点外卖先看优惠券", emptyList(), said).getOrThrow()
+        assertEquals(MemoryStatus.pending, updated.item.status)
+        assertTrue(s.approve(edited.item.id))
+        assertFalse(s.rejectPending(edited.item.id, updated.undoToken))
+
+        assertEquals(setOf("订奶茶去冰", "点外卖先看优惠券"), s.items.value.map { it.content }.toSet())
+        assertTrue(s.items.value.all { it.status == MemoryStatus.active })
+    }
+
+    /** 新条目的待批准没有旧内容:不能“恢复”,调用方仍按删除处理。 */
+    @Test fun revertPendingRefusesANewPendingProcedure() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertEquals(MemoryStatus.pending, added.item.status)
+        assertFalse(s.revertPending(added.item.id))
+        assertEquals(1, s.items.value.size)
+        assertTrue(s.forget(added.item.id).isSuccess)
+        assertTrue(s.items.value.isEmpty())
+    }
+
+    /** 新做法待批准时又被模型改了一次:没有批准过的旧内容可回,「不要」仍是删除。 */
+    @Test fun newProcedureEditedWhilePendingHasNothingToRevertTo() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        val auto = MemorySource(type = "auto", quote = "以后先看优惠券", conversationId = "c1", atMs = 2L)
+        val updated = s.update(added.item.id, "点外卖先看优惠券", emptyList(), auto).getOrThrow()
+        assertEquals(MemoryStatus.pending, updated.item.status)
+        assertNull(updated.item.replaces)
+        assertFalse(s.revertPending(added.item.id))
+    }
+
+    /** 改过的做法待批准时又改一次:「不要」回到批准过的那份,不是第一次改出来的那份。 */
+    @Test fun secondEditWhilePendingStillRevertsToTheApprovedProcedure() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(added.item.id))
+        val auto = MemorySource(type = "auto", quote = "以后先看优惠券", conversationId = "c1", atMs = 2L)
+        s.update(added.item.id, "点外卖先看优惠券", emptyList(), auto).getOrThrow()
+        s.update(added.item.id, "点外卖先看优惠券和满减", emptyList(), auto).getOrThrow()
+        assertTrue(s.revertPending(added.item.id))
+        assertEquals("点外卖先比价", s.items.value.single().content)
+    }
+
+    /** 只改关键词不改变做法本身,不需要重新批准,也就不会出现“拒绝修改却删掉原条目”的路径。 */
+    @Test fun keywordOnlyUpdateDoesNotRependAProcedure() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(added.item.id))
+        val auto = MemorySource(type = "auto", quote = "点外卖时也看看优惠券", conversationId = "c1", atMs = 2L)
+        val updated = s.update(added.item.id, "点外卖先比价", listOf("优惠券"), auto).getOrThrow()
+        assertEquals(MemoryStatus.active, updated.item.status)
+        assertNull(updated.item.replaces)
+        assertEquals(listOf("优惠券"), updated.item.keywords)
     }
 
     @Test fun markUsedCountsAndTimestamps() {
@@ -181,6 +309,43 @@ class MemoryStoreTest {
         assertTrue(s.items.value.isEmpty())
     }
 
+    /** 新增之后又被改过:新增的撤销不能把后来的改动连同整条一起抹掉(和修改的撤销同一个规矩)。 */
+    @Test fun addUndoRefusedAfterLaterChange() {
+        val s = store()
+        val a = s.add(MemoryKind.fact, "甲", emptyList(), said).getOrThrow()
+        s.update(a.item.id, "乙", null, null).getOrThrow()
+        assertFalse(s.undo(a.undoToken)) // 之后又改过
+        assertEquals("乙", s.items.value.single().content)
+    }
+
+    /**
+     * 新做法批准后又被改成待批准:最早那张结果卡片上点「不要」,「新增」的令牌还有效。
+     * 和重启过后一样回到批准过的那份,不把整条删掉。
+     */
+    @Test fun staleRejectWithTheAddTokenKeepsTheApprovedProcedure() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        assertTrue(s.approve(added.item.id))
+        val auto = MemorySource(type = "auto", quote = "以后先看优惠券", conversationId = "c1", atMs = 2L)
+        s.update(added.item.id, "点外卖先看优惠券", emptyList(), auto).getOrThrow()
+        assertEquals(MemoryStatus.pending, s.items.value.single().status)
+
+        assertTrue(s.rejectPending(added.item.id, added.undoToken))
+        val restored = s.items.value.single()
+        assertEquals("点外卖先比价", restored.content)
+        assertEquals(MemoryStatus.active, restored.status)
+    }
+
+    /** 新做法待批准时又被改过(没有旧内容可回):拿「新增」的令牌点「不要」仍是删除。 */
+    @Test fun rejectingAnEditedNewProcedureStillDeletesIt() {
+        val s = store()
+        val added = s.add(MemoryKind.procedure, "点外卖先比价", emptyList(), said).getOrThrow()
+        val auto = MemorySource(type = "auto", quote = "以后先看优惠券", conversationId = "c1", atMs = 2L)
+        s.update(added.item.id, "点外卖先看优惠券", emptyList(), auto).getOrThrow()
+        assertTrue(s.rejectPending(added.item.id, added.undoToken))
+        assertTrue(s.items.value.isEmpty())
+    }
+
     @Test fun updateUndoKeepsUsageAndPin() {
         val s = store()
         val a = s.add(MemoryKind.fact, "甲", emptyList(), said).getOrThrow()
@@ -223,6 +388,20 @@ class MemoryStoreTest {
         assertEquals("用户住在 浦东 张江", a.item.content)
         assertEquals(listOf("住 址"), a.item.keywords)
         assertEquals("用户住在 张江", s.update(a.item.id, "用户住在\t\t张江", null, null).getOrThrow().item.content)
+    }
+
+    /** 输入框里显示的字数按存进去的样子算:多打的空白不算数,和能不能存得进去对得上。 */
+    @Test fun storedLengthCountsWhatGetsSaved() {
+        assertEquals(0, MemoryStore.storedLength("   "))
+        // 换行和连续空白压成一个空格、首尾空白不算数
+        assertEquals(10, MemoryStore.storedLength("  用户住在\n浦东   张江 "))
+        // 200 个字加首尾多余的空白:显示 200,存得进去
+        assertEquals(200, MemoryStore.storedLength("  " + "字".repeat(200) + "  \n"))
+        // 真到 201 个字:显示 201,存不进去
+        assertEquals(201, MemoryStore.storedLength("字".repeat(201)))
+        val s = store()
+        assertTrue(s.add(MemoryKind.fact, "  " + "字".repeat(200) + "  \n", emptyList(), said).isSuccess)
+        assertEquals("too_long", rejectCode(s.add(MemoryKind.fact, "字".repeat(201), emptyList(), said)))
     }
 
     @Test fun replacesNotSetWhenContentUnchanged() {

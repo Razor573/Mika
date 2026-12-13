@@ -31,6 +31,36 @@ class CapsuleControlsTest {
         assertFalse(tucked(note = true))
     }
 
+    private fun tucksOutside(hideAtEdge: Boolean = true, edgeHidden: Boolean = false,
+        kind: CapsuleKind = CapsuleKind.Idle, pill: Boolean = false, needs: Int = 0,
+        expanded: Boolean = false, arcOpen: Boolean = false, dragging: Boolean = false,
+        talking: Boolean = false, note: Boolean = false) =
+        CapsuleEdge.shouldTuckOnOutside(
+            hideAtEdge, edgeHidden, kind, pill, needs, expanded, arcOpen, dragging, talking, note)
+
+    @Test fun tappingOutsideATuckedBallChangesNothing() {
+        // 已经是半圆:点外面不收起、也不醒
+        assertFalse(tucksOutside(edgeHidden = true))
+    }
+
+    @Test fun tappingOutsideTucksOnlyAFullyShownQuietBall() {
+        assertTrue(tucksOutside())
+        assertTrue(tucksOutside(kind = CapsuleKind.Running))
+        // 没开贴边隐藏时什么都不做
+        assertFalse(tucksOutside(hideAtEdge = false))
+        // 有急事、待办或 App 已交到你手上时不收起
+        for (kind in CapsuleKind.entries.filter { it.needsYou }) assertFalse(tucksOutside(kind = kind))
+        assertFalse(tucksOutside(kind = CapsuleKind.HandedOver))
+        assertFalse(tucksOutside(pill = true))
+        assertFalse(tucksOutside(needs = 1))
+        // 卡片、扇形、拖动、说话、闪一句时也不收起
+        assertFalse(tucksOutside(expanded = true))
+        assertFalse(tucksOutside(arcOpen = true))
+        assertFalse(tucksOutside(dragging = true))
+        assertFalse(tucksOutside(talking = true))
+        assertFalse(tucksOutside(note = true))
+    }
+
     @Test fun halfCircleTouchesEachSafeEdgeWithoutNegativeWindowCoordinates() {
         val area = DockArea.of(com.wangzan101.mika.cap.phone.a11y.OverlayArea(1000, 2000, insetLeft = 30, insetRight = 10), 12, 8, 8)
         assertEquals(30, CapsuleEdge.offset(DockSide.Left, area, 8))

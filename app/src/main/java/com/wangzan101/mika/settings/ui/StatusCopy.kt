@@ -26,7 +26,7 @@ enum class Fix {
     /** 本 App 的「应用信息」页:系统拦着不让开无障碍时,在这里允许受限制的设置。 */
     OpenAppInfo,
     // 内置助手
-    OpenPhoneSetup, RepairPhoneHelper, RetryPhoneHelper, UnpairPhoneHelper, OpenPhoneOps,
+    OpenPhoneSetup, RepairPhoneHelper, RetryPhoneHelper, UnpairPhoneHelper, OpenPhoneHelper,
     OpenAboutPhone, OpenDeveloperOptions, OpenUsbDebugging, OpenWirelessDebugging, OpenWifi,
     /** 打开设置页(「暂停 Mika」在设置首页就有入口):Mika 暂停着时横幅点的就是它。 */
     OpenPause,
@@ -94,7 +94,7 @@ object StatusCopy {
             p.status == BuiltinShellStatus.Paused -> Fix.OpenPause
             PhoneSetupCopy.canReconnect(p.status) -> Fix.RetryPhoneHelper
             (p.status as? BuiltinShellStatus.Failed)?.reason == BuiltinShellFailure.ShizukuNotInstalled ||
-                (p.status as? BuiltinShellStatus.Failed)?.reason == BuiltinShellFailure.ShizukuPermissionNeeded -> Fix.OpenPhoneOps
+                (p.status as? BuiltinShellStatus.Failed)?.reason == BuiltinShellFailure.ShizukuPermissionNeeded -> Fix.OpenPhoneHelper
             // 这个 Wi-Fi 还没允许无线调试:直接去亲手打开一次(系统会问要不要允许)
             (p.status as? BuiltinShellStatus.Failed)?.fix == BuiltinShellFix.OpenWirelessDebugging -> Fix.OpenWirelessDebugging
             else -> Fix.OpenPhoneSetup
@@ -111,7 +111,7 @@ object StatusCopy {
     fun notificationSummary(s: NotificationSummary): Pair<String, ValueTone> = when (s) {
         NotificationSummary.Normal -> tr(R.string.notif_normal) to ValueTone.Ok
         is NotificationSummary.Lowered -> trPlural(R.plurals.notif_lowered, s.count) to ValueTone.Warn
-        NotificationSummary.AllOff -> tr(R.string.state_turned_off) to ValueTone.Bad
+        NotificationSummary.AllOff -> tr(R.string.state_turned_off) to ValueTone.Plain
     }
 
     fun channelLevelValue(row: ChannelRow): Pair<String, ValueTone> = when (row.level) {
@@ -126,6 +126,7 @@ object StatusCopy {
     val NOTIF_RESULT_WHEN: String get() = tr(R.string.notif_result_when)
     val NOTIF_PROGRESS_WHEN: String get() = tr(R.string.notif_progress_when)
     val NOTIF_FOOTER: String get() = tr(R.string.notif_footer)
+    val NOTIF_NOT_POPPING: String get() = tr(R.string.notif_not_popping)
 
     val ATTENTION_CHANNEL: String get() = tr(R.string.channel_attention)
     val RESULT_CHANNEL: String get() = tr(R.string.channel_result)

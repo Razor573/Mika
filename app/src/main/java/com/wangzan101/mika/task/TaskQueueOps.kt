@@ -1,5 +1,6 @@
 package com.wangzan101.mika.task
 
+import android.util.Log
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.i18n.tr
 import android.os.Build
@@ -10,10 +11,12 @@ import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.Channel
 import com.wangzan101.mika.core.run.Delivery
+import com.wangzan101.mika.core.run.RunDeliveryIds
 import com.wangzan101.mika.core.run.SendOutcome
 import com.wangzan101.mika.settings.FeatureFlags
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import com.wangzan101.mika.task.TaskService.Companion.TAG
 import com.wangzan101.mika.task.TaskService.Companion.nextResultId
 import com.wangzan101.mika.task.TaskService.Companion.notifyDelivery
 import com.wangzan101.mika.task.TaskService.Companion.start
@@ -107,9 +110,21 @@ internal fun TaskService.startFollowUp(item: QueuedFollowUp) {
 
 internal fun TaskService.channelFor(peer: ChannelPeer, scheduled: Boolean = false): Channel = when (peer.channelId) {
     LocalChannel.ID -> if (scheduled) scheduledLocalChannel else localChannel
-    else -> checkNotNull((application as com.wangzan101.mika.MikaApp).wechat.channelFor(peer.channelId)) {
+    else -> checkNotNull((application as com.wangzan101.mika.MikaApp).channels.channelFor(peer.channelId)) {
         "unknown channel ${peer.channelId}"
     }
+}
+
+/**
+ * 在渠道里建的计划到点时带着建它的渠道;那个渠道现在还认这个主人和对话才发回去,
+ * 否则(解绑、换了主人)退回今天的做法:结果留在本机。
+ */
+internal fun TaskService.triggerChannelPeer(intent: android.content.Intent): ChannelPeer? {
+    val id = intent.getStringExtra(TaskService.EXTRA_CHANNEL_ID) ?: return null
+    val peer = ChannelPeer(id, intent.getStringExtra(TaskService.EXTRA_PEER_ID).orEmpty(),
+        intent.getStringExtra(TaskService.EXTRA_TRIGGER_CHANNEL_THREAD).orEmpty(), intent.getStringExtra(TaskService.EXTRA_PEER_GROUP))
+    val channel = (application as com.wangzan101.mika.MikaApp).channels.channelFor(id) ?: return null
+    return peer.takeIf { runCatching { channel.isAlive(it) }.getOrDefault(false) }
 }
 
 internal fun TaskService.acknowledgeChannel(peer: ChannelPeer?, messageId: String?) {
@@ -122,9 +137,11 @@ internal fun TaskService.acknowledgeChannel(peer: ChannelPeer?, messageId: Strin
  */
 internal fun TaskService.acceptChannel(run: TaskRun) {
     val peer = run.channelPeer ?: return
+    // 定时计划到点发回渠道的任务不是主人刚发的消息,不回「已收到」
+    if (run.provenance.origin == com.wangzan101.mika.core.run.RunOrigin.Trigger) return
     scope.launch(start = CoroutineStart.UNDISPATCHED) {
         outbox.deliver(channelFor(peer), peer,
-            Delivery.Notice("accepted:${run.key}", peer.threadId, tr(R.string.channel_task_accepted)))
+            Delivery.Notice(RunDeliveryIds.accepted(run.key), peer.threadId, tr(R.string.channel_task_accepted)))
     }
 }
 
@@ -142,6 +159,19 @@ internal fun TaskService.cancelQueued(run: TaskRun) {
     recordTurn(ConversationStore.shared(this), run, TaskState.Cancelled, null, audios = run.audios.value, videos = run.videos.value)
     run.mcpExternalId = null
     publishRuns()
+    tellChannelCancelledWhileQueued(run)
     center.queued().forEachIndexed { i, q -> q.queue(i + 1) }
     drainReady(run.conversationId)
+}
+
+/**
+ * 排队中被取消的渠道任务补一条「已停止」:登记时发过「正在思考」占位,占位按任务记、只在结果和提问送达时删,
+ * 排队中被取消的不走收尾那一段,不补就一直留着。同登记确认一样尽力发,发不出去就算了;渠道已经删掉也不挡取消。
+ */
+internal fun TaskService.tellChannelCancelledWhileQueued(run: TaskRun) {
+    val peer = run.channelPeer ?: return
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        runCatching { outbox.deliver(channelFor(peer), peer, queuedCancelDelivery(peer, run.key, run.conversationId)) }
+            .onFailure { Log.w(TAG, "queued cancel notice failed", it) }
+    }
 }

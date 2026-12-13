@@ -71,6 +71,29 @@ class ChannelOutboxTest {
         assertEquals(emptyList<String>(), events)
     }
 
+    // 等机主同意(拨号、重置清空)时:回「1」同意,别的回复不同意,都不另开任务;陌生人的回复不算
+    @Test fun replyOneApprovesAnyOtherReplyDeclines() = runBlocking {
+        val channel = FakeChannel(confirms = false)
+        var active: Delivery.Ask? = null
+        val events = mutableListOf<String>()
+        val gateway = ChannelGateway(MemoryOwnerIdentity().also { it.bind(peer) }, { active }, object : ChannelGateway.Route {
+            override suspend fun newTask(peer: ChannelPeer, messageId: String, text: String) { events += "new:$text" }
+            override suspend fun answer(threadId: String, askId: String, text: String) = false
+            override suspend fun confirm(threadId: String, askId: String, choice: ConfirmChoice): Boolean { events += "$askId:$choice"; return true }
+            override suspend fun stop(runId: RunId) = Unit
+            override suspend fun cancelAsk(threadId: String) = Unit
+            override suspend fun paused(peer: ChannelPeer, messageId: String): Unit = error("not paused")
+        })
+        gateway.start(channel)
+        active = Delivery.Ask("d", "thread", "a1", Delivery.Ask.Kind.Confirm, "拨打电话 10086")
+        channel.receive(ChannelInput.Text(peer, "m1", " 1 "))
+        channel.receive(ChannelInput.Text(peer.copy(peerId = "stranger"), "m2", "1"))
+        active = Delivery.Ask("d", "thread", "a2", Delivery.Ask.Kind.Confirm, "拨打电话 10086")
+        channel.receive(ChannelInput.Text(peer, "m3", "算了"))
+        assertEquals(listOf("a1:Once", "a2:Deny"), events)
+        assertEquals(listOf("m1", "m3"), channel.acknowledged)
+    }
+
     @Test fun unmarkedTextStartsNewTaskEvenWhileAskIsActive() = runBlocking {
         val channel = FakeChannel()
         val ask = Delivery.Ask("d", "thread", "a1", Delivery.Ask.Kind.Input, "which?")

@@ -1,14 +1,13 @@
-Target language:{{language}}
 App:{{app}}
-Outcome:{{outcome}}
-Goal:{{goal}}
-Answer or failure reason:{{said}}
+结局:{{outcome}}
+目标:{{goal}}
+回答或没办成的原因:{{said}}
 
-Existing app guide (empty if none):
+这个 App 现有的说明(空着就是没有):
 {{built_in}}
 
-Existing supplement notes (empty if none):
+已有的补充(空着就是没有):
 {{current}}
 
-Actions in this app:
+这次在这个 App 里的动作:
 {{actions}}

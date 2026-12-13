@@ -66,7 +66,7 @@
     <string name="speech_doubao_provider">Volcengine · nhận dạng giọng nói</string>
     <string name="speech_doubao_model">Doubao streaming ASR 2.0</string>
     <string name="speech_doubao_note">Volcengine · thông tin xác thực giọng nói riêng</string>
-    <string name="speech_doubao_missing">Hãy cấu hình thông tin xác thực giọng nói Doubao trong Cài đặt › Mô hình › Chuyển giọng nói thành văn bản.</string>
+    <string name="speech_doubao_missing">Hãy cấu hình thông tin xác thực giọng nói Doubao trong Cài đặt › Mô hình › Nhập bằng giọng nói.</string>
     <string name="speech_doubao_new">Bảng điều khiển mới</string>
     <string name="speech_doubao_legacy">Bảng điều khiển cũ</string>
     <string name="speech_doubao_enter_app">ID ứng dụng giọng nói</string>
@@ -102,7 +102,7 @@
     <string name="speech_bailian_model_label">Mô hình</string>
     <string name="speech_bailian_other_model">Khác</string>
     <string name="speech_bailian_privacy">Việc lưu sẽ kết nối một lần để kiểm tra khóa, mà không gửi âm thanh. Khi bạn giữ để nói, âm thanh sẽ được gửi tới Alibaba Cloud và tính phí theo thời lượng. Khóa được mã hóa trên điện thoại này.</string>
-    <string name="speech_bailian_missing">Hãy đặt khóa API Bailian trong Cài đặt › Mô hình › Chuyển giọng nói thành văn bản.</string>
+    <string name="speech_bailian_missing">Hãy đặt khóa API Bailian trong Cài đặt › Mô hình › Nhập bằng giọng nói.</string>
     <string name="speech_bailian_remove">Xóa khóa API đã lưu</string>
     <string name="speech_live_save">Kết nối và sử dụng</string>
     <string name="speech_live_testing">Đang kết nối…</string>
@@ -161,12 +161,17 @@
     <string name="drawer_new_project">Dự án mới</string>
     <string name="drawer_project_new_title">Dự án mới</string>
     <string name="drawer_project_name_hint">Tên dự án</string>
+    <string name="drawer_project_name_too_long">Tên dự án quá dài (tối đa %1$d ký tự).</string>
     <string name="drawer_project_rename_title">Đổi tên dự án</string>
     <string name="drawer_project_new_chat">Cuộc trò chuyện mới trong dự án</string>
     <string name="drawer_project_empty">Chưa có cuộc trò chuyện nào</string>
     <string name="drawer_project_delete_title">Xóa dự án này?</string>
     <string name="drawer_project_delete_body">Tất cả cuộc trò chuyện và tệp trong không gian làm việc dùng chung thuộc "%1$s" sẽ bị xóa và không thể khôi phục.</string>
     <string name="drawer_project_actions">Thao tác với dự án</string>
+    <string name="drawer_project_env">Biến môi trường</string>
+    <string name="drawer_project_env_title">Biến môi trường · %1$s</string>
+    <string name="drawer_project_env_hint">Mỗi dòng một TÊN=giá trị. Mọi lệnh chạy trong dự án này, kể cả tác vụ và tác vụ con bắt đầu từ các cuộc trò chuyện của nó, đều nhận được. Được lưu mã hóa trên điện thoại này.</string>
+    <string name="drawer_project_env_invalid">Dòng %1$s không hợp lệ: hãy viết TÊN=giá trị; tên chỉ gồm chữ, số và _, không được là PATH, HOME, proxy hay các tên dựng sẵn khác.</string>
     <string name="chat_project_shared">Dự án</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">Đã bắt đầu</string>
@@ -179,4 +184,7 @@
     <string name="desk_report_cancelled">Đã hủy</string>
     <string name="desk_task_not_started">Tác vụ chưa từng bắt đầu. Hãy mở Mika và thử lại.</string>
     <string name="sheet_no_matches">Không có kết quả phù hợp</string>
+    <string name="drawer_project_new_short">Tạo mới</string>
+    <string name="drawer_project_new_desc">Các cuộc trò chuyện trong dự án dùng chung tệp: tệp mà cuộc trước tải về hoặc tạo ra, cuộc sau dùng được ngay. Hợp với việc cần làm qua nhiều lần.</string>
+    <string name="drawer_project_name_example">Tên dự án, ví dụ \"Sổ chi tiêu gia đình\"</string>
 </resources>

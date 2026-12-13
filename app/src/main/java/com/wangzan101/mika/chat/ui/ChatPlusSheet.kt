@@ -1,6 +1,7 @@
 package com.wangzan101.mika.chat.ui
 
 import com.wangzan101.mika.ui.theme.MikaMotion
+import com.wangzan101.mika.ui.components.MikaSheet
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -29,7 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -132,11 +132,10 @@ internal fun ChatPlusSheet(
     // 和设置页一样的简约列表配色:浅灰底上放白块,不描边
     PlainListTheme {
     val c = MikaTheme.colors
-    ModalBottomSheet(
+    MikaSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = c.bg,
-        shape = MikaShapes.SheetTop,
         dragHandle = { PlusHandle() },
         scrimColor = Color.Black.copy(alpha = 0.28f),
     ) {

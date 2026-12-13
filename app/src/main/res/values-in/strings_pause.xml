@@ -1,25 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pause_title">Jeda Mika</string>
-    <string name="pause_row_sub_active">Hentikan semua pekerjaan Mika sampai Anda melanjutkannya</string>
-    <string name="pause_row_sub_paused">Dijeda: tidak ada tugas atau rencana yang berjalan</string>
     <string name="pause_state_active">Aktif</string>
-    <string name="pause_explain">Menjeda akan menghentikan semua tugas yang berjalan dan mengantre, melewati rencana yang sudah waktunya, dan menolak tugas baru dari chat, komputer, dan saluran pesan sampai Anda melanjutkan. Layanan aksesibilitas Mika dan proses debug nirkabel juga dimatikan, dan pembantu ponsel dihentikan. Tidak ada yang dicopot atau dihapus, dan penyambungan proses debug nirkabel tetap tersimpan.</string>
     <string name="pause_paused_title">Mika dijeda</string>
     <string name="pause_paused_body">Sampai Anda melanjutkan, tidak ada tugas yang berjalan, rencana dilewati, dan pembantu ponsel berhenti.</string>
     <string name="pause_active_title">Mika aktif</string>
-    <string name="pause_active_body">Jeda Mika saat Anda ingin mematikannya sepenuhnya untuk sementara.</string>
-    <string name="pause_status_label">Yang dimatikan saat dijeda</string>
-    <string name="pause_action">Jeda Mika</string>
-    <string name="pause_action_sub">Hentikan tugas, matikan aksesibilitas dan proses debug nirkabel, hentikan pembantu</string>
-    <string name="pause_resume">Lanjutkan Mika</string>
-    <string name="pause_resume_sub">Sambungkan ulang pembantu dengan penyambungan yang tersimpan</string>
     <string name="pause_resumed">Mika aktif kembali.</string>
-    <string name="pause_resume_note">Mika tidak dapat mengaktifkan semuanya kembali sendiri. Selesaikan langkah di bawah.</string>
     <string name="pause_a11y_restoring">Mengaktifkan kembali layanan aksesibilitas Mika…</string>
-    <string name="pause_a11y_label">Layanan aksesibilitas</string>
     <string name="pause_wireless_label">Proses debug nirkabel</string>
-    <string name="pause_helper_label">Pembantu ponsel</string>
     <string name="pause_helper_running">Berjalan</string>
     <string name="pause_helper_paused">Dijeda</string>
     <string name="pause_helper_not_running">Tidak berjalan</string>
@@ -41,4 +29,11 @@
     <string name="workflow_stopped_paused">Dihentikan karena Mika dijeda</string>
     <string name="channel_stop_reply">%1$d tugas di chat ini dihentikan.</string>
     <string name="channel_stop_none">Tidak ada tugas yang berjalan atau mengantre di chat ini.</string>
+    <string name="pause_card_active">Saat dijeda, Mika tidak menerima tugas baru dan tidak menjalankan rencana sampai Anda melanjutkan.</string>
+    <string name="pause_card_paused">Tidak ada tugas; rencana dilewati.</string>
+    <string name="pause_button">Jeda</string>
+    <string name="pause_resume_button">Lanjutkan</string>
+    <string name="pause_safe_hint">Tidak ada yang dicopot atau dihapus, dan pemasangan tetap tersimpan.</string>
+    <string name="pause_steps_label">Tinggal beberapa langkah</string>
+    <string name="pause_used_label">Yang dipakai Mika</string>
 </resources>

@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="appaccess_title">الوصول إلى التطبيقات</string>
-    <string name="appaccess_intro">اختر التطبيقات التي يجوز لـ Mika قراءتها والتفاعل معها باستخدام أدوات الهاتف القياسية. لا يقيّد هذا الإعداد أوامر الصدفة أو البيئة المعزولة أو الوصول إلى الكمبيوتر (MCP).</string>
-    <string name="appaccess_privacy">يرسل التصنيف أسماء التطبيقات وأسماء الحزم إلى نموذج الذكاء الاصطناعي؛ أما «تحديث قائمة التطبيقات» فيطلب موافقتك أولاً.</string>
-    <string name="appaccess_unavailable">تعذر قراءة إعدادات الوصول إلى التطبيقات، لذا أُوقف الوصول القياسي إلى الهاتف. يؤدي إعادة الضبط إلى مسح الأذونات والتصنيفات المحفوظة.</string>
+    <string name="appaccess_intro">اختر التطبيقات التي يمكن لـ Mika فتحها والتعامل معها.</string>
+    <string name="appaccess_unavailable">تعذر قراءة إعدادات الوصول إلى التطبيقات، لذا يُسمح بكل التطبيقات مؤقتًا. أعد الضبط لإعدادها من جديد.</string>
     <string name="appaccess_reset">إعادة ضبط الوصول إلى التطبيقات</string>
-    <string name="appaccess_search">البحث بالاسم أو الحزمة</string>
+    <string name="appaccess_search">ابحث في التطبيقات</string>
     <string name="appaccess_refreshing">جارٍ التصنيف…</string>
     <string name="appaccess_refresh">تحديث قائمة التطبيقات</string>
     <string name="appaccess_recommend">يوصى بحظره</string>
-    <string name="appaccess_recommend_count">يوصى بحظره · %1$d</string>
     <string name="appaccess_allow_all">السماح للكل</string>
     <string name="appaccess_risk_note">قد يؤدي التشغيل التلقائي إلى فرض قيود على الحساب لهذه التطبيقات؛ احظر ما لا تحتاج إليه.</string>
     <string name="appaccess_blocked">محظور</string>
@@ -44,4 +42,10 @@
     <string name="appaccess_share_unblock">إزالته من المحظور</string>
     <string name="appaccess_share_cancel">إلغاء المشاركة</string>
     <string name="appaccess_share_expired">انتهى إذن مشاركة الشاشة. التقط لقطة شاشة جديدة.</string>
+    <string name="appaccess_unavailable_title">الوصول إلى التطبيقات غير متاح</string>
+    <string name="appaccess_loading">جارٍ تحميل التطبيقات…</string>
+    <string name="appaccess_empty_search">لا توجد تطبيقات مطابقة</string>
+    <string name="appaccess_clear_search">مسح البحث</string>
+    <string name="appaccess_empty_apps">لم يُعثر على تطبيقات قابلة للتشغيل</string>
+    <string name="appaccess_all_apps">كل التطبيقات</string>
 </resources>

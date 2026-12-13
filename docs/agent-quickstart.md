@@ -16,10 +16,11 @@ curl -s https://api.github.com/repos/wangzan101/Mika/releases/latest   # 取 tag
 
 下文 `<tag>` 即该值（如 `v0.1.31`），`<ver>` 是去掉 `v` 的版本号（如 `0.1.31`）。
 
-## 2. 选 CLI 还是 Skill
+## 2. 选 Skill、CLI 还是 MCP
 
 - Agent 支持 Skill：**默认装 Skill**，它自带 CLI 脚本。
-- 否则装 CLI：`pipx install 'git+https://github.com/wangzan101/Mika.git@<tag>#subdirectory=companions/mika'`。
+- 不支持 Skill、但能执行命令：装 CLI：`pipx install 'git+https://github.com/wangzan101/Mika.git@<tag>#subdirectory=companions/mika'`。
+- 两样都不行、但你是 MCP 客户端：跳过第 1、3、4 步，按下面「5. 用 MCP 连接」。
 
 ## 3. 安装 Skill
 
@@ -40,7 +41,7 @@ Windows PowerShell：
 Invoke-WebRequest https://github.com/wangzan101/Mika/archive/refs/tags/<tag>.zip -OutFile mika.zip
 Expand-Archive mika.zip -DestinationPath mika-src
 New-Item -ItemType Directory -Force "<技能目录>" | Out-Null
-Copy-Item -Recurse mika-src\Mika-<ver>\tools\mika "<技能目录>\mika"
+Copy-Item -Recurse mika-src\Mika-<ver>\companions\mika "<技能目录>\mika"
 py -3 "<技能目录>\mika\scripts\mika_cli.py" --version
 ```
 
@@ -48,7 +49,7 @@ py -3 "<技能目录>\mika\scripts\mika_cli.py" --version
 
 ## 4. 连接
 
-按用户在手机上选的方式连接（设置 › 连接电脑）。Agent 看不到手机：用户没说用哪种时，问一次，不要猜。
+手机用数据线连着这台电脑（`adb devices` 里有它）就走 USB；没插线时走 Wi-Fi / 私有 VPN。Agent 看不到手机：拿不准时问用户一次，不要猜。
 
 1. USB：用已授权的 ADB。
    ```sh
@@ -62,6 +63,23 @@ py -3 "<技能目录>\mika\scripts\mika_cli.py" --version
    ```
 
 状态 `unauthorized`：让用户在手机上允许 USB 调试。`offline`：让用户重新插拔数据线。读不到连接信息（`connection_info`）：让用户解锁手机、打开一次 Mika，再运行 `connect`。
+
+## 5. 用 MCP 连接
+
+不装 Skill 和 CLI 时，把 Mika 加成你的 MCP 服务器（Streamable HTTP，也叫「HTTP」类型）。完整说明见[电脑连接（MCP）](mcp.md)。
+
+1. USB（能执行命令时）：
+   ```sh
+   adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh
+   adb forward tcp:8765 tcp:8765
+   ```
+   第一条打印的 JSON 里有 `url`（`http://127.0.0.1:8765/mcp`）和令牌；以手机上显示的端口为准。
+2. Wi-Fi / 私有 VPN：请用户在手机 设置 › 连接电脑 的「自己动手连」里选「MCP 客户端」和「同一个 Wi-Fi」，复制配置后自己粘进 MCP 设置；不要让用户把令牌发给你。
+3. 配置写法：
+   ```json
+   { "mcpServers": { "mika": { "type": "http", "url": "<url>", "headers": { "Authorization": "Bearer <令牌>" } } } }
+   ```
+   令牌写进配置文件即可，不要在对话里显示。加好后列出工具，能看到 Mika 的工具就算连上。
 
 ## 导出运行记录
 

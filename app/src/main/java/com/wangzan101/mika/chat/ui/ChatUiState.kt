@@ -65,7 +65,8 @@ sealed interface ExchangeStatus {
      * 等用户同意一次要花钱的操作(只能同意这一次);[title]「要你同意:<动作>」,[body] 一行一个字段(App、对象、完整内容、金额)。
      * [key] 是这次申报的编号,按钮带着它,点在旧卡片上不算数。
      */
-    data class NeedsConfirmation(val title: String, val body: String, val key: Int) : ExchangeStatus
+    /** [taskWide] 时卡片多给「这次任务内同类都允许」。 */
+    data class NeedsConfirmation(val title: String, val body: String, val key: Int, val taskWide: Boolean = false) : ExchangeStatus
     /** 停下来等;[resumable] 时点「继续」接着做,否则条件满足后自动继续(卡片上不给「继续」)。 */
     data class Paused(val why: String, val resumable: Boolean = true) : ExchangeStatus
     /** 还没开始,排在开始队列里;轮到时自动开始,只能取消。 */
@@ -120,6 +121,8 @@ data class Exchange(
     val photos: List<com.wangzan101.mika.core.agent.GeneratedPhoto> = emptyList(),
     /** 这一轮 Mika 生成并留在工作区里的视频,显示成视频卡片。 */
     val videos: List<com.wangzan101.mika.core.agent.GeneratedVideo> = emptyList(),
+    /** 这一轮 Mika 存的小应用、往小应用里写的几批,显示成小应用卡片和「已记进…」那一行。 */
+    val miniapps: List<com.wangzan101.mika.core.miniapp.MiniAppMark> = emptyList(),
     /** 这次打开 App 后开始跟的时刻(毫秒);不知道时为 0。 */
     val startedAt: Long = 0L,
     /** 结束时算出的用时;没结束或不知道开始时刻时为 null。 */
@@ -138,6 +141,8 @@ data class Exchange(
     val keptPage: String? = null,
     /** 那一页后来关掉的原因([Turn.keptPageClosed]);还开着或不知道为 null。 */
     val keptPageClosed: String? = null,
+    val edited: Boolean = false,
+    val editHistory: List<String> = emptyList(),
     /** 每一步实际做的动作(按步号):标题是汇总,点开一步时看这里的明细。 */
     val stepActions: Map<Int, List<StepAction>> = emptyMap(),
     val goals: GoalChecklist? = null,
@@ -275,13 +280,15 @@ data class ChatUi(
     val pendingSharedDraft: SharedDraft? = null,
     /** 输入框上方要随下一句话发出去的引用(长按消息选「引用」);没有为 null。随会话草稿保留。 */
     val quote: QuoteMessage.Quote? = null,
+    /** Active in-place edit session for a previously sent user message (`u<turn>`). */
+    val editing: EditingMessage? = null,
 ) {
     /** 任务此刻正在后台的虚拟屏上操作(输入框上方那行提示):开过屏、在干活,不在等你或等解锁。 */
     val operatingPhone: Boolean
         get() = pip.visible && pip.mode == PipMode.Running && exchanges.lastOrNull()?.status == ExchangeStatus.Working
 }
 
-internal data class ComposerDraft(
+data class ComposerDraft(
     val input: String = "",
     val attachments: List<PendingAttachment> = emptyList(),
     val quote: QuoteMessage.Quote? = null,
@@ -300,9 +307,20 @@ internal data class ComposerDraft(
 internal fun ChatUi.draft() = ComposerDraft(input, attachments, quote, sharedDraft,
     importing, rejectedAttachments, overLimit, projectId)
 
+data class EditingMessage(
+    val turnIndex: Int,
+    val originalGoal: String,
+    val previewText: String,
+    val hasLaterTurns: Boolean,
+    val hasReply: Boolean,
+    val hasNonTextPayload: Boolean,
+    val stashedDraft: ComposerDraft,
+)
+
 /**
  * 换对话时统一重建界面:任务和输入内容属于各自对话,附件按钮能力属于设备,不随对话重建丢掉。
  * 每条切换路径都从这里走,再恢复目标对话自己的草稿。系统分享可以显式填入它自己的文字和附件。
+ * 原地编辑也属于原对话:切换时结束编辑,编辑前的草稿已由 [ChatSession.keepDraft] 留在原对话。
  */
 internal fun ChatUi.rebuildForConversation(
     conversationId: String?,
@@ -330,4 +348,5 @@ internal fun ChatUi.rebuildForConversation(
     sharedDraft = sharedDraft,
     pendingSharedDraft = null,
     quote = null,
+    editing = null,
 )

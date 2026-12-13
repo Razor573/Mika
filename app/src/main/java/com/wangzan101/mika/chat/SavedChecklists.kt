@@ -25,7 +25,7 @@ data class SavedChecklist(val id: String, val revisions: List<ChecklistRevision>
 
 enum class ChecklistError { Blank, TooLong, Full, ReadFailed, SaveFailed, Changed, Missing }
 
-/** Local snapshots, encrypted with the app keystore in production. Disk commits precede publication. */
+/** Local snapshots, stored as plain JSON (see [com.wangzan101.mika.backup.PlainData]). Disk commits precede publication. */
 class SavedChecklistStore(
     private val file: File,
     private val cipher: KeyCipher,

@@ -9,7 +9,10 @@ import android.util.Log
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.cap.phone.PhoneServices
 import com.wangzan101.mika.core.device.shell.BuiltinShellControl
+import com.wangzan101.mika.core.device.shell.BuiltinShellFailure
+import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
 import com.wangzan101.mika.core.device.shell.PairingCode
+import com.wangzan101.mika.core.device.shell.PairingDiscovery
 import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.settings.ui.PhoneSetupCopy
 import com.wangzan101.mika.ui.MainActivity
@@ -49,8 +52,7 @@ class PairingCoordinator(context: Context, private val control: BuiltinShellCont
     val repairing: StateFlow<Boolean> = _repairing
     /**
      * 填了码、配对还没开始([submit] 起,到 [pair] 把状态改成「正在配对」为止):这段时间通知一律是「正在配对」。
-     * [submit] 里的 [begin] 让找窗口的状态当场回到「在找」,不这样的话通知会按填码前的状态再算一条
-     * (配对失效时是「配对失效了」,填错码后重填时是又响一次的输入框)。跟着状态更新通知也不在这时结束,见 [PairingNotice.follow]。
+     * 通知不再按填码前的状态弹出错误或输入框,也不在这时结束跟踪,见 [PairingNotice.follow]。
      */
     @Volatile private var submitted = false
     /** 区分这次向导实际配过对和已配对的助手自行重连。 */
@@ -68,17 +70,30 @@ class PairingCoordinator(context: Context, private val control: BuiltinShellCont
         _repairing.value = false
         submitted = false
         job.join()
+        resumeDiscoveryAfterClosedWindow()
+    }
+
+    @Synchronized
+    private fun resumeDiscoveryAfterClosedWindow() {
+        if (watch?.isActive == true && !control.paused &&
+            control.status.value == BuiltinShellStatus.Failed(BuiltinShellFailure.PairingWindowClosed) &&
+            control.pairingDiscovery.value == PairingDiscovery.Idle
+        ) {
+            control.startDiscovery()
+        }
     }
 
     /** 开始看着配对;已经在看就把时限从现在起重新算 [WINDOW_MS],不重来一遍(免得通知又从头弹)。 */
+    fun begin() = begin(discover = true)
+
     @Synchronized
-    fun begin() {
+    private fun begin(discover: Boolean) {
         if (MikaPause.get(app).paused()) {
             end()
             return
         }
         deadline.extend()
-        control.startDiscovery()
+        if (discover) control.startDiscovery()
         if (watch?.isActive == true) {
             Log.i(TAG, "already watching; deadline extended")
             return
@@ -89,13 +104,14 @@ class PairingCoordinator(context: Context, private val control: BuiltinShellCont
             val reader = launch { PairingCodeReader.run(app, control, this@PairingCoordinator) }
             val notices = launch {
                 // 三样各由一个协程送进 combine,送到的先后不一定是改的先后(先改的「正在配对」可能后到):每次都按此刻的值算。
-                // 按写入的反序读,读到后写的值时先写的也一定读得到:submit 先写 submitted 再让找窗口的状态回到「在找」,
-                // pair 先写「正在配对」再清 repairing 和 submitted
+                // 按写入的反序读:pair 先写「正在配对」再清 repairing 和 submitted
                 combine(control.status, control.pairingDiscovery, _repairing) { _, _, _ ->
-                    val d = control.pairingDiscovery.value
                     val pending = submitted
                     val r = _repairing.value
-                    PairingNotice.follow(control.status.value, d, r, pending, paused = MikaPause.get(app).paused())
+                    val status = control.status.value
+                    // 配对码错误的状态发布前,引擎先保留收到答复的端口。
+                    val discovery = control.pairingDiscovery.value
+                    PairingNotice.follow(status, discovery, r, pending, paused = MikaPause.get(app).paused())
                 }
                     .distinctUntilChanged()
                     .onEach { (notice, done) -> Log.i(TAG, "notice ${notice?.let { it::class.simpleName } ?: "none"} (discovery ${control.pairingDiscovery.value}, status ${control.status.value})${if (done) "; done" else ""}") }
@@ -171,7 +187,7 @@ class PairingCoordinator(context: Context, private val control: BuiltinShellCont
             return null
         }
         submitted = true
-        begin()
+        begin(discover = false)
         show(PairingNotice.Working)
         return scope.launch { pair(code, port) }
     }

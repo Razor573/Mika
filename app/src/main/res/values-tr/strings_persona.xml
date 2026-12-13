@@ -9,7 +9,7 @@
     <string name="persona_name">Ad</string>
     <string name="persona_prompt">Talimatlar</string>
     <string name="persona_prompt_hint">Ton, uzunluk, ifade, biçimlendirme…</string>
-    <string name="persona_counter">%1$d karakter · yaklaşık %2$d token</string>
+    <string name="persona_counter">%1$d karakter</string>
     <string name="persona_preview">Tam istemi önizle</string>
     <string name="persona_preview_note">Gri kurallar sabittir. Bir kişilik tonu ve ifadeyi değiştirebilir; asla güvenliği, izinleri veya Mika\'nın raporladıklarını değiştiremez.</string>
     <string name="persona_manage">Kişilikleri yönet</string>

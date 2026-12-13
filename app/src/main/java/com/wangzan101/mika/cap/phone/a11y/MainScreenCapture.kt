@@ -34,13 +34,16 @@ internal object MainScreenCapture {
         data object Unavailable : Result
     }
 
-    /** 只查看窗口根的归属,不遍历文本;有未知归属时拒绝分享。 */
-    fun sourcePackages(service: ScreenAccessibility): Set<String>? {
+    /**
+     * 只查看窗口根的归属,不遍历文本。[strict](「应用访问」里禁用了 App)时有认不出归属的窗口就拒绝分享;
+     * 没禁用任何 App 时认不出的窗口(游戏、过场、弹窗)不碍事,只带认得出的。
+     */
+    fun sourcePackages(service: ScreenAccessibility, strict: Boolean): Set<String>? {
         val windows = service.windowsOn(Display.DEFAULT_DISPLAY).filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
         if (windows.isEmpty()) return null
         val packages = windows.map { it.root?.packageName?.toString() }
-        if (packages.any { it.isNullOrBlank() }) return null
-        return packages.filterNotNull().toSet()
+        if (strict && packages.any { it.isNullOrBlank() }) return null
+        return packages.filterNot { it.isNullOrBlank() }.filterNotNull().toSet()
     }
 
     /** 截图(调用方已把浮层藏好)。读树要在截图的同一时刻:截完马上读。 */
@@ -104,6 +107,8 @@ internal object MainScreenCapture {
         snapshotId = "user-screen", packageName = r.topPackage, elements = r.entries.map { it.element },
         width = width, height = height, hasWindow = r.anyAppWindow, windows = r.windows,
     )
+
+    internal fun snapshot(read: ScreenRead, width: Int, height: Int) = snapshotOf(read, width, height)
 
     private suspend fun recognize(bmp: Bitmap) = try {
         withTimeoutOrNull(OCR_WAIT_MS) { PhoneOcr.read(bmp.copy(Bitmap.Config.ARGB_8888, false)) }

@@ -17,7 +17,7 @@
     <string name="chat_example_replace_action">替换草稿</string>
     <string name="recommendations_title">常用任务</string>
     <string name="recommendations_drag">拖动调整顺序</string>
-    <string name="recommendations_drag_hint">拖动右侧把手调整展示顺序。</string>
+    <string name="recommendations_drag_hint">拖右边的把手调顺序，点左边的减号删掉。</string>
     <string name="recommendations_move_up">上移</string>
     <string name="recommendations_move_down">下移</string>
     <string name="recommendations_add">添加常用任务</string>
@@ -54,15 +54,15 @@
     <string name="chat_placeholder_answer">回答 Mika 的问题</string>
     <string name="chat_placeholder_more">继续说点什么…</string>
     <string name="chat_cannot_start">还不能开始任务</string>
-    <string name="chat_missing">还缺:%1$s</string>
+    <string name="chat_missing">还缺：%1$s</string>
     <string name="chat_go_settings">去设置</string>
     <string name="chat_menu">菜单</string>
-    <string name="drawer_personal">个人助手</string>
+    <string name="personal_history_title">个人助手</string>
     <string name="chat_new">新对话</string>
     <string name="chat_expand_steps">展开步骤</string>
     <string name="chat_view_process">查看过程</string>
-    <string name="chat_unlock_body">手机锁屏了,解锁后会自动继续。</string>
-    <string name="chat_input_body">%1$s\n可以点选项,也可以在下面输入。%2$s</string>
+    <string name="chat_unlock_body">手机锁屏了，解锁后会自动继续。</string>
+    <string name="chat_input_body">%1$s\n可以点选项，也可以在下面输入。%2$s</string>
     <string name="chat_refuse">拒绝</string>
     <string name="chat_allow_once">允许这一次</string>
     <string name="chat_continue">继续</string>
@@ -82,14 +82,23 @@
     <string name="drawer_phone_not_ready">手机操作还没准备好</string>
     <string name="all_ready">一切就绪</string>
     <string name="drawer_plans">定时任务</string>
-    <string name="memory_and_skills">记忆与技能</string>
     <string name="drawer_browser">浏览器</string>
+    <string name="drawer_all_features">更多</string>
+    <string name="drawer_nav_pinned_hint">在侧边栏显示</string>
+    <string name="drawer_nav_more_hint">收在更多里</string>
+    <string name="drawer_nav_move_up">上移</string>
+    <string name="drawer_nav_move_down">下移</string>
+    <string name="drawer_nav_pin">放到侧边栏</string>
+    <string name="drawer_nav_unpin">从侧边栏移走</string>
     <string name="drawer_recent">最近</string>
     <string name="drawer_delete_title">删除这个对话？</string>
     <string name="drawer_delete_body">「%1$s」和里面的文件都会删掉。</string>
     <string name="drawer_delete_running">正在进行的任务会被停止。</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="other">这个对话里的 %1$d 条定时任务会保留。</item>
+    </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="other">它为办事开的 %1$d 个对话会留着，删完出现在侧栏里。</item>
     </plurals>
     <string name="drawer_select">多选</string>
     <string name="drawer_selected_count">已选 %1$d 条</string>
@@ -104,6 +113,9 @@
     </plurals>
     <plurals name="drawer_delete_many_schedules">
         <item quantity="other">里面的 %1$d 条定时任务会保留。</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="other">它们为办事开的 %1$d 个对话会留着，删完出现在侧栏里。</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="other">正在删除 %1$d 个对话…</item>
@@ -143,9 +155,9 @@
     <string name="drawer_search_clear">清空搜索</string>
     <string name="drawer_search_truncated">只显示前 %1$d 条结果</string>
     <string name="settings_title">设置</string>
-    <string name="chat_unconfirmed">这几处没能确认:%1$s</string>
-    <string name="chat_unverified">办完了,但没能核实</string>
-    <string name="chat_unverified_because">办完了,但没能核实:%1$s</string>
+    <string name="chat_unconfirmed">这几处没能确认：%1$s</string>
+    <string name="chat_unverified">办完了，但没能核实</string>
+    <string name="chat_unverified_because">办完了，但没能核实：%1$s</string>
     <string name="chat_wait_answer">等你回答</string>
     <string name="chat_wait_approval">等你同意</string>
     <string name="steer_received">已收到，下一步调整当前任务</string>
@@ -156,10 +168,10 @@
     <string name="step_viewed">看了%1$s</string>
     <string name="step_viewed_part">看了%1$s的%2$s</string>
     <string name="step_failed">没成功</string>
-    <string name="step_declined_not_said">不是你亲口说的,没有写入</string>
-    <string name="step_declined_sensitive">含敏感信息,没有写入</string>
-    <string name="step_declined_not_asked">你没明确要改或删,没有改动</string>
-    <string name="step_declined_not_requested">这句话没让它记,没有写入</string>
+    <string name="step_declined_not_said">不是你亲口说的，没有写入</string>
+    <string name="step_declined_sensitive">含敏感信息，没有写入</string>
+    <string name="step_declined_not_asked">你没明确要改或删，没有改动</string>
+    <string name="step_declined_not_requested">这句话没让它记，没有写入</string>
     <string name="step_number">第 %1$d 步</string>
     <string name="source_label">来源</string>
     <plurals name="screenshots">
@@ -176,15 +188,16 @@
     <string name="attach_more">更多</string>
     <string name="attach_change">更改范围</string>
     <string name="attach_no_photos">还没有照片</string>
-    <string name="attach_need_access">在这里直接选照片,需要允许 Mika 访问照片</string>
+    <string name="attach_need_access">在这里直接选照片，需要允许 Mika 访问照片</string>
     <string name="attach_grant">允许访问照片</string>
-    <string name="attach_grant_hint">不允许也可以点上面的「相册」,用系统的照片选择器</string>
+    <string name="attach_grant_hint">不允许也可以点上面的「相册」，用系统的照片选择器</string>
     <string name="attach_full">一次最多 %1$d 个附件</string>
     <string name="attach_no_camera">没有能拍照的相机 App</string>
+    <string name="attach_camera_denied">没有允许使用相机，拍不了照片</string>
     <string name="attach_gone">这个附件已经不在了</string>
     <string name="attach_importing">正在添加附件…</string>
     <string name="attach_remove">去掉%1$s</string>
-    <string name="attach_over_limit">一次最多 %1$d 个附件,另外 %2$d 个没加上</string>
+    <string name="attach_over_limit">一次最多 %1$d 个附件，另外 %2$d 个没加上</string>
     <string name="attach_deselect">取消选择</string>
     <string name="attach_select">选择</string>
     <string name="attach_view_large">查看大图</string>
@@ -228,7 +241,7 @@
     <string name="chat_select_hint">长按文字就能选择</string>
     <string name="chat_quote_remove">去掉引用</string>
     <string name="chat_quoting_mika">引用 Mika:%1$s</string>
-    <string name="chat_quoting_you">引用你的话:%1$s</string>
+    <string name="chat_quoting_you">引用你的话：%1$s</string>
     <string name="chat_edit_message">编辑消息</string>
     <string name="chat_withdraw_message">撤回消息</string>
     <string name="pip_close">这个任务不再显示小画面</string>
@@ -282,7 +295,7 @@
     <string name="chat_audio_play">播放</string>
     <string name="chat_audio_stop">停止</string>
     <string name="plus_clipboard">剪贴板</string>
-    <string name="plus_sub_teach">做一遍,让它学会</string>
+    <string name="plus_sub_teach">做一遍，让它学会</string>
     <string name="plus_skills_empty">还没有个人技能。Mika 从做成的任务里学会的技能会出现在这里。</string>
     <string name="plus_clipboard_empty">剪贴板里没有可粘贴的文字</string>
     <string name="plus_skill_directive">用「%1$s」技能：</string>
@@ -309,4 +322,19 @@
     <string name="chat_example_share">把 Mika 的项目链接 https://github.com/wangzan101/mika 分享给一个朋友，告诉他 Mika 能帮人操作手机</string>
     <string name="chat_video">视频</string>
     <string name="chat_video_play">播放</string>
+    <string name="chat_editing_message">正在编辑消息</string>
+    <string name="chat_edit_cancel">取消编辑</string>
+    <string name="chat_edit_save_title">保存编辑后的消息</string>
+    <string name="chat_edit_resend_warning_later">重新发送将移除这条回复以及后面的所有消息。</string>
+    <string name="chat_edit_resend_warning_reply">重新发送将替换当前回复。</string>
+    <string name="chat_edit_save_and_resend">保存并重发</string>
+    <string name="chat_edit_save_only">仅保存</string>
+    <string name="chat_edited_badge">已编辑</string>
+    <string name="chat_edited_resend">重发</string>
+    <string name="chat_resend_edited_title">重新发送已编辑的消息</string>
+    <string name="chat_hide_edits">收起编辑</string>
+    <string name="recommendations_home_group">新对话首页</string>
+    <string name="recommendations_edit_list">编辑</string>
+    <string name="drawer_nav_drag_hint">长按拖动排序</string>
+    <string name="drawer_update">更新</string>
 </resources>

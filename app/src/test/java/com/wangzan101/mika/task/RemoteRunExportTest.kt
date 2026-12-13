@@ -35,7 +35,7 @@ class RemoteRunExportTest {
 
     private val export by lazy {
         val files = tmp.root.resolve("files")
-        RemoteRunExport(index) { RunStore(files, { null }, 30, { 1L }, { it }) }
+        RemoteRunExport(index) { RunStore(files, { null }, 30, { 1L }) { it } }
     }
 
     @Test fun taskMapsToItsRunAndScreenshotBytesStayOnDisk() {

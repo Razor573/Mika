@@ -32,10 +32,11 @@ class SettingsBackTest {
 
     private val status = SystemStatus(34, BuiltinShellStatus.Running, AccessibilityState.On, notificationsAllowed = true)
 
-    private fun settings() {
+    /** [openPage] 是从别处直接打开的子页,比如侧栏的「常用任务」打开 [SettingsPage.Recommendations]。 */
+    private fun settings(openPage: SettingsPage? = null) {
         val store = ProviderStore(tmp.root, TrivialCipher())
         compose.setContent {
-            SettingsScreen(store, status, androidRelease = "14", onFix = {}, onBack = {}, onOpenModels = {})
+            SettingsScreen(store, status, androidRelease = "14", onFix = {}, onBack = {}, onOpenModels = {}, openPage = openPage)
         }
     }
 
@@ -58,8 +59,8 @@ class SettingsBackTest {
 
     @Test
     fun checklistsAndWorkflowsBackReturnToRecommendations() {
-        settings()
-        open("常用任务")
+        // 常用任务在侧栏,点了直接打开设置里的常用任务页
+        settings(openPage = SettingsPage.Recommendations)
 
         open("已存清单")
         Espresso.pressBack()

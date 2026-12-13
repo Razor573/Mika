@@ -291,15 +291,11 @@ class ContactPoolTest {
     }
 
     // 只显示成号码的发件人不会成为联系人
-    @Test fun aSenderShownOnlyAsAPhoneNumberIsNotRecorded() {
+    // 只显示成号码的发件人照样记,号码就是它的名字
+    @Test fun aSenderShownOnlyAsAPhoneNumberIsRecorded() {
         val p = ContactPool()
-        val r = p.day(0, ContactRelation.Friend, title = "13812345678")
-        assertTrue(p.all().isEmpty())
-        assertEquals(mapOf(ContactDrop.NoIdentity to 1), r.dropped)
-        // 已经记下的联系人,某一批里标题成了号码:名字沿用旧的
-        p.day(0, ContactRelation.Friend, title = "Alice")
-        p.day(1, ContactRelation.Friend, title = "13812345678")
-        assertEquals("Alice", p.all().single().name)
+        p.day(0, ContactRelation.Friend, title = "13812345678")
+        assertEquals("13812345678", p.all().single().name)
     }
 
     @Test fun oneEntryOverSeveralIdentitiesVotesForEach() {

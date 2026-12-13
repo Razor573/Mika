@@ -2,7 +2,6 @@ package com.wangzan101.mika.core.model.usage
 
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.Message
-import com.wangzan101.mika.core.model.ModelErrorDiagnostics
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.StreamingChatModel
@@ -11,13 +10,6 @@ import com.wangzan101.mika.core.model.Usage
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import java.time.Instant
-import kotlin.coroutines.AbstractCoroutineContextElement
-import kotlin.coroutines.CoroutineContext
-
-/** Marks a model call originating from the primary agent loop (`ModelCaller`) rather than a side call. */
-class LoopCallScope : AbstractCoroutineContextElement(Key) {
-    companion object Key : CoroutineContext.Key<LoopCallScope>
-}
 
 /** 一次调用是为哪个用途发的。存储里记 [key];认不出的 key(以后的版本写的)读成 [Other]。 */
 enum class UsagePurpose(val key: String) {
@@ -37,7 +29,8 @@ enum class UsagePurpose(val key: String) {
 /** 一个模型是谁的、为哪个用途建的:记用量时原样带上。[providerName] 是建模型时服务商的名字(服务商删了也留着)。 */
 data class UsageSource(
     val providerId: String, val providerName: String, val model: String, val purpose: UsagePurpose,
-    val deepSeekDirect: Boolean = false,
+    /** 这个模型走的服务商的计价(见 [Tariffs]);没有价目为 null。 */
+    val tariff: Tariff? = null,
 )
 
 /**
@@ -68,27 +61,15 @@ fun ChatModel.metered(
     if (this is StreamingChatModel) MeteredStreamingModel(this, source, sink, beforeCall, beforeRetry)
     else MeteredModel(this, source, sink, beforeCall, beforeRetry)
 
-internal fun ChatModel.unwrapWireModel(): ChatModel {
-    var cur: ChatModel = this
-    while (cur is UnwrappingChatModel) cur = cur.innerModel
-    return cur
-}
-
-internal interface UnwrappingChatModel {
-    val innerModel: ChatModel
-}
-
 private open class MeteredModel(
     private val inner: ChatModel,
     protected val source: UsageSource,
     protected val sink: UsageSink,
     private val beforeCall: (UsageSource) -> Unit,
     private val beforeRetry: (UsageSource, Int) -> Unit,
-) : ChatModel, UnwrappingChatModel {
-    override val innerModel: ChatModel get() = inner
+) : ChatModel {
     override val capabilities get() = inner.capabilities
     override val name: String get() = inner.name
-    override val provider: String get() = source.providerName.ifBlank { source.providerId }
 
     override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
         counted(system, messages, tools) { inner.complete(system, messages, tools) }
@@ -106,32 +87,23 @@ private open class MeteredModel(
             runCatching { conversation.request(RequestComposition.estimate(name, step, capabilities.contextTokens, system, tools, messages)) }
         }
         val attempts = ModelHttpAttempts { started -> beforeRetry(source, started) }
-        val startedAt = tally?.deepSeekCost?.let { Instant.now() }
-        val isLoopCall = context[LoopCallScope] != null
+        val startedAt = tally?.cost?.let { Instant.now() }
         val reply = try {
             withContext(attempts) { call() }
         } catch (e: Throwable) {
             runCatching { conversation?.record(null, attempts.started) }
-            note(null, tally, attempts.started, startedAt, isLoopCall, ModelErrorDiagnostics.shortReason(e))
+            note(null, tally, attempts.started, startedAt)
             throw e
         }
         runCatching { conversation?.record(reply.usage, attempts.started) }
-        val omittedReason = if (reply.usage == null) "usage_omitted_by_provider" else null
-        note(reply.usage, tally, attempts.started, startedAt, isLoopCall, omittedReason)
+        note(reply.usage, tally, attempts.started, startedAt)
         return reply
     }
 
-    private fun note(
-        usage: Usage?,
-        tally: RunUsageTally?,
-        httpAttempts: Int,
-        startedAt: Instant?,
-        isLoopCall: Boolean,
-        unreportedReason: String?,
-    ) {
+    private fun note(usage: Usage?, tally: RunUsageTally?, httpAttempts: Int, startedAt: Instant?) {
         runCatching { sink.record(source, usage, httpAttempts) }
-        tally?.add(usage, httpAttempts, source.purpose, isLoopCall, unreportedReason)
-        if (startedAt != null) tally?.deepSeekCost?.add(source.model.takeIf { source.deepSeekDirect }, startedAt, usage, httpAttempts)
+        tally?.add(usage, httpAttempts)
+        if (startedAt != null) tally?.cost?.add(source.tariff, source.model, startedAt, usage, httpAttempts)
     }
 }
 

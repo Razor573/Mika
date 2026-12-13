@@ -1,20 +1,21 @@
-<!-- translated-from: README.md @ fea7c52c1ced -->
+<!-- translated-from: README.md @ eb7eb50f49c5 -->
 
 <div align="center">
 
-<img src="../media/logo.png" alt="Mika 2" width="88" />
+<img src="../media/logo.png" alt="Mika" width="88" />
 
-# Mika 2
+# Mika
 
 **El asistente de IA que vive en tu móvil: dile una frase y lo deja hecho en segundo plano.**
 
 Maneja apps, navega por la web, ejecuta código, crea imágenes y vídeos, contesta y hace llamadas, y lee y escribe los datos de tu móvil. Trabaja en una pantalla oculta en segundo plano, así que puedes seguir usando el móvil con normalidad.
 
-<a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/badge/Descargar%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Descargar APK" /></a> <a href="#empieza-en-tres-pasos"><img src="https://img.shields.io/badge/Empezar-↓-555?style=for-the-badge" alt="Empezar" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Documentaci%C3%B3n-Gu%C3%ADa-555?style=for-the-badge" alt="Documentación" /></a>
+<a href="https://github.com/wangzan101/Mika/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/download.es.dark.svg" /><img src="../media/readme/download.es.light.svg" height="102" alt="Descargar APK" /></picture></a>&nbsp;<a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star.es.dark.svg" /><img src="../media/readme/star.es.light.svg" height="102" alt="Star" /></picture></a>
 
-<a href="https://github.com/Razor573/Mika"><img src="https://img.shields.io/github/stars/Razor573/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/Razor573/Mika/releases"><img src="https://img.shields.io/github/downloads/Razor573/Mika/total?label=descargas&color=2ea043" alt="descargas" /></a> <a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/Razor573/Mika?include_prereleases&label=versi%C3%B3n" alt="versión" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20en%20Kotlin%2C%20diario%20y%20semanal-555" alt="Trendshift" /></a>
+<sub>Android 10+ · Código abierto y gratis · Sin servidor · Sin root</sub><br/>
+<sub><a href="#empieza-en-tres-pasos">Empezar ↓</a> · <a href="../README.en.md">Documentación</a></sub>
 
-<sub>Código abierto y gratis · Sin servidor · Sin root</sub>
+<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=descargas&color=2ea043" alt="descargas" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=versi%C3%B3n" alt="versión" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20en%20Kotlin%2C%20diario%20y%20semanal-555" alt="Trendshift" /></a>
 
 <img src="../media/readme/hero.webp" width="100%" alt="Animación de presentación de Mika: empieza con el logo de Mika y la frase «el asistente de IA que vive en tu móvil»; luego dices «compara tres teterías de bubble tea cercanas y hazme una tabla» y sigues usando el móvil mientras Mika abre una app de comida a domicilio en su pantalla en segundo plano, compara los locales uno a uno y te devuelve una tabla; luego tres grabaciones de pantalla reales: comparar dos móviles en la web en una tabla, guardar en Dianping tres cafeterías vistas en Xiaohongshu y hacer un gráfico de una factura; al final, los ocho tipos de cosas que puede hacer" />
 
@@ -76,10 +77,11 @@ También puedes decir:
 - **Apps**: «Resume de qué se habló hoy en el grupo»; configura Mika como asistente digital predeterminado y mantén pulsado el botón de encendido para llamarlo con la pantalla actual <sub>(funciona con cualquier app, sin root ni integraciones por app; inicios de sesión, códigos de verificación y pagos te los deja a ti)</sub>
 - **Web**: «Mira qué opina la gente de estos auriculares y resume pros y contras», «Descarga el PDF de este artículo y tradúcelo al español» <sub>(un navegador integrado de tipo escritorio que mantiene la sesión, descarga y sube archivos)</sub>
 - **Archivos**: «Transcribe esta grabación y conviértela en un acta de la reunión», «Junta en una sola hoja de Excel las tablas de estas capturas» <sub>(cada conversación tiene un sandbox de Linux que ejecuta Python, Node y shell)</sub>
-- **Crear**: envías una foto, «cambia el fondo por una playa»; «haz un vídeo de 5 segundos con esta foto» <sub>(imágenes con OpenAI o Gemini, vídeos con Volcengine Ark Seedance, todo con tu propia clave)</sub>
-- **Llamadas**: «Llama al técnico y pregúntale a qué hora puede venir mañana a arreglar el aire acondicionado»; después de una llamada, redacta un mensaje de seguimiento <sub>(voz en tiempo real con OpenAI Realtime o Volcengine Ark Doubao)</sub>
-- **Datos del móvil**: «Pasa la reunión de mañana a las 4 y avisa por SMS a todos los invitados», «¿Cuál era el código de verificación de hace un momento?», «Activa No molestar y desactívalo mañana a las 7» <sub>(te pregunta antes de borrar algo o enviar un SMS)</sub>
+- **Crear**: envías una foto, «cambia el fondo por una playa»; «haz un vídeo de 5 segundos con esta foto» <sub>(imágenes con OpenAI o Gemini, vídeos con Volcengine Ark Seedance o OpenAI, todo con tu propia clave)</sub>
+- **Llamadas**: «Llama al técnico y pregúntale a qué hora puede venir mañana a arreglar el aire acondicionado»; después de una llamada, redacta un mensaje de seguimiento <sub>(modo Estándar: reconocimiento de voz → tu modelo de chat → síntesis de voz, con cualquier modelo; o Tiempo real con OpenAI Realtime o Volcengine Ark Doubao)</sub>
+- **Datos del móvil**: «Pasa la reunión de mañana a las 4 y avisa por SMS a todos los invitados», «¿Cuál era el código de verificación de hace un momento?», «Activa No molestar y desactívalo mañana a las 7»
 - **Automatización**: «Haz mis check-ins diarios en estas apps de compras, y a partir de ahora cada día a las 8», «Avísame cuando esto baje más de 50 dólares»
+- **Miniaplicaciones**: «Hazme un registro de cuánta agua bebo», «¿Cuánta agua he bebido esta semana?» <sub>(pequeñas herramientas que Mika crea en el chat, cada una con sus propios datos y pantalla; las tareas programadas y los recordatorios también pueden anotar en ellas)</sub>
 
 ## Llámalo desde cualquier sitio
 
@@ -98,16 +100,14 @@ También puedes decir:
 
 ## Empieza en tres pasos
 
-> **Fork Mika 2 (`com.wangzan101.mika2`, `0.1.60` / v65):** Se puede instalar junto con el Mika original e incluye soporte para **Vertex AI** (JSON de cuenta de servicio) y **Antigravity** (inicio de sesión con Google). Para registrar Google Play como instalador, instala y actualiza con `./tools/install-mika2.sh path/to/mika2-release.apk` (macOS / Linux) o `.\tools\install-mika2.ps1 -ApkPath .\mika2-release.apk` (Windows PowerShell).
-
-1. **Instálalo**: descarga el APK desde [Releases](https://github.com/Razor573/Mika/releases/latest).
+1. **Instálalo**: descarga el APK desde [Releases](https://github.com/wangzan101/Mika/releases/latest).
 2. **Conecta un modelo**: en Ajustes › Modelo, introduce una clave de API o simplemente inicia sesión con una cuenta de ChatGPT, xAI u OpenRouter ([modelos e inicio de sesión](../models.en.md)). Los modelos se cobran a los precios del proveedor; Mika en sí es gratis.
 3. **Para que maneje apps del móvil**: sigue el asistente «Set up phone control» de los ajustes y empareja la depuración inalámbrica una sola vez ([guía de configuración](../setup-guide.en.md)). Si solo quieres chatear, navegar y trabajar con archivos, puedes saltarte este paso.
 
 Después, prueba a decirle: «Pon alarmas mañana a las 9:40 y a las 10:00».
 
 > 💡 ¿Tienes un ordenador a mano? Envía esta frase al agente de IA de tu ordenador y lo instalará todo por ti:<br/>
-> `Sigue los pasos de https://github.com/Razor573/Mika/blob/main/docs/install-with-agent.en.md para instalar Mika en el móvil Android conectado por USB.`
+> `Sigue los pasos de https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.en.md para instalar Mika en el móvil Android conectado por USB.`
 
 ## Y más
 
@@ -146,7 +146,7 @@ También puedes prescindir de la clave e iniciar sesión con una cuenta de ChatG
 
 ## En qué móviles funciona
 
-El chat, la web y los archivos funcionan desde Android 10; manejar apps requiere Android 12, y **se recomienda Android 14+**. ¿No sabes si tu móvil da la talla? Ejecuta Ajustes › Recuperación y reparación › **Autocomprobación de compatibilidad**: tarda alrededor de un minuto, y puedes [enviarnos el resultado](https://github.com/Razor573/Mika/issues/new?template=device-report.yml) con un toque.
+El chat, la web y los archivos funcionan desde Android 10; manejar apps requiere Android 12, y **se recomienda Android 14+**. ¿No sabes si tu móvil da la talla? Ejecuta Ajustes › Avanzado › **Autocomprobación de compatibilidad**: tarda alrededor de un minuto, y puedes [enviarnos el resultado](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) con un toque.
 
 <details>
 <summary>Requisitos detallados</summary>
@@ -162,9 +162,9 @@ El chat, la web y los archivos funcionan desde Android 10; manejar apps requiere
 
 ## Privacidad y seguridad
 
-- **No hay ningún servidor de Mika**: lo que dices y lo que hay en tu pantalla solo se envía al proveedor de modelos que tú configuras; las claves de API y los recuerdos se guardan cifrados en el móvil, las conversaciones y los registros de ejecución se quedan en el dispositivo, y para buscar actualizaciones solo se contacta con GitHub.
-- La memoria solo guarda las preferencias y formas de hacer las cosas que le has indicado claramente, y puedes verlas, editarlas o borrarlas; nunca guarda contraseñas, códigos de verificación ni números de tarjeta.
-- Manejar automáticamente apps y sitios web de terceros puede ir en contra de sus condiciones de uso, así que decide tú. Para lo importante, usa el modo Preguntar y revisa los resultados ([aviso legal](../disclaimer.en.md)).
+- **No hay ningún servidor de Mika**: lo que dices y lo que hay en tu pantalla solo se envía al proveedor de modelos que tú configuras; las claves de API se guardan cifradas en el móvil; los recuerdos, las conversaciones y los registros de ejecución se quedan en el dispositivo (la copia de seguridad y la transferencia de Android los llevan a un móvil nuevo, sin las claves), y para buscar actualizaciones solo se contacta con GitHub (y con los espejos de actualización que aparecen en Acerca de; activados por defecto, puedes editarlos o desactivarlos).
+- La memoria solo guarda las preferencias y formas de hacer las cosas que le has indicado claramente, y puedes verlas, editarlas o borrarlas; solo guarda contraseñas, códigos o números de tarjeta cuando le pides que los recuerde.
+- Manejar automáticamente apps y sitios web de terceros puede ir en contra de sus condiciones de uso, así que decide tú. Para lo importante, usa el modo Preguntar y revisa los resultados ([aviso legal](../disclaimer.en.md)). Apps como WeChat tienen sus propios controles de riesgo y pueden mostrar un aviso de seguridad o limitar el inicio de sesión cuando se manejan de forma automática: ve con calma y ten cuidado con las cuentas importantes.
 
 <details>
 <summary><b>Preguntas frecuentes</b></summary>
@@ -177,9 +177,9 @@ El chat, la web y los archivos funcionan desde Android 10; manejar apps requiere
 
 **¿Puedo usar un modelo que se ejecuta en mi propio ordenador?** Sí: elige «Custom» como proveedor e introduce su dirección en tu red local.
 
-**¿La app está en español?** Sí. La interfaz está en español, inglés, árabe, persa, chino simplificado, chino tradicional, japonés, coreano, portugués, ruso, indonesio, turco y vietnamita, sigue el idioma del sistema y se puede cambiar en Ajustes › Idioma. El conocimiento integrado sobre apps y sitios web está escrito en chino, pero eso no te limita: el modelo lo entiende sin problema y puedes hablarle a Mika en español.
+**¿La app está en español?** Sí. La interfaz está en español, inglés, árabe, persa, chino simplificado, chino tradicional, japonés, coreano, portugués, ruso, indonesio, turco y vietnamita, sigue el idioma del sistema y se puede cambiar en Ajustes › Idioma y apariencia. El conocimiento integrado sobre apps y sitios web está escrito en chino, pero eso no te limita: el modelo lo entiende sin problema y puedes hablarle a Mika en español.
 
-**¿De dónde vienen las actualizaciones?** Solo de los [Releases](https://github.com/Razor573/Mika/releases) de este repositorio; también puedes actualizar desde la app en Acerca de Mika › Buscar actualizaciones.
+**¿De dónde vienen las actualizaciones?** Solo de los [Releases](https://github.com/wangzan101/Mika/releases) de este repositorio; también puedes actualizar desde la app en Acerca de Mika › Buscar actualizaciones.
 
 Hay más respuestas en las [preguntas frecuentes](../faq.en.md).
 
@@ -210,17 +210,17 @@ flowchart LR
 - **Documentación**: toda la documentación y un orden de lectura sugerido están en el [índice de documentación](../README.en.md)
 - **Comunidad**: únete al [chat de grupo en X](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL); para escribir al autor por WeChat, escanea el código QR de la app en Acerca de Mika › Contactar con el autor (menciona «Mika» en la solicitud)
 - **Sigue al autor**: X [@wangzan101](https://x.com/wangzan101)
-- **Informa de un problema**: [abre un issue](https://github.com/Razor573/Mika/issues/new/choose); en la app, Acerca de Mika › Enviar comentarios permite adjuntar información de diagnóstico
+- **Informa de un problema**: [abre un issue](https://github.com/wangzan101/Mika/issues/new/choose); en la app, Acerca de Mika › Enviar comentarios permite adjuntar información de diagnóstico
 - **Contribuye**: lo más fácil para empezar es añadir conocimiento de uso para una app o un sitio web (texto plano, sin programar); las contribuciones de código también son bienvenidas, consulta la [guía de contribución](../../.github/CONTRIBUTING.md)
 
-<p align="center">⭐ Si Mika te ahorra tiempo, dale una estrella: ayuda a que más gente lo encuentre.</p>
+<p align="center"><a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star-card.es.dark.svg" /><img src="../media/readme/star-card.es.light.svg" width="640" alt="Si Mika te ahorra tiempo, dale una estrella: ayuda a que más gente lo encuentre." /></picture></a></p>
 
 ## Star History
 
-<a href="https://star-history.com/#Razor573/Mika&Date">
+<a href="https://star-history.com/#wangzan101/Mika&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&v=20261125-2135" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
   </picture>
 </a>
 
@@ -228,8 +228,8 @@ flowchart LR
 
 Gracias a todas las personas que han ayudado a construir Mika:
 
-<a href="https://github.com/Razor573/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Razor573/Mika&max=100&columns=12" alt="Contributors" />
+<a href="https://github.com/wangzan101/Mika/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Contributors" />
 </a>
 
 ## Licencia

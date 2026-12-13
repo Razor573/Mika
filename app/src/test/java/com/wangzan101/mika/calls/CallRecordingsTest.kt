@@ -1,6 +1,9 @@
 package com.wangzan101.mika.calls
 
 import com.wangzan101.mika.settings.KeyCipher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +15,8 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class CallRecordingsTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -32,7 +37,7 @@ class CallRecordingsTest {
         // 24 kHz 的 6 个样本 = 16 kHz 的 4 帧
         val ai = File(dir, "a.raw").also { pcm(it, shortArrayOf(0, 300, 600, 900, 1200, 1500)) }
 
-        recordings.save("call-1", caller, 16_000, ai, 24_000)
+        recordings.begin("call-1").use { it.save(caller, 16_000, ai, 24_000) }
         assertTrue(recordings.exists("call-1"))
         assertFalse(File(dir, "call-1.rec").readBytes().copyOfRange(4, 8).contentEquals("RIFF".toByteArray()))
 
@@ -53,7 +58,7 @@ class CallRecordingsTest {
         val recordings = CallRecordings(dir, cipher)
         val raw = File(dir, "c.raw").also { pcm(it, ShortArray(16)) }
         val empty = File(dir, "a.raw").also { it.writeBytes(ByteArray(0)) }
-        listOf("a", "b", "c").forEach { recordings.save(it, raw, 16_000, empty, 24_000) }
+        listOf("a", "b", "c").forEach { id -> recordings.begin(id).use { it.save(raw, 16_000, empty, 24_000) } }
 
         recordings.delete("a")
         recordings.prune(setOf("b"))
@@ -61,5 +66,69 @@ class CallRecordingsTest {
         assertTrue(recordings.exists("b"))
         assertFalse(recordings.exists("c"))
         assertNull(recordings.decryptTo("c", File(dir, "x.wav")))
+    }
+
+    @Test fun deletingCallHistoryDuringEncryptionPreventsRecordingFromReappearing() = runBlocking {
+        val encrypting = CountDownLatch(1)
+        val deleted = CountDownLatch(1)
+        val gatedCipher = object : KeyCipher by cipher {
+            override fun encrypt(plain: ByteArray): ByteArray {
+                encrypting.countDown()
+                check(deleted.await(10, TimeUnit.SECONDS))
+                return cipher.encrypt(plain)
+            }
+        }
+        val dir = tmp.newFolder("rec")
+        val id = "call-1"
+        val recordings = CallRecordings(dir, gatedCipher)
+        val storage = object : CallHistory.Storage {
+            private var rows = emptyList<CallRecord>()
+            override fun read() = rows
+            override fun write(records: List<CallRecord>): Boolean {
+                rows = records
+                return true
+            }
+        }
+        val history = CallHistory(storage, recordings)
+        assertEquals(CallHistory.Result.SAVED, history.append(CallRecord(id, null, CallDirection.OUTGOING, 1, 2, "done", emptyList())))
+        val caller = File(dir, "$id.caller.tmp").also { pcm(it, shortArrayOf(100)) }
+        val assistant = File(dir, "$id.ai.tmp").also { pcm(it, shortArrayOf(200)) }
+        recordings.begin(id).use { recording ->
+            val saving = async(Dispatchers.IO) { recording.save(caller, 16_000, assistant, 24_000) }
+            try {
+                assertTrue(encrypting.await(10, TimeUnit.SECONDS))
+                assertEquals(CallHistory.Result.SAVED, history.delete(id))
+            } finally {
+                deleted.countDown()
+            }
+            saving.await()
+        }
+        assertTrue(history.state.value.isEmpty())
+        assertFalse(recordings.exists(id))
+        assertFalse(File(dir, "$id.rec.tmp").exists())
+    }
+
+    @Test fun clearingRecordingsAlsoRevokesCapturesWaitingToSave() {
+        val dir = tmp.newFolder("rec")
+        val recordings = CallRecordings(dir, cipher)
+        recordings.begin("call-1").use { recording ->
+            val caller = File(dir, "call-1.caller.tmp").also { pcm(it, shortArrayOf(100)) }
+            val assistant = File(dir, "call-1.ai.tmp").also { pcm(it, shortArrayOf(200)) }
+            recordings.clear()
+            recording.save(caller, 16_000, assistant, 24_000)
+            assertFalse(recordings.exists("call-1"))
+        }
+    }
+
+    /** 进程在通话或合成录音途中被杀留下的临时文件:启动清理只删 .tmp,不动已经存好的录音。 */
+    @Test fun cleanupTempRemovesOnlyTemporaryFiles() {
+        val dir = tmp.newFolder("rec-tmp")
+        File(dir, "a.caller.tmp").writeBytes(ByteArray(4))
+        File(dir, "a.ai.tmp").writeBytes(ByteArray(4))
+        File(dir, "a.rec.tmp").writeBytes(ByteArray(4))
+        File(dir, "keep.rec").writeBytes(ByteArray(4))
+
+        CallRecordings.cleanupTemp(dir)
+        assertEquals(setOf("keep.rec"), dir.listFiles()!!.map { it.name }.toSet())
     }
 }

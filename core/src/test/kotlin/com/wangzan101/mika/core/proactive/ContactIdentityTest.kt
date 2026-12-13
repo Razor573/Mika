@@ -107,20 +107,11 @@ class ContactIdentityTest {
         assertNull(ContactIdentity.displayName("登录码 4829"))
     }
 
-    // 标题就是号码的发件人、带单号或网址的推送:不当名字存(和新话题名查的是同样两样);身份照样算得出来
-    @Test fun displayNameIsNotAPhoneNumberAnOrderNumberOrAUrl() {
-        assertNull(ContactIdentity.displayName("13812345678"))
-        assertNull(ContactIdentity.displayName("+86 138-1234-5678".replace("-", "")))
-        assertNull(ContactIdentity.displayName("１３８１２３４５６７８")) // 全角数字也一样
-        assertNull(ContactIdentity.displayName("订单 2026111012345 已发货"))
-        assertNull(ContactIdentity.displayName("领券 example.com/x"))
-        assertNull(ContactIdentity.displayName("https://t.cn/abc"))
-        // 短的数字、普通的名字照常
-        assertEquals("10086", ContactIdentity.displayName("10086"))
+    // 标题就是号码的发件人:号码就是它的名字,照样记下
+    @Test fun aPhoneNumberTitleIsKeptAsTheName() {
+        assertEquals("13812345678", ContactIdentity.displayName("13812345678"))
         assertEquals("三年2班家长群", ContactIdentity.displayName("三年2班家长群"))
-        assertEquals("Node.js 交流", ContactIdentity.displayName("Node.js 交流"))
-        val id = ContactIdentity.of(pkg, "k1", "13812345678", ContactIdStrategy.KeyAndTitle)!!
-        assertNull(id.name)
+        assertEquals("13812345678", ContactIdentity.of(pkg, "k1", "13812345678", ContactIdStrategy.KeyAndTitle)!!.name)
     }
 
     // 真机上看到:QQ 把未读条数写在标题后面(「群名(2条新消息)」)。不去掉的话,同一个会话每多一条就成了另一个联系人,

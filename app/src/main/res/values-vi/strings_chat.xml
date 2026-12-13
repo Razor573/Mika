@@ -17,7 +17,7 @@
     <string name="chat_example_replace_action">Thay bản nháp</string>
     <string name="recommendations_title">Tác vụ đã lưu</string>
     <string name="recommendations_drag">Kéo để sắp xếp lại</string>
-    <string name="recommendations_drag_hint">Kéo tay cầm để thay đổi thứ tự.</string>
+    <string name="recommendations_drag_hint">Kéo tay nắm bên phải để đổi thứ tự; chạm dấu trừ bên trái để xoá.</string>
     <string name="recommendations_move_up">Di chuyển lên</string>
     <string name="recommendations_move_down">Di chuyển xuống</string>
     <string name="recommendations_add">Thêm tác vụ</string>
@@ -57,7 +57,7 @@
     <string name="chat_missing">Thiếu: %1$s</string>
     <string name="chat_go_settings">Mở Cài đặt</string>
     <string name="chat_menu">Menu</string>
-    <string name="drawer_personal">Trợ lý cá nhân</string>
+    <string name="personal_history_title">Trợ lý cá nhân</string>
     <string name="chat_new">Trò chuyện mới</string>
     <string name="chat_expand_steps">Hiện các bước</string>
     <string name="chat_view_process">Xem quá trình thực hiện</string>
@@ -82,14 +82,23 @@
     <string name="drawer_phone_not_ready">Điều khiển điện thoại chưa sẵn sàng</string>
     <string name="all_ready">Đã sẵn sàng tất cả</string>
     <string name="drawer_plans">Tác vụ đã lên lịch</string>
-    <string name="memory_and_skills">Bộ nhớ &amp; kỹ năng</string>
     <string name="drawer_browser">Trình duyệt</string>
+    <string name="drawer_all_features">Thêm</string>
+    <string name="drawer_nav_pinned_hint">Hiện trên thanh bên</string>
+    <string name="drawer_nav_more_hint">Cất trong Thêm</string>
+    <string name="drawer_nav_move_up">Chuyển lên</string>
+    <string name="drawer_nav_move_down">Chuyển xuống</string>
+    <string name="drawer_nav_pin">Hiện trên thanh bên</string>
+    <string name="drawer_nav_unpin">Bỏ khỏi thanh bên</string>
     <string name="drawer_recent">Gần đây</string>
     <string name="drawer_delete_title">Xóa cuộc trò chuyện này?</string>
     <string name="drawer_delete_body">“%1$s” và các tệp trong đó sẽ bị xóa.</string>
     <string name="drawer_delete_running">Tác vụ đang chạy của nó sẽ bị dừng.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="other">%1$d tác vụ đã lên lịch trong cuộc trò chuyện này sẽ được giữ lại.</item>
+    </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="other">%1$d cuộc trò chuyện mà nó mở để làm việc sẽ được giữ lại và hiện trong thanh bên.</item>
     </plurals>
     <string name="drawer_select">Chọn</string>
     <string name="drawer_selected_count">Đã chọn %1$d</string>
@@ -104,6 +113,9 @@
     </plurals>
     <plurals name="drawer_delete_many_schedules">
         <item quantity="other">%1$d tác vụ đã lên lịch trong đó sẽ được giữ lại.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="other">%1$d cuộc trò chuyện mà chúng mở để làm việc sẽ được giữ lại và hiện trong thanh bên.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="other">Đang xóa %1$d cuộc trò chuyện…</item>
@@ -181,6 +193,7 @@
     <string name="attach_grant_hint">Bạn cũng có thể nhấn “Ảnh” ở trên để dùng trình chọn ảnh của hệ thống</string>
     <string name="attach_full">Tối đa %1$d tệp đính kèm mỗi lần</string>
     <string name="attach_no_camera">Không có ứng dụng máy ảnh khả dụng</string>
+    <string name="attach_camera_denied">Quyền truy cập máy ảnh đã bị từ chối nên chưa chụp được ảnh</string>
     <string name="attach_gone">Tệp đính kèm này không còn nữa</string>
     <string name="attach_importing">Đang thêm tệp đính kèm…</string>
     <string name="attach_remove">Xóa %1$s</string>
@@ -307,4 +320,19 @@
     <string name="chat_example_share">Chia sẻ liên kết dự án Mika https://github.com/wangzan101/mika với một người bạn và nói rằng nó có thể thao tác điện thoại giúp họ.</string>
     <string name="chat_video">Video</string>
     <string name="chat_video_play">Phát</string>
+    <string name="chat_editing_message">Đang sửa tin nhắn</string>
+    <string name="chat_edit_cancel">Hủy chỉnh sửa</string>
+    <string name="chat_edit_save_title">Lưu tin nhắn đã sửa</string>
+    <string name="chat_edit_resend_warning_later">Gửi lại sẽ xóa câu trả lời này và tất cả tin nhắn sau đó trong cuộc trò chuyện.</string>
+    <string name="chat_edit_resend_warning_reply">Gửi lại sẽ thay thế câu trả lời hiện tại.</string>
+    <string name="chat_edit_save_and_resend">Lưu và gửi lại</string>
+    <string name="chat_edit_save_only">Chỉ lưu</string>
+    <string name="chat_edited_badge">Đã sửa</string>
+    <string name="chat_edited_resend">Gửi lại</string>
+    <string name="chat_resend_edited_title">Gửi lại tin nhắn đã sửa</string>
+    <string name="chat_hide_edits">Ẩn chỉnh sửa</string>
+    <string name="recommendations_home_group">Trang đầu cuộc trò chuyện mới</string>
+    <string name="recommendations_edit_list">Sửa</string>
+    <string name="drawer_nav_drag_hint">Nhấn giữ để sắp xếp</string>
+    <string name="drawer_update">Cập nhật</string>
 </resources>

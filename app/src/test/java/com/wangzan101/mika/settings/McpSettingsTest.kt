@@ -54,6 +54,17 @@ class McpSettingsTest {
         assertNotEquals(token, McpSettings(tmp.root, AesGcmKeyCipher { other }).token())
     }
 
+    @Test fun startupHandsTheLegacyTokenDigestOverForMigration() {
+        val token = settings().token()
+        val migrated = mutableListOf<String>()
+        McpSettings(tmp.root, AesGcmKeyCipher { key }, migrateTaskOwner = { migrated += it })
+        assertEquals(listOf(com.wangzan101.mika.core.remote.RemoteOwnership.of(token)), migrated)
+        // 还没有令牌文件时不生成、不迁移
+        val empty = tmp.newFolder()
+        McpSettings(empty, AesGcmKeyCipher { key }, migrateTaskOwner = { migrated += it })
+        assertFalse(empty.resolve("mcp-token.bin").exists())
+    }
+
     @Test fun regenerateReplacesTheToken() {
         val s = settings()
         val old = s.token()

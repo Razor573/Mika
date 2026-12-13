@@ -1,13 +1,15 @@
 package com.wangzan101.mika.task
 
+import com.wangzan101.mika.core.agent.RetryingChatModel
+import com.wangzan101.mika.diag.MikaLog
 import android.os.Build
 import android.util.Log
 import android.view.Display
 import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.channel.ownerTargets
 import com.wangzan101.mika.cap.web.LazyWebPort
 import com.wangzan101.mika.cap.web.WebHandover
 import com.wangzan101.mika.cap.web.WebSites
-import com.wangzan101.mika.core.action.OutwardPacing
 import com.wangzan101.mika.core.agent.AgentLoop
 import com.wangzan101.mika.core.agent.ModelRouter
 import com.wangzan101.mika.core.agent.TaskState
@@ -38,6 +40,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // 运行装配:Agent 循环与接管
+/**
+ * 每一步动作前的关卡(主任务和它派的子任务共用):助手断开、被挪走、锁屏周期只在这一步用的是手机时才查。
+ * [surface] 是这一步所在的屏(主任务、子任务各看自己的分发器)。
+ */
+internal fun TaskRun.stepGate(ph: RunPhone, taskGate: TaskGate, surface: () -> String?): suspend ((com.wangzan101.mika.core.agent.TaskState?) -> Unit) -> Unit = { w ->
+    // 记下任务要动屏幕了:之后 Mika 屏上冒出来的 App 才算任务打开的(见 AndroidScreen.openedByUser)
+    phone?.screen?.agentActAt = android.os.SystemClock.uptimeMillis()
+    if (ph.phoneScreen.acquired && surface() != WEB) phone?.screen?.let { phoneRuntime.awaitUserPick(it, taskGate, w) }
+    // 等关卡期间发生过锁屏周期:按旧屏幕准备好的动作作废,执行入口换成说明结果喂回模型
+    if (taskGate.pass({ ph.phoneScreen.acquired && surface() != WEB }, w))
+        throw com.wangzan101.mika.core.safety.gate.ScreenRecoveryRequired()
+}
+
 internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: RunPhone, taskGate: TaskGate, mem: RunMemory, rec: RunRecord, pr: RunPrompt, web: LazyWebPort?, t: RunTools, priorTurns: List<Turn>): AgentLoop {
     var runStore by a::runStore
     var dispatcher by a::dispatcher
@@ -68,14 +83,23 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
     val tools = t.tools
     // 主动能力从通知里攒下、够格带进任务的那一段:只给用户在手机上发起的任务(不给定时、渠道、电脑交来的,也不给条件检查和子任务);
     // 主动能力没开时不去碰它(连对象都不建)
-    val observed = if (provenance.origin == RunOrigin.Ui && !conditionCheck && FeatureFlags.get(service).proactive()) {
+    val observed = if (OriginCapabilities.of(provenance).notices && !conditionCheck && FeatureFlags.get(service).proactive()) {
         try {
             (service.application as MikaApp).proactive.observedForTasks()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "could not read what was gathered from notifications: ${e.javaClass.simpleName}")
+            MikaLog.w(TAG, "could not read what was gathered from notifications: ${e.javaClass.simpleName}")
             null
+        }
+    } else null
+
+    // 开局的小应用索引(设计稿 §10.2):用户在场的来源列全部、数据来源的 Run 只列它自己那个;绑定了小应用的对话后面接它的名片。
+    // 定时、条件检查不给(子任务的循环在 RunToolStage 里另建,也不给);读不出来就当没有,不挡任务
+    val miniAppIndex = if (com.wangzan101.mika.miniapp.MiniApps.indexWanted(provenance.origin, runSpec.miniappScope, conditionCheck)) {
+        withContext(Dispatchers.IO) {
+            runCatching { com.wangzan101.mika.miniapp.MiniApps.get(service).index(goal, conversationId, runSpec.miniappScope) }
+                .onFailure { MikaLog.w(TAG, "could not build the mini app index", it) }.getOrNull()
         }
     } else null
 
@@ -86,18 +110,10 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
         model, tools,
         basePrompt,
         promptTransform = { promptHook.transform(it) },
-        // 助手断开、被挪走只在这一步用的是手机时才查
-        gate = { w ->
-            // 记下任务要动屏幕了:之后 Mika 屏上冒出来的 App 才算任务打开的(见 AndroidScreen.openedByUser)
-            phone?.screen?.agentActAt = android.os.SystemClock.uptimeMillis()
-            if (phoneScreen.acquired && dispatcher?.surface != WEB) phone?.screen?.let { phoneRuntime.awaitUserPick(it, taskGate, w) }
-            // 等关卡期间发生过锁屏周期:按旧屏幕准备好的动作作废,执行入口换成说明结果喂回模型
-            if (taskGate.pass({ phoneScreen.acquired && dispatcher?.surface != WEB }, w))
-                throw com.wangzan101.mika.core.safety.gate.ScreenRecoveryRequired()
-        }, knowledge = knowledge, screenMaps = memoryRuntime.screenMaps(), sink = sink, trace = trace, installedApps = { apps },
+        gate = stepGate(ph, taskGate) { dispatcher?.surface }, knowledge = knowledge, screenMaps = memoryRuntime.screenMaps(), sink = sink, trace = trace, installedApps = { apps },
         appKinds = com.wangzan101.mika.cap.phone.SystemAppKinds(service),
-        // 选渠道用的事实:装了哪些 App、在 Mika 里登录过哪些网站、有没有内置浏览器
-        channelFacts = {
+        // 选渠道用的事实:装了哪些 App、在 Mika 里登录过哪些网站、有没有内置浏览器(不是主人在说话时不给)
+        channelFacts = if (guest) null else suspend {
             val registry = WebSites.registry(service)
             ChannelFacts(
                 installed = apps.map { it.first }.toSet(),
@@ -116,38 +132,43 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
         autonomous = runApproval.startedAutonomous,
         observed = observed,
         deskNote = brief,
+        deskWords = withContext(Dispatchers.IO) {
+            val store = com.wangzan101.mika.chat.ConversationStore.shared(service)
+            store.deskParent(conversationId)?.let { parent ->
+                store.turns(parent).filterNot(com.wangzan101.mika.core.agent.NoticeTurn::isNotice).map { it.userText }
+            }.orEmpty()
+        },
+        miniapps = miniAppIndex,
         confirmTimeoutMs = TaskService.CONFIRM_TIMEOUT_MS,
         selfPackage = service.packageName,
         flags = speed,
         // 只在 lightSteps 打开、轻量模型能调工具且与主模型不是同一份配置或同一个模型组时生效
         modelFallbacks = chainModels, modelChainProviderIds = chainProviderIds,
         router = routedLight?.let { ModelRouter(model, it, fallbacks = lightFallbacks) },
-        intentJudge = if (provenance.origin == RunOrigin.Ui) light ?: model else null,
-        intentDecision = if (provenance.origin == RunOrigin.Ui) decision else null,
+        // 规划任务阶段用轻量模型(阶段只给手机上的 UI 任务),没配用主模型
+        stagePlanner = light,
         // 选路线是辅助判断:用轻量模型,没配用主模型
         routes = if (speed.replay) RouteMatcher(light ?: model, routeStore, knowledge, decision) { detail ->
             sink.event(RunEvent.State(System.currentTimeMillis(), "jev_route", detail))
         } else null,
         skills = catalog,
         memory = memory,
-        interaction = service.interaction(conversationId, channelPeer),
+        interaction = service.interaction(conversationId, askPeer().also { askThread = it?.threadId }, key),
         profileSnapshot = profileSnapshot,
         streamReplies = true,
         stages = chipStages.takeIf { Build.VERSION.SDK_INT >= 36 && provenance.origin == RunOrigin.Ui },
         userScreens = userScreens,
-        // 同一网站、App 里连着联系别人、提交:两次之间隔一段随机的时间
-        outwardPacing = OutwardPacing.human(),
+        // 同一网站、App 里连着联系别人、提交:只在用户选了慢一些的操作节奏的地方隔一段随机的时间,「快」不另等
+        outwardPacing = ph.pace.outwardPacing(),
         personaLabel = personaLabel,
-        versionCode = com.wangzan101.mika.BuildConfig.VERSION_CODE,
-        versionName = com.wangzan101.mika.BuildConfig.VERSION_NAME,
-        mainProvider = model.provider,
-        lightModelName = routedLight?.name ?: light?.name,
-        lightProvider = routedLight?.provider ?: light?.provider,
     )
     loop = agent
     liveFeed = agent.events.subscribe(liveEvents)
     mcpExternalId?.let { mcpEvents = (service.application as MikaApp).remoteTasks.attach(it, agent.events) }
-    kit = LearnKit(switches, memory, utterances, tools, agent, catalog, knowledge, model, light, runStore, agent.flags.replay, priorTurns)
+    // 收尾和学习都是主循环之外的一次性调用:带上各自的备援链和重试
+    kit = LearnKit(switches, memory, utterances, tools, agent, catalog, knowledge,
+        RetryingChatModel(listOf(model) + m.mainFallbacks), light?.let { RetryingChatModel(listOf(it) + lightFallbacks) },
+        runStore, agent.flags.replay, priorTurns)
     return agent
 }
 
@@ -174,7 +195,7 @@ internal suspend fun TaskRun.assembleTakeover(a: RunAssembly, agent: AgentLoop, 
             // 交出去的若是目标 App,按目标所属的那份算;别的按本来那份
             val user = p.screen.target.value?.takeIf { it.packageName == packageName }?.let { phoneRuntime.copyUser(it.userId) }
             if (on) {
-                if (!p.audio.release(packageName, user)) Log.w(TAG, "could not restore sound of $packageName for takeover")
+                if (!p.audio.release(packageName, user)) MikaLog.w(TAG, "could not restore sound of $packageName for takeover")
             } else {
                 p.audio.opened(packageName, user)
             }
@@ -182,12 +203,12 @@ internal suspend fun TaskRun.assembleTakeover(a: RunAssembly, agent: AgentLoop, 
         override fun unmute(packageName: String) {
             val p = phone ?: return
             val user = p.screen.target.value?.takeIf { it.packageName == packageName }?.let { phoneRuntime.copyUser(it.userId) }
-            if (!p.audio.unmute(packageName, user)) Log.w(TAG, "could not restore sound of $packageName from pip takeover")
+            if (!p.audio.unmute(packageName, user)) MikaLog.w(TAG, "could not restore sound of $packageName from pip takeover")
         }
         override fun muteAgain(packageName: String) {
             val p = phone ?: return
             val user = p.screen.target.value?.takeIf { it.packageName == packageName }?.let { phoneRuntime.copyUser(it.userId) }
-            if (!p.audio.muteAgain(packageName, user)) Log.w(TAG, "could not mute again $packageName from pip takeover")
+            if (!p.audio.muteAgain(packageName, user)) MikaLog.w(TAG, "could not mute again $packageName from pip takeover")
         }
         override fun watchInput(packageName: String) {
             counting?.cancel()
@@ -259,3 +280,12 @@ internal suspend fun TaskRun.assembleTakeover(a: RunAssembly, agent: AgentLoop, 
         }
     }
 }
+
+/**
+ * 向机主提问(拨号、重置清空的同意)发到哪:渠道任务问那段对话;定时任务问建计划的那段对话,没有就问机主绑定的渠道
+ * (最近用过的那个);都没有、或是手机上的任务时为 null(在手机上问,定时任务这时问不到人)。
+ */
+internal fun TaskRun.askPeer(): com.wangzan101.mika.core.run.ChannelPeer? = channelPeer ?: if (provenance.origin == RunOrigin.Trigger) {
+    val app = service.application as MikaApp
+    runCatching { app.channels.ownerTargets(com.wangzan101.mika.channel.ChannelActivity.lastActive(app)).firstOrNull() }.getOrNull()
+} else null

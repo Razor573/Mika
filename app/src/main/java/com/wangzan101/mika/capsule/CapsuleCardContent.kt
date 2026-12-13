@@ -67,6 +67,7 @@ object CardCopy {
     val TAKE_OVER: String get() = tr(R.string.action_take_over)
     val RESUME: String get() = tr(R.string.chat_continue)
     val APPROVE_ONCE_ONLY: String get() = tr(R.string.card_approve_once)
+    val APPROVE_FOR_TASK: String get() = tr(R.string.confirm_allow_task)
     val DECLINE: String get() = tr(R.string.action_decline)
     val SEE_PROCESS: String get() = tr(R.string.card_see_process)
     val BACK_TO_MIKA: String get() = tr(R.string.card_back_to_mika)
@@ -95,6 +96,8 @@ interface CardActions {
     fun resume(runKey: String)
     fun answer(runKey: String, text: String)
     fun approve(runKey: String, requestKey: Int)
+    /** 同意,并且这次任务内同类的不再问;默认同 [approve]。 */
+    fun approveForTask(runKey: String, requestKey: Int) = approve(runKey, requestKey)
     fun decline(runKey: String, requestKey: Int)
     fun openMika(conversationId: String)
     fun zoom(on: Boolean)
@@ -109,6 +112,8 @@ interface CardActions {
     fun loadEarlier()
     /** 输入框左边的截屏按钮:卡片先藏起来,截下用户此刻的屏幕,挂在输入框上面。 */
     fun captureScreen()
+    /** 长按截屏按钮:冻结当前画面后框选。点按仍走 [captureScreen],长按不会再点按一次。 */
+    fun captureRegion() {}
     /** 附件条上的 ×:不要这张截图。 */
     fun dropScreen()
     /** 留在后台运行的那一页的卡片上的「关闭网页」。 */

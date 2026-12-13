@@ -8,9 +8,9 @@
     <string name="trigger_unconfirmed">定時任務結果待確認</string>
     <string name="trigger_unlock_failed">定時任務無法喚醒或解鎖手機。請在下次執行先手動解鎖，或在「設定 › 連接電腦」中檢查「允許遠端喚醒螢幕與解鎖」及已儲存的螢幕鎖定憑證。</string>
     <string name="trigger_alarm_title">定時任務需要「鬧鐘和提醒」權限</string>
-    <string name="trigger_alarm_body">沒有這個權限,定時任務到點可能不準時,甚至不會啟動。點這裡去開啟。</string>
+    <string name="trigger_alarm_body">沒有這個權限，定時任務到點可能不準時，甚至不會啟動。點這裡去開啟。</string>
     <string name="op_failed">操作失敗</string>
-    <string name="plans_alarm_body">沒有這個權限,定時任務到點可能不準時,甚至不會啟動。開一次就行。</string>
+    <string name="plans_alarm_body">沒有這個權限，定時任務到點可能不準時，甚至不會啟動。開一次就行。</string>
     <string name="plans_running_n">進行中 %1$d</string>
     <string name="plans_stopped_n">已停用 %1$d</string>
     <string name="plans_empty">還沒有定時任務\n點右上角 + 新建，或在對話裡告訴 Mika 什麼時候提醒你、什麼時候幫你做事。</string>
@@ -73,6 +73,7 @@
     <string name="plans_next">%1$s · 下次 %2$s</string>
     <string name="plans_condition">滿足條件才執行：%1$s · %2$s</string>
     <string name="plans_last">上次 %1$s · %2$s</string>
+    <string name="plans_failed_reason">沒成功：%1$s</string>
     <string name="plans_never_run">還沒執行過</string>
     <string name="plans_source_user">手動</string>
     <string name="plans_source_model">模型</string>
@@ -107,7 +108,7 @@
     <string name="plans_screen_off_ready">計畫需要時會喚醒並解鎖手機</string>
     <string name="plans_screen_off_needs_setup">請先儲存螢幕鎖定 PIN 或密碼</string>
     <string name="plans_screen_off_blocked">解鎖失敗後已停用。點此核對儲存的 PIN 或密碼</string>
-    <string name="plans_screen_off_disabled">未開啟。手機步驟會等你解鎖後再做</string>
+    <string name="plans_screen_off_disabled">手機步驟會等你解鎖後再做</string>
     <string name="plans_next_in">將於 %1$s 執行（%2$s後）</string>
     <string name="plans_time_past_hint">所選時間已過</string>
     <string name="plans_use_tomorrow">改為明天</string>
@@ -134,5 +135,7 @@
     <string name="plans_completed_n">完成 %1$d</string>
     <string name="plans_none_completed">目前沒有已完成的單次任務</string>
     <string name="plans_exit_after_title">排程任務跑完後退出 Mika</string>
-    <string name="plans_exit_after_sub">排程任務跑完、沒有別的任務在跑時，Mika 自動退出並停止背景服務（包括電腦連線和微信）。下一個排程任務照常準時執行；打開 Mika 就全部恢復。</string>
+    <string name="plans_exit_after_sub">跑完、沒有別的任務時自動退出，下一個定時任務照常執行。</string>
+    <string name="plans_screen_off_unsupported">這台手機鎖定時無法自動執行（Android 13 以下）。手機步驟會等你解鎖後再做</string>
+    <string name="plans_screen_off_unsupported_value">不支援</string>
 </resources>

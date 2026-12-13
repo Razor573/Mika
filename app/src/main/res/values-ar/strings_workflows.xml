@@ -6,6 +6,7 @@
     <string name="workflow_continue">متابعة</string>
     <string name="workflow_review_note">راجع محادثة هذه الخطوة قبل المتابعة.</string>
     <string name="workflow_interrupted">انقطع التنفيذ؛ ربما نُفذت بعض الإجراءات بالفعل.</string>
+    <string name="workflow_stopped">أوقفت هذه الخطوة؛ ربما نُفذت بعض الإجراءات بالفعل.</string>
     <string name="workflow_start_failed">تعذر بدء هذه الخطوة.</string>
     <string name="workflow_result_too_long">النتيجة طويلة جدًا. عدّلها قبل المتابعة.</string>
     <string name="workflow_view_chat">عرض المحادثة</string>
@@ -45,4 +46,11 @@
     <string name="workflow_busy">هناك مهمة متعددة الخطوات قيد التنفيذ. أوقفها مؤقتًا أولًا.</string>
     <string name="workflow_read_failed">تعذرت قراءة المهام المحفوظة. حاول مجددًا.</string>
     <string name="workflow_result_save_failed">تعذر حفظ التقدم. لم تبدأ الخطوات التالية. أعد محاولة الحفظ.</string>
+    <string name="workflow_empty_title">لا توجد مهام متعددة الخطوات بعد</string>
+    <string name="workflow_empty_body">اجمع بين %1$d و%2$d خطوات في مهمة قابلة لإعادة الاستخدام. تنفذها Mika بالترتيب وتنقل نتيجة كل خطوة إلى التالية.</string>
+    <string name="workflow_saved_section">المهام المحفوظة</string>
+    <string name="workflow_no_templates_note">لا توجد قوالب مهام محفوظة. تبقى سجلات التنفيذ السابقة أدناه.</string>
+    <string name="workflow_delete_record_action">حذف السجل</string>
+    <string name="workflow_delete_template_body">سيؤدي هذا إلى إزالة قالب المهمة المحفوظ. لن تتأثر سجلات التنفيذ الموجودة.</string>
+    <string name="workflow_delete_record_body">سيؤدي هذا إلى حذف السجل المحفوظ ونتائج خطواته نهائيًا.</string>
 </resources>

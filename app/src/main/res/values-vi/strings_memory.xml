@@ -11,14 +11,11 @@
     <string name="memory_fact">Sự kiện</string>
     <string name="search">Tìm kiếm</string>
     <string name="memory_unreadable">Bộ nhớ trước đây không đọc được; nó đã được để sang một bên và Mika bắt đầu lại từ đầu.</string>
-    <string name="memory_pending_n">Cần xem xét %1$d</string>
-    <string name="memory_pending">Cần xem xét</string>
     <string name="memory_memory">Bộ nhớ</string>
     <string name="memory_skills">Kỹ năng</string>
     <string name="memory_empty">Chưa ghi nhớ gì</string>
     <string name="not_found">Không tìm thấy gì</string>
     <string name="memory_add">Tự viết một mục</string>
-    <string name="memory_nothing_pending">Không có gì cần xem xét</string>
     <string name="memory_pending_title">Bộ nhớ đang chờ bạn xác nhận</string>
     <string name="memory_switches">Công tắc</string>
     <string name="memory_use">Dùng bộ nhớ</string>
@@ -35,16 +32,16 @@
     <string name="edit_it">Sửa</string>
     <string name="unpin">Bỏ ghim</string>
     <string name="pin">Ghim</string>
-    <string name="memory_clear_q">Xóa mọi thứ?</string>
+    <string name="memory_clear_q">Xóa bộ nhớ?</string>
     <string name="memory_clear_sure">Thật sự xóa?</string>
-    <string name="memory_clear_body">Toàn bộ bộ nhớ, kỹ năng đã học và bản nháp sẽ bị xóa.</string>
+    <string name="memory_clear_body">Mọi thứ trong “Về bạn”, “Sở thích”, cách làm và các việc đã làm sẽ bị xóa. Kỹ năng vẫn giữ nguyên.</string>
     <string name="memory_clear_final">Thao tác này không thể hoàn tác.</string>
     <string name="memory_pinned_prefix">"Đã ghim · "</string>
     <string name="memory_was">Trước đây: %1$s</string>
     <string name="memory_content">Nội dung</string>
     <string name="memory_keywords">Từ khóa (phân tách bằng dấu cách)</string>
-    <string name="memory_sensitive">Tôi không ghi nhớ loại thông tin này</string>
     <string name="memory_too_long">Một mục bộ nhớ phải từ 1 đến 200 ký tự</string>
+    <string name="memory_length">%1$d / %2$d ký tự</string>
     <string name="memory_full">Bộ nhớ đã đầy; hãy xóa vài mục trước</string>
     <string name="memory_unavailable">Hiện không đọc được bộ nhớ; thử lại sau</string>
     <string name="memory_not_changed">Không thay đổi được</string>
@@ -95,7 +92,9 @@
     <string name="skill_draft_pending">Một bản nháp với tên này đã đang chờ xem xét. Hãy xử lý bản đó trước.</string>
     <string name="market_title">Chợ kỹ năng</string>
     <string name="market_source">Nguồn kỹ năng</string>
-    <string name="market_add">Thêm vào mục xem xét</string>
-    <string name="market_network_error">Không tải xuống được. Kiểm tra kho lưu trữ và mạng, rồi thử lại.</string>
-    <string name="market_invalid">Nội dung này không hợp lệ hoặc đã thay đổi. Mở lại chợ để làm mới danh mục.</string>
+    <string name="memory_from_notices">Biết được từ thông báo</string>
+    <string name="memory_from_notices_row">Chủ đề và liên hệ</string>
+    <string name="memory_your_accounts">Tài khoản của bạn</string>
+    <string name="skills_routes_group">Đường đi</string>
+    <string name="memory_clear">Xóa bộ nhớ</string>
 </resources>

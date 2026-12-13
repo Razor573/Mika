@@ -27,6 +27,7 @@ class DownloadUrlsTest {
             "https://ghfast.top/https://github.com/Razor573/Mika/releases/tag/v0.2.0" to mirrors,
         )) rejects { DownloadUrls.requireTrusted(url, official, allowed, ".apk") }
         for (url in listOf(
+            "https://github.com/wangzan101/Mika/releases/download/v0.2.0/Mika.apk",
             "http://github.com/wangzan101/Mika/releases/download/v0.2.0/Mika.apk",
             "https://github.com.evil.test/wangzan101/Mika/releases/download/v0.2.0/Mika.apk",
             "https://github.com/other/Mika/releases/download/v0.2.0/Mika.apk",

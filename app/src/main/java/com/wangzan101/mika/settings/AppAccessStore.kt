@@ -10,6 +10,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.*
 
+private val blankAutomaticUnknown = AppClassification(AppCategory.Unknown)
+
+internal fun AppAccessState.appsNeedingClassification(apps: List<Pair<String, String>>): List<Pair<String, String>> =
+    apps.filter { (pkg, _) -> pkg !in classifications }
+
 /** 应用权限与分类分开保存;没有记录的包名默认允许。 */
 class AppAccessStore(private val file: File) : AppAccessPolicy {
     private val mutable = MutableStateFlow(load())
@@ -42,6 +47,12 @@ class AppAccessStore(private val file: File) : AppAccessPolicy {
         s.copy(classifications = s.classifications + values.filter { (pkg, c) -> c.manual || s.classifications[pkg]?.manual != true })
     }
 
+    @Synchronized internal fun classifyAutomatically(values: Map<String, AppClassification>) {
+        val existing = current().classifications
+        val updates = values.filterKeys { it !in existing }
+        if (updates.isNotEmpty()) classify(updates)
+    }
+
     @Synchronized fun blockPackages(packages: Set<String>) = update {
         it.copy(blocked = it.blocked + packages, shareAllowed = it.shareAllowed - packages)
     }
@@ -61,7 +72,12 @@ class AppAccessStore(private val file: File) : AppAccessPolicy {
             put("shareAllowed", JsonArray(next.shareAllowed.sorted().map(::JsonPrimitive)))
             putJsonObject("classifications") {
                 next.classifications.toSortedMap().forEach { (pkg, c) ->
-                    putJsonObject(pkg) { put("category", c.category.name); put("reason", c.reason); put("manual", c.manual) }
+                    putJsonObject(pkg) {
+                        put("category", c.category.name)
+                        put("reason", c.reason)
+                        put("manual", c.manual)
+                        if (c == blankAutomaticUnknown) put("modelReturned", true)
+                    }
                 }
             }
         }
@@ -75,10 +91,19 @@ class AppAccessStore(private val file: File) : AppAccessPolicy {
             val o = Json.parseToJsonElement(file.readText()).jsonObject
             require(o["version"]?.jsonPrimitive?.int == 1)
             fun strings(key: String) = o.getValue(key).jsonArray.map { it.jsonPrimitive.content }.toSet()
-            val classes = o.getValue("classifications").jsonObject.mapValues { (_, value) ->
-                val c = value.jsonObject
-                AppClassification(AppCategory.valueOf(c.getValue("category").jsonPrimitive.content),
-                    c.getValue("reason").jsonPrimitive.content, c.getValue("manual").jsonPrimitive.boolean)
+            val classes = buildMap {
+                o.getValue("classifications").jsonObject.forEach { (pkg, value) ->
+                    val c = value.jsonObject
+                    val classification = AppClassification(
+                        AppCategory.valueOf(c.getValue("category").jsonPrimitive.content),
+                        c.getValue("reason").jsonPrimitive.content,
+                        c.getValue("manual").jsonPrimitive.boolean,
+                    )
+                    // 旧版把失败和漏回写成空理由的自动 Unknown，不带 modelReturned 标记时视作未分类，留待下次刷新补齐。
+                    if (classification != blankAutomaticUnknown || c["modelReturned"] == JsonPrimitive(true)) {
+                        put(pkg, classification)
+                    }
+                }
             }
             AppAccessState(strings("blocked"), strings("shareAllowed"), classes)
         }.getOrElse { AppAccessState(available = false) }

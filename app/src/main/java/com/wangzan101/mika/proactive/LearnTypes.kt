@@ -17,8 +17,6 @@ enum class LearnStatus {
     Paused,
     NoModel,
     NeedsConsent,
-    /** 「应用访问」设置读不出来:不知道哪些 App 不让碰,停着;攒下的不动。 */
-    Suspended,
     Locked,
     /** 有任务在跑,等它结束。 */
     Busy,

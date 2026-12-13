@@ -20,8 +20,6 @@
     <string name="wechat_state_rebind_detail">This login is no longer valid. Scan a new QR code to reconnect</string>
     <string name="wechat_state_waiting_detail">Confirm authorization in WeChat</string>
     <string name="wechat_state_preparing_detail">Requesting a QR code…</string>
-    <string name="wechat_how">How it works</string>
-    <string name="wechat_how_body">Send text or images in WeChat and Mika gets work done on this phone, then sends text and image results back. No computer or separate server needed.</string>
     <string name="wechat_bind">Scan QR code to connect</string>
     <string name="wechat_bind_retry">Get a new QR code</string>
     <string name="wechat_login_failed">Couldn’t start WeChat binding. Check your network and try again.</string>
@@ -34,7 +32,6 @@
     <string name="wechat_allow_unlock">Allow WeChat tasks to wake and unlock</string>
     <string name="wechat_allow_unlock_sub">Only tasks from your own linked WeChat private chat can try to wake and unlock this phone.</string>
     <string name="wechat_allow_unlock_foot">Off by default; rebinding turns it off. First enable “%3$s” in “%1$s › %2$s” and save your lock-screen PIN or password there, if you use one. This switch does not change that permission or use credentials sent through WeChat.</string>
-    <string name="wechat_unlock_failed">The WeChat task couldn’t wake or unlock the phone. Unlock it manually, or check wake and unlock permission in Mika’s WeChat settings, plus remote unlock permission and saved credentials in Settings › Connect a computer.</string>
     <string name="wechat_bound_account">Linked account</string>
     <string name="wechat_current_account">Current WeChat user</string>
     <string name="wechat_message_scope">Message scope</string>

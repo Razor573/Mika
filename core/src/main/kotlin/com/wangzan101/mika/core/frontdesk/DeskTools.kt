@@ -9,7 +9,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * 前台用哪一套工具:和用户本人说话时派单、补充、转达回答、取消;在电话里替用户说话时只能请示主人。
+ * 前台用哪一套工具:和用户本人说话时派单、补充、转达回答、取消、读一件任务的完整结果;在电话里替用户说话时只能请示主人。
  * 前台没有查询类工具:任务状态和相关记忆由代码每轮放进上下文(见 [DeskBackground]),要查资料、上网的派给后台。
  */
 enum class DeskToolSet { User, Phone }
@@ -20,25 +20,42 @@ object DeskTools {
     const val ADD = "add_to_task"
     const val ANSWER = "answer_task"
     const val CANCEL = "cancel_task"
+    const val READ_RESULT = "read_task_result"
     const val ASK_OWNER = "ask_owner"
 
     /** 用户定的原文,逐字使用。 */
     private const val WORDS_DESCRIPTION = "用户说过的原话，逐字照抄，不要改写"
 
+    /** 把一件已办完的任务的完整结果一并交过去的参数(见 [DeskToolExecutor])。 */
+    const val RESULT_OF = "result_of"
+    private const val RESULT_OF_DESCRIPTION = "Optional. The task id of a finished task whose full result this work needs " +
+        "(to continue from it or act on it). Its complete result is attached as is; never paste it into words or note."
+
+    /**
+     * 派出去的任务实际能做的事。前台手上只有这几个工具,不写明的话模型会以为整个环境没有执行能力(#1131)。
+     * 后台任务的工具随设置变,这里写的是每件任务都有的那些;提示词 `roles/front_desk.md` 里有同样的一段。
+     */
+    private const val WORK_CAN = "The work you start runs with far more tools than you have here: it operates apps " +
+        "and the user's accounts on the phone, browses the web (search, read pages, download files), runs commands in " +
+        "a Linux environment (shell, curl, Python, Node), reads, converts and writes files, and writes, runs and tests code."
+
     fun specs(set: DeskToolSet): List<JsonObject> = when (set) {
-        DeskToolSet.User -> listOf(dispatch(), add(), answer(), cancel())
+        DeskToolSet.User -> listOf(dispatch(), add(), answer(), cancel(), readResult())
         DeskToolSet.Phone -> listOf(askOwner())
     }
 
     private fun dispatch() = tool(
         DISPATCH,
-        "Start doing something for the user. Use it for anything that needs a tool: apps, accounts, actions on the phone, " +
-            "web search or looking something up. Never claim it is done until it reports finished.",
+        "Start doing something for the user. Use it for every request that needs anything done, never only talked about. " +
+            "$WORK_CAN Not having a tool for it here never means it cannot be done: start it. " +
+            "One message is one call, even when it asks for several things: the work gets the user's whole message " +
+            "and does all of it. Never claim it is done until it reports finished.",
         required = listOf("words", "title"),
     ) {
         string("words", WORDS_DESCRIPTION)
         string("note", "Your own context for the task (what you understood, details agreed earlier). Kept apart from the user's words.")
-        string("title", "A short label for the task, a few words, in the user's language.")
+        string("title", "A short label for the task, a few words, in the user's language: at most 24 characters if it has Chinese, Japanese or Korean, otherwise 60. Just the label, never a sentence or a reply.")
+        string(RESULT_OF, RESULT_OF_DESCRIPTION)
     }
 
     private fun add() = tool(
@@ -48,6 +65,7 @@ object DeskTools {
     ) {
         string("task_id", "The task id returned when the task was started.")
         string("words", WORDS_DESCRIPTION)
+        string(RESULT_OF, RESULT_OF_DESCRIPTION)
     }
 
     private fun answer() = tool(
@@ -66,6 +84,16 @@ object DeskTools {
     ) {
         string("task_id", "The task id of the task to stop.")
         string("words", WORDS_DESCRIPTION)
+    }
+
+    private fun readResult() = tool(
+        READ_RESULT,
+        "Read a finished task's full result, a part at a time. A result shown to you cut short ends with a [truncated: …] " +
+            "line that gives the offset to read on from.",
+        required = listOf("task_id"),
+    ) {
+        string("task_id", "The task id of the finished task.")
+        string("offset", "Where to start reading, as a number of characters from the start; 0 or empty reads from the beginning.")
     }
 
     private fun askOwner() = tool(

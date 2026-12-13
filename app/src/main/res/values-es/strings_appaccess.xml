@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="appaccess_title">Acceso a apps</string>
-    <string name="appaccess_intro">Elige qué apps puede leer y manejar Mika con las herramientas estándar del teléfono. Los comandos de shell, el sandbox y el acceso desde el ordenador (MCP) no están restringidos por este ajuste.</string>
-    <string name="appaccess_privacy">Al clasificar se envían los nombres de las apps y de sus paquetes al modelo de IA; “Actualizar lista de apps” te lo pregunta antes.</string>
-    <string name="appaccess_unavailable">No se pueden leer los ajustes de acceso a apps, así que el acceso estándar al teléfono está en pausa. Al restablecer se borran los permisos y categorías guardados.</string>
+    <string name="appaccess_intro">Elige qué apps puede abrir y usar Mika.</string>
+    <string name="appaccess_unavailable">No se pueden leer los ajustes de acceso a apps, así que por ahora se permiten todas. Restablécelos para configurarlos de nuevo.</string>
     <string name="appaccess_reset">Restablecer acceso a apps</string>
-    <string name="appaccess_search">Buscar nombre o paquete</string>
+    <string name="appaccess_search">Buscar apps</string>
     <string name="appaccess_refreshing">Clasificando…</string>
     <string name="appaccess_refresh">Actualizar lista de apps</string>
     <string name="appaccess_recommend">Se recomienda bloquear</string>
-    <string name="appaccess_recommend_count">Se recomienda bloquear · %1$d</string>
     <string name="appaccess_allow_all">Permitir todas</string>
     <string name="appaccess_risk_note">El manejo automático puede traer limitaciones en la cuenta; bloquea las que no necesites.</string>
     <string name="appaccess_blocked">Bloqueada</string>
@@ -50,4 +48,11 @@
     <string name="appaccess_share_unblock">Quitar de bloqueadas</string>
     <string name="appaccess_share_cancel">Cancelar el uso compartido</string>
     <string name="appaccess_share_expired">El permiso para compartir pantalla caducó. Haz una captura nueva.</string>
+
+    <string name="appaccess_unavailable_title">Acceso a apps no disponible</string>
+    <string name="appaccess_loading">Cargando apps…</string>
+    <string name="appaccess_empty_search">No hay apps que coincidan</string>
+    <string name="appaccess_clear_search">Borrar búsqueda</string>
+    <string name="appaccess_empty_apps">No se encontraron apps ejecutables</string>
+    <string name="appaccess_all_apps">Todas las apps</string>
 </resources>

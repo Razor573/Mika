@@ -38,6 +38,10 @@ internal fun LazyListScope.learningNotes(index: Int, ex: Exchange, vm: ChatViewM
                         Link(stringResource(R.string.restore)) { vm.restoreSkill(runId, n) }
                         Link(stringResource(R.string.confirm_delete)) { vm.deleteSkill(runId, n) }
                     }
+                    if (n.route != null) {
+                        Link(stringResource(R.string.restore)) { vm.restoreRoute(runId, n) }
+                        Link(stringResource(R.string.confirm_delete)) { vm.deleteRoute(runId, n) }
+                    }
                 }
             }
         }

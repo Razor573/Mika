@@ -72,7 +72,7 @@ class WechatImageFilesTest {
         val failure = runCatching { files.receive(peer, listOf(WechatImage()).map(::DownloadWechatImage)) { throw IOException("disk full") } }.exceptionOrNull()
         assertTrue(failure is IOException)
         assertEquals(0, File(workspace, "inbox").listFiles()!!.size)
-        assertTrue(runCatching { files.receive(peer, List(WechatImages.MAX_IMAGES + 1) { DownloadWechatImage(WechatImage()) }) { true } }.exceptionOrNull() is IOException)
+        assertTrue(runCatching { files.receive(peer, List(com.wangzan101.mika.channel.ChannelImagePolicy.MAX_IMAGES + 1) { DownloadWechatImage(WechatImage()) }) { true } }.exceptionOrNull() is IOException)
         assertEquals(1, downloads)
     }
 

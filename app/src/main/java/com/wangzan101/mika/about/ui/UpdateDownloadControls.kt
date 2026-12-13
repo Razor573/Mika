@@ -1,6 +1,21 @@
 package com.wangzan101.mika.about.ui
 
 import android.content.Intent
+import android.text.format.Formatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import com.wangzan101.mika.ui.theme.MikaShapes
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.wangzan101.mika.ui.components.ButtonSize
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,7 +41,6 @@ import com.wangzan101.mika.about.ApkDownloadState
 import com.wangzan101.mika.about.ApkRejected
 import com.wangzan101.mika.about.DownloadPhase
 import com.wangzan101.mika.about.ReleaseInfo
-import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
@@ -47,8 +61,6 @@ internal fun UpdateDownloadControls(release: ReleaseInfo) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
-    var shellStarted by remember { mutableStateOf(false) }
-    var repairResult by remember { mutableStateOf<Boolean?>(null) }
 
     fun run(action: suspend () -> Unit) {
         if (busy) return
@@ -80,17 +92,6 @@ internal fun UpdateDownloadControls(release: ReleaseInfo) {
         context.startActivity(intent)
     }
 
-    /** Install through the phone helper so Google Play stays the installer of record; the app restarts when it is done. */
-    fun installViaShell() = run {
-        val ok = withContext(Dispatchers.IO) { updater.installViaShell(release) }
-        if (ok) shellStarted = true else error = R.string.about_update_error
-    }
-
-    /** Repair the installer record after a normal in-app update, without reinstalling. */
-    fun repairInstaller() = run {
-        repairResult = withContext(Dispatchers.IO) { updater.repairInstallerRecord() }
-    }
-
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (context.packageManager.canRequestPackageInstalls()) install()
     }
@@ -109,25 +110,10 @@ internal fun UpdateDownloadControls(release: ReleaseInfo) {
         }
     }
 
-    // If this copy was installed from Google Play, installing an update
-    // with the system installer hands the APK to it, which then becomes
-    // the installer of record - and banking apps that check the install
-    // source (e.g. HSBC UK) may flag Mika again. Warn, and offer the
-    // phone-helper install instead when the helper is paired: it runs
-    // `pm install -i com.android.vending` as shell (see ShellApkInstaller)
-    // and keeps Google Play as the installer. The app itself still cannot
-    // keep or claim the Play record through its own PackageInstaller
-    // session; only the shell helper (or adb from a computer) can.
-    val playInstalled = remember { com.wangzan101.mika.about.InstallSource.isPlayInstalled(context) }
-    val shellPaired = remember { app.phone.shellControl.paired }
-
-    UpdateDownloadActions(state, busy, error,
-        playInstalled = playInstalled,
-        shellPaired = shellPaired,
-        shellStarted = shellStarted,
-        repairResult = repairResult,
-        onInstallViaShell = { installViaShell() },
-        onRepairInstaller = { repairInstaller() },
+    val autoOn by app.automaticUpdates.enabled.collectAsState()
+    // 删过这一版的下载就不会再自己下,不再说「连上 Wi-Fi 会自动下载」
+    val autoOnWifi = remember(autoOn, state, refresh) { app.automaticUpdates.willFetch(release) }
+    UpdateDownloadActions(state, busy, error, size = release.apkSize, autoOnWifi = autoOnWifi,
         onDownload = { run { withContext(Dispatchers.IO) { updater.download(release) } } },
         onCancel = {
             run {
@@ -150,58 +136,66 @@ internal fun UpdateDownloadActions(
     busy: Boolean,
     /** 上次操作没成时的说明;为空时显示安装提示。 */
     error: Int?,
-    /** This copy was installed from Google Play; kept as a defaulted parameter so existing callers still compile. */
-    playInstalled: Boolean = false,
-    /** The phone helper is paired, so a shell install / installer repair is available. */
-    shellPaired: Boolean = false,
-    /** A phone-helper install was started; the app will restart when it is done. */
-    shellStarted: Boolean = false,
-    /** Result of the last "set installer to Google Play" tap, if any. */
-    repairResult: Boolean? = null,
     onDownload: () -> Unit,
     onInstall: () -> Unit,
     onCancel: () -> Unit,
-    onInstallViaShell: () -> Unit = {},
-    onRepairInstaller: () -> Unit = {},
+    /** 安装包大小(字节),写在「下载更新」上;不知道就不写。 */
+    size: Long? = null,
+    /** 自动更新开着:还没下时提示连上 Wi-Fi 会自己下。 */
+    autoOnWifi: Boolean = false,
 ) {
+    val context = LocalContext.current
     val downloading = state.phase == DownloadPhase.Downloading
     val active = downloading || state.phase == DownloadPhase.Paused
-    val text = when {
-        busy -> stringResource(R.string.about_update_working)
-        downloading -> state.percent?.let { stringResource(R.string.about_update_progress, it) }
-            ?: stringResource(R.string.about_update_downloading)
-        state.phase == DownloadPhase.Ready -> stringResource(R.string.about_update_install)
-        state.phase == DownloadPhase.Paused || state.phase == DownloadPhase.Failed -> stringResource(R.string.about_update_retry)
-        else -> stringResource(R.string.about_update_download_in_app)
+    if (downloading && !busy) {
+        DownloadProgress(state.percent)
+    } else {
+        val text = when {
+            busy -> stringResource(R.string.about_update_working)
+            state.phase == DownloadPhase.Ready -> stringResource(R.string.about_update_install)
+            state.phase == DownloadPhase.Paused || state.phase == DownloadPhase.Failed -> stringResource(R.string.about_update_retry)
+            size != null && size > 0 -> stringResource(R.string.about_update_download_size, Formatter.formatShortFileSize(context, size))
+            else -> stringResource(R.string.about_update_download_in_app)
+        }
+        MikaButton(text, if (state.phase == DownloadPhase.Ready) onInstall else onDownload,
+            Modifier.fillMaxWidth().padding(top = 14.dp), enabled = !busy)
     }
-    MikaButton(text, if (state.phase == DownloadPhase.Ready) onInstall else onDownload,
-        Modifier.fillMaxWidth().padding(top = 14.dp), enabled = !busy && !downloading && !shellStarted)
-    if (state.phase == DownloadPhase.Ready && shellPaired && !shellStarted) {
-        MikaButton(stringResource(R.string.about_update_install_via_helper), onInstallViaShell,
-            Modifier.fillMaxWidth().padding(top = 10.dp), kind = ButtonKind.Tonal, enabled = !busy)
+    // 下到一半可以删掉(一行灰字,不和进度抢);下好了就只剩「安装更新」和弹窗的「以后再说」
+    if (active) {
+        Text(
+            stringResource(R.string.about_update_cancel),
+            Modifier.fillMaxWidth().padding(top = 6.dp).clip(MikaShapes.Tile)
+                .clickable(enabled = !busy, role = Role.Button, onClick = onCancel).padding(vertical = 8.dp),
+            style = MikaType.Caption, color = MikaTheme.colors.ink3, textAlign = TextAlign.Center,
+        )
     }
-    if (active || state.phase == DownloadPhase.Ready) {
-        MikaButton(stringResource(R.string.about_update_cancel), onCancel,
-            Modifier.fillMaxWidth().padding(top = 10.dp), kind = ButtonKind.Tonal, enabled = !busy)
-    }
-    val note = when {
-        shellStarted -> R.string.about_update_shell_install_started
-        repairResult == true -> R.string.about_update_set_installer_done
-        repairResult == false -> R.string.about_update_set_installer_failed
-        error != null -> error
+    val note = error ?: when {
         state.phase == DownloadPhase.Failed -> R.string.about_update_error
-        else -> R.string.about_update_install_hint
+        state.phase == DownloadPhase.Idle && autoOnWifi -> R.string.about_update_wifi_hint
+        state.phase == DownloadPhase.Ready -> R.string.about_update_install_hint
+        else -> null
     }
-    Text(stringResource(note),
-        Modifier.padding(top = 8.dp), style = MikaType.Caption, color = MikaTheme.colors.ink3)
-    if (playInstalled && error == null && !shellStarted) {
-        Text(stringResource(R.string.about_update_play_installer_warning),
-            Modifier.padding(top = 8.dp), style = MikaType.Caption, color = MikaTheme.colors.ink3)
+    note?.let {
+        Text(stringResource(it), Modifier.fillMaxWidth().padding(top = 8.dp), style = MikaType.Caption,
+            color = MikaTheme.colors.ink3, textAlign = TextAlign.Center)
     }
-    // Already lost the Play record to a normal in-app update? The helper
-    // can set it back without reinstalling, when it is paired.
-    if (!playInstalled && shellPaired && repairResult != true && !shellStarted) {
-        MikaButton(stringResource(R.string.about_update_set_installer), onRepairInstaller,
-            Modifier.fillMaxWidth().padding(top = 10.dp), kind = ButtonKind.Tonal, enabled = !busy)
+}
+
+/** 下载中:按钮本身当进度条,浅灰底上一段深一点的灰往右长。 */
+@Composable
+private fun DownloadProgress(percent: Int?) {
+    val c = MikaTheme.colors
+    val shape = ButtonSize.Large.shape
+    Box(
+        Modifier.padding(top = 14.dp).fillMaxWidth().height(ButtonSize.Large.height).clip(shape).background(c.fill, shape)
+            .testTag("update-progress"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(((percent ?: 0) / 100f).coerceIn(0f, 1f))
+            .background(c.ink.copy(alpha = 0.10f)))
+        Text(
+            percent?.let { stringResource(R.string.about_update_progress, it) } ?: stringResource(R.string.about_update_downloading),
+            style = ButtonSize.Large.text, color = c.ink,
+        )
     }
 }

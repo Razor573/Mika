@@ -59,10 +59,10 @@ internal const val NEBULA_MAX = 24
 private const val ICON_PX = 128
 
 /**
- * 空对话的内容:星云里的点、问候下面那条最先出的推广、点输入框后那一排示例。
+ * 空对话的内容:星云里的点、问候下面那条最先出的推广。
  * 星云按先后放:推广对应的 App → 有门面示例的 → 案例库里其他装了的 → 名单里的常见 App(只做背景)。
  */
-internal data class EmptyIdeas(val apps: List<NebulaApp>, val promos: List<Promo>, val suggestions: List<Idea>)
+internal data class EmptyIdeas(val apps: List<NebulaApp>, val promos: List<Promo>)
 
 
 /** 用户点过的推广记在这里,以后不再排在最前面。 */
@@ -130,11 +130,8 @@ internal fun loadEmptyIdeas(context: Context, random: Random): EmptyIdeas {
         if (nodes.size < NEBULA_MAX && pkg !in nodes && !isOwn(context, pkg)) iconOf(pkg)?.let { addNode(pkg, it, null) }
     }
 
-    // 点输入框后那一排:同类错开,取前几条
-    val rows = IdeaLibrary.arrange(library.map { it.first.scene to it.third } + filler.map { "system" to it.second }, { it.first }, random)
-    val suggestions = (0 until (rows.maxOfOrNull { it.size } ?: 0)).flatMap { i -> rows.mapNotNull { it.getOrNull(i)?.second } }.take(8)
     val seen = PromoSeen.all(context)
-    return EmptyIdeas(nodes.values.take(NEBULA_MAX), promos.filter { it.id !in seen }, suggestions)
+    return EmptyIdeas(nodes.values.take(NEBULA_MAX), promos.filter { it.id !in seen })
 }
 
 /**

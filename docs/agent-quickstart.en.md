@@ -16,10 +16,11 @@ curl -s https://api.github.com/repos/wangzan101/Mika/releases/latest   # read ta
 
 Below, `<tag>` is that value (e.g. `v0.1.31`) and `<ver>` is the version without the `v` (e.g. `0.1.31`).
 
-## 2. CLI or Skill
+## 2. Skill, CLI or MCP
 
 - Agent supports skills: **install the Skill by default**; it bundles the CLI script.
-- Otherwise install the CLI: `pipx install 'git+https://github.com/wangzan101/Mika.git@<tag>#subdirectory=companions/mika'`.
+- No skills, but you can run commands: install the CLI: `pipx install 'git+https://github.com/wangzan101/Mika.git@<tag>#subdirectory=companions/mika'`.
+- Neither, but you are an MCP client: skip steps 1, 3 and 4 and follow "5. Connect over MCP" below.
 
 ## 3. Install the Skill
 
@@ -40,7 +41,7 @@ Windows PowerShell:
 Invoke-WebRequest https://github.com/wangzan101/Mika/archive/refs/tags/<tag>.zip -OutFile mika.zip
 Expand-Archive mika.zip -DestinationPath mika-src
 New-Item -ItemType Directory -Force "<skills-directory>" | Out-Null
-Copy-Item -Recurse mika-src\Mika-<ver>\tools\mika "<skills-directory>\mika"
+Copy-Item -Recurse mika-src\Mika-<ver>\companions\mika "<skills-directory>\mika"
 py -3 "<skills-directory>\mika\scripts\mika_cli.py" --version
 ```
 
@@ -48,7 +49,7 @@ Interpreter: `py -3` on Windows, `python3` elsewhere. With only the Skill, `mika
 
 ## 4. Connect
 
-Use the connection method the user picked on the phone (Settings › Connect a computer). The agent cannot see the phone: if the user has not said which one, ask once; do not guess.
+If the phone is plugged into this computer (it shows up in `adb devices`), use USB; otherwise use Wi-Fi / private VPN. The agent cannot see the phone: if unsure, ask the user once; do not guess.
 
 1. USB: use authorized ADB.
    ```sh
@@ -62,6 +63,23 @@ Use the connection method the user picked on the phone (Settings › Connect a c
    ```
 
 State `unauthorized`: ask the user to allow USB debugging on the phone. `offline`: ask them to replug the cable. Connection information unreadable (`connection_info`): ask them to unlock the phone and open Mika once, then run `connect` again.
+
+## 5. Connect over MCP
+
+Without the Skill or the CLI, add Mika as your MCP server (Streamable HTTP, also called "HTTP"). Full details: [Computer connection (MCP)](mcp.en.md).
+
+1. USB (if you can run commands):
+   ```sh
+   adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh
+   adb forward tcp:8765 tcp:8765
+   ```
+   The JSON printed by the first command has the `url` (`http://127.0.0.1:8765/mcp`) and the token; use the port shown on the phone.
+2. Wi-Fi / private VPN: ask the user to open Settings › Connect a computer › Set up manually on the phone, pick "MCP client" and "Same Wi-Fi", copy the config and paste it into the MCP settings themselves; do not ask them to send you the token.
+3. Config format:
+   ```json
+   { "mcpServers": { "mika": { "type": "http", "url": "<url>", "headers": { "Authorization": "Bearer <token>" } } } }
+   ```
+   Put the token in the config file only; never show it in the conversation. After adding it, list the tools: once Mika's tools appear, you are connected.
 
 ## Export a run record
 

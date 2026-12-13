@@ -27,7 +27,6 @@ import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.components.RowValue
 import com.wangzan101.mika.ui.components.TileTone
-import com.wangzan101.mika.ui.components.ValueTone
 import com.wangzan101.mika.ui.components.focusHighlightTarget
 import com.wangzan101.mika.ui.theme.MikaIcons
 import java.time.LocalTime
@@ -48,51 +47,50 @@ fun NotificationsScreen(status: SystemStatus, onFix: (Fix) -> Unit, onBack: () -
         quietHours = hours
     }
     PageScaffold(StatusCopy.NOTIFICATIONS, onBack) {
-        GroupCard {
+        // 通知是偏好:一个开关。关着时去授权(系统不再弹框就去系统设置);开着时 App 撤不回权限,去系统设置关。
+        GroupCard(note = if (o.appAllowed) null else stringResource(R.string.settings_notif_off_note)) {
             ListRow(
                 MikaIcons.Bell, stringResource(R.string.settings_notif_master),
-                first = true, tone = if (o.appAllowed) TileTone.Neutral else TileTone.Bad,
-                onClick = if (o.appAllowed) null else ({ onFix(Fix.AllowNotifications) }),
+                first = true, onClick = { onFix(Fix.AllowNotifications) },
             ) {
-                if (o.appAllowed) RowValue(stringResource(R.string.settings_allowed), ValueTone.Ok) else RowValue(StatusCopy.HEADS_UP_ACTION, ValueTone.Link)
+                MikaSwitch(o.appAllowed, { onFix(Fix.AllowNotifications) }, Modifier.testTag("notif-allow-switch"))
             }
         }
-        GroupLabel(stringResource(R.string.settings_task_notifs))
-        GroupCard {
-            ChannelRowItem(StatusCopy.ATTENTION_CHANNEL, StatusCopy.NOTIF_ATTENTION_WHEN, o.attention, Fix.OpenAttentionChannel, onFix, first = true)
-            ChannelRowItem(StatusCopy.RESULT_CHANNEL, StatusCopy.NOTIF_RESULT_WHEN, o.result, Fix.OpenResultChannel, onFix)
-            ChannelRowItem(StatusCopy.PROGRESS_CHANNEL, StatusCopy.NOTIF_PROGRESS_WHEN, o.progress, Fix.OpenProgressChannel, onFix)
-            if (status.sdkInt >= 36) {
-                ListRow(MikaIcons.Bell, stringResource(R.string.settings_live_task_updates),
-                    note = stringResource(R.string.settings_live_task_updates_detail),
-                    onClick = { onFix(Fix.OpenLiveTaskSettings) },
-                    modifier = Modifier.focusHighlightTarget(SettingsFocusKey.LIVE_TASK_UPDATES)) {
-                    RowChevron()
+        // 关着时下面几项都用不上(三类通知发不出来、免打扰没东西可免),不摆出来
+        if (o.appAllowed) {
+            GroupLabel(stringResource(R.string.settings_task_notifs))
+            GroupCard(note = StatusCopy.NOTIF_FOOTER) {
+                ChannelRowItem(StatusCopy.ATTENTION_CHANNEL, StatusCopy.NOTIF_ATTENTION_WHEN, o.attention, Fix.OpenAttentionChannel, onFix, first = true)
+                ChannelRowItem(StatusCopy.RESULT_CHANNEL, StatusCopy.NOTIF_RESULT_WHEN, o.result, Fix.OpenResultChannel, onFix)
+                ChannelRowItem(StatusCopy.PROGRESS_CHANNEL, StatusCopy.NOTIF_PROGRESS_WHEN, o.progress, Fix.OpenProgressChannel, onFix)
+                if (status.sdkInt >= 36) {
+                    ListRow(MikaIcons.Bell, stringResource(R.string.settings_live_task_updates),
+                        note = stringResource(R.string.settings_live_task_updates_detail),
+                        onClick = { onFix(Fix.OpenLiveTaskSettings) },
+                        modifier = Modifier.focusHighlightTarget(SettingsFocusKey.LIVE_TASK_UPDATES)) {
+                        RowChevron()
+                    }
                 }
             }
-        }
-        FooterNote(StatusCopy.NOTIF_FOOTER)
-        GroupCard {
-            ListRow(
-                MikaIcons.Mute, stringResource(R.string.settings_scheduled_quiet),
-                first = true,
-                onClick = { updateQuietHours(quietHours.copy(enabled = !quietHours.enabled)) },
-                modifier = Modifier.focusHighlightTarget(SettingsFocusKey.SCHEDULED_QUIET),
-            ) {
-                MikaSwitch(quietHours.enabled, { updateQuietHours(quietHours.copy(enabled = it)) },
-                    Modifier.testTag("scheduled-quiet-switch"))
-            }
-            if (quietHours.enabled) {
-                QuietHoursTimeRow(R.string.settings_scheduled_quiet_start, quietHours.start) {
-                    updateQuietHours(quietHours.copy(start = it))
+            GroupCard(note = if (quietHours.enabled && quietHours.start == quietHours.end) stringResource(R.string.settings_scheduled_quiet_equal) else null) {
+                ListRow(
+                    MikaIcons.Mute, stringResource(R.string.settings_scheduled_quiet),
+                    first = true,
+                    onClick = { updateQuietHours(quietHours.copy(enabled = !quietHours.enabled)) },
+                    modifier = Modifier.focusHighlightTarget(SettingsFocusKey.SCHEDULED_QUIET),
+                ) {
+                    MikaSwitch(quietHours.enabled, { updateQuietHours(quietHours.copy(enabled = it)) },
+                        Modifier.testTag("scheduled-quiet-switch"))
                 }
-                QuietHoursTimeRow(R.string.settings_scheduled_quiet_end, quietHours.end) {
-                    updateQuietHours(quietHours.copy(end = it))
+                if (quietHours.enabled) {
+                    QuietHoursTimeRow(R.string.settings_scheduled_quiet_start, quietHours.start) {
+                        updateQuietHours(quietHours.copy(start = it))
+                    }
+                    QuietHoursTimeRow(R.string.settings_scheduled_quiet_end, quietHours.end) {
+                        updateQuietHours(quietHours.copy(end = it))
+                    }
                 }
             }
-        }
-        if (quietHours.enabled && quietHours.start == quietHours.end) {
-            FooterNote(stringResource(R.string.settings_scheduled_quiet_equal))
         }
     }
 }
@@ -119,8 +117,9 @@ private fun QuietHoursTimeRow(label: Int, time: LocalTime, onChange: (LocalTime)
 @Composable
 private fun ChannelRowItem(title: String, whenText: String, row: ChannelRow, fix: Fix, onFix: (Fix) -> Unit, first: Boolean = false) {
     val (text, tone) = StatusCopy.channelLevelValue(row)
+    // 该弹出却没弹出:副标题换成这一行自己的说明,点这一行就去系统里改
     ListRow(
-        MikaIcons.Bell, title, whenText, first = first,
+        MikaIcons.Bell, title, if (row.warn) StatusCopy.NOTIF_NOT_POPPING else whenText, first = first,
         tone = if (row.warn) TileTone.Warn else TileTone.Neutral,
         onClick = { onFix(fix) },
     ) {

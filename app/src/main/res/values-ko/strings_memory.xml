@@ -11,14 +11,11 @@
     <string name="memory_fact">사실</string>
     <string name="search">검색</string>
     <string name="memory_unreadable">이전 메모리를 읽지 못해서 따로 보관하고 Mika가 새로 시작해요.</string>
-    <string name="memory_pending_n">검토 대기 %1$d</string>
-    <string name="memory_pending">검토 대기</string>
     <string name="memory_memory">메모리</string>
     <string name="memory_skills">스킬</string>
     <string name="memory_empty">아직 기억한 내용이 없어요</string>
     <string name="not_found">찾은 내용이 없어요</string>
     <string name="memory_add">직접 작성하기</string>
-    <string name="memory_nothing_pending">검토할 내용이 없어요</string>
     <string name="memory_pending_title">승인을 기다리는 메모리</string>
     <string name="memory_switches">스위치</string>
     <string name="memory_use">메모리 사용</string>
@@ -35,16 +32,16 @@
     <string name="edit_it">수정</string>
     <string name="unpin">고정 해제</string>
     <string name="pin">고정</string>
-    <string name="memory_clear_q">모두 지울까요?</string>
+    <string name="memory_clear_q">기억을 지울까요?</string>
     <string name="memory_clear_sure">정말 지울까요?</string>
-    <string name="memory_clear_body">모든 메모리, 배운 스킬, 초안이 삭제돼요.</string>
+    <string name="memory_clear_body">「나에 대해」「선호」의 내용, 방법, 지난 작업이 삭제됩니다. 스킬은 그대로입니다.</string>
     <string name="memory_clear_final">되돌릴 수 없어요.</string>
     <string name="memory_pinned_prefix">"고정됨 · "</string>
     <string name="memory_was">이전: %1$s</string>
     <string name="memory_content">내용</string>
     <string name="memory_keywords">키워드 (공백으로 구분)</string>
-    <string name="memory_sensitive">이런 종류의 정보는 기억하지 않아요</string>
     <string name="memory_too_long">메모리는 1자에서 200자 사이여야 해요</string>
+    <string name="memory_length">%1$d / %2$d자</string>
     <string name="memory_full">메모리가 가득 찼어요. 먼저 몇 개를 삭제하세요</string>
     <string name="memory_unavailable">지금은 메모리를 읽을 수 없어요. 나중에 다시 시도하세요</string>
     <string name="memory_not_changed">변경하지 못했어요</string>
@@ -95,7 +92,9 @@
     <string name="skill_draft_pending">같은 이름의 초안이 이미 검토를 기다리고 있습니다. 그것부터 처리하세요.</string>
     <string name="market_title">스킬 마켓</string>
     <string name="market_source">스킬 출처</string>
-    <string name="market_add">검토 목록에 추가</string>
-    <string name="market_network_error">다운로드할 수 없습니다. 저장소와 네트워크를 확인하세요.</string>
-    <string name="market_invalid">내용이 잘못되었거나 변경되었습니다. 마켓을 다시 여세요.</string>
+    <string name="memory_from_notices">알림에서 알게 된 것</string>
+    <string name="memory_from_notices_row">주제와 연락처</string>
+    <string name="memory_your_accounts">내 계정</string>
+    <string name="skills_routes_group">길 찾기</string>
+    <string name="memory_clear">기억 지우기</string>
 </resources>

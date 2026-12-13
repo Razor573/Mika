@@ -82,10 +82,6 @@
     <string name="calls_audio_lead">كيف تسمع Mika وتتحدث أثناء المكالمة. تختلف الهواتف، فاختر الطريقة التي تعمل على هذا الهاتف.</string>
     <string name="calls_audio_direct_note">تشغّل Mika صوت المكالمة وتسجله مباشرة. يعمل على معظم الهواتف.</string>
     <string name="calls_audio_redirect_note">يمرّر صوت المكالمة عبر مكبر الصوت والميكروفون. جرّبه إذا لم يسمع الطرف الآخر Mika.</string>
-    <string name="calls_audio_check">أجرِ مكالمة تجريبية، ثم أكّد أن الطرفين سمعا بعضهما.</string>
-    <string name="calls_audio_footer">تغيير الطريقة يمسح التأكيد؛ تحقّق مرة أخرى بعد التبديل.</string>
-    <string name="calls_audio_checked">تم التحقق</string>
-    <string name="calls_audio_unchecked">لم يُتحقق</string>
     <string name="voice_stt_footer">التعرّف المدمج في الهاتف مجاني. تأتي الخيارات عبر الإنترنت من خدمات الصوت لديك؛ قل جملة لتجربة أحدها قبل اختياره.</string>
     <string name="voice_audition">استمع إلى %1$s</string>
     <string name="voice_fallback_footer_stt">إذا تم تقييد الإدخال الصوتي أو كانت الخدمة مثقلة أو لم ترد في الوقت المناسب، يرسل Mika التسجيل نفسه إلى النموذج التالي بالترتيب. لا يمكن أن تكون احتياطية إلا النماذج التي تنسخ بعد انتهائك من الكلام.</string>
@@ -93,4 +89,9 @@
     <string name="voice_fallback_pick_title">احتياطي لـ %1$s</string>
     <string name="voice_fallback_none">لا يوجد نموذج آخر يمكن أن يكون احتياطيًا بعد</string>
     <string name="voice_fallback_pick_option">%1$s · %2$s</string>
+    <string name="voice_service_delete_title">حذف خدمة الصوت هذه؟</string>
+    <string name="voice_service_delete_message">سيؤدي هذا إلى حذف «%1$s» وجميع نماذج الصوت التابعة لها (%2$d)، ولا يمكن التراجع عن هذا الإجراء. سيتم أيضًا مسح بيانات اعتماد الخدمة.</string>
+    <string name="voice_service_delete_confirm">حذف</string>
+    <string name="voice_service_delete_cancel">إلغاء</string>
+    <string name="voice_service_deleted">تم حذف «%1$s»</string>
 </resources>

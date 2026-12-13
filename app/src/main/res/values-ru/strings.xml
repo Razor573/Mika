@@ -49,7 +49,7 @@
     <string name="speech_doubao_provider">Volcengine · распознавание речи</string>
     <string name="speech_doubao_model">Потоковое распознавание Doubao 2.0</string>
     <string name="speech_doubao_note">Volcengine · свои учётные данные</string>
-    <string name="speech_doubao_missing">Укажите учётные данные Doubao в разделе Настройки › Модель › Распознавание речи.</string>
+    <string name="speech_doubao_missing">Укажите учётные данные Doubao в разделе Настройки › Модель › Голосовой ввод.</string>
     <string name="speech_doubao_new">Новая консоль</string>
     <string name="speech_doubao_legacy">Старая консоль</string>
     <string name="speech_doubao_enter_app">App ID голосового приложения</string>
@@ -85,7 +85,7 @@
     <string name="speech_bailian_model_label">Модель</string>
     <string name="speech_bailian_other_model">Другая</string>
     <string name="speech_bailian_privacy">При сохранении приложение один раз подключается с этим ключом для проверки, без отправки звука. Пока вы удерживаете кнопку, звук отправляется в Alibaba Cloud и тарифицируется по длительности. Ключ хранится на телефоне в зашифрованном виде.</string>
-    <string name="speech_bailian_missing">Укажите ключ API Bailian в разделе Настройки › Модель › Распознавание речи.</string>
+    <string name="speech_bailian_missing">Укажите ключ API Bailian в разделе Настройки › Модель › Голосовой ввод.</string>
     <string name="speech_bailian_remove">Удалить сохранённый ключ API</string>
     <string name="speech_live_save">Подключить и использовать</string>
     <string name="speech_live_testing">Подключение…</string>
@@ -144,12 +144,17 @@
     <string name="drawer_new_project">Новый проект</string>
     <string name="drawer_project_new_title">Новый проект</string>
     <string name="drawer_project_name_hint">Название проекта</string>
+    <string name="drawer_project_name_too_long">Название проекта слишком длинное (не более %1$d символов).</string>
     <string name="drawer_project_rename_title">Переименовать проект</string>
     <string name="drawer_project_new_chat">Новый чат в проекте</string>
     <string name="drawer_project_empty">Пока нет чатов</string>
     <string name="drawer_project_delete_title">Удалить этот проект?</string>
     <string name="drawer_project_delete_body">Все чаты и общие файлы рабочего пространства в «%1$s» будут удалены без возможности восстановления.</string>
     <string name="drawer_project_actions">Действия с проектом</string>
+    <string name="drawer_project_env">Переменные окружения</string>
+    <string name="drawer_project_env_title">Переменные окружения · %1$s</string>
+    <string name="drawer_project_env_hint">По одной ИМЯ=значение в строке. Их получает каждая команда в этом проекте, включая задачи и подзадачи, запущенные из его чатов. Хранятся в зашифрованном виде на этом телефоне.</string>
+    <string name="drawer_project_env_invalid">Строка %1$s неверна: пишите ИМЯ=значение; имя — только буквы, цифры и _, и не может быть PATH, HOME, прокси и другими встроенными именами.</string>
     <string name="chat_project_shared">Проект</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">Начато</string>
@@ -162,4 +167,7 @@
     <string name="desk_report_cancelled">Отменено</string>
     <string name="desk_task_not_started">Задача так и не началась. Откройте Mika и попробуйте снова.</string>
     <string name="sheet_no_matches">Ничего не найдено</string>
+    <string name="drawer_project_new_short">Создать</string>
+    <string name="drawer_project_new_desc">Чаты в проекте используют общие файлы: то, что скачал или создал один чат, сразу доступно в следующем. Удобно для дел, которые делаются в несколько заходов.</string>
+    <string name="drawer_project_name_example">Название проекта, например «Домашний бюджет»</string>
 </resources>

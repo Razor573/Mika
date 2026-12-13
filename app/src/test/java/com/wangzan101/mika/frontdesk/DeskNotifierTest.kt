@@ -2,7 +2,10 @@ package com.wangzan101.mika.frontdesk
 
 import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.chat.SharedFile
+import com.wangzan101.mika.core.agent.GeneratedPhoto
+import com.wangzan101.mika.core.agent.GeneratedVideo
 import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.core.miniapp.MiniAppMark
 import com.wangzan101.mika.core.frontdesk.ActionKind
 import com.wangzan101.mika.core.frontdesk.DeskEvent
 import com.wangzan101.mika.core.frontdesk.DeskReport
@@ -102,6 +105,19 @@ class DeskNotifierTest {
         assertTrue(rows[1], rows[1].contains("查汇率") && rows[1].contains("没网"))
     }
 
+    // 页面不在时,停下的那件也把交代带回会话(原文、不发通知);没办成的那一句后面接上已做完的进度
+    @Test fun closingNotesAreWrittenBack() = runBlocking {
+        val store = ConversationStore(tmp.newFolder())
+        val notices = mutableListOf<DeskNotice>()
+        val notifier = DeskNotifier(store) { notices += it }
+        notifier.record("p", DeskReport(DeskEvent.Cancelled("c1", "搜到了 3 家,还没比价"), "比价"))
+        notifier.record("p", DeskReport(DeskEvent.Failed("c2", "没网", "已经登录"), "订票"))
+        val rows = store.turns("p").map { it.outcome }
+        assertEquals("搜到了 3 家,还没比价", rows[0])
+        assertTrue(rows[1], rows[1].contains("没网") && rows[1].endsWith("\n已经登录"))
+        assertEquals(listOf("订票"), notices.map { it.title })
+    }
+
     // 通知正文是纯文字:任务回答里的 Markdown 记号不原样出现在通知里;写回会话的那行照旧保留(聊天页会渲染)。
     @Test fun notificationTextHasNoMarkdown() = runBlocking {
         val store = ConversationStore(tmp.newFolder())
@@ -140,5 +156,27 @@ class DeskNotifierTest {
         val (turn, files) = store.records("p").last()
         assertEquals("12 笔", turn.outcome)
         assertTrue(files.toString(), files.isEmpty())
+    }
+
+    // 页面不在时写回的汇报行也带上这件任务最近一轮存的小应用、写进小应用的几批(小应用卡片和「已记进…」那一行)
+    @Test fun reportRowCarriesTheTasksMiniApps() = runBlocking {
+        val store = ConversationStore(tmp.newFolder())
+        val marks = listOf(MiniAppMark("ledger-3f9a", "账本"), MiniAppMark("ledger-3f9a", "账本", 3L))
+        store.append("c1", Turn("帮我做个记账的小应用", "做好了", "succeeded", miniapps = marks))
+        DeskNotifier(store) { }.record("p", DeskReport(DeskEvent.Succeeded("c1", "做好了"), "做记账小应用"))
+        assertEquals(marks, store.turns("p").last().miniapps)
+    }
+
+    // 汇报行带上这件任务这一轮生成的图和视频(照片格子、视频卡片),记在汇报那一轮里:任务之后被续聊、生成了新图,旧汇报也不变
+    @Test fun reportRowCarriesTheTasksPhotosAndVideos() = runBlocking {
+        val store = ConversationStore(tmp.newFolder())
+        val photos = listOf(GeneratedPhoto("/workspace/out/image/poster.png", 1024, 1536))
+        val videos = listOf(GeneratedVideo("/workspace/out/video/clip.mp4", 5000))
+        store.append("c1", Turn("画张海报再做段视频", "做好了", "succeeded", photos = photos, videos = videos))
+        DeskNotifier(store) { }.record("p", DeskReport(DeskEvent.Succeeded("c1", "做好了"), "做海报"))
+        store.append("c1", Turn("再画一张", "又画了一张", "succeeded", photos = listOf(GeneratedPhoto("/workspace/out/image/new.png"))))
+        val report = store.turns("p").last()
+        assertEquals(photos, report.photos)
+        assertEquals(videos, report.videos)
     }
 }

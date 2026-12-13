@@ -1,6 +1,5 @@
 package com.wangzan101.mika.voice.model
 
-import com.wangzan101.mika.calls.CallAudioMode
 import com.wangzan101.mika.calls.CallVoiceProfile
 import com.wangzan101.mika.calls.CallVoiceProfileBackend
 import com.wangzan101.mika.calls.CallVoiceProfileStore
@@ -167,6 +166,8 @@ class LegacyVoiceMigrationTest {
                 endpoint = "wss://volc.example/ws",
                 model = "volc-model",
                 speaker = "speaker_a",
+                // 旧版本存下的音频验证记录:迁移照样搬进目录
+                audioVerifications = setOf("DIRECT:device-one", "REDIRECT:device-two"),
             ),
             VolcRealtimeCredentials(appId = "test-app", accessKey = "test-access"),
         )
@@ -178,14 +179,12 @@ class LegacyVoiceMigrationTest {
                 endpoint = OpenAiCallProtocol.ENDPOINT,
                 model = "gpt-realtime-test",
                 speaker = "alloy",
+                audioVerifications = setOf("DIRECT:device-one"),
             ),
             VolcRealtimeCredentials(apiKey = "test-openai-credential"),
         )
         realtime.markConnectionTested("volc-profile", true)
         realtime.markConnectionTested("openai-profile", true)
-        realtime.markAudioVerified("volc-profile", CallAudioMode.DIRECT, true, "device-one")
-        realtime.markAudioVerified("volc-profile", CallAudioMode.REDIRECT, true, "device-two")
-        realtime.markAudioVerified("openai-profile", CallAudioMode.DIRECT, true, "device-one")
 
         val speechBefore = speechPrefs.all
         val voiceBefore = voicePrefs.all

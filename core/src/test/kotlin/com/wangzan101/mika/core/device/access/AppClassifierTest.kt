@@ -6,11 +6,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AppClassifierTest {
-    @Test fun ignoresInventedPackagesAndUnknownCategories() {
-        val parsed = AppClassifier.parse("""[{"package":"bank","category":"Finance","reason":"银行"},{"package":"invented","category":"Game"},{"package":"other","category":"invalid"}]""", setOf("bank", "other"))
-        assertEquals(setOf("bank", "other"), parsed.keys)
-        assertEquals(AppCategory.Finance, parsed["bank"]?.category)
-        assertEquals(AppCategory.Unknown, parsed["other"]?.category)
+    @Test fun keepsExplicitUnknownAndSkipsInvalidCategoriesAndInventedPackages() {
+        val reply = """[
+            "not-an-object",
+            {"package":null,"category":"Finance"},
+            {"package":["bank"],"category":"Finance"},
+            {"package":"bank","category":"Finance","reason":"银行"},
+            {"package":"unclear","category":"Unknown","reason":null},
+            {"package":"notes","category":"Productivity","reason":["Notes"]},
+            {"package":"invented","category":"Game"},
+            {"package":"typo","category":"Finanace"},
+            {"package":"missing","reason":"Notes"},
+            {"package":"wrongType","category":["Game"]}
+        ]"""
+        val parsed = AppClassifier.parse(reply, setOf("bank", "unclear", "notes", "typo", "missing", "wrongType"))
+        assertEquals(mapOf(
+            "bank" to AppClassification(AppCategory.Finance, "银行"),
+            "unclear" to AppClassification(AppCategory.Unknown),
+            "notes" to AppClassification(AppCategory.Productivity),
+        ), parsed)
     }
 
     @Test fun malformedReplyDoesNotProducePermissions() {

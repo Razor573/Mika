@@ -7,8 +7,14 @@ import com.wangzan101.mika.i18n.trPlural
 import com.wangzan101.mika.settings.RecommendedTask
 import com.wangzan101.mika.settings.TaskTemplate
 
-/** 点开胶囊后扇形里能放进固定四格的入口;[Saved] 是某一条常用任务(编号在 [LaunchSlot.taskId])。 */
-enum class LaunchEntry { AskScreen, Talk, Type, Favorites, NewChat, VoiceCall, Teach, OpenMika, Saved }
+/**
+ * 点开胶囊后扇形里能放进固定四格的入口;[Saved] 是某一条常用任务、[MiniApp] 是某一个小应用(编号都在 [LaunchSlot.taskId])。
+ * 只往后加:存下的写法按名字认,旧的写法照旧读得回。
+ */
+enum class LaunchEntry { AskScreen, Talk, Type, Favorites, NewChat, VoiceCall, Teach, OpenMika, Saved, MiniApp;
+    /** 这一格要带编号([LaunchSlot.taskId]):常用任务、小应用。 */
+    val hasId: Boolean get() = this == Saved || this == MiniApp
+}
 
 /** 点了一条常用任务:[Send] 直接发出,[Fill] 先在卡片里填好待填的空再发。 */
 enum class SavedAction { Send, Fill }
@@ -28,19 +34,30 @@ data class SavedFill(val task: RecommendedTask, val values: List<String> = List(
 
 private fun shownFields(task: RecommendedTask) = TaskTemplate.fields(task.prompt).take(TaskTemplate.MAX_FIELDS)
 
-/** 固定四格里的一格:[entry] 是 [LaunchEntry.Saved] 时 [taskId] 是那条常用任务的编号,其余为 null。 */
+/** 固定四格里的一格:[entry] 是 [LaunchEntry.Saved] 时 [taskId] 是那条常用任务的编号,是 [LaunchEntry.MiniApp] 时是小应用的编号,其余为 null。 */
 data class LaunchSlot(val entry: LaunchEntry, val taskId: String? = null)
 
 /** 长按胶囊做什么:[Talk] 按住说话;[Ignore] 什么都不做(关了「长按胶囊直接说话」);[Tap] 照旧当成点了一下(本来就说不了话时)。 */
 enum class CapsuleLongPress { Talk, Ignore, Tap }
 
-/** 扇形里的一个按钮,从上到下:状态入口(有事时才有)、固定四格、隐藏。 */
+/** 扇形里的一个按钮,从上到下:状态入口(有事时才有)、还没看的结果、固定四格、隐藏。 */
 sealed interface ArcItem {
     /** 胶囊此刻说的那件事:[title] 是那件事的标题,[count] 只在 [CapsuleKind.Notice] 时有(还没看的提醒条数)。文字见 [CapsuleLauncher.statusLabel]。 */
     data class Status(val kind: CapsuleKind, val title: String?, val count: Int = 0) : ArcItem
 
+    /**
+     * 办完了、还没看过的那件(见 [CapsuleModel.unseen]):胶囊已经回到别的样子(空闲、在跑新的一件)也还在,
+     * 点了打开 [conversationId] 那个对话的卡片。[kind] 是办好了 / 没办成 / 停了,字和图标同状态入口的「看结果」。
+     */
+    data class Result(val kind: CapsuleKind, val title: String?, val conversationId: String) : ArcItem {
+        val status: Status get() = Status(kind, title)
+    }
+
     /** 固定四格里的一格;[label] 是按钮旁给人看的字(常用任务用它的标题)。 */
     data class Slot(val slot: LaunchSlot, val label: String) : ArcItem
+
+    /** 是不是「问这一屏」这一格:只有这一格长按才进区域截图,别的入口没有。 */
+    fun isAskScreen(): Boolean = this is Slot && slot.entry == LaunchEntry.AskScreen
 
     /** 收起胶囊。不能换、不能删。 */
     data object Hide : ArcItem
@@ -61,16 +78,16 @@ object CapsuleLauncher {
         return if (slots.size == SLOTS && slots.distinct().size == SLOTS) slots else DEFAULT
     }
 
-    /** 存成 `AskScreen,Talk,Type,Saved:<编号>`。 */
+    /** 存成 `AskScreen,Talk,Type,Saved:<编号>`;小应用那格是 `MiniApp:<编号>`。 */
     fun format(slots: List<LaunchSlot>): String =
-        slots.joinToString(",") { if (it.entry == LaunchEntry.Saved) "${it.entry.name}:${it.taskId}" else it.entry.name }
+        slots.joinToString(",") { if (it.entry.hasId) "${it.entry.name}:${it.taskId}" else it.entry.name }
 
     private fun slot(token: String): LaunchSlot? {
         val name = token.substringBefore(':')
         val id = token.substringAfter(':', missingDelimiterValue = "")
         val entry = LaunchEntry.entries.firstOrNull { it.name == name } ?: return null
         return when {
-            entry == LaunchEntry.Saved -> if (id.isBlank()) null else LaunchSlot(entry, id)
+            entry.hasId -> if (id.isBlank()) null else LaunchSlot(entry, id)
             ':' in token -> null
             else -> LaunchSlot(entry)
         }
@@ -90,29 +107,59 @@ object CapsuleLauncher {
     fun opensArc(kind: CapsuleKind): Boolean = !kind.needsYou && kind != CapsuleKind.HandedOver
 
     /**
-     * 此刻扇形里的按钮:状态入口([CapsuleKind.Idle] 时没有;[CapsuleKind.Notice] 时带上还没看的条数)+ 四格([resolve]) + 隐藏。
+     * 此刻扇形里的按钮:状态入口([CapsuleKind.Idle] 时没有;[CapsuleKind.Notice] 时带上还没看的条数)+ 还没看的结果([unseen],
+     * 胶囊此刻说的就是那件时不重复)+ 四格([resolve]) + 隐藏。
      * [canTalk] 为 false(没开语音)时「说话」去掉。
+     * [miniApps] 是此刻有的小应用(编号 → 名字);为 null 表示还没读到,小应用那格照留,用「小应用」兜底。
      */
-    fun items(view: CapsuleView.Shown, statusTitle: String?, slots: List<LaunchSlot>, saved: List<RecommendedTask>, canTalk: Boolean): List<ArcItem> {
+    fun items(view: CapsuleView.Shown, statusTitle: String?, slots: List<LaunchSlot>, saved: List<RecommendedTask>, canTalk: Boolean,
+              miniApps: Map<String, String>? = null, unseen: List<CardRun> = emptyList()): List<ArcItem> {
         val status = if (view.kind == CapsuleKind.Idle) null
         else ArcItem.Status(view.kind, statusTitle, if (view.kind == CapsuleKind.Notice) view.count else 0)
-        val four = resolve(slots, saved, canTalk).mapNotNull { slot ->
-            if (slot.entry != LaunchEntry.Saved) ArcItem.Slot(slot, label(slot.entry))
-            else saved.firstOrNull { it.id == slot.taskId }?.let { ArcItem.Slot(slot, it.title) }
+        val results = unseen.filter { it.run.key != view.runKey }
+            .map { ArcItem.Result(it.kind, oneLineTitle(it.run.goal), it.run.conversationId) }
+        val four = resolve(slots, saved, canTalk, miniApps).mapNotNull { slot ->
+            when (slot.entry) {
+                LaunchEntry.Saved -> saved.firstOrNull { it.id == slot.taskId }?.let { ArcItem.Slot(slot, it.title) }
+                LaunchEntry.MiniApp -> ArcItem.Slot(slot, miniApps?.get(slot.taskId)?.takeIf { it.isNotBlank() } ?: label(slot.entry))
+                else -> ArcItem.Slot(slot, label(slot.entry))
+            }
         }.filter { canTalk || it.slot.entry != LaunchEntry.Talk }
-        return listOfNotNull(status) + four + ArcItem.Hide
+        return listOfNotNull(status) + results + four + ArcItem.Hide
     }
+
+    /** 任务目标压成一行当入口上的标题;空白为 null。 */
+    fun oneLineTitle(goal: String): String? = goal.replace(Regex("\\s+"), " ").trim().takeIf { it.isNotEmpty() }
 
     /**
      * 四格此刻实际是什么(和 [slots] 一样长):换进来的常用任务已经删了的那格,换成第一个还不在四格里的默认入口([DEFAULT]),
      * 默认的都在了再用其他入口([EXTRA]),不和别格撞、不少一格;[canTalk] 为 false 时不换成用不了的「说话」。
-     * 设置页那一行写明换成了什么,也按这个算。
+     * 设置页那一行写明换成了什么,也按这个算。小应用那格同理:[miniApps] 读到了(不为 null)而里面没有它时算删了;
+     * 还没读到时不动它。
      */
-    fun resolve(slots: List<LaunchSlot>, saved: List<RecommendedTask>, canTalk: Boolean): List<LaunchSlot> {
-        fun gone(slot: LaunchSlot) = slot.entry == LaunchEntry.Saved && saved.none { it.id == slot.taskId }
+    fun resolve(slots: List<LaunchSlot>, saved: List<RecommendedTask>, canTalk: Boolean, miniApps: Map<String, String>? = null): List<LaunchSlot> {
+        fun gone(slot: LaunchSlot) = when (slot.entry) {
+            LaunchEntry.Saved -> saved.none { it.id == slot.taskId }
+            LaunchEntry.MiniApp -> miniApps != null && slot.taskId !in miniApps
+            else -> false
+        }
         val taken = slots.filterNot(::gone).toMutableSet()
         return slots.map { slot ->
             if (!gone(slot)) slot
+            else (DEFAULT + EXTRA).firstOrNull { it !in taken && (canTalk || it.entry != LaunchEntry.Talk) }?.also { taken += it } ?: slot
+        }
+    }
+
+    /**
+     * 删了小应用 [appId] 时存下的四格:钉着它的那格换成 [resolve] 对删了的格子会换成的入口(还不在四格里的默认入口,再用其他入口);
+     * 别的格子不动,没钉着时原样返回。
+     */
+    fun unpin(slots: List<LaunchSlot>, appId: String, canTalk: Boolean): List<LaunchSlot> {
+        val mine = LaunchSlot(LaunchEntry.MiniApp, appId)
+        if (mine !in slots) return slots
+        val taken = slots.filter { it != mine }.toMutableSet()
+        return slots.map { slot ->
+            if (slot != mine) slot
             else (DEFAULT + EXTRA).firstOrNull { it !in taken && (canTalk || it.entry != LaunchEntry.Talk) }?.also { taken += it } ?: slot
         }
     }
@@ -169,7 +216,7 @@ object CapsuleLauncher {
         return slots.toMutableList().also { it[index] = slot }
     }
 
-    /** 一格在设置列表里的编号(拖动排序用),和存下的写法一样,例如 `Type`、`Saved:<编号>`;四格不重复,编号也不重复。 */
+    /** 一格在设置列表里的编号(拖动排序用),和存下的写法一样,例如 `Type`、`Saved:<编号>`、`MiniApp:<编号>`;四格不重复,编号也不重复。 */
     fun key(slot: LaunchSlot): String = format(listOf(slot))
 
     /** 按拖完的顺序 [keys](见 [key])重排四格;[keys] 不是这四格的一种排法时原样返回。 */
@@ -198,5 +245,7 @@ object CapsuleLauncher {
         LaunchEntry.OpenMika -> tr(R.string.capsule_arc_open_mika)
         // 常用任务那格用任务标题,见 [items];走到这里说明调用方没带标题
         LaunchEntry.Saved -> tr(R.string.recommendations_title)
+        // 小应用那格用它的名字,见 [items];名字还没读到时用这个
+        LaunchEntry.MiniApp -> tr(R.string.miniapp_flag_title)
     }
 }

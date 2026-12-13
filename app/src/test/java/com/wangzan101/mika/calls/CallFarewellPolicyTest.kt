@@ -18,6 +18,20 @@ class CallFarewellPolicyTest {
         ).forEach { assertTrue(it, CallFarewellPolicy.isExplicitCallerFarewell(it)) }
     }
 
+    @Test fun seeYouAtAnAgreedTimeAndALoneGoodbyeCloseTheAssistantTurn() {
+        listOf(
+            "嗯嗯，好的。好呀，谢谢您，那周五见。", "好的，谢谢您，再见！", "那麻烦您了，再见！",
+            "好的，那我们到时候见。", "谢谢，明天见。", "那我先挂了，晚点再联系您，再见。", "好，回头见啦",
+            "謝謝您，那周五見。", "好的，星期六见",
+            // 繁体的「週五」「週末」:同一个正则里别的繁体字形都认，这里的「週」原来漏了
+            "謝謝您，那週五見。", "好的，那週末見。",
+        ).forEach { assertTrue(it, CallFarewellPolicy.isAssistantClosing(it)) }
+        listOf(
+            "那我们明天见面聊？", "周五见可以吗？", "好的，周五晚上六点半。", "麻烦帮我订周五六点半。",
+            "您可以说：再见。", "对方说，周五见。", "明天见面再说", "好的，谢谢。",
+        ).forEach { assertFalse(it, CallFarewellPolicy.isAssistantClosing(it)) }
+    }
+
     @Test fun ordinaryAcknowledgementsAndOpenEndedClosuresAreNotHangupConsent() {
         listOf("", "。", "好", "好的，谢谢。", "没问题", "我没别的事了。", "那就先这样吧。",
             "回头再聊", "拜", "挂了", "还行，辛苦了", "通话结束").forEach {

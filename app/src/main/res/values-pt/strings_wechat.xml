@@ -20,8 +20,6 @@
     <string name="wechat_state_rebind_detail">Este login não é mais válido. Leia um novo código QR para reconectar</string>
     <string name="wechat_state_waiting_detail">Confirme a autorização no WeChat</string>
     <string name="wechat_state_preparing_detail">Solicitando um código QR…</string>
-    <string name="wechat_how">Como funciona</string>
-    <string name="wechat_how_body">Envie texto ou imagens pelo WeChat e o Mika trabalha neste telefone, devolvendo resultados em texto e imagens. Não precisa de computador nem de outro servidor.</string>
     <string name="wechat_bind">Ler código QR para vincular</string>
     <string name="wechat_bind_retry">Obter um novo código QR</string>
     <string name="wechat_login_failed">Não foi possível iniciar a vinculação do WeChat. Verifique a rede e tente novamente.</string>
@@ -34,7 +32,6 @@
     <string name="wechat_allow_unlock">Permitir que tarefas do WeChat ativem a tela e desbloqueiem o celular</string>
     <string name="wechat_allow_unlock_sub">Somente tarefas enviadas pelo chat privado da sua própria conta vinculada do WeChat podem tentar ativar a tela e desbloquear este celular.</string>
     <string name="wechat_allow_unlock_foot">Desativado por padrão; vincular a conta novamente desativa esta opção. Primeiro ative “%3$s” em “%1$s › %2$s” e salve neste celular o PIN ou a senha de bloqueio de tela, se você usar um deles. Esta opção não altera essa permissão nem usa credenciais enviadas pelo WeChat.</string>
-    <string name="wechat_unlock_failed">A tarefa do WeChat não conseguiu ativar a tela ou desbloquear o celular. Desbloqueie-o manualmente ou confira a permissão de ativação e desbloqueio nas configurações do WeChat no Mika, além da permissão de desbloqueio remoto e das credenciais salvas em Configurações › Conectar um computador.</string>
     <string name="wechat_bound_account">Conta vinculada</string>
     <string name="wechat_current_account">Usuário atual do WeChat</string>
     <string name="wechat_message_scope">Escopo das mensagens</string>

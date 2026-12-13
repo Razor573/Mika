@@ -1,19 +1,20 @@
-<!-- translated-from: README.md @ fea7c52c1ced -->
+<!-- translated-from: README.md @ eb7eb50f49c5 -->
 <div align="center">
 
-<img src="../media/logo.png" alt="Mika 2" width="88" />
+<img src="../media/logo.png" alt="Mika" width="88" />
 
-# Mika 2
+# Mika
 
 **O assistente de IA que mora no seu celular: diga uma frase e ele resolve tudo em segundo plano.**
 
 Ele usa apps, navega na web, executa código, cria imagens e vídeos, atende e faz ligações, e lê e grava os dados do seu celular. Ele trabalha numa tela oculta em segundo plano, então você continua usando o celular normalmente.
 
-<a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/badge/Baixar%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Baixar APK" /></a> <a href="#comece-em-três-passos"><img src="https://img.shields.io/badge/Come%C3%A7ar-↓-555?style=for-the-badge" alt="Começar" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Documenta%C3%A7%C3%A3o-Guia-555?style=for-the-badge" alt="Documentação" /></a>
+<a href="https://github.com/wangzan101/Mika/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/download.pt.dark.svg" /><img src="../media/readme/download.pt.light.svg" height="102" alt="Baixar APK" /></picture></a>&nbsp;<a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star.pt.dark.svg" /><img src="../media/readme/star.pt.light.svg" height="102" alt="Star" /></picture></a>
 
-<a href="https://github.com/Razor573/Mika"><img src="https://img.shields.io/github/stars/Razor573/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/Razor573/Mika/releases"><img src="https://img.shields.io/github/downloads/Razor573/Mika/total?label=downloads&color=2ea043" alt="downloads" /></a> <a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/Razor573/Mika?include_prereleases&label=version" alt="versão" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: nº 1 em Kotlin do dia e da semana" /></a>
+<sub>Android 10+ · Código aberto e gratuito · Sem servidor · Sem root</sub><br/>
+<sub><a href="#comece-em-três-passos">Começar ↓</a> · <a href="../README.en.md">Documentação</a></sub>
 
-<sub>Código aberto e gratuito · Sem servidor · Sem root</sub>
+<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=downloads&color=2ea043" alt="downloads" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=version" alt="versão" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: nº 1 em Kotlin do dia e da semana" /></a>
 
 <img src="../media/readme/hero.webp" width="100%" alt="Animação de apresentação do Mika: começa com o logo do Mika e a frase &quot;O assistente de IA que mora no seu celular&quot;; depois você diz &quot;compare três casas de chá com leite aqui perto e monte uma tabela&quot; e continua rolando o celular enquanto o Mika abre um app de delivery na tela em segundo plano, compara as lojas uma por uma e entrega uma tabela; em seguida, três gravações de tela reais: comparar dois celulares na web em uma tabela, salvar no Dianping três cafés vistos no Xiaohongshu e fazer um gráfico de uma fatura; por fim, os oito tipos de coisas que ele sabe fazer" />
 
@@ -75,10 +76,11 @@ Você também pode dizer:
 - **Apps**: "Resuma o que o grupo conversou hoje"; defina o Mika como assistente digital padrão e mantenha o botão liga/desliga pressionado para chamá-lo com a tela atual <sub>(funciona com qualquer app, sem root e sem integração específica para cada app; logins, códigos de verificação e pagamentos ficam com você)</sub>
 - **Web**: "Veja o que as pessoas dizem sobre estes fones e resuma prós e contras", "Baixe o PDF deste artigo e traduza para o português" <sub>(um navegador embutido de nível desktop que continua conectado, faz downloads e uploads)</sub>
 - **Arquivos**: "Transcreva esta gravação e transforme em ata de reunião", "Junte as tabelas destas capturas de tela em uma planilha do Excel" <sub>(cada conversa tem uma sandbox Linux que executa Python, Node e shell)</sub>
-- **Criar**: envie uma foto, "troque o fundo por uma praia"; "faça um vídeo de 5 segundos com esta foto" <sub>(imagens com OpenAI ou Gemini, vídeos com Volcengine Ark Seedance, tudo com a sua própria chave)</sub>
-- **Ligações**: "Ligue para o técnico e pergunte a que horas ele pode vir consertar o ar-condicionado amanhã"; depois da ligação, rascunhe uma mensagem de acompanhamento <sub>(voz em tempo real com OpenAI Realtime ou Volcengine Ark Doubao)</sub>
-- **Dados do celular**: "Passe a reunião de amanhã para as 4 e mande SMS para todos os convidados", "Qual era aquele código de verificação de agora há pouco?", "Ative o Não perturbe e desative amanhã às 7" <sub>(pergunta antes de apagar ou enviar mensagens)</sub>
+- **Criar**: envie uma foto, "troque o fundo por uma praia"; "faça um vídeo de 5 segundos com esta foto" <sub>(imagens com OpenAI ou Gemini, vídeos com Volcengine Ark Seedance ou OpenAI, tudo com a sua própria chave)</sub>
+- **Ligações**: "Ligue para o técnico e pergunte a que horas ele pode vir consertar o ar-condicionado amanhã"; depois da ligação, rascunhe uma mensagem de acompanhamento <sub>(modo Padrão: reconhecimento de voz → seu modelo de chat → síntese de voz, com qualquer modelo; ou Tempo real com OpenAI Realtime ou Volcengine Ark Doubao)</sub>
+- **Dados do celular**: "Passe a reunião de amanhã para as 4 e mande SMS para todos os convidados", "Qual era aquele código de verificação de agora há pouco?", "Ative o Não perturbe e desative amanhã às 7"
 - **Automação**: "Faça meus check-ins diários nestes apps de compras, e daqui pra frente todo dia às 8", "Me avise quando isto baixar mais de R$ 250"
+- **Miniapps**: "Faça um registro de quanta água eu bebo", "Quanta água eu bebi esta semana?" <sub>(pequenas ferramentas que o Mika cria no chat, cada uma com seus próprios dados e tela; tarefas agendadas e lembretes também podem registrar nelas)</sub>
 
 ## Chame de qualquer lugar
 
@@ -97,16 +99,14 @@ Você também pode dizer:
 
 ## Comece em três passos
 
-> **Fork Mika 2 (`com.wangzan101.mika2`, `0.1.60` / v65):** Pode ser instalado lado a lado com o Mika original e oferece suporte a **Vertex AI** (JSON de conta de serviço) e **Antigravity** (login com Google). Para registrar o Google Play como instalador, instale e atualize com `./tools/install-mika2.sh path/to/mika2-release.apk` (macOS / Linux) ou `.\tools\install-mika2.ps1 -ApkPath .\mika2-release.apk` (Windows PowerShell).
-
-1. **Instale**: baixe o APK em [Releases](https://github.com/Razor573/Mika/releases/latest).
+1. **Instale**: baixe o APK em [Releases](https://github.com/wangzan101/Mika/releases/latest).
 2. **Conecte um modelo**: em Configurações › Modelo, informe uma chave de API, ou simplesmente entre com uma conta do ChatGPT, xAI ou OpenRouter ([modelos e login](../models.en.md)). Os modelos são cobrados pelos preços do provedor; o Mika em si é gratuito.
 3. **Para usar os apps do celular**: siga o assistente "Configurar o controle do celular" em Configurações e pareie a depuração sem fio no celular uma única vez ([guia de configuração](../setup-guide.en.md)). Pule esta etapa se você só quer chat, web e arquivos.
 
 Depois, experimente dizer: "Coloque alarmes para 9:40 e 10:00 amanhã de manhã".
 
 > 💡 Tem um computador por perto? Mande isto para o agente de IA dele, e ele configura tudo para você:<br/>
-> `Siga https://github.com/Razor573/Mika/blob/main/docs/install-with-agent.en.md para instalar o Mika no celular Android conectado por USB.`
+> `Siga https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.en.md para instalar o Mika no celular Android conectado por USB.`
 
 ## E tem mais
 
@@ -145,7 +145,7 @@ Você também pode dispensar a chave e entrar com uma conta do ChatGPT (Plus / P
 
 ## Quais celulares
 
-Chat, web e arquivos funcionam a partir do Android 10; usar apps exige Android 12, e o **Android 14+ é recomendado**. Não sabe se o seu celular dá conta? Rode Configurações › Recuperação e reparo › **Autoverificação de compatibilidade**: leva cerca de um minuto, e você pode [nos enviar os resultados](https://github.com/Razor573/Mika/issues/new?template=device-report.yml) com um toque.
+Chat, web e arquivos funcionam a partir do Android 10; usar apps exige Android 12, e o **Android 14+ é recomendado**. Não sabe se o seu celular dá conta? Rode Configurações › Avançado › **Autoverificação de compatibilidade**: leva cerca de um minuto, e você pode [nos enviar os resultados](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) com um toque.
 
 <details>
 <summary>Requisitos detalhados</summary>
@@ -161,9 +161,9 @@ Chat, web e arquivos funcionam a partir do Android 10; usar apps exige Android 1
 
 ## Privacidade e segurança
 
-- **Não existe servidor do Mika**: o que você diz e o que está na sua tela vão apenas para o provedor de modelo que você configurou; chaves de API e memórias ficam guardadas com criptografia no celular, conversas e registros de execução ficam no aparelho, e a verificação de atualizações só fala com o GitHub.
-- A memória guarda apenas preferências e jeitos de fazer as coisas que você deixou claros, e você pode ver, editar ou apagar tudo; senhas, códigos de verificação e números de cartão nunca são guardados.
-- Operar apps e sites de terceiros automaticamente pode violar os termos de serviço deles, então use o bom senso. Para qualquer coisa importante, use o modo Perguntar e confira os resultados ([aviso legal](../disclaimer.en.md)).
+- **Não existe servidor do Mika**: o que você diz e o que está na sua tela vão apenas para o provedor de modelo que você configurou; chaves de API ficam guardadas com criptografia no celular; memórias, conversas e registros de execução ficam no aparelho (o backup e a transferência do Android os levam para um celular novo, sem as chaves), e a verificação de atualizações só fala com o GitHub (e com os espelhos de atualização listados em Sobre; ligados por padrão, você pode editá-los ou desligá-los).
+- A memória guarda apenas preferências e jeitos de fazer as coisas que você deixou claros, e você pode ver, editar ou apagar tudo; senhas, códigos e números de cartão só são guardados quando você pede para lembrar.
+- Operar apps e sites de terceiros automaticamente pode violar os termos de serviço deles, então use o bom senso. Para qualquer coisa importante, use o modo Perguntar e confira os resultados ([aviso legal](../disclaimer.en.md)). Apps como o WeChat têm seus próprios controles de risco e podem mostrar um alerta de segurança ou restringir o login quando operados automaticamente: mantenha um ritmo moderado e tenha cuidado com contas importantes.
 
 <details>
 <summary><b>Perguntas frequentes</b></summary>
@@ -176,9 +176,9 @@ Chat, web e arquivos funcionam a partir do Android 10; usar apps exige Android 1
 
 **Posso usar um modelo rodando no meu próprio computador?** Sim: escolha "Personalizado" como provedor e informe o endereço dele na sua rede local.
 
-**O app está em português?** Sim. A interface vem em português, inglês, árabe, persa, chinês simplificado, chinês tradicional, japonês, coreano, espanhol, russo, indonésio, turco e vietnamita, acompanha o idioma do sistema e pode ser trocada em Configurações › Idioma. O conhecimento embutido sobre apps e sites está escrito em chinês, mas isso não limita você: o modelo entende tudo, e você pode falar com o Mika em português.
+**O app está em português?** Sim. A interface vem em português, inglês, árabe, persa, chinês simplificado, chinês tradicional, japonês, coreano, espanhol, russo, indonésio, turco e vietnamita, acompanha o idioma do sistema e pode ser trocada em Configurações › Idioma e aparência. O conhecimento embutido sobre apps e sites está escrito em chinês, mas isso não limita você: o modelo entende tudo, e você pode falar com o Mika em português.
 
-**De onde vêm as atualizações?** Apenas das [Releases](https://github.com/Razor573/Mika/releases) deste repositório; você também pode atualizar pelo app em Sobre o Mika › Verificar atualizações.
+**De onde vêm as atualizações?** Apenas das [Releases](https://github.com/wangzan101/Mika/releases) deste repositório; você também pode atualizar pelo app em Sobre o Mika › Verificar atualizações.
 
 Mais respostas no [FAQ](../faq.en.md).
 
@@ -208,17 +208,17 @@ flowchart LR
 - **Documentação**: todos os documentos e uma ordem de leitura sugerida estão no [índice da documentação](../README.en.md)
 - **Comunidade**: entre no [chat em grupo no X](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL); para falar com o autor pelo WeChat, escaneie o QR code no app em Sobre o Mika › Falar com o autor (mencione o Mika no pedido)
 - **Siga o autor**: X [@wangzan101](https://x.com/wangzan101)
-- **Relate um problema**: [abra uma issue](https://github.com/Razor573/Mika/issues/new/choose); no app, Sobre o Mika › Enviar feedback pode anexar diagnósticos
+- **Relate um problema**: [abra uma issue](https://github.com/wangzan101/Mika/issues/new/choose); no app, Sobre o Mika › Enviar feedback pode anexar diagnósticos
 - **Contribua**: o jeito mais fácil de começar é adicionar conhecimento de uso para um app ou site (texto simples, sem código); contribuições de código também são bem-vindas, veja o [guia de contribuição](../../.github/CONTRIBUTING.md)
 
-<p align="center">⭐ Se o Mika economiza seu tempo, dê uma estrela — isso ajuda mais gente a encontrá-lo.</p>
+<p align="center"><a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star-card.pt.dark.svg" /><img src="../media/readme/star-card.pt.light.svg" width="640" alt="Se o Mika economiza seu tempo, dê uma estrela — isso ajuda mais gente a encontrá-lo." /></picture></a></p>
 
 ## Star History
 
-<a href="https://star-history.com/#Razor573/Mika&Date">
+<a href="https://star-history.com/#wangzan101/Mika&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&v=20261125-2135" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
   </picture>
 </a>
 
@@ -226,8 +226,8 @@ flowchart LR
 
 Obrigado a todos que ajudaram a construir o Mika:
 
-<a href="https://github.com/Razor573/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Razor573/Mika&max=100&columns=12" alt="Colaboradores" />
+<a href="https://github.com/wangzan101/Mika/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Colaboradores" />
 </a>
 
 ## Licença

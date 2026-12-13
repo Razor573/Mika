@@ -10,7 +10,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.*
 
-/** Directory hints are search guidance, not access permissions. */
+/**
+ * A folder the user added with the system folder picker. [allowed] entries are pushed to the phone helper's
+ * read policy; [description] is search guidance the model may fill in. Entries from older versions may be unallowed.
+ */
 data class DeviceDirectory(
     val path: String, val name: String, val description: String, val source: String,
     val allowed: Boolean = false, val includeSubdirectories: Boolean = false,
@@ -54,20 +57,26 @@ class DeviceDirectoryStore(private val prefs: SharedPreferences, private val use
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }.distinctUntilChanged()
 
-    /** Only the user can add or change paths. A changed path needs a fresh authorization. */
-    fun save(directory: DeviceDirectory, originalPath: String? = null) = synchronized(lock) {
-        val path = directory.path.trim().trimEnd('/')
-        require(validPath(path))
-        require(directory.name.isNotBlank() && directory.name.length <= 100 && directory.description.length <= 1000)
+    /** The user picked [path] in the system folder picker: save it as readable, subfolders included. */
+    fun add(path: String, name: String) = synchronized(lock) {
+        val clean = path.trim().trimEnd('/')
+        require(validPath(clean)) { "Not a shared-storage folder" }
+        require(name.isNotBlank())
         val (current, revision) = read()
-        require(originalPath != null || current.size < 32)
-        require(current.none { it.path == path && it.path != originalPath })
-        val existing = originalPath?.let { original -> current.firstOrNull { it.path == original } ?: throw IllegalArgumentException("Directory not found") }
-        val item = DeviceDirectory(path, directory.name.trim(), directory.description.trim(), "user",
-            allowed = existing?.allowed == true && existing.path == path,
-            includeSubdirectories = existing?.includeSubdirectories == true && existing.path == path)
-        val next = if (existing == null) current + item else current.map { if (it.path == originalPath) item else it }
+        val existing = current.firstOrNull { canonical(it.path) == canonical(clean) }
+        val item = DeviceDirectory(existing?.path ?: clean, name.trim().take(100), existing?.description.orEmpty(), "user",
+            allowed = true, includeSubdirectories = true)
+        val next = if (existing == null) { require(current.size < 32); current + item } else current.map { if (it === existing) item else it }
         writeIfChanged(current, next, revision)
+    }
+
+    /** True when [path] is in this user's shared storage, the only place the phone helper reads. */
+    fun accepts(path: String) = validPath(path.trim().trimEnd('/'))
+
+    /** `/sdcard` is an alias of `/storage/emulated/<user>`; compare paths in this form. */
+    fun canonical(path: String): String {
+        val p = path.trimEnd('/')
+        return if (p == "/sdcard" || p.startsWith("/sdcard/")) "/storage/emulated/$userId" + p.removePrefix("/sdcard") else p
     }
 
     fun setAuthorization(path: String, allowed: Boolean, includeSubdirectories: Boolean) = synchronized(lock) {
@@ -102,7 +111,7 @@ class DeviceDirectoryStore(private val prefs: SharedPreferences, private val use
 
     private fun read(): Pair<List<DeviceDirectory>, Long> {
         check(prefs !in failedWrites) { "Directory settings could not be saved; restart to reload them" }
-        val saved = prefs.getString(KEY, null) ?: return defaults to 0L
+        val saved = prefs.getString(KEY, null) ?: return emptyList<DeviceDirectory>() to 0L
         val root = Json.parseToJsonElement(saved)
         // Phase 1 stored a bare array, with no grants and no revision.
         if (root !is JsonArray) {
@@ -154,10 +163,6 @@ class DeviceDirectoryStore(private val prefs: SharedPreferences, private val use
         private val lock = Any()
         private val syncStates = WeakHashMap<SharedPreferences, MutableStateFlow<Long?>>()
         private val failedWrites = java.util.Collections.newSetFromMap(WeakHashMap<SharedPreferences, Boolean>())
-        private val defaults = listOf(
-            DeviceDirectory("/sdcard/Download", "Download", "Files downloaded to the device may be here.", "preset"),
-            DeviceDirectory("/sdcard/Documents", "Documents", "Documents saved on the device may be here.", "preset"),
-        )
         fun get(context: Context) = DeviceDirectoryStore(
             context.applicationContext.getSharedPreferences("device_directory_hints", Context.MODE_PRIVATE),
             android.os.Process.myUid() / 100000,

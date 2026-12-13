@@ -1,5 +1,7 @@
 package com.wangzan101.mika.chat.ui
 
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithContentDescription
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -53,6 +55,8 @@ class ChatRecommendationTest {
         val vm = ChatViewModel(
             CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             MutableStateFlow(TaskState.Idle), MutableStateFlow(Takeover.Stage.None), actions, store,
+            // 和应用里一样:设备支持附件时输入栏有「＋」,推荐任务在它的面板里
+            sandboxReady = MutableStateFlow(true),
         )
         compose.setContent {
             ChatScreen(
@@ -63,10 +67,17 @@ class ChatRecommendationTest {
         compose.waitForIdle()
     }
 
+    /** 推荐任务在输入栏「＋」面板的「常用」页里(空白页上轮换的是随机的 App 点子,不拿来测):进去点那一条。 */
+    private fun pickFirstRecommendation(recommendation: ChatCopy.Example) {
+        compose.onNodeWithContentDescription(AttachCopy.ADD).performClick()
+        compose.onNodeWithTag("plus-reuse").performScrollTo().performClick()
+        compose.onNodeWithText(recommendation.title).performScrollTo().performClick()
+    }
+
     @Test fun emptyDraftIsPrefilledDirectly() {
         show()
         val recommendation = ChatCopy.examples.first()
-        compose.onNodeWithText(recommendation.title).performClick()
+        pickFirstRecommendation(recommendation)
         compose.onNodeWithTag("composer-field").assertTextEquals(recommendation.prompt)
         compose.onNodeWithText("替换当前草稿？").assertDoesNotExist()
     }
@@ -77,13 +88,13 @@ class ChatRecommendationTest {
         val recommendation = ChatCopy.examples.first()
         compose.onNodeWithTag("composer-field").performTextInput(original)
 
-        compose.onNodeWithText(recommendation.title).performClick()
+        pickFirstRecommendation(recommendation)
         compose.onNodeWithText("替换当前草稿？").assertExists()
         compose.onNodeWithTag("composer-field").assertTextEquals(original)
         compose.onNodeWithText("取消").performClick()
         compose.onNodeWithTag("composer-field").assertTextEquals(original)
 
-        compose.onNodeWithText(recommendation.title).performClick()
+        pickFirstRecommendation(recommendation)
         compose.onNodeWithTag("confirm-replace-draft").performClick()
         compose.onNodeWithTag("composer-field").assertTextEquals(recommendation.prompt)
     }

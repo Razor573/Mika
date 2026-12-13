@@ -17,7 +17,7 @@
     <string name="chat_example_replace_action">Заменить черновик</string>
     <string name="recommendations_title">Сохранённые задачи</string>
     <string name="recommendations_drag">Перетащите для изменения порядка</string>
-    <string name="recommendations_drag_hint">Перетащите значок, чтобы изменить порядок отображения.</string>
+    <string name="recommendations_drag_hint">Перетащите ручку справа, чтобы изменить порядок; нажмите минус слева, чтобы удалить.</string>
     <string name="recommendations_move_up">Переместить вверх</string>
     <string name="recommendations_move_down">Переместить вниз</string>
     <string name="recommendations_add">Добавить задачу</string>
@@ -60,7 +60,7 @@
     <string name="chat_missing">Не хватает: %1$s</string>
     <string name="chat_go_settings">Открыть настройки</string>
     <string name="chat_menu">Меню</string>
-    <string name="drawer_personal">Личный помощник</string>
+    <string name="personal_history_title">Личный помощник</string>
     <string name="chat_new">Новый чат</string>
     <string name="chat_expand_steps">Показать шаги</string>
     <string name="chat_view_process">Посмотреть, как всё прошло</string>
@@ -85,8 +85,14 @@
     <string name="drawer_phone_not_ready">Управление телефоном не готово</string>
     <string name="all_ready">Всё готово</string>
     <string name="drawer_plans">Задачи по расписанию</string>
-    <string name="memory_and_skills">Память и навыки</string>
     <string name="drawer_browser">Браузер</string>
+    <string name="drawer_all_features">Ещё</string>
+    <string name="drawer_nav_pinned_hint">Показывать в боковой панели</string>
+    <string name="drawer_nav_more_hint">Убрано в «Ещё»</string>
+    <string name="drawer_nav_move_up">Переместить вверх</string>
+    <string name="drawer_nav_move_down">Переместить вниз</string>
+    <string name="drawer_nav_pin">Показывать в боковой панели</string>
+    <string name="drawer_nav_unpin">Убрать из боковой панели</string>
     <string name="drawer_recent">Недавние</string>
     <string name="drawer_delete_title">Удалить этот чат?</string>
     <string name="drawer_delete_body">Чат «%1$s» и файлы в нём будут удалены.</string>
@@ -96,6 +102,12 @@
         <item quantity="few">В этом чате будут сохранены %1$d задачи по расписанию.</item>
         <item quantity="many">В этом чате будут сохранены %1$d задач по расписанию.</item>
         <item quantity="other">В этом чате будет сохранена %1$d задача по расписанию.</item>
+    </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="one">%1$d чат, открытый им для задач, останется и появится на боковой панели.</item>
+        <item quantity="few">%1$d чата, открытых им для задач, останутся и появятся на боковой панели.</item>
+        <item quantity="many">%1$d чатов, открытых им для задач, останутся и появятся на боковой панели.</item>
+        <item quantity="other">%1$d чатов, открытых им для задач, останутся и появятся на боковой панели.</item>
     </plurals>
     <string name="drawer_select">Выбрать</string>
     <string name="drawer_selected_count">Выбрано: %1$d</string>
@@ -119,6 +131,12 @@
         <item quantity="few">Будут сохранены %1$d задачи по расписанию в них.</item>
         <item quantity="many">Будет сохранено %1$d задач по расписанию в них.</item>
         <item quantity="other">Будет сохранено %1$d задачи по расписанию в них.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="one">%1$d чат, открытый ими для задач, останется и появится на боковой панели.</item>
+        <item quantity="few">%1$d чата, открытых ими для задач, останутся и появятся на боковой панели.</item>
+        <item quantity="many">%1$d чатов, открытых ими для задач, останутся и появятся на боковой панели.</item>
+        <item quantity="other">%1$d чатов, открытых ими для задач, останутся и появятся на боковой панели.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="one">Удаление %1$d чата…</item>
@@ -211,6 +229,7 @@
     <string name="attach_grant_hint">Можно также нажать «Фото» выше и выбрать снимок в системном окне выбора</string>
     <string name="attach_full">Не более %1$d вложений за раз</string>
     <string name="attach_no_camera">Нет приложения камеры</string>
+    <string name="attach_camera_denied">Доступ к камере отклонён, поэтому снять фото не получилось</string>
     <string name="attach_gone">Этого вложения больше нет</string>
     <string name="attach_importing">Добавляем вложения…</string>
     <string name="attach_remove">Убрать: %1$s</string>
@@ -348,4 +367,19 @@
     <string name="chat_example_share">Поделись ссылкой на проект Mika https://github.com/wangzan101/mika с другом и расскажи, что он умеет управлять телефоном.</string>
     <string name="chat_video">Видео</string>
     <string name="chat_video_play">Воспроизвести</string>
+    <string name="chat_editing_message">Редактирование сообщения</string>
+    <string name="chat_edit_cancel">Отменить редактирование</string>
+    <string name="chat_edit_save_title">Сохранить изменённое сообщение</string>
+    <string name="chat_edit_resend_warning_later">Повторная отправка удалит этот ответ и все последующие сообщения в диалоге.</string>
+    <string name="chat_edit_resend_warning_reply">Повторная отправка заменит текущий ответ.</string>
+    <string name="chat_edit_save_and_resend">Сохранить и отправить</string>
+    <string name="chat_edit_save_only">Только сохранить</string>
+    <string name="chat_edited_badge">Изменено</string>
+    <string name="chat_edited_resend">Отправить заново</string>
+    <string name="chat_resend_edited_title">Отправить изменённое сообщение</string>
+    <string name="chat_hide_edits">Скрыть изменения</string>
+    <string name="recommendations_home_group">Начало нового чата</string>
+    <string name="recommendations_edit_list">Изменить</string>
+    <string name="drawer_nav_drag_hint">Удерживайте, чтобы переставить</string>
+    <string name="drawer_update">Обновить</string>
 </resources>

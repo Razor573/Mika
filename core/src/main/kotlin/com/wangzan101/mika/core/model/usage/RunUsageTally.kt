@@ -3,7 +3,6 @@ package com.wangzan101.mika.core.model.usage
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.Usage
 import com.wangzan101.mika.core.run.record.RunEvent
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -15,11 +14,7 @@ import kotlin.coroutines.CoroutineContext
  * 适配器内部的兼容重发增加实际请求数,但不增加逻辑调用数。不在这个上下文里的调用(交出回答后的结局判定、记忆提取)不算,
  * Token 用量页照样都记。只在内存里加,多线程安全。
  */
-class RunUsageTally(
-    val tokenBudget: Long? = null,
-    val deepSeekCost: DeepSeekRunCost? = null,
-    val parentBudget: RunUsageTally? = null,
-) : AbstractCoroutineContextElement(Key) {
+class RunUsageTally(val tokenBudget: Long? = null, val cost: RunCost? = null) : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<RunUsageTally>
 
     init { require(tokenBudget == null || tokenBudget > 0) }
@@ -31,49 +26,18 @@ class RunUsageTally(
     private val input = AtomicLong()
     private val output = AtomicLong()
     private val cached = AtomicLong()
-    private val unreportedReasons = ConcurrentHashMap<String, AtomicInteger>()
-    private val byPurpose = ConcurrentHashMap<String, AtomicInteger>()
-    private val sideCalls = AtomicInteger()
-    private val sideInput = AtomicLong()
-    private val sideOutput = AtomicLong()
-    private val sideCached = AtomicLong()
 
     /** 记一次逻辑调用及其 [httpAttempts] 次实际请求;只有最终成功回复的 [usage] 可记 token。 */
-    fun add(usage: Usage?, httpAttempts: Int) =
-        add(usage, httpAttempts, UsagePurpose.Other, isLoopCall = true, unreportedReason = null)
-
-    fun add(
-        usage: Usage?,
-        httpAttempts: Int,
-        purpose: UsagePurpose = UsagePurpose.Other,
-        isLoopCall: Boolean = true,
-        unreportedReason: String? = null,
-    ) {
+    fun add(usage: Usage?, httpAttempts: Int) {
         logicalCalls.incrementAndGet()
-        byPurpose.computeIfAbsent(purpose.key) { AtomicInteger() }.incrementAndGet()
-        if (!isLoopCall) {
-            sideCalls.incrementAndGet()
-        }
-        if (usage == null) {
-            unreported.incrementAndGet()
-            val reason = unreportedReason?.takeIf { it.isNotBlank() } ?: "usage_omitted_by_provider"
-            unreportedReasons.computeIfAbsent(reason) { AtomicInteger() }.incrementAndGet()
-        }
+        if (usage == null) unreported.incrementAndGet()
         val attempts = httpAttempts.coerceAtLeast(0)
         calls.addAndGet(attempts)
         httpUnreported.addAndGet((attempts - if (usage == null) 0 else 1).coerceAtLeast(0))
         if (usage == null) return
-        val inTok = usage.inputTokens.toLong()
-        val outTok = usage.outputTokens.toLong()
-        val cacheTok = usage.cachedInputTokens.toLong()
-        input.addAndGet(inTok)
-        output.addAndGet(outTok)
-        cached.addAndGet(cacheTok)
-        if (!isLoopCall) {
-            sideInput.addAndGet(inTok)
-            sideOutput.addAndGet(outTok)
-            sideCached.addAndGet(cacheTok)
-        }
+        input.addAndGet(usage.inputTokens.toLong())
+        output.addAndGet(usage.outputTokens.toLong())
+        cached.addAndGet(usage.cachedInputTokens.toLong())
     }
 
     /** 已报告的输入加输出；缓存命中已包含在输入里，不能重复相加。 */
@@ -81,29 +45,13 @@ class RunUsageTally(
 
     /** 在下一次实际请求前调用；达到预算时不允许收尾、重试或旁路调用继续消耗。 */
     fun checkBudget() {
-        tokenBudget?.let { limit ->
-            val used = totalTokens()
-            if (used >= limit) throw ModelError.TaskBudgetExceeded(limit, used)
-        }
-        parentBudget?.checkBudget()
+        val limit = tokenBudget ?: return
+        val used = totalTokens()
+        if (used >= limit) throw ModelError.TaskBudgetExceeded(limit, used)
     }
 
     /** 此刻的合计,作为运行记录里的一条 [RunEvent.ModelCalls]。 */
-    fun event(atMs: Long, cost: DeepSeekCost? = null) = RunEvent.ModelCalls(
-        atMs = atMs,
-        calls = logicalCalls.get(),
-        unreported = unreported.get(),
-        inputTokens = input.get(),
-        outputTokens = output.get(),
-        cachedTokens = cached.get(),
-        httpCalls = calls.get(),
-        httpUnreported = httpUnreported.get(),
-        deepSeekCost = cost,
-        unreportedReasons = unreportedReasons.mapValues { it.value.get() }.toSortedMap().takeIf { it.isNotEmpty() },
-        sideCalls = sideCalls.get(),
-        sideInputTokens = sideInput.get(),
-        sideOutputTokens = sideOutput.get(),
-        sideCachedTokens = sideCached.get(),
-        byPurpose = byPurpose.mapValues { it.value.get() }.toSortedMap().takeIf { it.isNotEmpty() },
+    fun event(atMs: Long, cost: TaskCost? = null) = RunEvent.ModelCalls(
+        atMs, logicalCalls.get(), unreported.get(), input.get(), output.get(), cached.get(), calls.get(), httpUnreported.get(), cost = cost,
     )
 }

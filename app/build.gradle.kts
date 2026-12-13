@@ -19,8 +19,8 @@ android {
         applicationId = "com.wangzan101.mika2"
         minSdk = 29
         targetSdk = 35
-        versionCode = 65
-        versionName = "0.1.60"
+        versionCode = 66
+        versionName = "0.1.61"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
         // 关于页版本号后的 Beta 标记;出正式版时改成 false
@@ -52,7 +52,15 @@ android {
         }
     }
     // 自带的运行环境(assets/runtime/rootfs.tar.xz,tools/sandbox/build-runtime.py 生成)已是 xz,不再压一遍
-    androidResources { noCompress += "xz" }
+    // 组件库的开发页 assets/miniapp-lib/1/test.html 留在源码里(在那个目录起本地服务器就能打开),不进 APK;
+    // 写了这一项就不再套 aapt 的缺省规则,前面几条照抄缺省(隐藏文件、版本库目录、备份文件)
+    androidResources {
+        noCompress += "xz"
+        ignoreAssetsPatterns += listOf(
+            "!.svn", "!.git", "!.ds_store", "!*.scc", ".*", "<dir>_*", "!CVS", "!thumbs.db", "!picasa.ini", "!*~",
+            "!test.html",
+        )
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -114,6 +122,12 @@ android {
         aidl = true
         buildConfig = true
     }
+
+    // 存量问题冻结在 lint-baseline.xml,CI 只拦新增;重新生成:./gradlew :app:updateLintBaseline
+    lint {
+        baseline = file("lint-baseline.xml")
+        lintConfig = file("lint.xml")
+    }
 }
 
 kotlin {
@@ -134,6 +148,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.xz)
     implementation(libs.commonmark)
+    implementation(libs.haze)
     implementation(libs.commonmark.ext.gfm.tables)
     implementation(libs.commonmark.ext.gfm.strikethrough)
     // 两种识别模型都随 APK 安装；首次使用不依赖 Play 服务下载。

@@ -89,8 +89,8 @@ internal class FakeOnDeviceBackend(
     }
 }
 
-internal fun testPackEntry(id: String = "pack", languages: List<String> = listOf("zh", "en")) = VoicePackEntry(
-    id = id, version = 1, backend = "fake", family = "f", displayName = "Pack $id",
+internal fun testPackEntry(id: String = "pack", languages: List<String> = listOf("zh", "en"), family: String = "f") = VoicePackEntry(
+    id = id, version = 1, backend = "fake", family = family, displayName = "Pack $id",
     languages = languages, recommendedFor = emptyList(),
     files = listOf(VoicePackFile("m.onnx", "model", 3, "00".repeat(32))),
     license = VoicePackLicense("MIT", "LICENSE", "test"), upstream = "https://example.invalid/",
@@ -213,6 +213,28 @@ class OnDeviceSttAdapterTest {
             SpeechEvent.Failed(SpeechFailure.Unavailable(SpeechEngineSpec.Why.OnDeviceUnsupported)),
             session.events.first(),
         )
+    }
+
+    @Test fun externalRecorderAcceptedOnlyForCallFamilies() {
+        // 一次出整句的语音包(OnDeviceCatalog.CALL_FAMILIES)通话里能用,声音从外面送进来;其它语音包仍然拒绝
+        val feed = object : StreamingRecorder {
+            override val chunks: ReceiveChannel<ShortArray> = Channel()
+            override val level: StateFlow<Float> = MutableStateFlow(0f)
+            override fun start() = true
+            override fun stop() = ShortArray(0)
+            override fun cancel() {}
+        }
+        val call = testPackEntry("call", family = OnDeviceCatalog.CALL_FAMILIES.first())
+        installTestPack(root, call)
+        val callAdapter = testOnDeviceAdapter(root, FakeOnDeviceBackend(), call)
+        val session = callAdapter.start(context, resolved(callAdapter, call), "zh-CN", SttHooks(recorder = feed))
+        assertFalse(session is com.wangzan101.mika.voice.FailedSession)
+        session.cancel()
+
+        val slow = testPackEntry("slow")
+        installTestPack(root, slow)
+        val slowAdapter = testOnDeviceAdapter(root, FakeOnDeviceBackend(), slow)
+        assertTrue(slowAdapter.start(context, resolved(slowAdapter, slow), "zh-CN", SttHooks(recorder = feed)) is com.wangzan101.mika.voice.FailedSession)
     }
 
     @Test fun unsupportedAbiThrowsUnsupported() {

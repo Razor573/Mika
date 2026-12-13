@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routes_import">Импорт маршрута</string>
+    <string name="routes_list">Маршруты</string>
+    <string name="routes_share">Поделиться маршрутом</string>
+    <string name="routes_share_failed">Не удалось поделиться</string>
+    <string name="routes_step_count">Шагов: %1$d</string>
+    <string name="routes_step_target">%1$s «%2$s»</string>
+    <string name="routes_import_hint">Вставьте маршрут, которым с вами поделились, или выберите присланный файл.</string>
+    <string name="routes_import_read">Прочитать</string>
+    <string name="routes_import_paste">Вставить из буфера</string>
+    <string name="routes_import_pick_file">Выбрать файл</string>
+    <string name="routes_import_read_failed">Не удалось прочитать этот файл</string>
+    <string name="routes_import_clipboard_empty">В буфере обмена нет текста</string>
+    <string name="routes_import_not_route">Это не маршрут, которым поделились из Mika. Вставьте весь присланный текст или выберите присланный файл.</string>
+    <string name="routes_import_unsupported">Этот маршрут создан в другой версии Mika, и эта версия не может его прочитать. Обновите Mika и попробуйте снова.</string>
+    <string name="routes_import_invalid">Маршрут неполный или был изменён, поэтому его нельзя импортировать:\n%1$s</string>
+    <string name="routes_import_add">Добавить маршрут</string>
+    <string name="routes_import_phrase">Когда используется</string>
+    <string name="routes_import_apps">Приложения</string>
+    <string name="routes_import_privacy">Маршрут хранит только, в каком приложении и куда нажимать. После добавления Mika будет следовать ему, когда вы попросите то же самое, и на каждом шаге проверять экран.</string>
+    <string name="routes_import_duplicate_title">Такой маршрут уже есть</string>
+    <string name="routes_import_duplicate_body">«%1$s» уже есть в ваших маршрутах. Заменить его или сохранить копию?</string>
+    <string name="routes_import_overwrite">Заменить</string>
+    <string name="routes_import_save_copy">Сохранить копию</string>
+    <string name="routes_imported">Маршрут «%1$s» добавлен</string>
+</resources>

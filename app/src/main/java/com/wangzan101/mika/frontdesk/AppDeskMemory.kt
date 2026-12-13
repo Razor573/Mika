@@ -2,6 +2,7 @@ package com.wangzan101.mika.frontdesk
 
 import com.wangzan101.mika.core.learn.memory.MemoryIndex
 import com.wangzan101.mika.core.learn.memory.MemoryItem
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull

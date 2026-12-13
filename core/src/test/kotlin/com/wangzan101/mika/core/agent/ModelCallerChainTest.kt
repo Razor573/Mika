@@ -11,10 +11,9 @@ import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.model.StopReason
 import com.wangzan101.mika.core.model.ToolSpec
+import com.wangzan101.mika.core.net.RateLimitGovernor
 import com.wangzan101.mika.core.testing.answerReply
 import com.wangzan101.mika.core.tool.FakeScreen
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -22,9 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 项目 3 的链行为:主模型失败自动换备援、换过去就留在备援、不该换的原样失败。 */
-@OptIn(ExperimentalCoroutinesApi::class)
 class ModelCallerChainTest {
-
     private class Scripted(override val name: String, var fail: ModelError?) : ChatModel {
         override val capabilities = Capabilities(toolCalls = true, vision = true, contextTokens = 32_000, reasoning = false)
         var calls = 0
@@ -75,29 +72,30 @@ class ModelCallerChainTest {
     }
 
     @Test fun rateLimitWithNoRetriesFallsToFallbackImmediately() = runTest {
+        RateLimitGovernor.reset()
         val main = Scripted("main-rate-limit-none", ModelError.RateLimited(300_000L))
         val backup = Scripted("backup-rate-limit-none", null)
         val caller = caller(main, listOf(backup))
         caller.ask(history, emptyList(), step = 1)
-        assertEquals(0L, currentTime)
         assertEquals(1, main.calls)
         assertEquals(1, backup.calls)
     }
 
     @Test fun rateLimitWithFallbackDoesNotWaitForTheFullRetryAfter() = runTest {
+        RateLimitGovernor.reset()
         val main = Scripted("main-rate-limit-fallback", ModelError.RateLimited(30_000L))
         val backup = Scripted("backup-rate-limit-fallback", null)
         val retry = RetryPolicy(maxRetries = 3, jitter = { 0.0 })
         val caller = ModelCaller(main, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, retry, {}, { 0 }, fallbacks = listOf(backup))
             .also { it.reset("") }
         caller.ask(history, emptyList(), step = 1)
-        assertEquals(0L, currentTime)
         assertEquals(1, main.calls)
         assertEquals(1, backup.calls)
     }
 
     @Test fun rateLimitWithoutFallbackRetriesUpToThePolicyLimit() = runTest {
         // 单模型、没有备援:限流照策略的次数重试(1 次请求 + 3 次重试),用完原样交出。
+        RateLimitGovernor.reset()
         val err = ModelError.RateLimited(1L)
         val main = Scripted("main-rate-limit-single", err)
         val retry = RetryPolicy(maxRetries = 3, jitter = { 0.0 })
@@ -105,8 +103,35 @@ class ModelCallerChainTest {
             .also { it.reset("") }
         var thrown: Throwable? = null
         try { caller.ask(history, emptyList(), step = 1) } catch (e: ModelError) { thrown = e }
+        RateLimitGovernor.reset()
         assertSame(err, thrown)
         assertEquals(4, main.calls)
+    }
+
+    /** 任务主循环和前台同一条规则:主模型在别处撞了限流还在冷却,新任务先问备援、不干等;备援答不出再回头等主模型。 */
+    @Test fun coolingPrimaryIsSkippedForBackupThenRevisited() = runTest {
+        RateLimitGovernor.reset { testScheduler.currentTime }
+        try {
+            RateLimitGovernor.reportRateLimited("main-cooling", 30_000L)
+            val main = Scripted("main-cooling", null)
+            val backup = Scripted("backup-cooling", null)
+            val caller = caller(main, listOf(backup))
+            caller.ask(history, emptyList(), step = 1)
+            assertEquals(0L, testScheduler.currentTime)
+            assertEquals(0, main.calls)
+            assertSame(backup, caller.lastMainUsed)
+
+            // 备援答不出:回头等主模型冷却完再问它
+            caller.reset("")
+            backup.fail = ModelError.QuotaExceeded()
+            caller.ask(history, emptyList(), step = 1)
+            assertEquals(2, backup.calls)
+            assertEquals(1, main.calls)
+            assertSame(main, caller.lastMainUsed)
+            assertEquals(30_000L, testScheduler.currentTime)
+        } finally {
+            RateLimitGovernor.reset()
+        }
     }
 
     @Test fun chainExhaustionSurfacesPrimaryError() = runTest {

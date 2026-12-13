@@ -1,25 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pause_title">Tạm dừng Mika</string>
-    <string name="pause_row_sub_active">Dừng mọi việc của Mika cho đến khi bạn tiếp tục</string>
-    <string name="pause_row_sub_paused">Đã tạm dừng: không chạy tác vụ hay kế hoạch</string>
     <string name="pause_state_active">Đang bật</string>
-    <string name="pause_explain">Khi tạm dừng, mọi tác vụ đang chạy và đang chờ đều dừng lại, các kế hoạch đến giờ sẽ bị bỏ qua, và tác vụ mới từ trò chuyện, máy tính hay kênh tin nhắn đều bị từ chối cho đến khi bạn tiếp tục. Dịch vụ hỗ trợ tiếp cận của Mika và gỡ lỗi không dây cũng được tắt, trình trợ giúp điện thoại được dừng. Không gỡ cài đặt hay xóa gì cả, và ghép nối gỡ lỗi không dây vẫn được lưu.</string>
     <string name="pause_paused_title">Mika đang tạm dừng</string>
     <string name="pause_paused_body">Cho đến khi bạn tiếp tục, không có tác vụ nào chạy, các kế hoạch bị bỏ qua và trình trợ giúp điện thoại đang dừng.</string>
     <string name="pause_active_title">Mika đang bật</string>
-    <string name="pause_active_body">Hãy tạm dừng Mika khi bạn muốn tắt hẳn nó một thời gian.</string>
-    <string name="pause_status_label">Những gì tạm dừng sẽ tắt</string>
-    <string name="pause_action">Tạm dừng Mika</string>
-    <string name="pause_action_sub">Dừng tác vụ, tắt hỗ trợ tiếp cận và gỡ lỗi không dây, dừng trình trợ giúp</string>
-    <string name="pause_resume">Tiếp tục Mika</string>
-    <string name="pause_resume_sub">Kết nối lại trình trợ giúp bằng ghép nối đã lưu</string>
     <string name="pause_resumed">Mika đã bật lại.</string>
-    <string name="pause_resume_note">Mika không tự bật lại được mọi thứ. Hãy hoàn tất các bước bên dưới.</string>
     <string name="pause_a11y_restoring">Đang bật lại dịch vụ hỗ trợ tiếp cận của Mika…</string>
-    <string name="pause_a11y_label">Dịch vụ hỗ trợ tiếp cận</string>
     <string name="pause_wireless_label">Gỡ lỗi không dây</string>
-    <string name="pause_helper_label">Trình trợ giúp điện thoại</string>
     <string name="pause_helper_running">Đang chạy</string>
     <string name="pause_helper_paused">Đã tạm dừng</string>
     <string name="pause_helper_not_running">Không chạy</string>
@@ -41,4 +29,11 @@
     <string name="workflow_stopped_paused">Đã dừng vì Mika tạm dừng</string>
     <string name="channel_stop_reply">Đã dừng %1$d tác vụ trong cuộc trò chuyện này.</string>
     <string name="channel_stop_none">Không có tác vụ nào đang chạy hoặc đang chờ trong cuộc trò chuyện này.</string>
+    <string name="pause_card_active">Khi tạm dừng, Mika không nhận tác vụ mới và không chạy kế hoạch cho đến khi bạn tiếp tục.</string>
+    <string name="pause_card_paused">Không nhận tác vụ, kế hoạch bị bỏ qua.</string>
+    <string name="pause_button">Tạm dừng</string>
+    <string name="pause_resume_button">Tiếp tục</string>
+    <string name="pause_safe_hint">Không gỡ cài đặt, không xóa gì, ghép nối vẫn được giữ.</string>
+    <string name="pause_steps_label">Còn vài bước</string>
+    <string name="pause_used_label">Mika dùng những gì</string>
 </resources>

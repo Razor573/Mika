@@ -65,6 +65,15 @@ class WechatSettingsTest {
         compose.onNodeWithTag("wechat-allow-unlock").assertIsOff()
     }
 
+    @Test fun capabilitiesAndPrivacyNoteStayBehindDetails() {
+        store.saveAccount(account)
+        page()
+        val footer = com.wangzan101.mika.i18n.tr(com.wangzan101.mika.R.string.wechat_footer)
+        compose.onNodeWithText(footer, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("详情").performScrollTo().performClick()
+        compose.onNodeWithText(footer, substring = true).performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun unbindingRemovesTheUnlockControlAndRevokesPermission() {
         store.saveAccount(account)
         store.setUnlockAllowed(true)

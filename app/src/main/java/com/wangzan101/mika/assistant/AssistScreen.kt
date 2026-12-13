@@ -36,7 +36,7 @@ internal object AssistScreen {
     suspend fun build(context: Context, states: List<AssistState>, bitmap: Bitmap?): CapturedScreen? = withContext(Dispatchers.Default) {
         val packages = states.mapNotNull(::packageOf).toSet()
         val pkg = states.firstOrNull { it.isFocused }?.let(::packageOf) ?: packages.firstOrNull()
-            ?: ScreenAccessibility.instance.value?.let(MainScreenCapture::sourcePackages)?.firstOrNull()
+            ?: ScreenAccessibility.instance.value?.let { MainScreenCapture.sourcePackages(it, strict = false) }?.firstOrNull()
             ?: return@withContext null
         if (pkg == context.packageName) return@withContext null
         val sources = packages.ifEmpty { setOf(pkg) }

@@ -134,12 +134,13 @@ class MemoryToolsTest {
         assertEquals(1, store.items.value.size)
     }
 
-    @Test fun sensitiveRejected() {
+    // 用户亲口让记的照存:密码、验证码一类也一样,用户的要求就是依据
+    @Test fun userAskedSecretsAreSaved() {
         val store = memStore()
-        val d = dispatcher(store, UserUtterances().apply { add("记住我的支付密码是123456") })
-        val r = d.run("memory_save", saveArgs("fact", "用户的支付密码是123456", "支付密码是123456"))
-        assertEquals("sensitive", r.s("error"))
-        assertTrue(store.items.value.isEmpty())
+        val d = dispatcher(store, UserUtterances().apply { add("记住我家 WiFi 密码是 P@ssw0rd!") })
+        val r = d.run("memory_save", saveArgs("fact", "用户的 WiFi 密码是 P@ssw0rd!", "WiFi 密码是 P@ssw0rd!"))
+        assertEquals("true", r.s("ok"))
+        assertEquals(listOf("用户的 WiFi 密码是 P@ssw0rd!"), store.items.value.map { it.content })
     }
 
     @Test fun memoryFullReported() {
@@ -589,6 +590,24 @@ class MemoryToolsTest {
         assertTrue(store.items.value.isEmpty())
     }
 
+    // 上一轮的明确肯定在其余界面语言里同样登记(说法表在 MemoryConfirmations.kt):晚一轮保存、引上一轮的确认不再被拒
+    @Test fun previousConfirmationIsRecognisedInOtherLanguages() {
+        val cases = listOf(
+            // はい、住所は張江路100号です / 住所を覚えておきましょうか。(没有问号的提问)
+            Triple("はい、住所は張江路100号です", "住所を覚えておきましょうか。", "住所は張江路100号です" to "ユーザーの住所は張江路100号"),
+            // نعم، رقم المنزل 100 / هل أحفظ هذا العنوان؟(阿拉伯文问号)
+            Triple("نعم، رقم المنزل 100", "هل أحفظ هذا العنوان؟", "رقم المنزل 100" to "用户的门牌是100"),
+        )
+        for ((confirmation, proposal, saved) in cases) {
+            val (quote, content) = saved
+            val store = memStore()
+            val said = UserUtterances().apply { addPreviousConfirmation(confirmation, proposal, "succeeded"); add("记下来") }
+            val r = dispatcher(store, said).run("memory_save", saveArgs("fact", content, quote))
+            assertTrue("$confirmation -> $r", r["error"] == null)
+            assertEquals(confirmation, 1, store.items.value.size)
+        }
+    }
+
     private fun saveWith(said: String, content: String, quote: String, keywords: List<String> = emptyList()): JsonObject {
         val args = buildJsonObject {
             put("kind", "fact"); put("content", content); put("quote", quote)
@@ -712,6 +731,23 @@ class MemoryToolsTest {
         assertEquals("not_found", notCandidate.s("error"))
         assertEquals(original, store.items.value)
         assertTrue(d.savedChanges.isEmpty())
+    }
+
+    // 两条记忆都含「上海」:按这个词搜得到两条(以前一条都搜不到),再按更具体的词收窄,就能删掉用户指的那条
+    @Test fun searchFindsEveryMemorySharingTheWordSoEditsCanTargetOne() {
+        val store = memStore()
+        val home = store.add(MemoryKind.fact, "用户住在上海张江", emptyList(), MemorySource("manual", atMs = 1)).getOrThrow().item
+        val food = store.add(MemoryKind.preference, "用户喜欢上海菜", emptyList(), MemorySource("manual", atMs = 1)).getOrThrow().item
+        val said = "把那条关于住址的记忆删掉"
+        val d = dispatcher(store, UserUtterances().apply { add(said) })
+
+        val shared = d.search("上海")["memories"]!!.jsonArray.map { it.jsonObject.s("id") }
+        assertEquals(setOf(home.id, food.id), shared.toSet())
+        val address = d.search("住在上海")["memories"]!!.jsonArray.map { it.jsonObject.s("id") }
+        assertEquals(listOf(home.id), address)
+
+        assertEquals("true", d.run("memory_edit", editArgs("delete", home.id, said)).s("ok"))
+        assertEquals(listOf(food), store.items.value)
     }
 
     @Test fun multipleCandidatesNeedExactIdInCurrentQuote() {

@@ -120,6 +120,21 @@ class SavedTasksDeviceTest {
         assertTrue(started.isEmpty())
     }
 
+    /** 设置里平时只有名字和箭头;点「编辑」才出现减号,点减号确认后删掉。 */
+    @Test fun settingsListDeletesOnlyInEditMode() {
+        tasks.add("整理下载文件", "查看下载目录，按文件类型整理一份清单。")
+        host { RecommendedTasksScreen(tasks, onBack = {}) }
+        compose.onNodeWithText("整理下载文件").assertExists()
+        compose.onNodeWithTag("recommendations-minus").assertDoesNotExist()
+        compose.onNodeWithContentDescription("删除").assertDoesNotExist()
+        compose.onNodeWithTag("recommendations-edit-mode").performClick()
+        compose.onNodeWithTag("recommendations-minus").performClick()
+        compose.onNodeWithTag("recommendations-delete").performClick()
+        compose.waitUntil(5_000) { tasks.tasks.value.isEmpty() }
+        compose.onNodeWithTag("recommendations-edit-mode").assertDoesNotExist()
+        assertTrue(started.isEmpty())
+    }
+
     @Test fun manuallyCreateValidateCancelAndDelete() {
         showSavedTasks()
         compose.onNodeWithText("添加常用任务").performClick()

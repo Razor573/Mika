@@ -90,11 +90,13 @@ internal fun AgentLoop.owedFollowUp(answered: String?): String? {
 }
 
 /**
- * 第 [step] 步的回复没调工具,文字 [answer] 就是最终回答:按风险核对([AnswerReview]),来源由代码找。
+ * 第 [step] 步的回复没调工具,文字 [reply] 就是最终回答:按风险核对([AnswerReview]),来源由代码找。
  * 核对没对上:能退回([history] 不为 null,而且本任务还没退回过)就提醒模型一次、返回 null 接着做;
  * 否则照样交出,没对上的几处标成未确认。[facts] 是核对要看的任务情况(见 [ReviewFacts])。
  */
-internal suspend fun AgentLoop.conclude(task: String, answer: String, step: Int, facts: ReviewFacts, history: MutableList<Message>?): TaskState? {
+internal suspend fun AgentLoop.conclude(task: String, reply: String, step: Int, facts: ReviewFacts, history: MutableList<Message>?): TaskState? {
+    // 正文写在了上一次调用旁边、回答里只剩一句「如上」:接回来一起交出(见 [AnswerCarry])
+    val answer = AnswerCarry.merge(carriedBody, reply)
     if (!reviewFinalAnswer) {
         val sources = review.sourcesOnly(task, answer, media)
         if (sources.isNotEmpty()) emit(RunEvent.Sources(now(), sources))
@@ -154,33 +156,11 @@ internal suspend fun AgentLoop.finalTurn(
         val retryWaitMs = caller.lastRetryWaitMs
         val repliedAtMs = now()
         val latencyMs = repliedAtMs - asked - retryWaitMs
-        val diag = caller.lastCallDiagnostics
         emit(RunEvent.ModelReply(
             now(), step, RunEvent.clip(Redactor.text(text)), call?.name, call?.let { Redactor.args(tools.verb(it.name), it.argsJson, secretField = false) },
             reply.usage?.inputTokens, reply.usage?.outputTokens, reply.usage?.cachedInputTokens, latencyMs, retryWaitMs = retryWaitMs,
             model = used.name, role = if (caller.recordRoles) caller.roleOf(used) else null,
             group = caller.groupOf(used), repliedAtMs = repliedAtMs,
-            provider = diag?.provider ?: used.provider,
-            accepted = true,
-            attempt = diag?.attempt,
-            retryCount = diag?.retryCount,
-            usageReported = reply.usage != null,
-            hasImages = diag?.hasImages,
-            vision = diag?.vision,
-            cacheMissReason = diag?.cacheMissReason,
-            systemPromptHash = diag?.systemPromptHash,
-            promptVersion = diag?.promptVersion ?: caller.lastPromptVersion,
-            toolListHash = diag?.toolListHash,
-            promptTransformEffect = diag?.promptTransformEffect,
-            compactionTrigger = diag?.compactionTrigger,
-            compactionReason = diag?.compactionReason,
-            foldedSteps = diag?.foldedSteps,
-            capCheckResult = diag?.capCheckResult,
-            estimatedInputTokens = diag?.estimatedInputTokens,
-            timedOut = diag?.timedOut,
-            timeoutRetries = diag?.timeoutRetries,
-            timeoutMs = diag?.timeoutMs,
-            retryReason = diag?.retryReason,
         ))
         // 收尾模型也可能正在生成时收到插话。最多重答两次，其余交给下一任务。
         if (attempt < 2 && inbox?.hasSteers() == true) {

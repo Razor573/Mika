@@ -11,7 +11,7 @@ Agents wanting a fixed shortest path: see the [agent quick path](agent-quickstar
 - To let a computer agent that can run commands and supports Skills use Mika, install the [Skill](#skill-install). It includes its own CLI script, so no separate CLI install is needed.
 - To submit tasks from a terminal or script, install the [CLI](#cli-install), which gives you the `mika` command.
 
-On the phone: install the APK ([Releases](https://github.com/wangzan101/Mika/releases/latest)), open Mika once and add a model. **If Mika only needs to chat, browse the web and work with files, you can skip accessibility and the phone helper, and Android 11 works**; only phone app control needs the phone-control setup in the [setup guide](setup-guide.en.md) (Android 12+). Installing or updating the computer tools does not install or update the APK on the phone.
+On the phone: install the APK ([Releases](https://github.com/wangzan101/Mika/releases/latest)), open Mika once and add a model. **If Mika only needs to chat, browse the web and work with files, you can skip accessibility and the phone helper, and Android 10 and 11 work**; only phone app control needs the phone-control setup in the [setup guide](setup-guide.en.md) (Android 12+). Installing or updating the computer tools does not install or update the APK on the phone.
 
 Below, `<tag>` means the version tag of the [latest release](https://github.com/wangzan101/Mika/releases/latest) (the `v0.1.x` in its title). Keep the computer tools and the phone APK on the same version where you can.
 
@@ -75,7 +75,7 @@ mika connect --device SERIAL --json
 mika doctor --device SERIAL --json
 ```
 
-Directly over Wi-Fi / a private network (first turn on network access in Settings › Connect a computer on the phone):
+Directly over Wi-Fi / a private network (first turn on "Connect through Wi-Fi" under "Allow computers" in Settings › Connect a computer on the phone):
 
 ```bash
 mika --url http://PHONE:8765 --token-file /path/to/private-token-file doctor --json

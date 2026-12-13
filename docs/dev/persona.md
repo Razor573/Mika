@@ -44,7 +44,7 @@ capabilities/groups.md、channels.md、phone.md、web.md、sandbox.md …（按�
 - 不是 Mika 时：`system/identity.md` 首句用称呼（文件里是占位符）；后面紧跟 `persona/renamed.md` 一段，说明 Mika 是所在 App 的名字、后文和工具说明里的 Mika 指这个 App 和它自己、改名不改变它能做什么；人格层固定头里的「You are still …」也用称呼。
 - 只改称呼、别的全默认时没有人格层，但运行记录照样记这一轮用了哪一套。
 - 界面上的「Mika」（顶栏、回答卡片左上角、设置里的文案）不跟着称呼变：那是 App 的名字。
-- 工具说明、反馈文字和内部角色的提示词里的 Mika 不变；用新名字称呼它的消息在意图判断这些内部环节里是否同样顺利，没有测过。个人助手模式有自己的提示词，不带称呼。
+- 工具说明、反馈文字和内部角色的提示词里的 Mika 不变；用新名字称呼它的消息在结局判定这些内部环节里是否同样顺利，没有测过。
 
 ## 固定头尾和转义
 
@@ -102,8 +102,8 @@ capabilities/groups.md、channels.md、phone.md、web.md、sandbox.md …（按�
 - `app/.../settings/PersonaStore.kt`
 - `app/.../chat/ConversationStore.kt`（`persona` / `setPersona`：上游 v1 的对话绑定，已不再使用）
 - `app/.../task/TaskRun.kt`（开局拼装、条件检查排除、子任务共用）
-- `app/.../ui/PersonaScreen.kt`
-- `app/.../ui/SettingsScreen.kt`、`MainActivity.kt`、`Navigation.kt`
+- `app/.../settings/ui/PersonaScreen.kt`
+- `app/.../settings/ui/SettingsScreen.kt`、`app/.../ui/MainActivity.kt`、`Navigation.kt`
 - `app/src/main/res/values*/strings_persona.xml`
 
 ## 暂不做

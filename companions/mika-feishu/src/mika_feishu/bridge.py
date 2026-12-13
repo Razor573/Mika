@@ -7,8 +7,13 @@ import time
 
 from .api import ApiError
 
+
+class ReplyError(Exception):
+    """Feishu refused or could not deliver a reply; the phone side of the message is unaffected."""
+
+
 TERMINAL = {"done", "failed", "cancelled"}
-KNOWN = TERMINAL | {"starting", "running", "paused", "waiting_for_answer", "waiting_on_phone"}
+KNOWN = TERMINAL | {"starting", "queued", "running", "paused", "waiting_for_answer", "waiting_on_phone"}
 HELP = """Mika phone assistant (paired users, private messages only)
 Send text to start a task or answer the current question shown in Feishu.
 /status Show status and results
@@ -47,7 +52,7 @@ def describe(task):
     status = task.get("status", "unknown")
     title = {"done": "Task ended", "failed": "Task failed", "cancelled": "Task cancelled",
              "waiting_for_answer": "Mika needs an answer", "waiting_on_phone": "Please handle this on the phone",
-             "paused": "Task paused", "running": "Running", "starting": "Starting"}.get(status, "Unknown task status")
+             "paused": "Task paused", "queued": "Queued", "running": "Running", "starting": "Starting"}.get(status, "Unknown task status")
     detail = (task.get("answer") or task.get("question") or task.get("message") or
               task.get("progress") or task.get("reason") or "")
     result = f"{title}\nTask: {task.get('task_id', '?')}\n{detail}"
@@ -103,7 +108,12 @@ class Bridge:
 
     def reply(self, event, text, suffix="reply"):
         key = hashlib.sha256((event["id"] + suffix).encode()).hexdigest()
-        return self.send(event["chat"], text, key)
+        # A failed Feishu send says nothing about the phone, so it must never be reported as an
+        # uncertain phone write: whatever the phone did is already known and recorded.
+        try:
+            return self.send(event["chat"], text, key)
+        except Exception as exc:
+            raise ReplyError(type(exc).__name__) from None
 
     def can_answer(self, peer, task, event):
         if not task or task["status"] != "waiting_for_answer":
@@ -148,6 +158,10 @@ class Bridge:
             else:
                 text = f"Mika request did not complete ({exc.code}). Check connectivity, version and phone task status."
             self.reply(event, text, "error")
+        except ReplyError:
+            # Only the reply was lost; whatever the phone did is already recorded above. Runtime
+            # logs the failure. Never treat a Feishu delivery failure as an uncertain phone write.
+            raise
         except Exception:
             # Unknown failures also fail closed. Never include SDK secrets/payload in logs.
             self.store.update(event["chat"] + ":" + event["user"], uncertain=1)
@@ -242,7 +256,7 @@ class Bridge:
                 status = task.get("status")
                 if status not in KNOWN:
                     raise ApiError("unknown_task_status")
-                if status in {"starting", "running"}:
+                if status in {"starting", "queued", "running"}:
                     continue  # Progress is available on demand; avoid flooding Feishu.
                 with self.session_lock:
                     current = self.store.session(s["peer"])

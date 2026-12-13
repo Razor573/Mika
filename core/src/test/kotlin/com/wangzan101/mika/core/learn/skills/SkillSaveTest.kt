@@ -35,15 +35,15 @@ class SkillSaveTest {
         |description: 用户要点咖啡时用
         |aliases: ["点咖啡"]
         |---
-        |## Entry
+        |## 入口
         |打开咖啡 App。
-        |## Steps
+        |## 步骤
         |$steps
-        |## Common pitfalls
+        |## 容易出错的地方
         |优惠券要先领再用。
-        |## Done criteria
+        |## 怎样算办成
         |订单页能看到这一单。
-        |## When to pause for the user
+        |## 什么时候停下交给用户
         |付款前交给用户。
         |""".trimMargin()
 
@@ -120,20 +120,20 @@ class SkillSaveTest {
         val s = setup()
         assertEquals("invalid_name", s.tools.call("skill_save", save(md("Order Coffee"))).s("error"))
         assertEquals("missing_description", s.tools.call("skill_save", save(md().replace("description: 用户要点咖啡时用\n", ""))).s("error"))
-        val noSection = s.tools.call("skill_save", save(md().replace("## Done criteria\n", "")))
+        val noSection = s.tools.call("skill_save", save(md().replace("## 怎样算办成\n", "")))
         assertEquals("missing_section", noSection.s("error"))
-        assertTrue("## Done criteria" in noSection.s("message"))
+        assertTrue("## 怎样算办成" in noSection.s("message"))
         assertEquals("too_long", s.tools.call("skill_save", save(md(steps = "1. " + "很长".repeat(SkillDrafter.MAX_CHARS / 2)))).s("error"))
         assertEquals("unknown_tool", s.tools.call("skill_save", save(md(steps = "1. 用 `press_order_button` 下单"))).s("error"))
         assertTrue(s.store.list().isEmpty())
     }
 
-    @Test fun refusesSensitiveContent() {
+    // 用户亲口让存的技能里有密码也照存:用户的要求就是依据
+    @Test fun savesWhatTheUserAskedForEvenWithSecrets() {
         val s = setup()
         val r = s.tools.call("skill_save", save(md(steps = "1. 输入密码 123456 登录")))
-        assertEquals("sensitive", r.s("error"))
-        assertFalse(r.s("message").isBlank())
-        assertTrue(s.store.list().isEmpty())
+        assertEquals("true", r.s("ok"))
+        assertEquals(1, s.store.list().size)
     }
 
     @Test fun quoteMustBeTheUsersOwnWords() {
@@ -169,7 +169,7 @@ class SkillSaveTest {
     @Test fun bundledIndexListsTheAuthoringSkill() {
         val s = bundled.items.single { it.kind == "skill" && it.name == "skill-authoring" }
         assertTrue(s.description.isNotBlank())
-        assertTrue(bundled.find("create skill").any { it.name == "skill-authoring" })
+        assertTrue(bundled.find("创建技能").any { it.name == "skill-authoring" })
         assertTrue((bundled.view("skill:skill-authoring") as GuideView.Found).content.contains("skill_save"))
     }
 }

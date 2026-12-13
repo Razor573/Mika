@@ -76,6 +76,7 @@
     <string name="plans_next">%1$s · следующий запуск: %2$s</string>
     <string name="plans_condition">Запускается, только если: %1$s · %2$s</string>
     <string name="plans_last">Последний раз: %1$s · %2$s</string>
+    <string name="plans_failed_reason">Не удалось: %1$s</string>
     <string name="plans_never_run">Ещё не запускалась</string>
     <string name="plans_source_user">Вручную</string>
     <string name="plans_source_model">Модель</string>
@@ -110,7 +111,7 @@
     <string name="plans_screen_off_ready">Включает и разблокирует телефон, когда это нужно плану</string>
     <string name="plans_screen_off_needs_setup">Сначала сохраните PIN-код или пароль блокировки</string>
     <string name="plans_screen_off_blocked">Отключено после неудачной разблокировки. Нажмите, чтобы проверить сохранённый PIN-код или пароль</string>
-    <string name="plans_screen_off_disabled">Выключено. Шаги на телефоне ждут, пока вы разблокируете его</string>
+    <string name="plans_screen_off_disabled">Шаги на телефоне ждут, пока вы разблокируете его</string>
     <string name="plans_next_in">Запуск %1$s (через %2$s)</string>
     <string name="plans_time_past_hint">Выбранное время уже прошло</string>
     <string name="plans_use_tomorrow">На завтра</string>
@@ -137,5 +138,7 @@
     <string name="plans_completed_n">Выполнено %1$d</string>
     <string name="plans_none_completed">Завершённых разовых заданий пока нет</string>
     <string name="plans_exit_after_title">Выходить из Mika после запланированных задач</string>
-    <string name="plans_exit_after_sub">Когда запланированная задача завершена и других задач нет, Mika закрывается и останавливает фоновые службы, включая подключение к компьютеру и WeChat. Следующая запланированная задача выполнится вовремя; откройте Mika, чтобы всё вернуть.</string>
+    <string name="plans_exit_after_sub">Закрывается, если больше ничего не выполняется. Следующая запланированная задача запустится вовремя.</string>
+    <string name="plans_screen_off_unsupported">Этот телефон не может работать на заблокированном экране (ниже Android 13). Шаги на телефоне подождут, пока вы его разблокируете</string>
+    <string name="plans_screen_off_unsupported_value">Не поддерживается</string>
 </resources>

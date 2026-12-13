@@ -11,14 +11,11 @@
     <string name="memory_fact">حقائق</string>
     <string name="search">بحث</string>
     <string name="memory_unreadable">تعذّرت قراءة الذاكرة السابقة؛ فتم عزلها ويبدأ Mika من جديد.</string>
-    <string name="memory_pending_n">للمراجعة %1$d</string>
-    <string name="memory_pending">للمراجعة</string>
     <string name="memory_memory">الذاكرة</string>
     <string name="memory_skills">المهارات</string>
     <string name="memory_empty">لا شيء محفوظ بعد</string>
     <string name="not_found">لم يُعثر على شيء</string>
     <string name="memory_add">اكتب واحدة بنفسك</string>
-    <string name="memory_nothing_pending">لا شيء للمراجعة</string>
     <string name="memory_pending_title">ذاكرة بانتظار موافقتك</string>
     <string name="memory_switches">مفاتيح التحكم</string>
     <string name="memory_use">استخدام الذاكرة</string>
@@ -35,16 +32,16 @@
     <string name="edit_it">تعديل</string>
     <string name="unpin">إلغاء التثبيت</string>
     <string name="pin">تثبيت</string>
-    <string name="memory_clear_q">مسح كل شيء؟</string>
+    <string name="memory_clear_q">مسح الذاكرة؟</string>
     <string name="memory_clear_sure">هل تريد المسح بالتأكيد؟</string>
-    <string name="memory_clear_body">سيتم حذف كل الذاكرة والمهارات المتعلّمة والمسودات.</string>
+    <string name="memory_clear_body">سيُحذف كل ما في «عنك» و«التفضيلات» والطرق والمهام السابقة. تبقى المهارات.</string>
     <string name="memory_clear_final">لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="memory_pinned_prefix">"مثبّت · "</string>
     <string name="memory_was">كان: %1$s</string>
     <string name="memory_content">المحتوى</string>
     <string name="memory_keywords">الكلمات المفتاحية (مفصولة بمسافات)</string>
-    <string name="memory_sensitive">لا أتذكر هذا النوع من المعلومات</string>
     <string name="memory_too_long">يجب أن يتراوح طول الذاكرة بين 1 و200 حرف</string>
+    <string name="memory_length">%1$d / %2$d حرف</string>
     <string name="memory_full">الذاكرة ممتلئة؛ احذف بعض العناصر أولًا</string>
     <string name="memory_unavailable">تعذّرت قراءة الذاكرة الآن؛ حاول مجددًا لاحقًا</string>
     <string name="memory_not_changed">تعذّر تغييرها</string>
@@ -95,7 +92,9 @@
     <string name="skill_draft_pending">توجد مسودة بهذا الاسم بانتظار المراجعة بالفعل. تعامل معها أولًا.</string>
     <string name="market_title">سوق المهارات</string>
     <string name="market_source">مصدر المهارات</string>
-    <string name="market_add">إضافة للمراجعة</string>
-    <string name="market_network_error">تعذر التنزيل. تحقق من المستودع والاتصال ثم حاول مجدداً.</string>
-    <string name="market_invalid">المحتوى غير صالح أو تغير. أعد فتح السوق لتحديث القائمة.</string>
+    <string name="memory_from_notices">ما تعلّمته من الإشعارات</string>
+    <string name="memory_from_notices_row">المواضيع وجهات الاتصال</string>
+    <string name="memory_your_accounts">حساباتك</string>
+    <string name="skills_routes_group">المسارات</string>
+    <string name="memory_clear">مسح الذاكرة</string>
 </resources>

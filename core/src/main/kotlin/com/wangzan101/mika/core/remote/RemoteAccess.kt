@@ -53,7 +53,8 @@ class RemoteAccess(
         }
         synchronized(failures) { failures.remove(who) }
 
-        return Verdict.Pass(if (networkMatch) RemoteOwnership.of(given) else RemoteOwnership.USB)
+        // 归属认令牌位,不认令牌值:换令牌后旧任务仍归这个令牌位([RemoteOwnership])。
+        return Verdict.Pass(if (networkMatch) RemoteOwnership.NETWORK else RemoteOwnership.USB)
     }
 
     /** 本地监听与远程转发共用鉴权和协议错误;只有通过后才进入任务层。 */

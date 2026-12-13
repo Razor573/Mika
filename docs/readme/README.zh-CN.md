@@ -1,20 +1,21 @@
-<!-- translated-from: README.md @ fea7c52c1ced -->
+<!-- translated-from: README.md @ eb7eb50f49c5 -->
 
 <div align="center">
 
-<img src="../media/logo.png" alt="Mika 2" width="88" />
+<img src="../media/logo.png" alt="Mika" width="88" />
 
-# Mika 2
+# Mika
 
 **住在你手机里的 AI 助手：说一句，它在后台把事办完。**
 
 操作 App、上网、跑代码、生成图片视频、接打电话、读写手机数据都行。它在一块看不见的后台屏上干活，你的手机照常用。
 
-<a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/badge/下载%20APK-安卓%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="下载 APK" /></a> <a href="#三步开始"><img src="https://img.shields.io/badge/三步开始-↓-555?style=for-the-badge" alt="三步开始" /></a> <a href="../README.md"><img src="https://img.shields.io/badge/文档-使用说明-555?style=for-the-badge" alt="文档" /></a>
+<a href="https://github.com/wangzan101/Mika/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/download.zh-CN.dark.svg" /><img src="../media/readme/download.zh-CN.light.svg" height="102" alt="下载 APK" /></picture></a>&nbsp;<a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star.zh-CN.dark.svg" /><img src="../media/readme/star.zh-CN.light.svg" height="102" alt="Star" /></picture></a>
 
-<a href="https://github.com/Razor573/Mika"><img src="https://img.shields.io/github/stars/Razor573/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/Razor573/Mika/releases"><img src="https://img.shields.io/github/downloads/Razor573/Mika/total?label=%E4%B8%8B%E8%BD%BD&color=2ea043" alt="下载量" /></a> <a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/Razor573/Mika?include_prereleases&label=%E7%89%88%E6%9C%AC" alt="版本" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-Kotlin%20日榜%2F周榜第一-555" alt="Trendshift" /></a>
+<sub>安卓 10+ · 开源免费 · 没有服务器 · 不用 Root</sub><br/>
+<sub><a href="#三步开始">三步开始 ↓</a> · <a href="../README.md">文档</a></sub>
 
-<sub>开源免费 · 没有服务器 · 不用 Root</sub>
+<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=%E4%B8%8B%E8%BD%BD&color=2ea043" alt="下载量" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=%E7%89%88%E6%9C%AC" alt="版本" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-Kotlin%20日榜%2F周榜第一-555" alt="Trendshift" /></a>
 
 <img src="../media/readme/hero.webp" width="100%" alt="Mika 介绍动画：先是 Mika 图标和「住在你手机里的 AI 助手」；接着说一句「比比附近三家奶茶，做成表格」，你照常刷手机，Mika 在后台屏上打开外卖 App 逐家比价，做成表格交回对话；接着是三段真机录屏：上网对比两款手机做成表格、看着小红书去大众点评收藏三家店、给账单画花销图；最后是它能做的八类事" />
 
@@ -72,10 +73,11 @@
 - **操作 App**：「总结一下群里今天聊了啥」；设成默认数字助理后，长按电源键也能带着这一屏叫它<sub>（什么 App 都能用，不用 Root、不用逐个适配；登录、验证码、付款交给你）</sub>
 - **上网**：「搜搜大家对这款耳机的评价，总结优缺点」「把这篇论文的 PDF 下下来，翻成中文」<sub>（内置电脑版浏览器，登录过的网站保持登录，能下载上传）</sub>
 - **文件**：「把这段录音转成文字，整理成会议纪要」「把这几张截图里的表格汇总成一个 Excel」<sub>（每个对话一个 Linux 沙箱，能跑 Python、Node 和 shell）</sub>
-- **生成**：发一张照片「背景换成海边」；「用这张照片做一段 5 秒的视频」<sub>（画图用 OpenAI 或 Gemini，做视频用火山方舟 Seedance，都用你自己的 Key）</sub>
-- **电话**：「打给王师傅，问明天几点能来修空调」；接完电话，顺手起草一条微信跟进消息<sub>（实时语音用 OpenAI Realtime 或火山方舟豆包）</sub>
-- **手机数据**：「明天的会改到 4 点，短信告诉参会的人」「刚才那条验证码是多少」「开勿扰，明早 7 点关掉」<sub>（删除、发短信前先问你）</sub>
+- **生成**：发一张照片「背景换成海边」；「用这张照片做一段 5 秒的视频」<sub>（画图用 OpenAI 或 Gemini，做视频用火山方舟 Seedance 或 OpenAI，都用你自己的 Key）</sub>
+- **电话**：「打给王师傅，问明天几点能来修空调」；接完电话，顺手起草一条微信跟进消息<sub>（标准模式：语音识别 → 你的聊天模型 → 语音合成，什么模型都行；也可以用实时模式，OpenAI Realtime 或火山方舟豆包）</sub>
+- **手机数据**：「明天的会改到 4 点，短信告诉参会的人」「刚才那条验证码是多少」「开勿扰，明早 7 点关掉」
 - **自动化**：「把淘宝、京东、支付宝的签到都做了，以后每天 8 点自动做」「这件降价超过 50 块告诉我」
+- **小应用**：「给我做个喝水记录」「这周喝了多少水？」<sub>（Mika 在聊天里做的小工具，各有自己的数据和界面；定时任务、提醒也能往里记）</sub>
 
 ## 在哪都能叫它
 
@@ -94,16 +96,14 @@
 
 ## 三步开始
 
-> **Mika 2 分支（`com.wangzan101.mika2`，`0.1.60` / v65）：** 可与上游 Mika 并存安装；支持 **Vertex AI**（服务账号 JSON）与 **Antigravity**（Google 登录）。如需让系统将安装来源记录为 Google Play，请使用 `./tools/install-mika2.sh path/to/mika2-release.apk`（macOS / Linux）或 `.\tools\install-mika2.ps1 -ApkPath .\mika2-release.apk`（Windows PowerShell）安装和更新。
-
-1. **安装**：从 [Releases](https://github.com/Razor573/Mika/releases/latest) 下载 APK。
+1. **安装**：从 [Releases](https://github.com/wangzan101/Mika/releases/latest) 下载 APK。
 2. **接上模型**：设置 › 模型，填一把 API Key，或者直接用 ChatGPT、xAI、OpenRouter 账号登录（[模型与登录](../models.md)）。模型按服务商的价格计费，Mika 本身不收钱。
 3. **要它操作 App**：跟着设置里的「设置手机操作」向导，在手机上配对一次无线调试（[设置指南](../setup-guide.md)）。只聊天、上网、处理文件可以跳过这步。
 
 然后试试说：「帮我订明早 9:40 和 10:00 的闹钟」。
 
 > 💡 手边有电脑？把下面这句话发给电脑上的 AI 助手，它会替你装好：<br/>
-> `请按 https://github.com/Razor573/Mika/blob/main/docs/install-with-agent.md 的步骤，帮我把 Mika 安装到通过 USB 连着的安卓手机上。`
+> `请按 https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.md 的步骤，帮我把 Mika 安装到通过 USB 连着的安卓手机上。`
 
 ## 还有这些
 
@@ -133,7 +133,7 @@
 |---|---|
 | **App** | 阿里巴巴、支付宝、Amazon、Android 设置、百度、百家号、哔哩哔哩、BOSS直聘、ChatGPT、Chrome、得到、大众点评、Discord、抖音、飞书、GitHub、Gmail、Google Calendar、Google Maps、Instagram、京东、即刻、快手、领英、美团、美团外卖、Netflix、拼多多、QQ、QQ邮箱、QQ音乐、Reddit、Slack、Spotify、淘宝、Telegram、TikTok、今日头条、Uber、Uber Eats、微信、微博、WhatsApp、X、闲鱼、小黑盒、小红书、YouTube、知乎 |
 | **网站** | 铁路12306、1688、Amazon、百度搜索、哔哩哔哩、Google Calendar、携程旅行、大众点评、豆瓣、抖音、GitHub、Instagram、京东、Gmail、Google Maps、美团、淘宝网、Telegram、百度贴吧、百度热搜、微博、搜狗微信、WhatsApp、小红书、小宇宙、QQ音乐、YouTube、知乎、BOSS直聘 |
-| **通用做法**（技能） | App 自带函数、Change Mika's settings、Turn content into text、Work with PDFs、Research a topic、Messages & email、Write skills |
+| **通用做法**（技能） | App 自带函数、改 Mika 自己的设置、把内容整理成文字、处理 PDF 文档、查清一件事、消息与邮件、做小应用、写技能 |
 <!-- generated:knowledge:end -->
 
 </details>
@@ -143,14 +143,14 @@
 
 <!-- generated:providers:start -->
 <!-- 这一段由 ./gradlew updateReadme 生成，不要手改 -->
-内置 DeepSeek、Qwen、Kimi、Zhipu、Zhipu Coding Plan、SiliconFlow、Volcengine Ark、MiniMax、StepFun、Tencent Hunyuan、Baidu Qianfan、OpenRouter、OpenDesign Go、OpenCode Go、Anthropic、Gemini、Vertex AI、OpenAI、xAI、Mistral、Groq、Cloudflare Workers AI、Ollama、LM Studio 等服务商预设；其他服务商选「自定义」，OpenAI 兼容、Anthropic、Gemini、Vertex、OpenAI Responses 接口都能接。
+内置 DeepSeek、通义千问、阿里云百炼 Token Plan、Kimi、智谱、智谱 Coding Plan、硅基流动、火山方舟、火山方舟 Coding Plan、火山方舟 Agent Plan、MiniMax、阶跃星辰、腾讯混元、百度千帆、OpenRouter、OpenCode Go、Anthropic、Gemini、Vertex AI、OpenAI、xAI、Mistral、Groq、Cloudflare Workers AI、Ollama、LM Studio 等服务商预设；其他服务商选「自定义」，OpenAI 兼容、Anthropic、Gemini、Vertex、OpenAI Responses 接口都能接。
 <!-- generated:providers:end -->
 
 </details>
 
 ## 能在哪些手机上用
 
-安卓 10 起能聊天、上网、处理文件；操作 App 要安卓 12，**推荐安卓 14+**。不确定自己的手机行不行？设置 › 恢复与修复 › **兼容性自检**，一分钟左右跑完，结果可以一键[反馈给我们](https://github.com/Razor573/Mika/issues/new?template=device-report.yml)。
+安卓 10 起能聊天、上网、处理文件；操作 App 要安卓 12，**推荐安卓 14+**。不确定自己的手机行不行？设置 › 高级 › **兼容性自检**，一分钟左右跑完，结果可以一键[反馈给我们](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml)。
 
 <details>
 <summary>详细要求</summary>
@@ -166,9 +166,9 @@
 
 ## 隐私与安全
 
-- **没有 Mika 服务器**：你的话、屏幕内容只发给你自己配置的模型服务商；API Key 和记忆加密存在手机上，对话、运行记录只存在本机，检查更新只访问 GitHub。
-- 记忆只记你明确说过的偏好和做法，可以查看、修改、删除；密码、验证码、卡号不记。
-- 自动操作第三方 App 和网站可能违反它们的用户协议，请自行判断。重要的事用询问模式，并检查结果（[免责声明](../disclaimer.md)）。
+- **没有 Mika 服务器**：你的话、屏幕内容只发给你自己配置的模型服务商；API Key 加密存在手机上，记忆、对话、运行记录只存在本机（换手机时随安卓的备份和设备迁移带走，Key 不带），检查更新只访问 GitHub 和「关于」里列出的更新镜像（默认打开，可以增删或关掉）。
+- 记忆只记你明确说过的偏好和做法，可以查看、修改、删除；密码、验证码、卡号只在你让它记时才记。
+- 自动操作第三方 App 和网站可能违反它们的用户协议，请自行判断。重要的事用询问模式，并检查结果（[免责声明](../disclaimer.md)）。微信等 App 有自己的风控，被自动操作时可能提示安全风险或限制登录：控制频率，重要账号谨慎使用。
 
 <details>
 <summary><b>常见问题</b></summary>
@@ -208,17 +208,17 @@ flowchart LR
 - **文档**：全部文档和阅读顺序见[文档目录](../README.md)
 - **交流**：App 里「关于 › 联系作者」扫码加作者微信（请备注 Mika）；不用微信可以加入 [X 群聊](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL)
 - **关注作者**：X [@wangzan101](https://x.com/wangzan101)
-- **反馈问题**：[提 Issue](https://github.com/Razor573/Mika/issues/new/choose)，App 里「关于 › 反馈问题」可以附上诊断信息
+- **反馈问题**：[提 Issue](https://github.com/wangzan101/Mika/issues/new/choose)，App 里「关于 › 反馈问题」可以附上诊断信息
 - **参与贡献**：门槛最低的是给某个 App 或网站补一份使用知识（纯文本，不用写代码）；也欢迎贡献代码，见[贡献指南](../../.github/CONTRIBUTING.zh-CN.md)
 
-<p align="center">⭐ 如果 Mika 帮你省了时间，点个 Star，让更多人找到它。</p>
+<p align="center"><a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star-card.zh-CN.dark.svg" /><img src="../media/readme/star-card.zh-CN.light.svg" width="640" alt="如果 Mika 帮你省了时间，点个 Star，让更多人找到它。" /></picture></a></p>
 
 ## Star History
 
-<a href="https://star-history.com/#Razor573/Mika&Date">
+<a href="https://star-history.com/#wangzan101/Mika&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&v=20261125-2135" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
   </picture>
 </a>
 
@@ -226,8 +226,8 @@ flowchart LR
 
 感谢每一位参与 Mika 的人：
 
-<a href="https://github.com/Razor573/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Razor573/Mika&max=100&columns=12" alt="Contributors" />
+<a href="https://github.com/wangzan101/Mika/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Contributors" />
 </a>
 
 ## 许可证

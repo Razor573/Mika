@@ -11,14 +11,11 @@
     <string name="memory_fact">Datos</string>
     <string name="search">Buscar</string>
     <string name="memory_unreadable">No se pudo leer la memoria anterior; se apartó y Mika empieza de cero.</string>
-    <string name="memory_pending_n">Por revisar %1$d</string>
-    <string name="memory_pending">Por revisar</string>
     <string name="memory_memory">Memoria</string>
     <string name="memory_skills">Habilidades</string>
     <string name="memory_empty">Aún no se recuerda nada</string>
     <string name="not_found">No se encontró nada</string>
     <string name="memory_add">Escribir una tú mismo</string>
-    <string name="memory_nothing_pending">Nada que revisar</string>
     <string name="memory_pending_title">Memoria a la espera de tu visto bueno</string>
     <string name="memory_switches">Interruptores</string>
     <string name="memory_use">Usar la memoria</string>
@@ -35,16 +32,16 @@
     <string name="edit_it">Editar</string>
     <string name="unpin">Desfijar</string>
     <string name="pin">Fijar</string>
-    <string name="memory_clear_q">¿Borrar todo?</string>
+    <string name="memory_clear_q">¿Borrar la memoria?</string>
     <string name="memory_clear_sure">¿Seguro que quieres borrar?</string>
-    <string name="memory_clear_body">Se eliminarán toda la memoria, las habilidades aprendidas y los borradores.</string>
+    <string name="memory_clear_body">Se borrará todo lo de «Sobre ti» y «Preferencias», los procedimientos y las tareas pasadas. Las habilidades se mantienen.</string>
     <string name="memory_clear_final">Esto no se puede deshacer.</string>
     <string name="memory_pinned_prefix">"Fijado · "</string>
     <string name="memory_was">Antes: %1$s</string>
     <string name="memory_content">Contenido</string>
     <string name="memory_keywords">Palabras clave (separadas por espacios)</string>
-    <string name="memory_sensitive">No recuerdo este tipo de información</string>
     <string name="memory_too_long">Un recuerdo debe tener entre 1 y 200 caracteres</string>
+    <string name="memory_length">%1$d / %2$d caracteres</string>
     <string name="memory_full">La memoria está llena; elimina algunos primero</string>
     <string name="memory_unavailable">Ahora mismo no se puede leer la memoria; inténtalo más tarde</string>
     <string name="memory_not_changed">No se pudo cambiar</string>
@@ -95,7 +92,9 @@
     <string name="skill_draft_pending">Ya hay un borrador con este nombre esperando revisión. Resuelve ese primero.</string>
     <string name="market_title">Mercado de habilidades</string>
     <string name="market_source">Fuente de habilidades</string>
-    <string name="market_add">Añadir a revisión</string>
-    <string name="market_network_error">No se pudo descargar. Comprueba el repositorio y la conexión.</string>
-    <string name="market_invalid">El contenido no es válido o ha cambiado. Vuelve a abrir el mercado.</string>
+    <string name="memory_from_notices">Aprendido de las notificaciones</string>
+    <string name="memory_from_notices_row">Temas y contactos</string>
+    <string name="memory_your_accounts">Tus cuentas</string>
+    <string name="skills_routes_group">Rutas</string>
+    <string name="memory_clear">Borrar memoria</string>
 </resources>

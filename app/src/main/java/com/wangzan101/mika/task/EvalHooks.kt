@@ -1,5 +1,6 @@
 package com.wangzan101.mika.task
 
+import androidx.webkit.WebViewAssetLoader
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.core.cap.phone.OperatingPace
@@ -36,7 +37,11 @@ class EvalHooks {
     /** 覆盖设置里的操作节奏;null 用设置里的。评测和真机验收默认用「快」,按参数才换成别的。 */
     @Volatile var operatingPace: OperatingPace? = null
 
+    /** 任务的后台浏览器额外能打开的本地网站(评测的模拟网站,打进测试包);产品里为空。 */
+    @Volatile var webAssetLoaders: List<WebViewAssetLoader> = emptyList()
+
     fun reset() {
+        webAssetLoaders = emptyList()
         operatingPace = null
         autoApproveSkillDrafts = false
         learnSkills = null

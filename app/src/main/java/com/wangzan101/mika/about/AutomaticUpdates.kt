@@ -1,38 +1,42 @@
 package com.wangzan101.mika.about
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.util.Log
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.withContext
 
-/** 自动下载复用更新任务；进程存活时离开前台仍继续，回来再看结果。 */
+/**
+ * Fork guard: disable upstream's 3db8acd auto-update and sidebar update button so the fork
+ * never fetches upstream builds in the background or prompts from the chat drawer.
+ * Fork updates are manual-only and strictly restricted to Razor573/Mika releases.
+ */
+internal object ForkUpdateGuard {
+    const val AUTO_UPDATE_ENABLED = false
+    const val SIDEBAR_UPDATE_BUTTON_ENABLED = false
+
+    fun allowAutoFetch(release: ReleaseInfo?): Boolean = AUTO_UPDATE_ENABLED && release?.apkUrl != null
+
+    fun allowSidebarUpdate(release: ReleaseInfo?): Boolean = SIDEBAR_UPDATE_BUTTON_ENABLED && release != null
+}
+
+/** 自动下载复用更新任务；在 fork 中由 [ForkUpdateGuard] 禁用，不后台拉取更新包。 */
 internal class AutomaticUpdates(context: Context, private val updater: ApkUpdater) {
-    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val prefs = context.getSharedPreferences("automatic-updates", Context.MODE_PRIVATE)
-    private val _enabled = MutableStateFlow(prefs.getBoolean("enabled", false))
+    private val _enabled = MutableStateFlow(ForkUpdateGuard.AUTO_UPDATE_ENABLED)
     val enabled = _enabled.asStateFlow()
     private val _ready = MutableStateFlow<ReleaseInfo?>(null)
     val ready = _ready.asStateFlow()
     private var dismissedUrl: String? = null
 
     fun setEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean("enabled", enabled).apply()
-        _enabled.value = enabled
-        if (!enabled) _ready.value = null
+        prefs.edit().putBoolean("enabled", false).apply()
+        _enabled.value = false
+        _ready.value = null
     }
+
+    /** Fork guard: auto-update is disabled and never auto-fetches on Wi-Fi. */
+    fun willFetch(release: ReleaseInfo): Boolean =
+        ForkUpdateGuard.allowAutoFetch(release) && enabled.value && release.apkUrl != dismissedUrl
 
     fun dismiss(release: ReleaseInfo) {
         dismissedUrl = release.apkUrl
@@ -40,51 +44,7 @@ internal class AutomaticUpdates(context: Context, private val updater: ApkUpdate
     }
 
     suspend fun watch(updates: StateFlow<UpdateState>) {
-        combine(enabled, updates, wifiNetworks()) { on, state, wifi ->
-            state.update?.takeIf { on && it.apkUrl != null } to wifi
-        }.distinctUntilChanged().collectLatest { (release, wifi) ->
-            if (_ready.value?.apkUrl != release?.apkUrl) _ready.value = null
-            if (release == null || release.apkUrl == dismissedUrl) return@collectLatest
-            try {
-                if (wifi != null) {
-                    withContext(Dispatchers.IO) { updater.download(release, wifi) }
-                }
-                while (true) {
-                    when (withContext(Dispatchers.IO) { updater.state(release).phase }) {
-                        DownloadPhase.Ready -> {
-                            if (enabled.value && release.apkUrl != dismissedUrl) _ready.value = release
-                            break
-                        }
-                        DownloadPhase.Downloading, DownloadPhase.Paused -> delay(1000)
-                        DownloadPhase.Idle, DownloadPhase.Failed -> break
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("MikaAutoUpdate", "Could not download update ${release.version}", e)
-            }
-        }
+        // Fork guard: inert no-op so background auto-download never runs.
+        _ready.value = null
     }
-
-    private fun wifiNetworks() = callbackFlow<Network?> {
-        fun activeWifi(): Network? = connectivity.activeNetwork?.takeIf {
-            connectivity.getNetworkCapabilities(it)?.isPhysicalWifi() == true
-        }
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-                trySend(network.takeIf { capabilities.isPhysicalWifi() })
-            }
-
-            override fun onLost(network: Network) {
-                trySend(activeWifi())
-            }
-        }
-        connectivity.registerDefaultNetworkCallback(callback)
-        trySend(activeWifi())
-        awaitClose { connectivity.unregisterNetworkCallback(callback) }
-    }.distinctUntilChanged()
-
-    private fun NetworkCapabilities.isPhysicalWifi(): Boolean =
-        hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
 }

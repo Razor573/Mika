@@ -82,10 +82,6 @@
     <string name="calls_audio_lead">Cómo oye y habla Mika durante una llamada. Cada teléfono es distinto, así que elige la vía que funcione en este.</string>
     <string name="calls_audio_direct_note">Mika reproduce y graba el audio de la llamada directamente. Funciona en la mayoría de teléfonos.</string>
     <string name="calls_audio_redirect_note">Pasa el audio de la llamada por el altavoz y el micrófono. Pruébalo si la otra persona no oye a Mika.</string>
-    <string name="calls_audio_check">Haz una llamada de prueba y confirma que ambos lados se oyeron.</string>
-    <string name="calls_audio_footer">Cambiar la vía borra la confirmación; vuelve a comprobar tras el cambio.</string>
-    <string name="calls_audio_checked">Comprobado</string>
-    <string name="calls_audio_unchecked">Sin comprobar</string>
     <string name="voice_stt_footer">El reconocimiento del propio teléfono es gratis. Las opciones en línea vienen de tus servicios de voz; di una frase para probar una antes de elegirla.</string>
     <string name="voice_audition">Escuchar %1$s</string>
     <string name="voice_fallback_footer_stt">Si la entrada de voz tiene límite de uso, el servicio está saturado o no responde a tiempo, Mika envía la misma grabación al siguiente modelo en orden. Solo los modelos que transcriben cuando terminas de hablar pueden ser de respaldo.</string>
@@ -93,4 +89,9 @@
     <string name="voice_fallback_pick_title">Respaldo de %1$s</string>
     <string name="voice_fallback_none">Todavía no hay otro modelo que pueda ser de respaldo</string>
     <string name="voice_fallback_pick_option">%1$s · %2$s</string>
+    <string name="voice_service_delete_title">¿Eliminar este servicio de voz?</string>
+    <string name="voice_service_delete_message">Se eliminarán «%1$s» y todos sus modelos de voz (%2$d). Esta acción no se puede deshacer. Las credenciales del servicio también se borrarán.</string>
+    <string name="voice_service_delete_confirm">Eliminar</string>
+    <string name="voice_service_delete_cancel">Cancelar</string>
+    <string name="voice_service_deleted">«%1$s» eliminado</string>
 </resources>

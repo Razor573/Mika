@@ -9,7 +9,7 @@
     <string name="persona_name">Название</string>
     <string name="persona_prompt">Инструкции</string>
     <string name="persona_prompt_hint">Тон, длина, формулировки, оформление…</string>
-    <string name="persona_counter">%1$d символов · около %2$d токенов</string>
+    <string name="persona_counter">%1$d символов</string>
     <string name="persona_preview">Предпросмотр полного запроса</string>
     <string name="persona_preview_note">Серые правила неизменны. Персона может менять тон и формулировки, но не безопасность, разрешения и то, что Mika сообщает.</string>
     <string name="persona_manage">Управление персонами</string>

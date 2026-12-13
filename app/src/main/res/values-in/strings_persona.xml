@@ -9,7 +9,7 @@
     <string name="persona_name">Nama</string>
     <string name="persona_prompt">Instruksi</string>
     <string name="persona_prompt_hint">Nada, panjang, susunan kata, format…</string>
-    <string name="persona_counter">%1$d karakter · sekitar %2$d token</string>
+    <string name="persona_counter">%1$d karakter</string>
     <string name="persona_preview">Pratinjau prompt lengkap</string>
     <string name="persona_preview_note">Aturan abu-abu bersifat tetap. Persona dapat mengubah nada dan susunan kata, tetapi tidak keselamatan, izin, atau apa yang dilaporkan Mika.</string>
     <string name="persona_manage">Kelola persona</string>

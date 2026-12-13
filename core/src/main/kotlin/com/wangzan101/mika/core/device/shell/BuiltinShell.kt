@@ -99,6 +99,11 @@ enum class HelperRestart {
      * 有的手机没有能用的无线调试,只能走这条路,所以这时不提示去打开无线调试。
      */
     UsbCommand,
+    /**
+     * 用 USB 启动命令起过,命令顺带打开了本机 `adb tcpip` 端口,Mika 的钥匙也被认了:到下次重启前,
+     * 助手停了、Mika 更新了,Mika 都自己经这个端口起助手;重启后端口关了,再运行一次命令。
+     */
+    LocalPort,
     /** 经 Shizuku 起助手:不需要无线调试或电脑命令。 */
     Shizuku,
 }
@@ -107,7 +112,7 @@ enum class HelperRestart {
 sealed interface PairingDiscovery {
     data object Idle : PairingDiscovery
     data object Searching : PairingDiscovery
-    data class Found(val port: Int) : PairingDiscovery
+    data class Found(val port: Int, internal val otherPorts: List<Int> = emptyList()) : PairingDiscovery
 }
 
 /**

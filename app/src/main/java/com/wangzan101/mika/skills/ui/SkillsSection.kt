@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.wangzan101.mika.ui.components.MikaDialog
 import com.wangzan101.mika.ui.components.MikaTextField
 import androidx.compose.material3.Text
@@ -26,6 +28,17 @@ import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.core.learn.knowledge.AppKnowledgeStage
 import com.wangzan101.mika.core.learn.knowledge.FrontMatter
 import com.wangzan101.mika.core.learn.skills.SkillImport
+import com.wangzan101.mika.core.learn.skills.SkillMeta
+import com.wangzan101.mika.chat.AttachFilesProvider
+import com.wangzan101.mika.skills.SkillImportFlow
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 import com.wangzan101.mika.ui.components.ActionSheet
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
@@ -51,13 +64,15 @@ import com.wangzan101.mika.memory.ui.SkillsUi
  * 个人技能可以分享全文出去,别人分享来的全文从「导入技能」粘进来,先进「待确认」(#165)。
  */
 @Composable
-internal fun SkillsSection(vm: MemoryViewModel, ui: SkillsUi, pending: Boolean, onMarket: () -> Unit = {}) {
+internal fun SkillsSection(vm: MemoryViewModel, ui: SkillsUi, pending: Boolean, onMarket: () -> Unit = {}, onImport: (() -> Unit)? = null) {
     var viewing by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<SkillRow?>(null) }
     var acting by remember { mutableStateOf<SkillRow?>(null) }
     var editingSkill by remember { mutableStateOf<SkillRow?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var updating by remember { mutableStateOf<SkillRow?>(null) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     fun toggle(id: String) { viewing = if (viewing == id) null else id }
 
     if (pending) {
@@ -93,7 +108,8 @@ internal fun SkillsSection(vm: MemoryViewModel, ui: SkillsUi, pending: Boolean, 
             ui.installed.forEachIndexed { i, s ->
                 val state = when { s.suspended -> stringResource(R.string.skills_suspended); s.trial -> stringResource(R.string.skills_trial); else -> null }
                 val detail = listOfNotNull(stringResource(R.string.skills_user_created).takeIf { s.userCreated },
-                    stringResource(R.string.skills_imported).takeIf { s.imported }, state, s.recent.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.skills_recent, it.joinToString(" · ")) }).joinToString(" · ")
+                    s.origin?.let { stringResource(R.string.skill_import_from, it) } ?: stringResource(R.string.skills_imported).takeIf { s.imported },
+                    stringResource(R.string.skill_import_edited).takeIf { s.edited }, state, s.recent.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.skills_recent, it.joinToString(" · ")) }).joinToString(" · ")
                 Column(Modifier.testTag("skill-row")) {
                     ListRow(null, s.display, s.description.ifBlank { null }, first = i == 0, detail = detail, onClick = { acting = s }) {
                         MikaSwitch(!s.suspended, { on -> if (on) vm.restoreSkill(s.name) else vm.suspendSkill(s.name) })
@@ -104,7 +120,7 @@ internal fun SkillsSection(vm: MemoryViewModel, ui: SkillsUi, pending: Boolean, 
         }
         GroupLabel(stringResource(R.string.skills_get))
         GroupCard {
-            ListRow(null, stringResource(R.string.skills_import), first = true, onClick = { importing = true }) {
+            ListRow(null, stringResource(R.string.skills_import), first = true, onClick = { onImport?.invoke() ?: run { importing = true } }) {
                 RowChevron()
             }
             ListRow(null, stringResource(R.string.market_title), onClick = onMarket) {
@@ -126,17 +142,35 @@ internal fun SkillsSection(vm: MemoryViewModel, ui: SkillsUi, pending: Boolean, 
             listOfNotNull(
                 SheetAction(if (viewing == s.id) stringResource(R.string.skills_hide_full) else stringResource(R.string.skills_view_full)) { toggle(s.id) },
                 SheetAction(stringResource(R.string.skills_edit_full)) { editingSkill = s },
-                SheetAction(stringResource(R.string.skills_share)) {
+                // 原样导入的技能带着附件,只分享成 zip;Mika 自己的技能两种都行
+                if (!s.standard) SheetAction(stringResource(R.string.skills_share)) {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_SUBJECT, s.display).putExtra(Intent.EXTRA_TEXT, SkillImport.shareable(s.markdown))
                     context.startActivity(Intent.createChooser(send, null))
+                } else null,
+                SheetAction(stringResource(R.string.skill_share_zip)) {
+                    val flow = vm.importFlow
+                    val skill = vm.skill(s.name)
+                    if (flow != null && skill != null) scope.launch {
+                        val file = withContext(Dispatchers.IO) {
+                            File(context.cacheDir, "skill-share").apply { deleteRecursively(); mkdirs() }
+                                .let { File(it, "${s.name}.zip") }.apply { writeBytes(flow.exportZip(skill)) }
+                        }
+                        val uri = FileProvider.getUriForFile(context, AttachFilesProvider.authority(context.packageName), file)
+                        val send = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        context.startActivity(Intent.createChooser(send, null))
+                    }
                 },
+                if (s.canUpdate) SheetAction(stringResource(R.string.skill_check_update)) { updating = s } else null,
                 if (s.canRestore) SheetAction(stringResource(R.string.skills_restore_prev)) { vm.restorePreviousSkill(s.name) } else null,
                 SheetAction(stringResource(R.string.confirm_delete), destructive = true) { vm.deleteSkill(s.name) },
             ),
             onDismiss = { acting = null },
         )
     }
+
+    updating?.let { s -> UpdateDialog(vm, s) { updating = null } }
 
     if (importing) {
         var text by remember { mutableStateOf("") }
@@ -219,11 +253,69 @@ private fun AppKnowledgeItem(vm: MemoryViewModel, row: AppKnowledgeRow, first: B
     }
 }
 
-/** 技能行下面:更新草稿改了哪几行,展开时再加全文。 */
+/** 技能行下面:更新草稿改了哪几行,展开时再加全文(导入的另列来源、附件和导入时的修正)。 */
 @Composable
 private fun SkillBody(r: SkillRow, expanded: Boolean) = ChangesAndText(r.changedLines, expanded) {
-    val body = remember(r.markdown) { skillPreviewBody(r.markdown) }
+    val body = remember(r.markdown) { if (r.standard) SkillMeta.of(r.markdown).body.ifBlank { r.markdown } else skillPreviewBody(r.markdown) }
+    val notes = listOfNotNull(
+        r.origin?.let { stringResource(R.string.skill_import_from, it) },
+        r.files.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.skill_import_files) + ": " + it.take(20).joinToString(", ") + if (it.size > 20) " …" else "" },
+        r.fixes.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.skill_import_fixes) + ": " + it.joinToString(", ", transform = ::fixLabel) },
+    )
+    notes.forEach { Text(it, Modifier.padding(top = 4.dp), style = MikaType.Hint, color = MikaTheme.colors.ink3) }
     SkillReadingView(body)
+}
+
+/** 查上游更新:没变说一声;变了列出改了的行和文件,用户点「更新」才整份换掉(旧版归档,可恢复)。 */
+@Composable
+private fun UpdateDialog(vm: MemoryViewModel, row: SkillRow, onDone: () -> Unit) {
+    val flow = vm.importFlow ?: return onDone()
+    val scope = rememberCoroutineScope()
+    var state by remember(row.name) { mutableStateOf<Any?>(null) }
+    androidx.compose.runtime.LaunchedEffect(row.name) {
+        state = try {
+            withContext(Dispatchers.IO) { vm.skill(row.name)?.let { flow.checkUpdate(it) } ?: false }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalArgumentException) {
+            tr(R.string.skill_import_unsupported)
+        } catch (e: IOException) {
+            tr(R.string.skill_import_failed, e.message ?: e.javaClass.simpleName)
+        }
+    }
+    val update = state as? SkillImportFlow.Update
+    MikaDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.skill_check_update)) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                when (val st = state) {
+                    null -> Text(stringResource(R.string.loading), style = MikaType.Body)
+                    false -> Text(stringResource(R.string.skill_update_none), style = MikaType.Body)
+                    is String -> Text(st, style = MikaType.Body, color = MikaTheme.colors.bad)
+                    is SkillImportFlow.Update -> {
+                        Text(stringResource(R.string.skill_update_available), style = MikaType.Hint, color = MikaTheme.colors.ink3)
+                        st.changed.take(200).forEach { Text(it, style = MikaType.Hint, color = if (it.startsWith("+")) MikaTheme.colors.ok else MikaTheme.colors.bad) }
+                        if (st.files.isNotEmpty()) Text(stringResource(R.string.skill_update_files, st.files.take(30).joinToString(", ")),
+                            Modifier.padding(top = 6.dp), style = MikaType.Hint, color = MikaTheme.colors.ink2)
+                        if (row.edited) Text(stringResource(R.string.skill_update_overwrites), Modifier.padding(top = 6.dp), style = MikaType.Hint, color = MikaTheme.colors.warn)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (update != null) TextButton({
+                scope.launch {
+                    withContext(Dispatchers.IO) { vm.skill(row.name)?.let { flow.applyUpdate(it, update) } }
+                    vm.importedSkills(0)
+                    vm.say(tr(R.string.skill_update_done))
+                    onDone()
+                }
+            }) { Text(stringResource(R.string.skill_update_apply)) }
+            else TextButton(onDone) { Text(stringResource(R.string.ok_yes)) }
+        },
+        dismissButton = { if (update != null) TextButton(onDone) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** Strip only a recognized skill header; horizontal rules in ordinary Markdown are content. */

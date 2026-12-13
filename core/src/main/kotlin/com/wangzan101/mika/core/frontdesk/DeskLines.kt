@@ -1,10 +1,26 @@
 package com.wangzan101.mika.core.frontdesk
 
+import com.wangzan101.mika.core.model.takeWhole
+
 /** 前台一条进度行最长这么多字,超出截断;一瞥/一听就懂,细节本来就不该上来。 */
 const val DESK_LINE_MAX_CHARS = 40
 
 /** 交给前台的任务结果文本上限:回给实时模型时协议帧对工具结果有总长度限制,给外层包装留余量。 */
 const val DESK_RESULT_MAX_CHARS = 1_800
+
+/**
+ * 交给前台模型的一段任务结果:不超过 [max] 原样给;超了截短,末尾标出已截断、全文多长,[taskId] 不为 null 时再写明
+ * 用 [DeskTools.READ_RESULT] 从哪里接着读(偏移就是截到的位置)。截好的连同标记不超过 [max]。
+ */
+fun clipForDesk(text: String, max: Int, taskId: String?): String {
+    if (text.length <= max) return text
+    val shown = text.takeWhole((max - truncatedMark(max, text.length, taskId).length).coerceAtLeast(0))
+    return shown + truncatedMark(shown.length, text.length, taskId)
+}
+
+private fun truncatedMark(shown: Int, total: Int, taskId: String?): String =
+    if (taskId == null) "\n[truncated: showing $shown of $total chars]"
+    else "\n[truncated: showing $shown of $total chars; call ${DeskTools.READ_RESULT} with task_id $taskId and offset $shown to read the rest]"
 
 /**
  * 垫历史时最近一条 Mika 的话(多半是刚写进对话的完整结果)最多带这么多字:用户看着全文追问「第 8 条是什么」时,

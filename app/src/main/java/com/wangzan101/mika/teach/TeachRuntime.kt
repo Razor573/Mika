@@ -25,7 +25,6 @@ import com.wangzan101.mika.core.learn.teach.TeachTrace
 import com.wangzan101.mika.core.learn.teach.TeachWatch
 import com.wangzan101.mika.core.learn.teach.teachGoalAccepted
 import com.wangzan101.mika.core.tool.Verb
-import com.wangzan101.mika.i18n.AppLanguage
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.modelFor
 import com.wangzan101.mika.task.TaskCenterState
@@ -399,7 +398,7 @@ class TeachRuntime(
         }
         return TeachDraft.draft(
             snapshot, route, chosen, knownToolNames(), knownTools().nameOf(Verb.RunBundledScript),
-            bundled.runnableScripts(), taken, System.currentTimeMillis(), AppLanguage.promptLanguageName(app),
+            bundled.runnableScripts(), taken, System.currentTimeMillis(),
         )
     }
 

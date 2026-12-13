@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_personal_start">Открывать личного помощника при запуске</string>
     <string name="language_title">Язык</string>
     <string name="language_prompt_title">Язык</string>
     <string name="language_prompt_hint">Выберите язык, который Mika будет использовать для размышлений, пояснений и ответов.</string>
@@ -13,7 +12,6 @@
     <string name="settings_not_set">Не задано</string>
     <string name="settings_phone_ops">Управление телефоном</string>
     <string name="settings_during_work">Выполнение задач</string>
-    <string name="settings_memory_data">Память и данные</string>
     <string name="settings_saved_data">Сохранённые данные</string>
     <string name="settings_web_logins">Входы на сайты</string>
     <plurals name="settings_count_sites">
@@ -23,7 +21,6 @@
         <item quantity="other">%1$d сайта</item>
     </plurals>
     <string name="settings_advanced">Дополнительно</string>
-    <string name="settings_maintenance">Обслуживание</string>
     <string name="settings_sandbox">Файлы и среда вычислений</string>
     <string name="settings_routes">Сохранённые маршруты</string>
     <plurals name="settings_count_routes">
@@ -32,8 +29,6 @@
         <item quantity="many">%1$d маршрутов</item>
         <item quantity="other">%1$d маршрута</item>
     </plurals>
-    <string name="settings_recovery">Восстановление и ремонт</string>
-    <string name="settings_developer_group">Разработка</string>
     <string name="settings_developer">Для разработчиков</string>
     <string name="settings_about">О Mika</string>
     <string name="pill_unsupported">Не поддерживается</string>
@@ -44,28 +39,24 @@
     <string name="sandbox_not_prepared">Не настроено</string>
     <string name="settings_status">Состояние</string>
     <string name="settings_a11y">Служба специальных возможностей</string>
-    <string name="settings_system_version">Версия системы</string>
-    <string name="settings_android_focus">Android %1$s · В Android 12–13 фоновая работа может отнимать фокус у вашего экрана; рекомендуется Android 14 и новее</string>
-    <string name="settings_android">Android %1$s</string>
-    <string name="settings_notif_master">Все уведомления</string>
-    <string name="settings_allowed">Разрешено</string>
+    <string name="settings_notif_master">Разрешите уведомления</string>
+    <string name="settings_notif_off_note">Включите, чтобы Mika сообщала, когда нужно подтвердить или ответить и когда задача готова.</string>
     <string name="settings_task_notifs">Уведомления о задачах</string>
     <string name="settings_live_task_updates">Уведомления о ходе задач</string>
     <string name="settings_live_task_updates_detail">Выберите, показывать ли текущие задачи в строке состояния</string>
     <string name="settings_keep_on">Не выключать экран</string>
     <string name="settings_mute">Отключать звук используемого приложения</string>
-    <string name="settings_animations_off">Отключать анимации во время работы</string>
-    <string name="settings_animations_off_summary">Экраны переключаются быстрее, но пока идёт задача, анимации выключены на всём телефоне, в том числе в приложениях, которыми вы пользуетесь; настройки восстанавливаются после задачи</string>
+    <string name="settings_animations_off">Отключать системную анимацию</string>
+    <string name="settings_animations_off_summary">Без анимации на всём телефоне; после задачи всё вернётся</string>
     <string name="settings_pace">Темп работы</string>
     <string name="settings_pace_fast">Быстрый (по умолчанию)</string>
-    <string name="settings_pace_fast_detail">Без пауз между шагами; текст вводится сразу</string>
+    <string name="settings_pace_fast_detail">Без пауз между шагами</string>
     <string name="settings_pace_standard">Стандартный</string>
-    <string name="settings_pace_standard_detail">Печатает как человек и ненадолго останавливается между шагами; медленнее в приложениях, которые блокируют быструю работу</string>
+    <string name="settings_pace_standard_detail">Печатает как человек, с короткими паузами</string>
     <string name="settings_pace_human">Как человек</string>
-    <string name="settings_pace_human_detail">Медленно в каждом приложении, перед следующим шагом читает каждый экран</string>
-    <string name="settings_pace_foot">Некоторые приложения выводят вас из аккаунта или просят подтверждение, если ими пользоваться слишком быстро. Чем медленнее темп, тем дольше выполняется задача.</string>
+    <string name="settings_pace_human_detail">Смотрит на каждый экран, прежде чем нажать</string>
     <string name="settings_pace_per_app">Темп по приложениям</string>
-    <string name="settings_pace_per_app_sub">Замедлите приложения с жёсткой проверкой на ботов или ускорите спокойные; остальные — глобальный темп</string>
+    <string name="settings_pace_per_app_sub">Медленнее в приложениях, которые просят подтверждение</string>
     <string name="settings_pace_per_app_intro">Приложения из этого списка идут в своём темпе; все остальные — в глобальном (сейчас %1$s).</string>
     <string name="settings_pace_per_app_empty">Пока нет приложений с отдельным темпом.</string>
     <string name="settings_pace_per_app_add">Добавить приложение</string>
@@ -74,7 +65,6 @@
     <string name="settings_pace_per_app_pick">Выбрать</string>
     <string name="settings_pace_per_app_remove">Убрать (глобальный темп)</string>
     <string name="settings_parallel">Задач с телефоном одновременно</string>
-    <string name="settings_parallel_sub">Задачи, которые управляют приложениями, получают каждая свой виртуальный экран; задачи только с чатом или поиском в сети не считаются</string>
     <plurals name="settings_count_tasks">
         <item quantity="one">%1$d</item>
         <item quantity="few">%1$d</item>
@@ -83,7 +73,6 @@
     </plurals>
     <string name="capsule_settings_title">Плавающая капсула</string>
     <string name="capsule_settings_sub">Показывает ход задачи на экране, пока вы пользуетесь другими приложениями</string>
-    <string name="capsule_settings_foot">Капсула рисуется с помощью уже включённой службы специальных возможностей Mika, поэтому дополнительное разрешение не нужно. Если эта служба выключена или не может рисовать, уведомления вы всё равно получите.</string>
     <string name="capsule_settings_background">Некоторые телефоны закрывают приложения в фоне. Если капсула пропадает, разрешите Mika работать в фоне и запускаться автоматически в системных настройках телефона.</string>
     <string name="capsule_mode_off">Выключена</string>
     <string name="capsule_mode_tasks">Во время задач</string>
@@ -110,9 +99,13 @@
     <string name="routes_clear_all">Очистить всё</string>
     <string name="routes_clear_title">Очистить все сохранённые маршруты?</string>
     <string name="routes_clear_body">После очистки Mika в следующий раз снова будет разбираться шаг за шагом. Остальные настройки не затрагиваются.</string>
+    <string name="routes_disabled_note">Приостановлен после нескольких неудач. Не будет выполняться сам, пока вы не включите его снова.</string>
+    <string name="route_disabled">Этот маршрут несколько раз не совпал, поэтому он приостановлен: %1$s</string>
+    <string name="routes_enable">Включить снова</string>
+    <string name="routes_delete_title">Удалить этот маршрут?</string>
+    <string name="routes_delete_body">«%1$s» будет удалён. Остальные маршруты останутся; в следующий раз Mika снова разберётся шаг за шагом.</string>
     <string name="clear">Очистить</string>
     <string name="net_proxy">Сетевой прокси</string>
-    <string name="net_proxy_row_sub">Для обращений к моделям, обновлений, встроенного браузера и команд</string>
     <string name="net_proxy_hint">Используется для обращений Mika к моделям (чат, списки моделей, вход через аккаунт), загрузки обновлений в приложении, встроенного браузера и команд в разделе «Файлы и среда вычислений», пока там включён доступ к сети. Адреса этого телефона и локальной сети (localhost, 192.168.x.x, 10.x.x.x, имена на .local) всегда подключаются напрямую, так что локальные модели продолжают работать. Может содержать user:password@ — хранится на этом телефоне в зашифрованном виде. Оставьте пустым для прямого подключения.</string>
     <string name="net_proxy_summary">Запросы модели, обновления, встроенный браузер и команды файлового окружения идут через этот прокси.</string>
     <string name="details">Подробнее</string>
@@ -120,22 +113,20 @@
     <string name="net_proxy_container_only">Прокси https:// используются только командами в разделе «Файлы и среда вычислений»; собственные подключения Mika остаются прямыми. Чтобы охватить всё, используйте http:// или socks5://.</string>
     <string name="net_proxy_browser_unsupported">WebView на этом телефоне не поддерживает отдельный прокси для приложения, поэтому встроенный браузер подключается напрямую.</string>
     <string name="net_proxy_browser_socks_auth">Встроенный браузер не может использовать SOCKS-прокси с именем пользователя и паролем, поэтому подключается напрямую.</string>
-    <string name="net_proxy_unreachable">Не удалось подключиться к сетевому прокси, или он не передал запрос дальше. Проверьте, что прокси запущен и адрес в «Настройки › Сетевой прокси» указан верно.</string>
-    <string name="net_proxy_auth_failed">Сетевой прокси отклонил имя пользователя или пароль. Проверьте их в «Настройки › Сетевой прокси».</string>
+    <string name="net_proxy_unreachable">Не удалось подключиться к сетевому прокси, или он не передал запрос дальше. Проверьте, что прокси запущен и адрес в «Настройки › Дополнительно › Сетевой прокси» указан верно.</string>
+    <string name="net_proxy_auth_failed">Сетевой прокси отклонил имя пользователя или пароль. Проверьте их в «Настройки › Дополнительно › Сетевой прокси».</string>
     <string name="sandbox_usage">Занятое место</string>
-    <string name="sandbox_usage_total">Всего</string>
+    <string name="sandbox_usage_total_value">Всего %1$s</string>
     <string name="sandbox_usage_runtime">Среда выполнения</string>
     <string name="sandbox_usage_skills">Навыки</string>
     <string name="sandbox_usage_workspaces">Рабочие папки чатов</string>
     <string name="sandbox_usage_deleted_chat">Удалённый чат</string>
     <string name="sandbox_usage_busy">В этом чате выполняется задача; сейчас очистить нельзя</string>
     <string name="sandbox_usage_clear">Очистить</string>
-    <string name="sandbox_usage_clear_title">Очистить рабочую папку этого чата?</string>
     <string name="sandbox_usage_clear_body">Файлы в рабочей папке чата «%1$s» будут удалены: отправленные вами вложения, показанные экраны и файлы, записанные задачами. Сам чат останется, но эти файлы в нём больше не откроются.</string>
     <string name="sandbox_usage_clear_all">Очистить все рабочие папки</string>
     <string name="sandbox_usage_clear_all_title">Очистить рабочие папки всех чатов?</string>
     <string name="sandbox_usage_clear_all_body">Файлы в рабочих папках всех чатов будут удалены: вложения, показанные экраны и файлы, записанные задачами. Чаты останутся. Чаты с выполняющейся задачей пропускаются.</string>
-    <string name="sandbox_usage_note">Среда выполнения и навыки поставляются вместе с приложением и здесь не очищаются; чтобы начать с нуля, используйте «Сбросить среду» выше.</string>
     <string name="appearance_title">Язык и оформление</string>
     <string name="appearance_group">Оформление</string>
     <string name="appearance_system">Как в системе</string>
@@ -155,6 +146,9 @@
     <string name="skin_clear">Вернуть однотонный фон</string>
     <string name="skin_failed">Не удалось прочитать изображение</string>
     <string name="skin_change">Выбрать другое изображение</string>
+    <string name="logo_group">Логотип</string>
+    <string name="logo_reset">Вернуть стандартный логотип</string>
+    <string name="logo_about">Плавающая капсула и логотип внутри приложения будут использовать это изображение. Значок на главном экране не меняется.</string>
     <string name="skin_scrim">Затемнение изображения</string>
     <string name="skin_position">Положение изображения</string>
     <string name="skin_blur">Размытие</string>
@@ -163,8 +157,11 @@
     <string name="skin_blur_strong">Сильное</string>
     <string name="skin_accent_follow">Цвет акцента из изображения</string>
     <string name="skin_accent_follow_sub">Берёт основной цвет изображения вместо цвета акцента выше, если он есть</string>
-    <string name="settings_self_config">Разрешить Mika менять свои настройки</string>
-    <string name="settings_self_config_sub">Меняет только перечисленные настройки; никогда не трогает модели, ключи, сеть и удаление данных.</string>
+    <string name="settings_work_group_operating">Во время работы</string>
+    <string name="settings_work_group_more">Ещё</string>
+    <string name="settings_work_advanced_sub">Экран и звук во время работы, темп и прочее</string>
+    <string name="settings_usage_limits">Расход и лимиты</string>
+    <string name="settings_usage_limits_sub">Шаги, время, токены, размер файлов</string>
     <string name="settings_step_limit">Лимит шагов на задачу</string>
     <string name="settings_step_limit_sub">Выключено — без ограничения. При достижении лимита задача остановится и укажет, где остановилась.</string>
     <string name="settings_step_limit_off">Без ограничения</string>
@@ -174,7 +171,6 @@
     <string name="mcp_servers_title">MCP-серверы</string>
     <string name="mcp_servers_empty">MCP-серверов пока нет</string>
     <string name="mcp_servers_empty_sub">Добавьте внешний MCP-сервер, чтобы Mika могла использовать его инструменты.</string>
-    <string name="mcp_servers_add">Добавить сервер</string>
     <string name="mcp_servers_name">Имя</string>
     <string name="mcp_servers_url">URL сервера</string>
     <string name="mcp_servers_token">Токен доступа (необязательно)</string>
@@ -184,8 +180,6 @@
     <string name="mcp_servers_save_test">Сохранить и проверить</string>
     <string name="mcp_servers_testing">Проверка…</string>
     <string name="mcp_servers_count">%1$d серверов</string>
-    <string name="mcp_servers_help">О функции</string>
-    <string name="mcp_servers_help_text">Внешние MCP-серверы не связаны с «Подключить компьютер». Их инструменты появляются в задачах с источником MCP. По умолчанию только HTTPS; для локального HTTP нужна галочка. Токены остаются на этом телефоне.</string>
     <string name="mcp_servers_delete">Удалить</string>
     <string name="mcp_servers_transport_http">HTTP</string>
     <string name="mcp_servers_transport_sse">SSE</string>
@@ -246,6 +240,10 @@
     <string name="mcp_manage_reauthorize">Войти снова</string>
     <string name="mcp_manage_replace">Заменить учётные данные</string>
     <string name="mcp_manage_replace_hint">Оставьте поле пустым, чтобы сохранить текущее значение.</string>
+    <string name="mcp_manage_replace_single_hint">Введите новые учётные данные, чтобы заменить текущее значение.</string>
+    <string name="mcp_manage_clear_token">Очистить сохранённый токен</string>
+    <string name="mcp_clear_token_title">Очистить сохранённый токен доступа?</string>
+    <string name="mcp_clear_token_body">Удаляет сохранённый токен доступа для этого сервера с этого телефона. Следующие запросы будут выполняться без токена.</string>
     <string name="mcp_manage_edit">Изменить данные</string>
     <string name="mcp_manage_delete_note">Удаление убирает этот сервер и сохранённые учётные данные из Mika. Оно не отзывает доступ, выданный на официальном сайте сервиса.</string>
     <string name="mcp_custom_headers">Заголовки запроса</string>
@@ -258,7 +256,8 @@
     <string name="mcp_custom_budget">Бюджет стоимости на задачу</string>
     <string name="settings_show_task_cost">Показывать стоимость задачи</string>
     <string name="quit_title">Полностью выйти из Mika</string>
-    <string name="quit_row_sub">Останавливает фоновые задачи и скрывает плавающую капсулу</string>
+    <string name="quit_row_sub">Останавливает задачи и скрывает капсулу; вернётся, когда откроете Mika</string>
+    <string name="pause_quit_label">Просто выйти сейчас</string>
     <string name="quit_confirm_body">Выполняющиеся задачи остановятся, плавающая капсула и уведомления исчезнут. При следующем запуске Mika всё вернётся.</string>
     <string name="quit_confirm_action">Выйти</string>
     <string name="settings_task_token_budget">Бюджет токенов на задачу</string>
@@ -279,14 +278,15 @@
     <string name="settings_scheduled_quiet_start">Время начала</string>
     <string name="settings_scheduled_quiet_end">Время окончания</string>
     <string name="settings_scheduled_quiet_equal">Чтобы отключить звук уведомлений, выберите разное время начала и окончания.</string>
-    <string name="settings_capabilities">Возможности</string>
     <string name="settings_preferences">Настройки</string>
-    <string name="settings_data">Данные</string>
-    <string name="settings_keep_run_screens">Сохранять снимки экрана при выполнении</string>
-    <string name="settings_keep_run_screens_sub">В записях выполнения сохраняются экраны, которые читал Mika, чтобы задачу можно было просмотреть позже. Выключите, чтобы не сохранять их и удалить уже сохранённые.</string>
-    <string name="settings_extensions">Расширения и подключения</string>
-    <string name="settings_network">Сеть</string>
-    <string name="settings_runtime">Среда выполнения</string>
+    <string name="settings_capabilities">Возможности</string>
+    <string name="settings_remote">Удалённо</string>
+    <string name="settings_data_privacy">Данные и конфиденциальность</string>
+    <string name="settings_system">Система</string>
+    <string name="settings_path_sidebar">Боковая панель</string>
+    <string name="settings_keep_run_screens">Сохранять снимки шагов</string>
+    <string name="settings_extensions">Расширения</string>
+    <string name="settings_advanced_other">Прочее</string>
     <string name="settings_trigger_run_limit">Время работы задач по расписанию</string>
     <string name="settings_trigger_run_limit_sub">Задачи по расписанию выполняются без вашего присмотра. Выключено — без ограничения; когда время выйдет, задача остановится и сообщит, что время истекло.</string>
     <plurals name="settings_trigger_run_minutes_n">
@@ -313,7 +313,7 @@
         <item quantity="other">%1$d МБ</item>
     </plurals>
     <string name="settings_workspace_size_limit">Лимит на одно рабочее пространство</string>
-    <string name="settings_workspace_size_limit_sub">Место рабочей области для вложений чата и импорта файлов с устройства. По умолчанию 4 ГБ.</string>
+    <string name="settings_workspace_size_limit_sub">Место для каждой рабочей области; учитывается всё, что в неё сохраняется: файлы, созданные в песочнице, вложения чата, импорт файлов с устройства, изображения из мессенджеров и файлы, присланные с компьютера. По умолчанию 4 ГБ.</string>
     <plurals name="settings_workspace_size_limit_gb_n">
         <item quantity="one">%1$d ГБ</item>
         <item quantity="few">%1$d ГБ</item>
@@ -323,5 +323,26 @@
     <string name="settings_search_hint">Поиск в настройках</string>
     <string name="settings_search_empty">Подходящие настройки не найдены</string>
     <string name="settings_splash_skip">Пропускать рекламу при запуске</string>
-    <string name="settings_splash_skip_sub">Нажимать «Пропустить», когда открытое приложение показывает рекламу при запуске</string>
+    <string name="settings_splash_skip_sub">Когда вы сами открываете приложение, Mika нажимает «Пропустить»</string>
+    <string name="settings_pip_operate_sub">Нажимайте и листайте в маленьком окне чата</string>
+    <string name="settings_work_group_pocket">В кармане</string>
+    <plurals name="settings_memory_count">
+        <item quantity="one">%1$d запись</item>
+        <item quantity="few">%1$d записи</item>
+        <item quantity="many">%1$d записей</item>
+        <item quantity="other">%1$d записи</item>
+    </plurals>
+    <plurals name="settings_skills_count">
+        <item quantity="one">%1$d навык</item>
+        <item quantity="few">%1$d навыка</item>
+        <item quantity="many">%1$d навыков</item>
+        <item quantity="other">%1$d навыка</item>
+    </plurals>
+    <plurals name="settings_skills_pending">
+        <item quantity="one">%1$d ждёт проверки</item>
+        <item quantity="few">%1$d ждут проверки</item>
+        <item quantity="many">%1$d ждут проверки</item>
+        <item quantity="other">%1$d ждут проверки</item>
+    </plurals>
+    <string name="appearance_images_group">Изображения</string>
 </resources>

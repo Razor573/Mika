@@ -27,6 +27,17 @@ class ScreenOffReadinessTest {
     }
 
     @Test
+    fun secureLockWithoutCredentialUnlockSupportIsUnsupportedWhateverTheSwitches() {
+        val pin = CredentialKind.Pin
+        assertEquals(PlanUnlockReadiness.Unsupported,
+            unlockReadiness(DeviceAccessConfig(localEnabled = true, kind = pin), deviceSecure = true, credentialUnlock = false))
+        assertEquals(PlanUnlockReadiness.Unsupported, unlockReadiness(DeviceAccessConfig(), deviceSecure = true, credentialUnlock = false))
+        // 滑动解锁、没设锁屏的不用输凭据,照常
+        assertEquals(PlanUnlockReadiness.Ready,
+            unlockReadiness(DeviceAccessConfig(localEnabled = true), deviceSecure = false, credentialUnlock = false))
+    }
+
+    @Test
     fun blockedFlagFollowsThePathTheRunWillTake() {
         val pin = CredentialKind.Pin
         // 本机开关开着走本机分流,只看本机的停用标记

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routes_import">Import a route</string>
+    <string name="routes_list">Routes</string>
+    <string name="routes_share">Share route</string>
+    <string name="routes_share_failed">Couldn’t share</string>
+    <string name="routes_step_count">Steps: %1$d</string>
+    <string name="routes_step_target">%1$s “%2$s”</string>
+    <string name="routes_import_hint">Paste a route someone shared with you, or pick the shared file.</string>
+    <string name="routes_import_read">Read</string>
+    <string name="routes_import_paste">Paste from clipboard</string>
+    <string name="routes_import_pick_file">Pick file</string>
+    <string name="routes_import_read_failed">Couldn’t read this file</string>
+    <string name="routes_import_clipboard_empty">The clipboard has no text</string>
+    <string name="routes_import_not_route">This isn’t a route shared from Mika. Paste the whole shared text, or pick the shared file.</string>
+    <string name="routes_import_unsupported">This route comes from a different version of Mika that this version can’t read. Update Mika and try again.</string>
+    <string name="routes_import_invalid">This route is incomplete or was changed, so it can’t be imported:\n%1$s</string>
+    <string name="routes_import_add">Add this route</string>
+    <string name="routes_import_phrase">When it’s used</string>
+    <string name="routes_import_apps">Apps involved</string>
+    <string name="routes_import_privacy">A route only records which app and what to tap. Once added, Mika follows it when you ask for the same thing, still checking the screen at every step.</string>
+    <string name="routes_import_duplicate_title">You already have this route</string>
+    <string name="routes_import_duplicate_body">“%1$s” is already in your routes. Replace it, or save a copy?</string>
+    <string name="routes_import_overwrite">Replace</string>
+    <string name="routes_import_save_copy">Save a copy</string>
+    <string name="routes_imported">Added route “%1$s”</string>
+</resources>

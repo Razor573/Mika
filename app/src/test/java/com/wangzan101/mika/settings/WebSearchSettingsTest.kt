@@ -1,6 +1,9 @@
 package com.wangzan101.mika.settings
 
 import com.wangzan101.mika.core.search.DeepSeekSearch
+import com.wangzan101.mika.core.search.DirectFetch
+import com.wangzan101.mika.core.search.FallbackFetch
+import com.wangzan101.mika.core.search.OllamaSearch
 import com.wangzan101.mika.core.search.ExaSearch
 import com.wangzan101.mika.core.search.JinaSearch
 import com.wangzan101.mika.core.search.SearxngSearch
@@ -117,6 +120,22 @@ class WebSearchSettingsTest {
         assertEquals("deepseek-key", settings(prefs).get().entries[WebSearchProvider.DeepSeek]!!.apiKey)
     }
 
+    @Test fun ollamaSearchesAndReadsPagesThroughOllamaFirst() {
+        val prefs = MemoryPrefs()
+        // 没开或选的别家:读网页直接取
+        assertTrue(settings(prefs).fetch() is DirectFetch)
+        settings(prefs).set(WebSearchConfig(true, WebSearchProvider.Ollama, mapOf(WebSearchProvider.Ollama to WebSearchEntry(apiKey = "ollama-key"))))
+        assertTrue(settings(prefs).service() is OllamaSearch)
+        assertTrue(settings(prefs).fetch() is FallbackFetch)
+        settings(prefs).set(settings(prefs).get().copy(enabled = false))
+        assertTrue(settings(prefs).fetch() is DirectFetch)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun ollamaCannotBeSavedWithoutAKey() {
+        settings().set(WebSearchConfig(true, WebSearchProvider.Ollama))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun deepSeekCannotBeSavedWithoutAKey() {
         settings().set(WebSearchConfig(true, WebSearchProvider.DeepSeek))
@@ -152,17 +171,16 @@ class WebSearchSettingsTest {
         assertFalse(config.enabled)
         assertEquals(WebSearchProvider.Google, config.provider)
         assertTrue(config.grounding.available)
-        assertEquals("Gemini", config.grounding.providerName)
         assertNull(config.problem)
         assertNull(s.service())
     }
 
-    @Test fun enabledGoogleGroundingReturnsInjectedSearch() {
+    @Test fun googleGroundingSavesAndCreatesServiceWhenAvailable() {
+        val prefs = MemoryPrefs()
         val fakeSearch = object : WebSearch {
             override suspend fun search(query: String, count: Int) = WebSearchResult.Success(emptyList())
         }
-        val prefs = MemoryPrefs()
-        val status = GroundingStatus(available = true, providerName = "Vertex AI")
+        val status = GroundingStatus(available = true, providerName = "Gemini")
         val s = settings(prefs, groundingStatus = { status }, googleSearch = { fakeSearch })
         s.set(WebSearchConfig(enabled = true, provider = WebSearchProvider.Google, grounding = status))
 

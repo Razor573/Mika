@@ -78,7 +78,8 @@ class BuiltinHelperDeviceTest {
             // executeShellCommand 不经过 sh，不能直接用 ';' 和 '>'；借助 ${IFS} 在 sh -c 单参数里分隔。
             command("mkdir -p $dir/subdir")
             command("sh -c printf\${IFS}bridge>$dir/sample.txt")
-            hintStore.save(com.wangzan101.mika.settings.DeviceDirectory(dir, "Test", "Files", "user"))
+            hintStore.add(dir, "Test")
+            hintStore.setAuthorization(dir, false, false)
             assertTrue(testHub.syncDeviceFiles())
             assertEquals("denied", shell.listFiles(dir, null, 128).getString("status"))
             hintStore.setAuthorization(dir, true, true)

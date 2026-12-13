@@ -12,7 +12,7 @@ import java.net.InetAddress
 class McpAccessTest {
     private var now = 0L
     private val access = RemoteAccess({ TOKEN }, { now })
-    private val pass = RemoteAccess.Verdict.Pass(RemoteOwnership.of(TOKEN))
+    private val pass = RemoteAccess.Verdict.Pass(RemoteOwnership.NETWORK)
 
     private fun req(headers: Map<String, String> = emptyMap(), path: String = "/mcp", from: String = "192.168.1.20", source: String? = null) =
         HttpRequest("POST", path, headers.mapKeys { it.key.lowercase() }, ByteArray(0), InetAddress.getByName(from),

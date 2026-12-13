@@ -55,6 +55,7 @@
     <string name="tool_list_settings">設定を読む</string>
     <string name="tool_set_setting">設定を変更</string>
     <string name="tool_save_skill">スキルを保存</string>
+    <string name="tool_import_skill">スキルをインポート</string>
     <string name="tool_memory_search">記憶を検索</string>
     <string name="tool_memory_save">記憶に書き込む</string>
     <string name="tool_memory_edit">記憶を編集</string>
@@ -86,10 +87,28 @@
     <string name="tool_mika_login_site">サイトにログイン</string>
     <string name="tool_mika_confirm_login">ログインを確認</string>
     <string name="tool_mika_favorites">よく使うサイト</string>
-    <string name="tool_wechat_owner">自分の WeChat に送る</string>
+    <string name="tool_channel_owner">自分のチャットに送る</string>
     <string name="tool_phone_data_read">スマホのデータを読む</string>
     <string name="tool_phone_data_write">スマホのデータを変更</string>
     <string name="tool_sms_send">SMS を送信</string>
     <string name="tool_take_user_app">画面のアプリを引き継ぐ</string>
     <string name="tool_present_to_user">アプリを画面に戻す</string>
+    <string name="tool_open_link">リンクを開く</string>
+    <string name="tool_spawn_agent">サブタスクで調べる</string>
+    <string name="tool_schedule_task">スケジュールされたタスクを管理</string>
+    <string name="tool_profile_edit">「あなたについて」を編集</string>
+    <string name="tool_do_each">項目ごとに繰り返す</string>
+    <string name="tool_history_read">この会話の前のやり取りを見返す</string>
+    <string name="tool_notices_read">通知を読む</string>
+    <string name="tool_view_user_screen">送られた画面を見る</string>
+    <string name="tool_view_past_screens">以前の画面を見返す</string>
+    <string name="tool_describe_screen">画像から画面を読み取る</string>
+    <string name="tool_find_visually">画像から画面上で探す</string>
+    <string name="tool_web_script">ページのスクリプトを実行</string>
+    <string name="tool_web_interact">マウスやキーボードの操作</string>
+    <string name="tool_task_memory_search">過去のタスクを検索</string>
+    <string name="tool_task_memory_timeline">過去のタスクの手順を読む</string>
+    <string name="tool_task_memory_step">過去のタスクの1ステップを読む</string>
+    <string name="tool_list_directory_hints">端末のフォルダを確認</string>
+    <string name="tool_update_directory_description">フォルダの説明を更新</string>
 </resources>

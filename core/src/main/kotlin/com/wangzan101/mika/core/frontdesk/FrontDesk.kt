@@ -136,9 +136,15 @@ class FrontDesk(
             var queued = phaseOf(taskId, current) == DeskTaskPhase.Queued
             // 收到终态那一条就停止订阅,之后状态流再变也不再理会。
             states.transformWhile { emit(it); it !is TaskState.Terminal }.collect { next ->
-                val event = DeskEvents.classify(taskId, previous, next)
+                val classified = DeskEvents.classify(taskId, previous, next)
                 previous = next
                 updateView(taskId, title, next)
+                // 停下、没办成:等任务把交代写好,一起带回这条聊天(卡片上的终态已经先标出来了)
+                val event = when (classified) {
+                    is DeskEvent.Cancelled -> classified.copy(note = tasks.closingNote(taskId, TaskState.Cancelled)?.trim()?.ifBlank { null })
+                    is DeskEvent.Failed -> classified.copy(progress = (next as? TaskState.Terminal)?.let { tasks.closingNote(taskId, it) }?.trim()?.ifBlank { null })
+                    else -> classified
+                }
                 val wasQueued = queued
                 if (phaseOf(taskId, next) == DeskTaskPhase.Queued) queued = true
                 // 不说的「开始了」也照样过一遍汇报规则,进度的安静期从开始时算起,不会一开始就紧跟着报一句进度。

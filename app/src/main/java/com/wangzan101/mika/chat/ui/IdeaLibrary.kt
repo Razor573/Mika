@@ -63,16 +63,4 @@ internal object IdeaLibrary {
         }
         return "intl" to lang
     }
-
-    /**
-     * 排成两条:每个场景内部打乱,场景之间轮流取一条(同类不挨着),
-     * 再一条给第一行、一条给第二行。[random] 每次打开对话换一个,顺序常看常新。
-     */
-    internal fun <T> arrange(items: List<T>, scene: (T) -> String, random: Random): List<List<T>> {
-        val groups = items.groupBy(scene).values.map { it.shuffled(random).toMutableList() }.shuffled(random)
-        val woven = buildList {
-            while (groups.any { it.isNotEmpty() }) groups.forEach { g -> if (g.isNotEmpty()) add(g.removeAt(0)) }
-        }
-        return listOf(woven.filterIndexed { i, _ -> i % 2 == 0 }, woven.filterIndexed { i, _ -> i % 2 == 1 }).filter { it.isNotEmpty() }
-    }
 }

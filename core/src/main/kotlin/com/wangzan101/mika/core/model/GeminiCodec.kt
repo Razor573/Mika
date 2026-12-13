@@ -16,9 +16,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** Google 给的占位签名:调用不是 Gemini 自己产生的(带不出原签名)时用它跳过签名校验。 */
-internal const val SKIP_SIGNATURE = "skip_thought_signature_validator"
-
 internal object GeminiCodec {
     const val SKIP_SIGNATURE = com.wangzan101.mika.core.model.SKIP_SIGNATURE
 
@@ -109,19 +106,8 @@ internal object GeminiCodec {
     fun buildContents(messages: List<Message>, vision: Boolean): JsonArray {
         val nameById = HashMap<String, String>()
         messages.forEach { m -> m.parts.filterIsInstance<Part.ToolCall>().forEach { nameById[it.id] = it.name } }
-        // One entry per content. Consecutive entries with the same role merge
-        // only when they are the same kind: both functionResponse-only, or
-        // both text/image-only. Vertex AI generateContent rejects a user
-        // content that mixes a functionResponse with text or image parts
-        // (HTTP 400 "Requests ending with a model turn are not supported"),
-        // while the Gemini API and Antigravity's Code Assist endpoint
-        // tolerate it - which is why this only failed on Vertex, on the call
-        // right after a tool call. AgentLoop.appendRuntimeState appends a
-        // runtime-state text part to the last message, which after a tool
-        // call is the Tool message carrying the functionResponse, so without
-        // this split every post-tool step sent [functionResponse, text] in
-        // one content. A functionResponse therefore always ends its own
-        // content, and any following text goes in a separate user content.
+        // Vertex AI generateContent rejects a user content that mixes a functionResponse with text or image parts.
+        // Keep functionResponse-only user contents separate from text/image user contents.
         val merged = mutableListOf<Pair<String, MutableList<JsonObject>>>()
         fun add(role: String, parts: List<JsonObject>) {
             if (parts.isEmpty()) return
@@ -151,7 +137,6 @@ internal object GeminiCodec {
     }
 
     private fun userParts(m: Message, nameById: Map<String, String>, vision: Boolean): List<JsonObject> {
-        // functionResponse 紧跟在 functionCall 之后,排在其它部分之前
         val results = m.parts.filterIsInstance<Part.ToolResult>().map { r ->
             buildJsonObject {
                 putJsonObject("functionResponse") {
@@ -177,8 +162,6 @@ internal object GeminiCodec {
     }
 
     private fun modelParts(m: Message): List<JsonObject> {
-        // 一轮里只有第一个调用带签名(并行调用的其余几个本来就没有);第一个没有签名说明调用不是本适配器产生的
-        // (换了模型、或回放补的调用),按 Google 的说明发跳过校验的占位签名
         val firstCall = m.parts.firstOrNull { it is Part.ToolCall }
         return m.parts.mapNotNull { p -> modelPart(p, first = p === firstCall) }
     }
@@ -199,8 +182,7 @@ internal object GeminiCodec {
     fun parseReply(text: String): ModelReply {
         try {
             val root = json.parseToJsonElement(text).jsonObject
-            val blockReason = ((root["promptFeedback"] as? JsonObject)?.get("blockReason") as? JsonPrimitive)?.contentOrNull
-            if (blockReason != null) throw ModelError.ContentRefused()
+            Refusal.check(Refusal.geminiBlocked(root))
             val cand = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
                 ?: throw ModelError.BadResponse("缺少 candidates")
             val parts = mutableListOf<Part>()
@@ -223,12 +205,11 @@ internal object GeminiCodec {
                     else -> parts += Part.Text(t)
                 }
             }
-            val usable = parts.any { it !is Part.Thinking }
-            val stop = when (val fr = (cand["finishReason"] as? JsonPrimitive)?.contentOrNull) {
+            val fr = (cand["finishReason"] as? JsonPrimitive)?.contentOrNull
+            Refusal.check(fr in Refusal.GEMINI_FINISHES)
+            val stop = when (fr) {
                 null, "STOP" -> if (calls > 0) StopReason.ToolUse else StopReason.EndTurn
                 "MAX_TOKENS" -> StopReason.MaxTokens
-                "SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII" ->
-                    if (usable) StopReason.Other else throw ModelError.ContentRefused()
                 else -> if (calls > 0 && fr.isNotEmpty()) StopReason.ToolUse else StopReason.Other
             }
             return ModelReply(parts, stop, parseUsage(root["usageMetadata"]))
@@ -243,7 +224,6 @@ internal object GeminiCodec {
         val u = el as? JsonObject ?: return null
         fun n(k: String) = (u[k] as? JsonPrimitive)?.intOrNull
         val inT = n("promptTokenCount") ?: return null
-        // promptTokenCount 已含缓存命中部分,与统一口径一致
         val thoughts = n("thoughtsTokenCount") ?: 0
         val cached = n("cachedContentTokenCount")
         return Usage(inT, (n("candidatesTokenCount") ?: 0) + thoughts, cached ?: 0, thoughts, cacheReported = cached != null)
@@ -269,16 +249,16 @@ internal object GeminiCodec {
 
         fun accept(data: String): Boolean {
             val root = try { json.parseToJsonElement(data).jsonObject }
-            catch (e: Exception) { throw ModelError.BadResponse("流式响应不是合法 JSON", e) }
+            catch (e: Exception) { throw ModelError.BadResponse("流式响应不是合法 JSON", e, inStream = true) }
+            Refusal.check(Refusal.geminiBlocked(root))
             var usageInEvent = false
             usageOf(root["usageMetadata"])?.let { usage = it; usageInEvent = true }
             val candidate = (root["candidates"] as? JsonArray)?.firstOrNull() as? JsonObject
             if (candidate == null) {
-                // finishReason 后可能另有一帧只带用量;收到它才算完整的终态,不能提前关流把它丢掉
                 return finishReason != null && usageInEvent
             }
             (candidate["finishReason"] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotEmpty)?.let { finishReason = it }
-            val reply = parseChunk(data)
+            val reply = try { parseChunk(data) } catch (e: ModelError.BadResponse) { throw e.inStream() }
             var chunkCalls = 0
             reply.parts.forEach { part ->
                 when (part) {
@@ -291,13 +271,12 @@ internal object GeminiCodec {
                     else -> Unit
                 }
             }
-            // 当前帧收到用量且已见 finishReason 时可立即收尾;否则继续等可能的 usage-only 帧或 EOF
             return finishReason != null && usageInEvent
         }
 
         fun finish(): ModelReply {
-            // Gemini 的流没有单独的结束标记,带 finishReason 的那一帧就是收尾;没等到它是连接中途被断开
             if (finishReason == null) throw ModelError.StreamCut()
+            Refusal.check(finishReason in Refusal.GEMINI_FINISHES)
             val parts = buildList<Part> {
                 if (thinking.isNotEmpty()) add(Part.Thinking(thinking.toString()))
                 if (visible.isNotEmpty()) add(Part.Text(visible.toString()))

@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.miniapp.MiniAppActivity
+import com.wangzan101.mika.miniapp.MiniApps
 import com.wangzan101.mika.chat.ui.ChatCopy
 import com.wangzan101.mika.settings.RecommendedTask
 import com.wangzan101.mika.cap.phone.a11y.OverlayPlacement
@@ -17,6 +19,8 @@ import kotlin.math.ceil
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // 胶囊:扇形入口的开、关、摆窗口
 
@@ -94,6 +98,8 @@ internal fun CapsuleController.openArc() {
     arcClosing = false
     wake()
     syncWindowVisibility()
+    // 钉着的小应用可能改了名、删了:后台重读一次,读完扇形还开着就按新的重拼
+    refreshMiniApps()
 }
 
 /**
@@ -133,7 +139,9 @@ internal fun CapsuleController.layoutArc(): Boolean {
     val w = arcWindow ?: return false
     val screen = windowOn?.overlays()?.area() ?: return false
     val a = area() ?: return false
-    val items = CapsuleLauncher.items(v, statusTitle(v), flags.capsuleSlots(), savedTasks(), canTalk = canTalk())
+    val items = CapsuleLauncher.items(
+        v, statusTitle(v), flags.capsuleSlots(), savedTasks(), canTalk = canTalk(), miniApps = miniAppNames, unseen = model.unseen(),
+    )
     val room = room()
     val density = context.resources.displayMetrics.density
     val side = dock.side
@@ -161,7 +169,7 @@ internal fun CapsuleController.layoutArc(): Boolean {
 /** 状态入口带的标题:胶囊此刻说的那件事(按 [CapsuleView.Shown.runKey] 对上)的目标,压成一行;没有那件事时为 null。 */
 internal fun CapsuleController.statusTitle(v: CapsuleView.Shown): String? {
     val goal = statusRun(v)?.run?.goal ?: return null
-    return goal.replace(Regex("\\s+"), " ").trim().takeIf { it.isNotEmpty() }
+    return CapsuleLauncher.oneLineTitle(goal)
 }
 
 /** 状态入口说的那件事:胶囊此刻说的那件(按 [CapsuleView.Shown.runKey] 对上);没有时为 null。 */
@@ -206,10 +214,10 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
     // 换进固定四格的那条常用任务;拼按钮之后又删掉了的,点了只收起
     val saved = slot?.takeIf { it.entry == LaunchEntry.Saved }?.let { s -> savedTasks().firstOrNull { it.id == s.taskId } }
     val toCard = when (slot?.entry) {
-        null -> item is ArcItem.Status
+        null -> item is ArcItem.Status || item is ArcItem.Result
         LaunchEntry.AskScreen, LaunchEntry.Type, LaunchEntry.NewChat, LaunchEntry.Favorites -> true
         LaunchEntry.Saved -> saved != null && CapsuleLauncher.savedAction(saved) == SavedAction.Fill
-        LaunchEntry.Talk, LaunchEntry.VoiceCall, LaunchEntry.Teach, LaunchEntry.OpenMika -> false
+        LaunchEntry.Talk, LaunchEntry.VoiceCall, LaunchEntry.Teach, LaunchEntry.OpenMika, LaunchEntry.MiniApp -> false
     }
     // 先立起 launching:扇形一收起胶囊就要回来,这一下它得接着让开
     if (toCard) launching = true
@@ -221,6 +229,8 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
             view?.let(::statusRun)?.run?.conversationId?.let { follow = it }
             expand()?.join()
         }
+        // 还没看的结果:胶囊已不在说它,直接开那件事所在对话的卡片(回答已记在对话里)
+        is ArcItem.Result -> launchCard { showResult(item.conversationId) }
         ArcItem.Hide -> actions.hideCapsule()
         is ArcItem.Slot -> when (item.slot.entry) {
             // 截屏放进卡片预览,等你说要问什么(截之前浮层照旧藏起来)
@@ -237,7 +247,64 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
             LaunchEntry.VoiceCall -> actions.voiceChat()
             LaunchEntry.Teach -> openTeach()
             LaunchEntry.OpenMika -> open(null)
+            LaunchEntry.MiniApp -> openMiniApp(item.slot.taskId)
         }
+    }
+}
+
+/**
+ * 长按扇形「问这一屏」:先立刻收起扇形并让胶囊接着让开,再走和相机长按同一套框选。
+ * 完成才打开 [launchTarget] 那张卡片并挂上选区,不自动发出;取消不打开卡片、不重开扇形。
+ * 先立 [capturing],避免 [launchCard] 在框选开始前就把胶囊放回来。
+ */
+internal fun CapsuleController.onArcItemLong(item: ArcItem) {
+    if (!item.isAskScreen()) return
+    startAskScreenRegionCapture()
+}
+
+internal fun CapsuleController.startAskScreenRegionCapture() {
+    if (!arcOpen || arcClosing || capturing) return
+    // 先让开再收扇形:收起时同步窗口可见性不会把胶囊放回来;随后立 capturing,框选期间胶囊的点按不算
+    launching = true
+    closeArc(instant = true)
+    capturing = true
+    launchCard {
+        try {
+            val target = launchTarget() ?: return@launchCard
+            runRegionCapture(inputUi, into = target)
+        } finally {
+            // launchTarget 失败或中途取消时,不要把 capturing 留在 true、点不了胶囊
+            if (capturing) {
+                capturing = false
+                syncWindowVisibility()
+                syncPanelWindow()
+            }
+        }
+    }
+}
+
+/**
+ * 钉在四格里的小应用:打开它的界面(另起一个任务,和 Mika 主界面分开)。
+ * 小应用已经删了时由界面自己提示「不在了」并关掉。
+ */
+private fun CapsuleController.openMiniApp(id: String?) {
+    if (id == null) return
+    MiniAppActivity.open(context, id)
+}
+
+/**
+ * 后台重读钉在四格里的小应用的名字([CapsuleController.miniAppNames]);四格里没有小应用时不读盘。
+ * 读到的和原来不一样、扇形还开着(不在收起)时按新的重拼。读不出时保留原来的。
+ */
+internal fun CapsuleController.refreshMiniApps() {
+    if (flags.capsuleSlots().none { it.entry == LaunchEntry.MiniApp }) return
+    scope.launch {
+        val names = withContext(Dispatchers.IO) {
+            runCatching { MiniApps.get(context).store.list().associate { it.id to it.name } }.getOrNull()
+        } ?: return@launch
+        if (names == miniAppNames) return@launch
+        miniAppNames = names
+        if (arcOpen && !arcClosing) layoutArc()
     }
 }
 
@@ -280,6 +347,14 @@ internal fun CapsuleController.typeInto(chat: CardView.Chat) {
     refresh()
     // 这一下变成了急事、卡片换成了那件事(没有输入框):不抢下面 App 的键盘
     if (card?.let(CapsuleCards::input) != null) openInput()
+}
+
+/** 扇形里还没看的结果:展开 [conversationId] 那个对话的卡片,看它办完回的话;展开着它就算看过(见 [render])。 */
+internal fun CapsuleController.showResult(conversationId: String) {
+    if (view == null) return
+    pinned = CardView.Chat(conversationId)
+    open()
+    refresh()
 }
 
 /** 「常用任务」:展开卡片,里面是常用任务的小列表([SavedCard]);点一行发进 [chat] 或在 [chat] 那张卡片里先填。 */

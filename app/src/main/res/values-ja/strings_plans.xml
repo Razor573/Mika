@@ -73,6 +73,7 @@
     <string name="plans_next">%1$s · 次回 %2$s</string>
     <string name="plans_condition">次の場合のみ実行: %1$s · %2$s</string>
     <string name="plans_last">前回 %1$s · %2$s</string>
+    <string name="plans_failed_reason">失敗：%1$s</string>
     <string name="plans_never_run">まだ実行されていません</string>
     <string name="plans_source_user">手動</string>
     <string name="plans_source_model">モデル</string>
@@ -107,7 +108,7 @@
     <string name="plans_screen_off_ready">プランで必要なときにスマホを起動してロックを解除します</string>
     <string name="plans_screen_off_needs_setup">先に画面ロックの PIN またはパスワードを保存してください</string>
     <string name="plans_screen_off_blocked">ロック解除に失敗したため停止しました。タップして保存済みの PIN またはパスワードを確認してください</string>
-    <string name="plans_screen_off_disabled">オフ。スマホ操作はロック解除まで待ちます</string>
+    <string name="plans_screen_off_disabled">スマホ操作はロック解除まで待ちます</string>
     <string name="plans_next_in">%1$s に実行（あと %2$s）</string>
     <string name="plans_time_past_hint">選択した時刻は過去です</string>
     <string name="plans_use_tomorrow">明日にする</string>
@@ -134,5 +135,7 @@
     <string name="plans_completed_n">完了 %1$d</string>
     <string name="plans_none_completed">完了した単回タスクはまだありません</string>
     <string name="plans_exit_after_title">スケジュールタスク完了後に Mika を終了</string>
-    <string name="plans_exit_after_sub">スケジュールタスクが終わり、ほかに実行中のタスクがなければ、Mika は終了してバックグラウンドサービス（パソコン接続や WeChat を含む）を停止します。次のスケジュールタスクは予定どおり実行されます。Mika を開くとすべて元に戻ります。</string>
+    <string name="plans_exit_after_sub">ほかに実行中のタスクがなければ終了します。次のスケジュールタスクは予定どおり実行されます。</string>
+    <string name="plans_screen_off_unsupported">この端末はロック中に自動実行できません（Android 13 未満）。スマホの手順はロック解除まで待ちます</string>
+    <string name="plans_screen_off_unsupported_value">非対応</string>
 </resources>

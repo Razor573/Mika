@@ -6,14 +6,9 @@ import com.wangzan101.mika.core.safety.guard.GuardVerdict
 import com.wangzan101.mika.core.safety.guard.Severity
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.ToolSpec
-import com.wangzan101.mika.core.net.ProxyFailure
 import com.wangzan101.mika.core.prompt.Feedback
 import com.wangzan101.mika.core.tool.Outcome
 import com.wangzan101.mika.core.tool.Verb
-import java.io.IOException
-import java.io.InterruptedIOException
-import java.net.ConnectException
-import java.net.SocketTimeoutException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -84,13 +79,13 @@ class LoopPoliciesTest {
 
     @Test fun modelFailureReasons() {
         assertTrue("503" in StopRules.modelFailed(ModelError.Server(503)).reason)
-        assertEquals("Model call error: boom", StopRules.modelFailed(IllegalStateException("boom")).reason)
+        assertEquals("模型调用异常:boom", StopRules.modelFailed(IllegalStateException("boom")).reason)
         val task = StopRules.modelFailed(ModelError.TaskBudgetExceeded(5, 5)) as TaskState.Failed
         assertEquals(FailKind.TokenLimit, task.kind)
         assertTrue(task.reason.contains("5"))
         val daily = StopRules.modelFailed(ModelError.DailyBudgetExceeded("服务商甲", 10_000, 10_000)) as TaskState.Failed
         assertEquals(FailKind.TokenLimit, daily.kind)
-        assertTrue(daily.reason.contains("服务商甲") && daily.reason.contains("local calendar date"))
+        assertTrue(daily.reason.contains("服务商甲") && daily.reason.contains("本地日期"))
     }
 
     // ---- 卡住提醒 ----
@@ -199,6 +194,8 @@ class LoopPoliciesTest {
         assertEquals(1000L, fixed.delayFor(ModelError.RateLimited(null), 0))
         assertEquals(1000L, fixed.delayFor(ModelError.StreamCut(), 0))
         assertEquals("stream_cut", RetryPolicy.label(ModelError.StreamCut()))
+        // 流里的坏帧/空流和断流同一类:重试;非流式的格式不对是确定性的,不重试(下面 BadResponse())
+        assertEquals(1000L, fixed.delayFor(ModelError.BadResponse("坏帧", inStream = true), 0))
         for (e in listOf(ModelError.Server(400), ModelError.Server(404), ModelError.Auth(), ModelError.QuotaExceeded(),
             ModelError.ModelNotFound(), ModelError.ContentRefused(), ModelError.BadResponse(), ModelError.ContextTooLong(), IllegalStateException())) {
             assertNull("$e", fixed.delayFor(e, 0))
@@ -229,38 +226,5 @@ class LoopPoliciesTest {
         assertEquals(1_000L, fixed.delayFor(ModelError.RateLimited(0), 0))
         assertEquals(30_000L, fixed.delayFor(ModelError.RateLimited(600_000), 0))
         assertNull(fixed.delayFor(ModelError.RateLimited(5000), 3))
-    }
-
-    @Test fun timeoutRetriesAtMostOnceWithShortBackoffWhileOtherTransientsKeepThreeRetries() {
-        val readTimeout = ModelError.Network(SocketTimeoutException("Read timed out"))
-        val interruptedTimeout = ModelError.Network(InterruptedIOException("timeout"))
-        val proxyTimeout = ModelError.Proxy(ProxyFailure.Unreachable, SocketTimeoutException("connect timed out"))
-
-        assertEquals(1_000L, fixed.delayFor(readTimeout, retriesSoFar = 0, timeoutRetriesSoFar = 0))
-        assertEquals(1_000L, fixed.delayFor(readTimeout, retriesSoFar = 2, timeoutRetriesSoFar = 0))
-        assertNull(fixed.delayFor(readTimeout, retriesSoFar = 1, timeoutRetriesSoFar = 1))
-        assertEquals(1_000L, fixed.delayFor(interruptedTimeout, retriesSoFar = 0, timeoutRetriesSoFar = 0))
-        assertNull(fixed.delayFor(interruptedTimeout, retriesSoFar = 1, timeoutRetriesSoFar = 1))
-        assertEquals(1_000L, fixed.delayFor(proxyTimeout, retriesSoFar = 0, timeoutRetriesSoFar = 0))
-        assertNull(fixed.delayFor(proxyTimeout, retriesSoFar = 1, timeoutRetriesSoFar = 1))
-
-        assertEquals("network_timeout", RetryPolicy.label(readTimeout))
-        assertEquals("proxy_timeout", RetryPolicy.label(proxyTimeout))
-        assertEquals("network", RetryPolicy.label(ModelError.Network()))
-        assertEquals("proxy_unreachable", RetryPolicy.label(ModelError.Proxy(ProxyFailure.Unreachable, ConnectException("refused"))))
-
-        val nonTimeoutErrors = listOf(
-            ModelError.Network(),
-            ModelError.Network(IOException("Connection reset by peer")),
-            ModelError.Proxy(ProxyFailure.Unreachable, ConnectException("refused")),
-            ModelError.Server(503),
-            ModelError.RateLimited(1_000L),
-            ModelError.StreamCut(),
-        )
-        for (err in nonTimeoutErrors) {
-            assertEquals("$err retry 0", 1_000L, fixed.delayFor(err, retriesSoFar = 0, timeoutRetriesSoFar = 1))
-            assertTrue("$err retry 2", fixed.delayFor(err, retriesSoFar = 2, timeoutRetriesSoFar = 1) != null)
-            assertNull("$err retry 3", fixed.delayFor(err, retriesSoFar = 3, timeoutRetriesSoFar = 0))
-        }
     }
 }

@@ -145,6 +145,7 @@ object PhoneSetupCopy {
     /** 成功页底部的提醒:手机重启后怎么让助手回来,看它上次是怎么起的。 */
     fun successNote(restart: HelperRestart): String = when (restart) {
         HelperRestart.UsbCommand -> tr(R.string.phone_success_note_usb)
+        HelperRestart.LocalPort -> tr(R.string.phone_success_note_local)
         HelperRestart.Shizuku -> tr(R.string.phone_success_note_shizuku)
         HelperRestart.Wireless, HelperRestart.None -> tr(R.string.phone_success_note)
     }
@@ -161,7 +162,7 @@ object PhoneSetupCopy {
 
     /** 「改用电脑启动」卡片的标题和说明:助手本来就是用这条命令起的,就说再运行一次,不说「打不开无线调试」。 */
     fun usbCard(restart: HelperRestart): Pair<String, String> =
-        if (restart == HelperRestart.UsbCommand) tr(R.string.phone_usb_again_title) to tr(R.string.phone_usb_again_body)
+        if (restart == HelperRestart.UsbCommand || restart == HelperRestart.LocalPort) tr(R.string.phone_usb_again_title) to tr(R.string.phone_usb_again_body)
         else USB_TITLE to USB_BODY
 
     data class FailureCopy(val title: String, val body: String)
@@ -266,17 +267,6 @@ object PhoneSetupCopy {
 
     val ROW_TITLE: String get() = tr(R.string.settings_phone_ops)
     val ROW_SUBTITLE: String get() = tr(R.string.phone_row_sub)
-
-    /** 设置 › 手机操作页底部的完整说明:只用 USB 启动命令起过助手时,说重启后要再运行命令,不说打开无线调试。 */
-    fun usageNote(restart: HelperRestart): String = when (restart) {
-        HelperRestart.UsbCommand -> tr(R.string.phone_usage_note_usb)
-        HelperRestart.Shizuku -> tr(R.string.phone_usage_note_shizuku)
-        HelperRestart.Wireless, HelperRestart.None -> tr(R.string.phone_usage_note)
-    }
-
-    /** 上面那条说明的摘要,常驻一行;全文收进「详情」。 */
-    fun usageSummary(restart: HelperRestart): String =
-        if (restart == HelperRestart.UsbCommand) tr(R.string.phone_usage_summary_usb) else tr(R.string.phone_usage_summary)
 
     fun statusValue(s: BuiltinShellStatus): Pair<String, ValueTone> = when (s) {
         BuiltinShellStatus.Running -> tr(R.string.sandbox_ready) to ValueTone.Ok

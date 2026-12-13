@@ -341,7 +341,7 @@ fun UsageContent(
                 Text(" · ", style = MikaType.Hint, color = c.ink3)
                 Text(
                     UsageCopy.CHANGE_DATES, Modifier.clickable(role = Role.Button, onClick = onPickCustom).testTag("usage-change-dates"),
-                    style = MikaType.Hint, color = c.accent, fontWeight = FontWeight.Medium,
+                    style = MikaType.Hint, color = c.ink, fontWeight = FontWeight.Medium,
                 )
             }
         }

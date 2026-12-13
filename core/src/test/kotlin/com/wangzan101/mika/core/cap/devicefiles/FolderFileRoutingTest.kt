@@ -94,11 +94,12 @@ class FolderFileRoutingTest {
         origin: RunOrigin = RunOrigin.Ui,
         attendance: Attendance = Attendance.Present,
         readOnly: Boolean = false,
+        groupChat: Boolean = false,
     ) = toolDispatcher(
         FakeScreen(), web = FakeWebPort(), sandbox = if (saf) sandbox else null,
         deviceFiles = if (deviceHelper) helper else null, folderFileImporter = if (saf) importer else null,
         workspace = { "notes" },
-        runSpec = RunSpec(RunId("files"), "files", "notes", provenance = RunProvenance(origin, attendance),
+        runSpec = RunSpec(RunId("files"), "files", "notes", provenance = RunProvenance(origin, attendance, groupChat),
             capabilities = capabilities, readOnly = readOnly),
     )
 
@@ -196,8 +197,11 @@ class FolderFileRoutingTest {
     }
 
     @Test fun restrictedRunsCannotReachFilesByCallingAKnownToolDirectly() = runTest {
-        val denied = listOf(RunOrigin.Channel, RunOrigin.Trigger, RunOrigin.Mcp, RunOrigin.Child).map { dispatcher(origin = it) } +
-            dispatcher(attendance = Attendance.Unattended)
+        // 群聊里起的、电脑交来的、子任务碰不到文件;机主自己的任务(私聊渠道、定时)能用
+        val denied = listOf(RunOrigin.Mcp, RunOrigin.Child).map { dispatcher(origin = it) } +
+            dispatcher(origin = RunOrigin.Channel, groupChat = true)
+        for (owner in listOf(dispatcher(origin = RunOrigin.Channel), dispatcher(origin = RunOrigin.Trigger, attendance = Attendance.Unattended)))
+            assertTrue(owner.definitions().any { it.name == "search_device_files" })
         for (tools in denied) {
             val names = tools.definitions().map { it.name }
             for (name in listOf("list_folder_files", "list_device_files", "search_device_files", "copy_device_file")) {

@@ -236,11 +236,30 @@ class ToolDispatcherSandboxTest {
         sb.used = 5L shl 30
         val w = dispatcher().execute(call("write_file", buildJsonObject { put("path", "a.txt"); put("content", "x") })).content
         assertEquals("storage_low", w.s("error"))
+        assertTrue(w.s("message").contains("4 GB"))
         assertFalse(File(ws, "a.txt").exists())
         sb.used = 3L shl 30
         val hinted = dispatcher().execute(call("run_command", buildJsonObject { put("command", "ls") })).content
         assertEquals("true", hinted.s("ok"))
         assertTrue(hinted.s("hint").contains("2 GB"))
+    }
+
+    /** 设成更大的工作区档位后,原来 4 GB 的写拒绝和 2 GB 提醒都跟着放宽。 */
+    @Test fun workspaceLimitsFollowTheConfiguredTier() = runTest {
+        sb.workspaceMax = 32L shl 30
+        sb.used = 5L shl 30
+        val w = dispatcher().execute(call("write_file", buildJsonObject { put("path", "a.txt"); put("content", "x") })).content
+        assertEquals("true", w.s("ok"))
+        sb.used = 17L shl 30
+        val hinted = dispatcher().execute(call("run_command", buildJsonObject { put("command", "ls") })).content
+        assertEquals("true", hinted.s("ok"))
+        assertTrue(hinted.s("hint").contains("16 GB"))
+        assertTrue(hinted.s("hint").contains("32 GB"))
+        sb.used = 33L shl 30
+        val refused = dispatcher().execute(call("write_file", buildJsonObject { put("path", "b.txt"); put("content", "x") })).content
+        assertEquals("storage_low", refused.s("error"))
+        assertTrue(refused.s("message").contains("32 GB"))
+        assertFalse(File(ws, "b.txt").exists())
     }
 
     @Test fun binaryReadIsNotText() = runTest {

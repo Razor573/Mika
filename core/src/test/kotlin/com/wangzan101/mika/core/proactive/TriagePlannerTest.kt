@@ -15,7 +15,8 @@ class TriagePlannerTest {
 
     private fun snap(vararg r: NoticeRecord) = NoticeInbox.Snapshot(r.toList(), 0, 0, 0)
 
-    private fun planner() = TriagePlanner(zone = { ZoneOffset.UTC })
+    /** 这些用例按每个 App 每天 10 个名额写的(默认是 [TriagePlanner.SURFACE_CAP_PER_APP])。 */
+    private fun planner() = TriagePlanner(zone = { ZoneOffset.UTC }, surfaceCap = 10)
 
     private val send = { pkg: String -> TriagePlan.Send(pkg) }
 
@@ -59,7 +60,7 @@ class TriagePlannerTest {
     }
 
     @Test fun surfaceIsCappedPerAppPerDay() {
-        assertEquals(10, TriagePlanner.SURFACE_CAP_PER_APP)
+        assertEquals(20, TriagePlanner.SURFACE_CAP_PER_APP)
         val p = planner()
         val a = (1..11).map { rec("a$it", "com.a", t0 + it) }
         val b = listOf(rec("b1", "com.b", t0))
@@ -518,18 +519,18 @@ class TriagePlannerTest {
         assertEquals(TriageGate.NeedsConsent, TriageGate.of(true, reopened, t))
     }
 
-    @Test fun consentMatchesProviderAndModel() {
+    @Test fun consentOnceCoversAnyModel() {
         val t = TriageTarget("p1", "Provider", "m1")
         val c = TriageConsent.of(t)
         assertTrue(c.covers(t))
         assertTrue("改名不算换", c.covers(t.copy(providerName = "Renamed")))
-        assertFalse(c.covers(t.copy(model = "m2")))
-        assertFalse(c.covers(t.copy(providerId = "p2")))
+        assertTrue("换模型不用重新同意", c.covers(t.copy(model = "m2")))
+        assertTrue("换服务商不用重新同意", c.covers(t.copy(providerId = "p2")))
         assertFalse(c.covers(null))
         assertEquals(TriageGate.Off, TriageGate.of(false, c, t))
         assertEquals(TriageGate.NoModel, TriageGate.of(true, c, null))
         assertEquals(TriageGate.NeedsConsent, TriageGate.of(true, null, t))
-        assertEquals(TriageGate.NeedsConsent, TriageGate.of(true, c, t.copy(model = "m2")))
+        assertEquals(TriageGate.Ready, TriageGate.of(true, c, t.copy(model = "m2")))
         assertEquals(TriageGate.Ready, TriageGate.of(true, c, t))
     }
 }

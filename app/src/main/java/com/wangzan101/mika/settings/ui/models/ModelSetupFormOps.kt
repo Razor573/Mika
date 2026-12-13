@@ -11,7 +11,6 @@ import com.wangzan101.mika.core.model.ModelListResult
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.model.oauth.VertexServiceAccount
-import com.wangzan101.mika.settings.updateVertexSettings
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.ModelOptions
 import com.wangzan101.mika.settings.ProbeResult
@@ -24,7 +23,8 @@ import com.wangzan101.mika.settings.listModels
 import com.wangzan101.mika.settings.markTyped
 import com.wangzan101.mika.settings.markVerified
 import com.wangzan101.mika.settings.probe
-import com.wangzan101.mika.settings.providerKey
+import com.wangzan101.mika.settings.providerKeys
+import com.wangzan101.mika.settings.updateVertexSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.update
@@ -46,11 +46,14 @@ fun ModelSetupViewModel.closeForm() {
 fun ModelSetupViewModel.selectPreset(label: String) {
     val p = AddForm.presetFor(label)
     if (p.label == _state.value.form.preset) return
-    val prev = _state.value.form
-    val keepKey = prev.isVertex == (p.kind == ProviderConfig.Kind.Vertex)
+    val form = _state.value.form
+    val keepKey = form.isVertex == (p.kind == ProviderConfig.Kind.Vertex)
     edit {
-        val next = AddForm.of(p)
-        if (keepKey) next.copy(apiKey = prev.apiKey, keyNotice = prev.keyNotice) else next
+        if (keepKey) AddForm.of(p).copy(
+            apiKey = form.apiKey, keyNotice = form.keyNotice,
+            projectId = form.projectId, location = form.location,
+            saSummary = form.saSummary, saError = form.saError, autoProjectId = form.autoProjectId,
+        ) else AddForm.of(p)
     }
 }
 
@@ -58,12 +61,11 @@ fun ModelSetupViewModel.selectPreset(label: String) {
 fun ModelSetupViewModel.setKind(kind: ProviderConfig.Kind) = edit {
     if (it.isVertex != (kind == ProviderConfig.Kind.Vertex)) {
         it.copy(
-            kind = kind, noList = false, apiKey = "", keyNotice = ApiKeyText.Notice.None, projectId = "",
-            location = VertexEndpoints.DEFAULT_LOCATION, saSummary = "", saError = null, autoProjectId = "",
+            kind = kind, noList = false, apiKey = "", keyNotice = ApiKeyText.Notice.None,
+            projectId = "", location = VertexEndpoints.DEFAULT_LOCATION,
+            saSummary = "", saError = null, autoProjectId = "",
         )
-    } else {
-        it.copy(kind = kind, noList = false)
-    }
+    } else it.copy(kind = kind, noList = false)
 }
 
 fun ModelSetupViewModel.setBaseUrl(url: String) = edit { it.copy(baseUrl = url, noList = false) }
@@ -86,15 +88,16 @@ fun ModelSetupViewModel.setAccountId(input: String) {
 /** 粘贴或逐字改 Key:去掉零宽;换行和其它放不进请求头的字符原样留下并立刻标出来。 */
 fun ModelSetupViewModel.setApiKey(key: String) {
     if (_state.value.form.isVertex) {
-        setServiceAccountJson(key)
+        setVertexServiceAccountJson(key)
         return
     }
     val accepted = ApiKeyText.accept(key)
     edit { it.copy(apiKey = accepted.text, keyNotice = accepted.notice) }
 }
 
-fun ModelSetupViewModel.setServiceAccountJson(raw: String) = edit {
-    if (raw.isBlank()) {
+fun ModelSetupViewModel.setVertexServiceAccountJson(raw: String) = edit {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) {
         val resetProject = if (it.projectId == it.autoProjectId) "" else it.projectId
         return@edit it.copy(apiKey = raw, keyNotice = ApiKeyText.Notice.None, saSummary = "", saError = null, projectId = resetProject, autoProjectId = "")
     }
@@ -122,8 +125,8 @@ fun ModelSetupViewModel.setLocation(location: String) = edit { it.copy(location 
 fun ModelSetupViewModel.updateVertexSettings(providerId: String, projectId: String, location: String): Boolean {
     val updated = store.updateVertexSettings(providerId, projectId, location)
     if (updated) {
-        sync()
         refreshJobs.remove(providerId)?.cancel()
+        sync()
         refresh(providerId)
     }
     return updated
@@ -155,7 +158,8 @@ internal fun ModelSetupViewModel.edit(change: (AddForm) -> AddForm) {
 }
 
 /**
- * 测试并保存:列得出模型就存下这家服务商和列表(列不出时请用户手填,或 [saveWithoutTest] 先存下)。
+ * 测试并保存:列得出模型就存下这家服务商和列表。列不出(不提供列表、列表接口报错、列表是空的)时:
+ * 没填模型名就请用户手填;手填了的就试调用填的那一个,通了照样存下(没通过说原因、不存),也可以 [saveWithoutTest] 先存下。
  * 已经有主模型时只列模型、不发对话请求。还没有主模型时(首次上手、第一家)挑一个候选:手填了模型名的用它,
  * 否则按 [ModelOptions.defaultMain],再不行用第一个对话模型(标为 TTS 的不算);让它调用一次工具(见 [verifyMain]),
  * 通了当主模型;没通过服务商照样存下、不定主模型,说明原因并给「选主模型」的入口([ModelSetupUi.pickToProbe])。
@@ -167,30 +171,39 @@ fun ModelSetupViewModel.testAndSave() {
     testJob?.cancel()
     _state.update { it.copy(form = it.form.copy(test = ListState.Running), probeNote = null, pickToProbe = null) }
     testJob = scope.launch {
-        val baseUrl = f.baseUrl.trim()
+        val baseUrl = Provider.cleanBaseUrl(f.baseUrl) ?: f.baseUrl.trim()
         val typed = f.typedModel
-        val models = when (val r = listSafely { store.listModels(f.kind, baseUrl, key.ifEmpty { null }, f.sessionHeader) }) {
-            is ModelListResult.Ok -> r.models
-            is ModelListResult.Failed -> {
-                if (r.reason != ListFailure.NotSupported) {
-                    _state.update { it.copy(form = it.form.copy(test = ListState.Failed(listMessage(r)), manual = true)) }
-                    return@launch
-                }
-                emptyList()
-            }
-        }
+        val listed = listSafely { store.listModels(f.kind, baseUrl, key.ifEmpty { null }, f.sessionHeader) }
+        val models = (listed as? ModelListResult.Ok)?.models.orEmpty()
+        // 列不出模型:不提供列表、列表接口报错、列出来是空的,一视同仁。手填了模型名的不卡在列表上,
+        // 直接试调用填的这一个,通了照样存下(任何服务商列模型失败都能手动加);没填的停在这里请用户手填
+        var typedProbe: ProbeOutcome? = null
         if (models.isEmpty()) {
-            _state.update { it.copy(form = it.form.copy(test = ListState.Idle, noList = true)) }
-            return@launch
+            if (typed.isEmpty()) {
+                _state.update {
+                    it.copy(form = if (listed is ModelListResult.Failed && listed.reason != ListFailure.NotSupported) {
+                        it.form.copy(test = ListState.Failed(listMessage(listed)), manual = true)
+                    } else it.form.copy(test = ListState.Idle, noList = true))
+                }
+                return@launch
+            }
+            val caps = ProviderPresets.forBaseUrl(baseUrl)?.capabilities ?: AddForm.presetFor(f.preset).capabilities
+            val outcome = probeModel(f.kind, baseUrl, key.ifEmpty { null }, f.sessionHeader, typed, null, caps, f.exampleKind)
+            if (outcome is ProbeOutcome.Failed) {
+                _state.update { it.copy(form = it.form.copy(test = ListState.Failed(outcome.message))) }
+                return@launch
+            }
+            typedProbe = outcome
         }
         val saved = try {
             withContext(io) {
                 store.connect(
                     f.providerName, f.kind, baseUrl, key, models, f.sessionHeader,
+                    verified = setOfNotNull(typed.takeIf { typedProbe != null }),
                     typed = setOfNotNull(typed.takeIf { it.isNotEmpty() && models.none { model -> model.id == it } }),
+                    nickname = f.nickname,
                     projectId = if (f.isVertex) f.projectId.trim() else "",
                     location = if (f.isVertex) VertexEndpoints.normalizeLocation(f.location) else "",
-                    nickname = f.nickname,
                 )
             }
         } catch (e: CancellationException) {
@@ -200,7 +213,15 @@ fun ModelSetupViewModel.testAndSave() {
             return@launch
         }
         var note: String? = null
-        if (!store.roles.value.hasMain) {
+        if (!store.roles.value.hasMain && typedProbe != null) {
+            // 列不出模型时手填的那个刚试过:会调用工具就当主模型,不再试第二次
+            if (typedProbe == ProbeOutcome.Passed) {
+                val options = ModelOptions.ofProvider(saved, store.list())
+                withContext(io) { store.provider(saved.id)?.let { use(ModelRole.Main, it, typed, options) } }
+            } else {
+                note = tr(R.string.model_saved_no_main, tr(R.string.model_probe_no_tools_pick, typed))
+            }
+        } else if (!store.roles.value.hasMain) {
             val options = ModelOptions.ofProvider(saved, store.list())
             // 手填的是列表里写明 Mika 调不了的(不在 options 里)就不试它
             val candidate = typed.takeIf { t -> t.isNotBlank() && (models.none { it.id == t } || options.any { it.id == t }) }
@@ -239,13 +260,15 @@ fun ModelSetupViewModel.saveWithoutTest() {
     testJob?.cancel()
     _state.update { it.copy(form = it.form.copy(test = ListState.Running), probeNote = null, pickToProbe = null) }
     testJob = scope.launch {
-        val baseUrl = f.baseUrl.trim()
+        val baseUrl = Provider.cleanBaseUrl(f.baseUrl) ?: f.baseUrl.trim()
         val typed = f.typedModel
         try {
             withContext(io) {
                 store.connect(
                     f.providerName, f.kind, baseUrl, key.ifEmpty { null }, emptyList(), f.sessionHeader, untested = true,
                     nickname = f.nickname,
+                    projectId = if (f.isVertex) f.projectId.trim() else "",
+                    location = if (f.isVertex) VertexEndpoints.normalizeLocation(f.location) else "",
                 ).also { p -> if (typed.isNotEmpty()) store.markTyped(p.id, typed) }
             }
         } catch (e: CancellationException) {
@@ -353,7 +376,7 @@ internal suspend fun ModelSetupViewModel.probeSaved(p: Provider, model: String):
     val listed = stored.models?.firstOrNull { it.id == model }
     val example = ProviderPresets.forHost(stored.baseUrl)?.kind ?: stored.kind
     return probeModel(
-        stored.kind, stored.baseUrl, store.providerKey(p.id), stored.sessionHeader, model, listed?.endpoint, caps, example,
+        stored.kind, stored.baseUrl, store.providerKeys(p.id).firstOrNull(), stored.sessionHeader, model, listed?.endpoint, caps, example,
         providerId = stored.id,
     )
 }

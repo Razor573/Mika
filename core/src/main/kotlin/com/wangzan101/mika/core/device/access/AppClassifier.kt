@@ -40,12 +40,13 @@ class AppClassifier(
         fun parse(raw: String, packages: Set<String>): Map<String, AppClassification> = runCatching {
             val json = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             Json.parseToJsonElement(json).jsonArray.mapNotNull { item ->
-                val o = item.jsonObject
-                val pkg = o["package"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                val o = item as? JsonObject ?: return@mapNotNull null
+                val pkg = (o["package"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return@mapNotNull null
                 if (pkg !in packages) return@mapNotNull null
-                val category = o["category"]?.jsonPrimitive?.content?.let { value -> AppCategory.entries.firstOrNull { it.name == value } }
-                    ?: AppCategory.Unknown
-                pkg to AppClassification(category, o["reason"]?.jsonPrimitive?.content.orEmpty().take(240))
+                val categoryName = (o["category"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                val category = AppCategory.entries.firstOrNull { it.name == categoryName } ?: return@mapNotNull null
+                val reason = (o["reason"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty().take(240)
+                pkg to AppClassification(category, reason)
             }.toMap()
         }.getOrDefault(emptyMap())
     }

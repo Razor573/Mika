@@ -14,7 +14,7 @@ class AllowanceRouteTest {
         val sources = mapOf(
             "DeepSeek" to AllowanceSource.DeepSeek,
             "Kimi" to AllowanceSource.Kimi,
-            "SiliconFlow" to AllowanceSource.SiliconFlow,
+            "硅基流动" to AllowanceSource.SiliconFlow,
             "OpenRouter" to AllowanceSource.OpenRouter,
         )
         for (preset in ProviderPresets.all.filter { it.baseUrl.isNotEmpty() }) {
@@ -23,13 +23,6 @@ class AllowanceRouteTest {
             if (preset.selfHosted) assertTrue(preset.label, route.selfHosted)
             else assertNotNull(preset.label, route.dashboard)
         }
-    }
-
-    @Test fun openDesignGoOpensItsDashboardWithoutAnAutomaticKeyQuery() {
-        val go = route("https://amr-link.open-design.ai/v1")
-        assertEquals("https://open-design.ai/cloud/dashboard", go.dashboard)
-        assertNull(go.source)
-        assertEquals(AllowanceRoute(), route("https://amr-link.open-design.ai.example.test/v1"))
     }
 
     @Test fun onlyRecognizedOfficialAddressesCanUseTheSavedKey() {

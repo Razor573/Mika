@@ -27,8 +27,8 @@ class FolderFilesTest {
         }
     }
     private val sandbox = object : SandboxPort by fake { override val folderFiles = port }
-    private fun spec(origin: RunOrigin = RunOrigin.Ui, attendance: Attendance = Attendance.Present, readOnly: Boolean = false) =
-        RunSpec(RunId("test"), "test", "test", provenance = RunProvenance(origin, attendance), readOnly = readOnly)
+    private fun spec(origin: RunOrigin = RunOrigin.Ui, attendance: Attendance = Attendance.Present, readOnly: Boolean = false, groupChat: Boolean = false) =
+        RunSpec(RunId("test"), "test", "test", provenance = RunProvenance(origin, attendance, groupChat), readOnly = readOnly)
     private fun dispatcher(spec: RunSpec = spec()) = toolDispatcher(FakeScreen(), web = com.wangzan101.mika.core.cap.web.FakeWebPort(), sandbox = sandbox, runSpec = spec, workspace = { "notes" })
     private fun call(name: String, args: JsonObject) = Part.ToolCall("test", name, args.toString())
 
@@ -66,8 +66,11 @@ class FolderFilesTest {
         assertEquals("复习あいうえお", port.bytes.toString(Charsets.UTF_8))
     }
 
-    @Test fun folderAccessCannotBeReachedFromUnattendedOrRemoteRuns() = runTest {
-        for (s in listOf(spec(RunOrigin.Channel), spec(RunOrigin.Trigger), spec(RunOrigin.Mcp), spec(RunOrigin.Child), spec(attendance = Attendance.Unattended))) {
+    @Test fun folderAccessIsForOwnerTasksOnly() = runTest {
+        // 机主自己的任务(手机上、私聊渠道、定时)都能用;群聊、电脑、子任务不能
+        for (s in listOf(spec(RunOrigin.Channel), spec(RunOrigin.Trigger, Attendance.Unattended), spec(attendance = Attendance.Unattended)))
+            assertTrue(dispatcher(s).definitions().any { it.name == "list_folder_files" })
+        for (s in listOf(spec(RunOrigin.Channel, groupChat = true), spec(RunOrigin.Mcp), spec(RunOrigin.Child))) {
             val d = dispatcher(s)
             assertFalse(d.definitions().any { it.name == "list_folder_files" })
             val r = d.execute(call("write_file", buildJsonObject { put("path", "/folders/test/a.md"); put("content", "x") }), ActionPass()).content

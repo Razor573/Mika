@@ -34,6 +34,6 @@ internal fun AutoArchiveDialog(current: Int, onPick: (Int) -> Unit, onDismiss: (
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok_got_it)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
     )
 }

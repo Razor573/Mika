@@ -33,7 +33,7 @@
     <string name="chat_missing">موارد لازم: %1$s</string>
     <string name="chat_go_settings">باز کردن تنظیمات</string>
     <string name="chat_menu">منو</string>
-    <string name="drawer_personal">دستیار شخصی</string>
+    <string name="personal_history_title">دستیار شخصی</string>
     <string name="chat_new">گفتگوی جدید</string>
     <string name="chat_expand_steps">نمایش مراحل</string>
     <string name="chat_view_process">مشاهدهٔ روند کار</string>
@@ -58,8 +58,14 @@
     <string name="drawer_phone_not_ready">کنترل گوشی آماده نیست</string>
     <string name="all_ready">همه‌چیز آماده است</string>
     <string name="drawer_plans">کارهای زمان‌بندی‌شده</string>
-    <string name="memory_and_skills">حافظه و مهارت‌ها</string>
     <string name="drawer_browser">مرورگر</string>
+    <string name="drawer_all_features">بیشتر</string>
+    <string name="drawer_nav_pinned_hint">نمایش در نوار کناری</string>
+    <string name="drawer_nav_more_hint">در بیشتر</string>
+    <string name="drawer_nav_move_up">انتقال به بالا</string>
+    <string name="drawer_nav_move_down">انتقال به پایین</string>
+    <string name="drawer_nav_pin">نمایش در نوار کناری</string>
+    <string name="drawer_nav_unpin">حذف از نوار کناری</string>
     <string name="drawer_recent">اخیر</string>
     <string name="drawer_delete_title">این گفتگو حذف شود؟</string>
     <string name="drawer_delete_body">«%1$s» و فایل‌های داخل آن حذف می‌شوند.</string>
@@ -67,6 +73,10 @@
     <plurals name="drawer_delete_schedules">
         <item quantity="one">%1$d کار زمان‌بندی‌شده در این گفتگو حفظ می‌شود.</item>
         <item quantity="other">%1$d کار زمان‌بندی‌شده در این گفتگو حفظ می‌شود.</item>
+    </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="one">%1$d گفتگویی که این گفتگو برای انجام کارها باز کرده نگه داشته می‌شود و در نوار کناری نمایش داده می‌شود.</item>
+        <item quantity="other">%1$d گفتگویی که این گفتگو برای انجام کارها باز کرده نگه داشته می‌شود و در نوار کناری نمایش داده می‌شود.</item>
     </plurals>
     <string name="drawer_select">انتخاب</string>
     <string name="drawer_selected_count">%1$d مورد انتخاب شده</string>
@@ -84,6 +94,10 @@
     <plurals name="drawer_delete_many_schedules">
         <item quantity="one">%1$d کار زمان‌بندی‌شده در آن‌ها حفظ می‌شود.</item>
         <item quantity="other">%1$d کار زمان‌بندی‌شده در آن‌ها حفظ می‌شود.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="one">%1$d گفتگویی که این گفتگوها برای انجام کارها باز کرده‌اند نگه داشته می‌شود و در نوار کناری نمایش داده می‌شود.</item>
+        <item quantity="other">%1$d گفتگویی که این گفتگوها برای انجام کارها باز کرده‌اند نگه داشته می‌شود و در نوار کناری نمایش داده می‌شود.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="one">در حال حذف %1$d گفتگو…</item>
@@ -159,6 +173,7 @@
     <string name="attach_grant_hint">همچنین می‌توانید برای استفاده از انتخاب‌گر عکس سیستم، در بالا روی «عکس‌ها» بزنید</string>
     <string name="attach_full">هر بار حداکثر %1$d پیوست</string>
     <string name="attach_no_camera">برنامهٔ دوربین در دسترس نیست</string>
+    <string name="attach_camera_denied">دسترسی به دوربین رد شده است، بنابراین عکس گرفته نشد</string>
     <string name="attach_gone">این پیوست دیگر موجود نیست</string>
     <string name="attach_importing">در حال افزودن پیوست‌ها…</string>
     <string name="attach_remove">حذف %1$s</string>
@@ -248,7 +263,7 @@
     <string name="recommendations_save_failed">ذخیره ممکن نشد. دوباره تلاش کنید.</string>
     <string name="recommendations_title">کارهای ذخیره‌شده</string>
     <string name="recommendations_drag">برای تغییر ترتیب بکشید</string>
-    <string name="recommendations_drag_hint">دستگیره را بکشید تا ترتیب نمایش تغییر کند.</string>
+    <string name="recommendations_drag_hint">برای جابه‌جایی، دستگیرهٔ سمت راست را بکشید؛ برای حذف، روی منفیِ سمت چپ بزنید.</string>
     <string name="recommendations_move_up">انتقال به بالا</string>
     <string name="recommendations_move_down">انتقال به پایین</string>
     <string name="recommendations_title_label">عنوان</string>
@@ -322,4 +337,19 @@
     <string name="chat_example_share">لینک پروژه Mika https://github.com/wangzan101/mika را با یک دوست به اشتراک بگذار و بگو که می‌تواند گوشی را برایش کار کند.</string>
     <string name="chat_video">ویدیو</string>
     <string name="chat_video_play">پخش</string>
+    <string name="chat_editing_message">در حال ویرایش پیام</string>
+    <string name="chat_edit_cancel">لغو ویرایش</string>
+    <string name="chat_edit_save_title">ذخیره پیام ویرایش‌شده</string>
+    <string name="chat_edit_resend_warning_later">ارسال دوباره این پاسخ و همه پیام‌های بعدی گفتگو را حذف می‌کند.</string>
+    <string name="chat_edit_resend_warning_reply">ارسال دوباره پاسخ فعلی را جایگزین می‌کند.</string>
+    <string name="chat_edit_save_and_resend">ذخیره و ارسال دوباره</string>
+    <string name="chat_edit_save_only">فقط ذخیره</string>
+    <string name="chat_edited_badge">ویرایش‌شده</string>
+    <string name="chat_edited_resend">ارسال دوباره</string>
+    <string name="chat_resend_edited_title">ارسال دوباره پیام ویرایش‌شده</string>
+    <string name="chat_hide_edits">پنهان کردن ویرایش‌ها</string>
+    <string name="recommendations_home_group">صفحهٔ آغاز گفتگوی تازه</string>
+    <string name="recommendations_edit_list">ویرایش</string>
+    <string name="drawer_nav_drag_hint">برای مرتب‌سازی نگه دارید</string>
+    <string name="drawer_update">به‌روزرسانی</string>
 </resources>

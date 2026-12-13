@@ -1,6 +1,5 @@
 package com.wangzan101.mika.core.search
 
-import com.wangzan101.mika.core.model.BearerToken
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -177,69 +176,6 @@ class GoogleGroundingSearchTest {
     }
 
     @Test
-    fun vertexGroundingRefreshesTokenOn401AndParsesResponse() = runTest {
-        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"code":401,"message":"expired"}}"""))
-        server.enqueue(
-            ok(
-                """{
-                    "candidates": [{
-                        "content": {
-                            "role": "model",
-                            "parts": [{"text": "Vertex grounded summary."}]
-                        },
-                        "finishReason": "STOP",
-                        "groundingMetadata": {
-                            "groundingChunks": [
-                                {"web": {"uri": "https://cloud.google.com/vertex-ai", "title": "Vertex AI"}}
-                            ],
-                            "groundingSupports": [
-                                {"segment": {"startIndex": 0, "endIndex": 23}, "groundingChunkIndices": [0]}
-                            ]
-                        }
-                    }]
-                }""",
-            ),
-        )
-
-        val freshCalls = mutableListOf<Boolean>()
-        val token = object : BearerToken {
-            override val refreshable: Boolean get() = true
-            override suspend fun get(fresh: Boolean): String {
-                freshCalls += fresh
-                return if (fresh) "fresh-vt" else "stale-vt"
-            }
-        }
-        val search = GoogleGroundingSearch.forVertex(
-            projectId = "proj-1",
-            location = "us-central1",
-            token = token,
-            model = "gemini-4-argon",
-            client = client,
-            headers = mapOf("x-goog-api-key" to "should-strip", "User-Agent" to "MikaVertex/1.0"),
-            baseUrl = baseUrl(),
-        )
-
-        val result = search.search("vertex grounding", count = 5) as WebSearchResult.Success
-        assertEquals(listOf(false, true), freshCalls)
-
-        val req1 = server.takeRequest()
-        assertEquals("/v1/projects/proj-1/locations/us-central1/publishers/google/models/gemini-4-argon:generateContent", req1.path)
-        assertEquals("Bearer stale-vt", req1.getHeader("Authorization"))
-        assertEquals("proj-1", req1.getHeader("x-goog-user-project"))
-        assertNull(req1.getHeader("x-goog-api-key"))
-
-        val req2 = server.takeRequest()
-        assertEquals("Bearer fresh-vt", req2.getHeader("Authorization"))
-        val sent = Json.parseToJsonElement(req2.body.readUtf8()).jsonObject
-        assertEquals(JsonObject(emptyMap()), sent["tools"]!!.jsonArray[0].jsonObject["googleSearch"]!!.jsonObject)
-
-        assertEquals(1, result.hits.size)
-        assertEquals("Vertex AI", result.hits[0].title)
-        assertEquals("https://cloud.google.com/vertex-ai", result.hits[0].url)
-        assertEquals("Vertex grounded summary.", result.hits[0].snippet)
-    }
-
-    @Test
     fun mapsAuthRateLimitBlockedAndIllegalHeaderFailures() = runTest {
         val search = GoogleGroundingSearch.forGemini(
             baseUrl = baseUrl(),
@@ -274,6 +210,108 @@ class GoogleGroundingSearchTest {
         )
         assertEquals("authentication_failed", (illegal.search("q", 5) as WebSearchResult.Failure).code)
         assertEquals(countBefore, server.requestCount)
+    }
+
+    /** 池里只有一把、而且它被拒了:只发一次请求就交回那次失败,不再用同一把重发。 */
+    @Test
+    fun exhaustedSingleKeyPoolSendsExactlyOneRequest() = runTest {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("{}"))
+        val rejected = mutableListOf<Pair<String, Int>>()
+        val search = GoogleGroundingSearch.forGemini(
+            baseUrl = baseUrl(),
+            apiKey = "gk-test",
+            model = "gemini-2.5-flash",
+            client = client,
+            keySupplier = { "gk-only" },
+            keyLedger = { key, _, status -> rejected += key to status },
+        )
+
+        val result = search.search("q", 5) as WebSearchResult.Failure
+
+        assertEquals("rate_limited", result.code)
+        assertEquals(listOf("gk-only" to 429), rejected)
+        assertEquals("同一把 Key 被重发了", 1, server.requestCount)
+    }
+
+    /** 池里几把全被拒、末尾落回第一把时,也不再发重复请求。 */
+    @Test
+    fun exhaustedMultiKeyPoolDoesNotResendTheFirstKeyAgain() = runTest {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("{}"))
+        server.enqueue(MockResponse().setResponseCode(403).setBody("{}"))
+        val keys = ArrayDeque(listOf("gk-1", "gk-2"))
+        val search = GoogleGroundingSearch.forGemini(
+            baseUrl = baseUrl(),
+            apiKey = "gk-1",
+            model = "gemini-2.5-flash",
+            client = client,
+            keySupplier = { keys.removeFirstOrNull() ?: "gk-1" },
+            keyLedger = { _, _, _ -> },
+        )
+
+        val result = search.search("q", 5) as WebSearchResult.Failure
+
+        // 交回的是最近一次真实失败(第二把的 403),不是新造的
+        assertEquals("authentication_failed", result.code)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun mapsGeminiHttp400ApiKeyInvalidToAuthAndRotates() = runTest {
+        server.enqueue(
+            MockResponse().setResponseCode(400)
+                .setBody("""{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}"""),
+        )
+        server.enqueue(
+            ok(
+                """{"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP","groundingMetadata":{"groundingChunks":[{"web":{"uri":"https://example.com/a","title":"A"}}]}}]}""",
+            ),
+        )
+        val rejected = mutableListOf<Pair<String, Int>>()
+        val keys = ArrayDeque(listOf("gk-bad", "gk-good"))
+        val search = GoogleGroundingSearch.forGemini(
+            baseUrl = baseUrl(),
+            apiKey = "gk-test",
+            model = "gemini-2.5-flash",
+            client = client,
+            keySupplier = { keys.removeFirstOrNull() },
+            keyLedger = { key, _, status -> rejected += key to status },
+        )
+
+        assertTrue(search.search("q", 5) is WebSearchResult.Success)
+        // 400 API_KEY_INVALID 归成 authentication_failed,池按 401 记账并换下一把
+        assertEquals(listOf("gk-bad" to 401), rejected)
+        assertEquals(2, server.requestCount)
+    }
+
+    /**
+     * 和对话路径同一套判定:403 说的是这个账号用不了该模型,不是 Key 坏了:这次换下一把(别的账号)重发,
+     * 不把共享池里的 Key 记耗尽。
+     */
+    @Test
+    fun forbiddenModelAccessSwitchesKeyWithoutBurningIt() = runTest {
+        server.enqueue(
+            MockResponse().setResponseCode(403)
+                .setBody("""{"error":{"code":403,"message":"Your project does not have access to the model gemini-2.5-flash.","status":"PERMISSION_DENIED"}}"""),
+        )
+        server.enqueue(
+            ok(
+                """{"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP","groundingMetadata":{"groundingChunks":[{"web":{"uri":"https://example.com/a","title":"A"}}]}}]}""",
+            ),
+        )
+        val rejected = mutableListOf<Pair<String, Int>>()
+        val keys = ArrayDeque(listOf("gk-1", "gk-2"))
+        val search = GoogleGroundingSearch.forGemini(
+            baseUrl = baseUrl(),
+            apiKey = "gk-1",
+            model = "gemini-2.5-flash",
+            client = client,
+            keySupplier = { keys.removeFirstOrNull() },
+            keyLedger = { key, _, status -> rejected += key to status },
+        )
+
+        assertTrue(search.search("q", 5) is WebSearchResult.Success)
+        assertTrue("不该记账:$rejected", rejected.isEmpty())
+        assertEquals(2, server.requestCount)
     }
 
     @Test

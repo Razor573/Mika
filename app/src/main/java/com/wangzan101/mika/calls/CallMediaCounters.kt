@@ -124,7 +124,7 @@ internal class CallMediaCounters(private val measureInputSignal: Boolean = true)
                 lastObservedTurn = CallAudioReport.Turn.SPEECH_DETECTED
             }
             VolcRealtimeEvent.UserSpeechEnded -> userSpeechEndedEvents++
-            VolcRealtimeEvent.UserTranscriptionFailed -> recognitionFailures++
+            VolcRealtimeEvent.UserTranscriptionFailed, VolcRealtimeEvent.PriorUserTranscriptionFailed -> recognitionFailures++
             VolcRealtimeEvent.UserTranscriptionEmpty -> emptyRecognitions++
             VolcRealtimeEvent.InputAudioCommitted -> providerInputCommits++
             is VolcRealtimeEvent.UserTranscript -> {

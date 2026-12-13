@@ -2,6 +2,7 @@ package com.wangzan101.mika.task
 
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.RunOrigin
+import com.wangzan101.mika.telegram.TelegramChannel
 import com.wangzan101.mika.wechat.WechatChannel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,42 +13,54 @@ import org.junit.Test
 class TaskUnlockPolicyTest {
     private val peer = ChannelPeer(WechatChannel.ID, "owner", "thread")
 
-    @Test fun scheduledTasksKeepUnlockWithoutResolvingWechat() {
-        val authorized = taskUnlockAuthorization(RunOrigin.Trigger, null) {
-            error("A scheduled task must not initialize WeChat")
-        }
+    /** 只有 [unlocking] 里的渠道声明能解锁,判定交给 [check];别的渠道一律 null。 */
+    private fun channels(vararg unlocking: String, check: (ChannelPeer) -> Boolean): (String) -> ((ChannelPeer) -> Boolean)? =
+        { id -> check.takeIf { id in unlocking } }
 
+    private val noChannel: (String) -> ((ChannelPeer) -> Boolean)? = { error("must not ask any channel") }
+
+    @Test fun scheduledTasksKeepUnlockWithoutResolvingAnyChannel() {
+        val authorized = taskUnlockAuthorization(RunOrigin.Trigger, null, channelUnlock = noChannel)
         assertTrue(requireNotNull(authorized).invoke())
     }
 
-    @Test fun otherTaskOriginsCannotUseWechatPermission() {
+    @Test fun otherTaskOriginsCannotUseChannelPermission() {
         for (origin in listOf(RunOrigin.Ui, RunOrigin.Mcp, RunOrigin.Child)) {
-            assertNull(taskUnlockAuthorization(origin, peer) {
-                error("$origin must not read WeChat permission")
-            })
+            assertNull(taskUnlockAuthorization(origin, peer, channelUnlock = noChannel))
         }
     }
 
-    @Test fun missingOrOtherChannelPeersNeverResolveWechat() {
-        for (candidate in listOf(null, peer.copy(channelId = "local"), peer.copy(channelId = "mcp"))) {
-            assertNull(taskUnlockAuthorization(RunOrigin.Channel, candidate) {
-                error("A non-WeChat peer must not read WeChat permission")
-            })
+    @Test fun channelsThatDoNotDeclareUnlockNeverReadPermission() {
+        val canUnlock = channels(WechatChannel.ID) { error("only the declaring channel may be asked") }
+        for (candidate in listOf(null, peer.copy(channelId = "local"), peer.copy(channelId = "mcp"), peer.copy(channelId = "other"))) {
+            assertNull(taskUnlockAuthorization(RunOrigin.Channel, candidate, channelUnlock = canUnlock))
+        }
+    }
+
+    /** 能否解锁看渠道自己的声明,不看渠道 id 是不是某几个写死的值:任何声明了的渠道都按自己的授权走。 */
+    @Test fun anyDeclaringChannelAuthorizesByItsOwnPermission() {
+        for (id in listOf(WechatChannel.ID, TelegramChannel.ID, "future-channel")) {
+            val channelPeer = ChannelPeer(id, "owner", "thread")
+            val checked = mutableListOf<ChannelPeer>()
+            val authorized = taskUnlockAuthorization(RunOrigin.Channel, channelPeer,
+                channelUnlock = channels(id) { checked += it; true })
+            assertTrue(requireNotNull(authorized).invoke())
+            assertEquals(listOf(channelPeer, channelPeer), checked)
         }
     }
 
     @Test fun grantingPermissionLaterDoesNotChangeAManualWaitIntoAnUnlockAttempt() {
         var allowed = false
         var checks = 0
-        val canUnlock: (ChannelPeer?) -> Boolean = { checks++; allowed }
-        val waitingTask = taskUnlockAuthorization(RunOrigin.Channel, peer, canUnlockWechat = canUnlock)
+        val canUnlock = channels(WechatChannel.ID) { checks++; allowed }
+        val waitingTask = taskUnlockAuthorization(RunOrigin.Channel, peer, channelUnlock = canUnlock)
         assertNull(waitingTask)
         assertEquals(1, checks)
 
         allowed = true
         assertNull(waitingTask)
         assertEquals(1, checks)
-        val nextTask = taskUnlockAuthorization(RunOrigin.Channel, peer, canUnlockWechat = canUnlock)
+        val nextTask = taskUnlockAuthorization(RunOrigin.Channel, peer, channelUnlock = canUnlock)
         assertTrue(requireNotNull(nextTask).invoke())
     }
 
@@ -58,9 +71,7 @@ class TaskUnlockPolicyTest {
         val authorized = requireNotNull(taskUnlockAuthorization(RunOrigin.Ui, null, localUnlockEnabled = {
             checks++
             on
-        }) {
-            error("Ui tasks must not read WeChat permission")
-        })
+        }, channelUnlock = noChannel))
         assertTrue(authorized())
         on = false
         assertFalse(authorized())
@@ -71,36 +82,33 @@ class TaskUnlockPolicyTest {
 
     /** Mcp 任务只跟远程开关走:本机开关开着也不算;远程开关开着时判定每次重查。 */
     @Test fun mcpTasksFollowTheRemoteUnlockSwitch() {
-        assertNull(taskUnlockAuthorization(RunOrigin.Mcp, null, localUnlockEnabled = { true }, remoteUnlockEnabled = { false }) {
-            error("Mcp tasks must not read WeChat permission")
-        })
+        assertNull(taskUnlockAuthorization(RunOrigin.Mcp, null, localUnlockEnabled = { true },
+            remoteUnlockEnabled = { false }, channelUnlock = noChannel))
         var on = true
-        val authorized = requireNotNull(taskUnlockAuthorization(RunOrigin.Mcp, null, remoteUnlockEnabled = { on }) {
-            error("Mcp tasks must not read WeChat permission")
-        })
+        val authorized = requireNotNull(taskUnlockAuthorization(RunOrigin.Mcp, null,
+            remoteUnlockEnabled = { on }, channelUnlock = noChannel))
         assertTrue(authorized())
         on = false
         assertFalse(authorized())
     }
 
     @Test fun childTasksStayUnauthorizedWhateverTheSwitchesSay() {
-        assertNull(taskUnlockAuthorization(RunOrigin.Child, null, localUnlockEnabled = { true }, remoteUnlockEnabled = { true }) {
-            error("Child tasks must not read WeChat permission")
-        })
+        assertNull(taskUnlockAuthorization(RunOrigin.Child, null, localUnlockEnabled = { true },
+            remoteUnlockEnabled = { true }, channelUnlock = noChannel))
     }
 
-    @Test fun authorizedWechatTaskRechecksItsPeerAfterPermissionIsRevoked() {
-        var allowed = true
-        val checkedPeers = mutableListOf<ChannelPeer?>()
-        val authorized = requireNotNull(taskUnlockAuthorization(RunOrigin.Channel, peer) {
-            checkedPeers += it
-            allowed
-        })
-        assertEquals(listOf(peer), checkedPeers)
-        assertTrue(authorized())
+    @Test fun authorizedChannelTaskRechecksItsPeerAfterPermissionIsRevoked() {
+        for (channelPeer in listOf(peer, ChannelPeer(TelegramChannel.ID, "12345", "12345"))) {
+            var allowed = true
+            val checkedPeers = mutableListOf<ChannelPeer?>()
+            val authorized = requireNotNull(taskUnlockAuthorization(RunOrigin.Channel, channelPeer,
+                channelUnlock = channels(channelPeer.channelId) { checkedPeers += it; allowed }))
+            assertEquals(listOf(channelPeer), checkedPeers)
+            assertTrue(authorized())
 
-        allowed = false
-        assertFalse(authorized())
-        assertEquals(listOf(peer, peer, peer), checkedPeers)
+            allowed = false
+            assertFalse(authorized())
+            assertEquals(listOf(channelPeer, channelPeer, channelPeer), checkedPeers)
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.learn.replay
 
+import com.wangzan101.mika.core.miniapp.PageValues
 import com.wangzan101.mika.core.tool.ToolIndex
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -33,8 +34,11 @@ data class RouteShare(
         const val SCHEMA = 1
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-        fun of(route: Route, title: String, summary: String = "") =
-            RouteShare(route = route, title = title, summary = summary, fingerprint = RouteFingerprint.of(route))
+        /** 分享出 App 的是原字:模板里页面值的标记(见 [PageValues])去掉。 */
+        fun of(route: Route, title: String, summary: String = ""): RouteShare {
+            val shared = route.copy(template = PageValues.plain(route.template))
+            return RouteShare(route = shared, title = title, summary = summary, fingerprint = RouteFingerprint.of(shared))
+        }
 
         fun decode(s: String): RouteShare = json.decodeFromString(serializer(), s)
     }
@@ -54,7 +58,8 @@ object RouteFingerprint {
             d.update(LINE)
         }
         line(*r.packages.sorted().toTypedArray())
-        line(r.template, r.slots.toString())
+        // 模板按原字算(页面值的标记不算不同,见 PageValues)
+        line(PageValues.plain(r.template), r.slots.toString())
         r.steps.forEach { s -> line(s.tool, s.argsJson, s.target?.encoded().orEmpty()) }
         return d.digest().joinToString("") { "%02x".format(it) }
     }

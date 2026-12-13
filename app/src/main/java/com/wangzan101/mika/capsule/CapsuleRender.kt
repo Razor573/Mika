@@ -15,6 +15,7 @@ internal fun CapsuleController.render(s: Snapshot) {
     last = s
     val service = s.service
     if (windowOn != null && windowOn !== service) {
+        regionSession.end()
         talk.abort()
         window = null
         cardWindow = null
@@ -28,7 +29,7 @@ internal fun CapsuleController.render(s: Snapshot) {
     val inputs = CapsuleInputs(
         s.runs, s.mode, s.mikaInForeground, screenInteractive = !s.locked,
         serviceAvailable = service != null && service !== failedOn, cardOpen = expanded, kept = s.kept, fullscreen = s.fullscreen,
-        notices = s.notices,
+        notices = s.notices, viewing = s.viewing,
     )
     val shown = model.update(inputs, System.currentTimeMillis()) as? CapsuleView.Shown
     schedule(model.nextChangeAt)
@@ -50,6 +51,8 @@ internal fun CapsuleController.render(s: Snapshot) {
         savedFill = null
     }
     card = if (expanded) pinned ?: CapsuleCards.of(model.cardRuns(), follow, idle, s.kept) else null
+    // 卡片里展开着哪个对话(不是被常用任务列表、填写框盖着),它办完的结果就算看过了,扇形里不再留「看结果」
+    if (!savedList && savedFill == null) (card as? CardView.Chat)?.let(CapsuleCards::conversationOf)?.let(model::viewed)
     if (expanded && card == null) resetCard()
     updateThread(card as? CardView.Chat, s.runs)
     // 换成了没有输入框的内容(例如变成要你同意):输入框收起,焦点还给下面的 App
@@ -92,7 +95,8 @@ internal fun CapsuleController.openWindows(service: ScreenAccessibility): Overla
     val overlays = service.overlays()
     // 面板先加,在一颗下面:按着说话时压暗的那层不盖住胶囊
     val panel = overlays.open(OverlayPlacement(Gravity.TOP or Gravity.LEFT), touchable = false) { VoicePanelOverlay() }
-    val ball = overlays.open(OverlayPlacement(Gravity.TOP or Gravity.RIGHT), allowOffscreen = true) { CapsuleOverlay() }
+    // 正常显示的一颗:点在它外面收起贴边(半圆状态、卡片/扇形开着时由 [CapsuleEdge.shouldTuckOnOutside] 挡掉)
+    val ball = overlays.open(OverlayPlacement(Gravity.TOP or Gravity.RIGHT), onOutside = ::outside, allowOffscreen = true) { CapsuleOverlay() }
     val cardW = ball?.let { overlays.open(OverlayPlacement(Gravity.TOP or Gravity.CENTER_HORIZONTAL), ::outside) { CardOverlay() } }
     // 扇形一块窗口:点在它外面收起扇形(没开时什么都不做)
     val arcW = cardW?.let { overlays.open(OverlayPlacement(Gravity.TOP or Gravity.LEFT), ::closeArc) { ArcOverlay() } }
@@ -142,6 +146,8 @@ internal fun CapsuleController.forget(id: String) {
 }
 
 internal fun CapsuleController.hide(clearLastLook: Boolean = false) {
+    // 框选的冻结帧不归胶囊的窗口管,胶囊下去时一起关掉,否则会盖在锁屏、来电上,capturing 也复不了位
+    regionSession.end()
     snap?.cancel()
     fadeJob?.cancel()
     look = null

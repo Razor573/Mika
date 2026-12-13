@@ -37,7 +37,8 @@
     <string name="notif_attention_when">عندما يلزم أن تتولى المهمة أو توافق أو تجيب</string>
     <string name="notif_result_when">عند انتهاء المهمة</string>
     <string name="notif_progress_when">أثناء تنفيذ المهمة، في لوحة الإشعارات دائمًا</string>
-    <string name="notif_footer">في Android، أنت وحدك من يستطيع تغيير ظهور كل نوع من الإشعارات في نافذة منبثقة أو إصدار صوت، وذلك من إعدادات النظام. انقر على أي عنصر أعلاه لفتح صفحة إعداداته. المسار: الإعدادات › التطبيقات › Mika › الإشعارات</string>
+    <string name="notif_footer">اضغط على عنصر لفتح إعدادات النظام الخاصة به وتغيير النوافذ المنبثقة والصوت.</string>
+    <string name="notif_not_popping">لا يظهر على الشاشة ويسهل تفويته. انقر لتشغيله</string>
     <string name="channel_result">نتائج المهام</string>
     <string name="heads_up_action">تفعيل</string>
     <string name="heads_up_title">لن تظهر إشعارات «%1$s» في نافذة منبثقة</string>

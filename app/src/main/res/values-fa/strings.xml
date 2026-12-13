@@ -50,7 +50,7 @@
     <string name="speech_doubao_provider">Volcengine · تشخیص گفتار</string>
     <string name="speech_doubao_model">Doubao streaming ASR 2.0</string>
     <string name="speech_doubao_note">Volcengine · اطلاعات دسترسی جداگانهٔ گفتار</string>
-    <string name="speech_doubao_missing">اطلاعات دسترسی گفتار Doubao را در تنظیمات › مدل › گفتار به متن تنظیم کنید.</string>
+    <string name="speech_doubao_missing">اطلاعات دسترسی گفتار Doubao را در تنظیمات › مدل › ورودی صوتی تنظیم کنید.</string>
     <string name="speech_doubao_new">کنسول جدید</string>
     <string name="speech_doubao_legacy">کنسول قدیمی</string>
     <string name="speech_doubao_enter_app">شناسهٔ برنامهٔ گفتار</string>
@@ -86,7 +86,7 @@
     <string name="speech_bailian_model_label">مدل</string>
     <string name="speech_bailian_other_model">سایر</string>
     <string name="speech_bailian_privacy">ذخیره کردن یک بار بدون ارسال صدا برای بررسی کلید متصل می‌شود. هنگام نگه داشتن دکمهٔ صحبت، صدا به Alibaba Cloud ارسال می‌شود و هزینه بر اساس مدت محاسبه می‌شود. کلید در این گوشی رمزگذاری می‌شود.</string>
-    <string name="speech_bailian_missing">کلید API ‏Bailian را در تنظیمات › مدل › گفتار به متن تنظیم کنید.</string>
+    <string name="speech_bailian_missing">کلید API ‏Bailian را در تنظیمات › مدل › ورودی صوتی تنظیم کنید.</string>
     <string name="speech_bailian_remove">حذف کلید API ذخیره‌شده</string>
     <string name="speech_live_save">اتصال و استفاده</string>
     <string name="speech_live_testing">در حال اتصال…</string>
@@ -145,12 +145,17 @@
     <string name="drawer_new_project">پروژه جدید</string>
     <string name="drawer_project_new_title">پروژه جدید</string>
     <string name="drawer_project_name_hint">نام پروژه</string>
+    <string name="drawer_project_name_too_long">نام پروژه بیش از حد طولانی است (حداکثر %1$d نویسه).</string>
     <string name="drawer_project_rename_title">تغییر نام پروژه</string>
     <string name="drawer_project_new_chat">گفت‌وگوی جدید در پروژه</string>
     <string name="drawer_project_empty">هنوز گفت‌وگویی نیست</string>
     <string name="drawer_project_delete_title">این پروژه حذف شود؟</string>
     <string name="drawer_project_delete_body">تمام گفت‌وگوها و فایل‌های فضای کاری مشترک در «%1$s» حذف می‌شوند و قابل بازیابی نیستند.</string>
     <string name="drawer_project_actions">عملیات پروژه</string>
+    <string name="drawer_project_env">متغیرهای محیطی</string>
+    <string name="drawer_project_env_title">متغیرهای محیطی · %1$s</string>
+    <string name="drawer_project_env_hint">هر خط یک نام=مقدار. هر فرمانی که در این پروژه اجرا شود، از جمله کارها و زیرکارهایی که از گفتگوهای آن شروع می‌شوند، آن‌ها را می‌گیرد. به‌صورت رمزگذاری‌شده روی این گوشی ذخیره می‌شود.</string>
+    <string name="drawer_project_env_invalid">خط %1$s نامعتبر است: به شکل نام=مقدار بنویسید؛ نام فقط حرف، رقم و _ دارد و نمی‌تواند PATH، HOME، پراکسی یا دیگر نام‌های داخلی باشد.</string>
     <string name="chat_project_shared">پروژه</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">شروع شد</string>
@@ -163,4 +168,7 @@
     <string name="desk_report_cancelled">لغو شد</string>
     <string name="desk_task_not_started">کار شروع نشد. Mika را باز کنید و دوباره امتحان کنید.</string>
     <string name="sheet_no_matches">موردی پیدا نشد</string>
+    <string name="drawer_project_new_short">جدید</string>
+    <string name="drawer_project_new_desc">گفتگوهای یک پروژه فایل‌ها را با هم شریک‌اند: فایلی که یک گفتگو دانلود یا درست می‌کند، گفتگوی بعدی فوراً می‌تواند از آن استفاده کند. برای کارهایی که در چند نوبت انجام می‌شوند مناسب است.</string>
+    <string name="drawer_project_name_example">نام پروژه، مثلاً «حساب‌وکتاب خانه»</string>
 </resources>

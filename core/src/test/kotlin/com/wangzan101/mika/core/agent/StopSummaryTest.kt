@@ -41,8 +41,8 @@ class StopSummaryTest {
         val events = greeting + RunEvent.Criteria(8, listOf("36 条日程都已保存"), emptyList(),
             progress = RunEvent.Progress("已加日程", 12, 36, "第 12 条"))
         val text = StopSummary.plain("添加整月日程", events, null, ::label, ::app)
-        assertTrue(text, text.contains("- Acceptance: 36 条日程都已保存\n"))
-        assertTrue(text, text.contains("- Confirmed progress: 已加日程 · 12/36 · 第 12 条\n"))
+        assertTrue(text, text.contains("- 验收:36 条日程都已保存\n"))
+        assertTrue(text, text.contains("- 已确认进度:已加日程 · 12/36 · 第 12 条\n"))
         val facts = StopSummary.facts("添加整月日程", events, null, ::label, ::app)
         assertTrue(facts, facts.contains("<acceptance>\n36 条日程都已保存\n</acceptance>"))
         assertTrue(facts, facts.contains("<progress>\n已加日程 · 12/36 · 第 12 条\n</progress>"))
@@ -55,21 +55,21 @@ class StopSummaryTest {
         val events = listOf(checkpoint)
         val summary = StopSummary.plain("找咖啡馆", events, null)
         val facts = StopSummary.facts("找咖啡馆", events, null)
-        assertTrue(summary, "Confirmed progress: Goals 2/3" in summary && "0/3" !in summary)
-        assertTrue(facts, "<progress>\nGoals 2/3\n</progress>" in facts && "0/3" !in facts)
+        assertTrue(summary, "已确认进度:目标 2/3" in summary && "0/3" !in summary)
+        assertTrue(facts, "<progress>\n目标 2/3\n</progress>" in facts && "0/3" !in facts)
     }
 
     @Test fun plainSummaryCountsBatchActionsAndNamesThem() {
         val text = StopSummary.plain("把推荐里的岗位都打个招呼", greeting, null, ::label, ::app)
         assertEquals(
             listOf(
-                "Stopped. Before stopping, here is what was done:",
-                "- Visited: jobs.example.com",
-                "- Viewed: jobs.example.com · 推荐职位",
-                "- Done: 打开网页",
-                "- Sent externally 3 times (jobs.example.com): 给张三的产品经理岗位打招呼, 给李四的运营岗位打招呼, 给王五的设计岗位打招呼",
-                "- 1 step failed",
-                "The remaining parts of “把推荐里的岗位都打个招呼” were not continued.",
+                "已经停下,停止前做了这些:",
+                "- 去过:jobs.example.com",
+                "- 看过:jobs.example.com的推荐职位",
+                "- 做过:打开网页",
+                "- 对外发出了 3 次(jobs.example.com):给张三的产品经理岗位打招呼、给李四的运营岗位打招呼、给王五的设计岗位打招呼",
+                "- 有 1 步没成功",
+                "「把推荐里的岗位都打个招呼」还没做完的部分没有接着做。",
             ).joinToString("\n"),
             text,
         )
@@ -82,11 +82,11 @@ class StopSummaryTest {
             act(4, "phone_read", "com.android.settings", kind = "observe", title = "网络和互联网"),
         )
         val text = StopSummary.plain("看看设置里有什么", events, "网络页有 WLAN、热点", ::label, ::app)
-        assertTrue(text, text.contains("- Visited: 设置\n"))
-        assertTrue(text, text.contains("- Viewed: 设置 · 网络和互联网\n"))
-        assertTrue(text, text.contains("- Done: 打开 App, 点击 (2 times)\n"))
-        assertTrue(text, text.contains("- Drafting when stopped: 网络页有 WLAN、热点\n"))
-        assertFalse(text, text.contains("Sent externally"))
+        assertTrue(text, text.contains("- 去过:设置\n"))
+        assertTrue(text, text.contains("- 看过:设置的网络和互联网\n"))
+        assertTrue(text, text.contains("- 做过:打开 App、点击 2 次\n"))
+        assertTrue(text, text.contains("- 停下时正在写:网络页有 WLAN、热点\n"))
+        assertFalse(text, text.contains("对外发出"))
     }
 
     @Test fun nothingToSayWithoutActionsOrDraft() {
@@ -96,6 +96,18 @@ class StopSummaryTest {
         assertTrue(StopSummary.worthSaying(greeting, null))
     }
 
+    /** 目标(40 个单元)、停下时写了一半的字(200 个)、读到的内容(800 个)按单元截短:切点落在 emoji 中间时退一格,不以半个代理结尾。 */
+    @Test fun summariesDoNotCutTheGoalTheDraftOrTheLastReadInsideAnEmoji() {
+        val goal = "把" + "字".repeat(38) + "🎉后面的目标"
+        val plain = StopSummary.plain(goal, emptyList(), "x".repeat(199) + "🎉还没写完", ::label, ::app)
+        assertTrue(plain, plain.contains("把" + "字".repeat(38) + "…"))
+        assertFalse(plain, plain.contains("🎉"))
+        assertTrue(plain, plain.contains("- 停下时正在写:" + "x".repeat(199) + "…\n"))
+        val facts = StopSummary.facts("g", listOf(RunEvent.Observed(1, 1, "y".repeat(799) + "🎉后面还有")), "z".repeat(1199) + "🎉还没写完")
+        assertTrue(facts, facts.contains("<last_read>\n" + "y".repeat(799) + "…\n</last_read>"))
+        assertTrue(facts, facts.contains("<draft>\n" + "z".repeat(1199) + "…\n</draft>"))
+    }
+
     @Test fun modelWritesTheSummaryWithoutToolsFromBoundedFacts() = runTest {
         val light = FakeModel(answerReply("  已经停下。给张三、李四、王五打了招呼,赵六没发出去。  "))
         val text = StopSummary(light).summarize("把推荐里的岗位都打个招呼", greeting, "写到一半", ::label, ::app)
@@ -103,10 +115,10 @@ class StopSummaryTest {
         assertTrue(light.offeredTools.single().isEmpty())
         val input = (light.requests.single().single().parts.single() as Part.Text).text
         assertTrue(input, input.contains("<request>\n把推荐里的岗位都打个招呼\n</request>"))
-        assertTrue(input, input.contains("Step 3: 点击 · jobs.example.com (sent externally) — intent: 给张三的产品经理岗位打招呼"))
-        assertTrue(input, input.contains("Step 6: 点击 · jobs.example.com (failed) — intent: 给赵六的测试岗位打招呼"))
+        assertTrue(input, input.contains("第 3 步 点击 · jobs.example.com(对外发出) —— 用意:给张三的产品经理岗位打招呼"))
+        assertTrue(input, input.contains("第 6 步 点击 · jobs.example.com(没成功) —— 用意:给赵六的测试岗位打招呼"))
         // 连着读同一处只记一行
-        assertEquals(1, Regex("Step 2: 读网页").findAll(input).count())
+        assertEquals(1, Regex("第 2 步 读网页").findAll(input).count())
         assertTrue(input, input.contains("<last_read>\n推荐职位:张三"))
         assertTrue(input, input.contains("<draft>\n写到一半\n</draft>"))
         assertTrue(light.system!!.isNotBlank())
@@ -122,7 +134,15 @@ class StopSummaryTest {
         val many = (1..500).flatMap { listOf(said(it, "phone_tap", "第 $it 个".repeat(50)), act(it, "phone_tap", "com.a.b")) }
         val facts = StopSummary.facts("g", many, "x".repeat(10_000))
         assertTrue("${facts.length}", facts.length < 15_000)
-        assertTrue(facts.contains("omitted in between"))
+        assertTrue(facts.contains("中间省略"))
+    }
+
+    @Test fun longRunOmissionMarkerFollowsAppLanguage() {
+        val many = (1..100).flatMap { listOf(said(it, "phone_tap"), act(it, "phone_tap", "com.a.b")) }
+        val facts = StopSummary.facts("Tap through the list", many, null, language = "en")
+        assertFalse(facts, facts.contains("中间省略"))
+        assertTrue(facts, facts.contains("…(40 omitted)…"))
+        assertTrue(StopSummary.facts("g", many, null, language = "zh-Hans").contains("…(中间省略 40 件)…"))
     }
 
     @Test fun fallsBackToMainModelThenToPlainText() = runTest {
@@ -183,7 +203,7 @@ class StopSummaryTest {
             text,
         )
         // 简体的结果不变
-        val simplified = StopSummary.plain("把推荐里的岗位都打个招呼", greeting, null, ::label, ::app, language = "zh")
+        val simplified = StopSummary.plain("把推荐里的岗位都打个招呼", greeting, null, ::label, ::app)
         for (language in listOf("zh", "zh-Hans", "zh-CN")) {
             assertEquals(language, simplified, StopSummary.plain("把推荐里的岗位都打个招呼", greeting, null, ::label, ::app, language = language))
         }
@@ -272,7 +292,7 @@ class StopSummaryTest {
         }
     }
 
-    @Test fun nullBlankAndSystemKeepEnglishDefaultWithoutInference() = runTest {
+    @Test fun nullBlankAndSystemKeepChineseCompatibilityWithoutInference() = runTest {
         val expectedFacts = StopSummary.facts("open WhatsApp", greeting, null, ::label, ::app, language = null)
         val expectedPlain = StopSummary.plain("open WhatsApp", greeting, null, ::label, ::app, language = null)
         for (language in listOf(null, "", "system")) {
@@ -280,9 +300,9 @@ class StopSummaryTest {
             val plain = StopSummary.plain("open WhatsApp", greeting, null, ::label, ::app, language = language)
             assertEquals(expectedFacts, facts)
             assertEquals(expectedPlain, plain)
-            assertTrue(facts, facts.contains("Step 1:"))
-            assertFalse(facts, facts.contains("第 1 步"))
-            assertTrue(plain, plain.startsWith("Stopped. Before stopping, here is what was done:") || plain.startsWith("Stopped:"))
+            assertTrue(facts, facts.contains("第 1 步"))
+            assertFalse(facts, facts.contains("Step 1"))
+            assertTrue(plain, plain.startsWith("已经停下,停止前做了这些:"))
             val model = FakeModel(answerReply("summary"))
             StopSummary(model, language = language).summarize("open WhatsApp", greeting, null, ::label, ::app)
             assertTrue(model.system!!.contains("Always mirror the language of the user's prompt"))

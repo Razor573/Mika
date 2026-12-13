@@ -13,7 +13,6 @@ import android.os.IBinder
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.enterForeground
-import com.wangzan101.mika.i18n.trOr
 import com.wangzan101.mika.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,10 +48,10 @@ class CallStandbyService : Service() {
         // crash the process if we stop before acknowledging a startForegroundService delivery.
         val notificationAllowed = notificationsAvailable(this, create = true)
         if (!promoted) promoted = enterForeground(NOTIFICATION_ID) {
-            notification(Notice(trOr(this, R.string.calls_standby_checking), null))
+            notification(Notice(getString(R.string.calls_standby_checking), null))
         }
         if (!promoted) {
-            if (explicit || intent == null) calls?.onStandbyStartFailed(trOr(this, R.string.calls_standby_start_blocked))
+            if (explicit || intent == null) calls?.onStandbyStartFailed(CallText.raw(getString(R.string.calls_standby_start_blocked)))
             requestStop(startId)
             return START_NOT_STICKY
         }
@@ -63,9 +62,9 @@ class CallStandbyService : Service() {
         }
         val incoming = calls.hasAuthorizedIncomingStandby() && (intent == null || calls.isIncomingStandbyStartRequested() || stickyAutoAnswer)
         if (!notificationAllowed || !CallStandbyPolicy.acceptsStart(incoming, explicit, calls.hasOutgoingForegroundWork())) {
-            calls.onStandbyStartFailed(trOr(this,
+            calls.onStandbyStartFailed(CallText.raw(getString(
                 if (notificationAllowed) R.string.calls_standby_not_ready else R.string.calls_standby_notifications_required,
-            ))
+            )))
             requestStop(startId)
             return START_NOT_STICKY
         }
@@ -80,17 +79,17 @@ class CallStandbyService : Service() {
                 val requestId = state.lockedDialRequestId
                 when {
                     state.lockedDialPreparing -> Notice(
-                        trOr(this@CallStandbyService, R.string.calls_standby_locked_dial_preparing, state.lockedDialRemainingSeconds ?: 0), requestId)
+                        getString(R.string.calls_standby_locked_dial_preparing, state.lockedDialRemainingSeconds ?: 0), requestId)
                     requestId != null -> Notice(
-                        trOr(this@CallStandbyService, R.string.calls_device_locked_dial_remaining, state.lockedDialRemainingSeconds ?: 0), requestId)
-                    lockedDial && state.aiActive -> Notice(trOr(this@CallStandbyService, R.string.calls_standby_ai_active))
-                    lockedDial -> Notice(trOr(this@CallStandbyService, R.string.calls_notification_preparing))
-                    state.autoAnswerStage == CallAutoAnswerStage.PAUSED -> Notice(trOr(this@CallStandbyService, R.string.calls_auto_paused))
+                        getString(R.string.calls_device_locked_dial_remaining, state.lockedDialRemainingSeconds ?: 0), requestId)
+                    lockedDial && state.aiActive -> Notice(getString(R.string.calls_standby_ai_active))
+                    lockedDial -> Notice(getString(R.string.calls_notification_preparing))
+                    state.autoAnswerStage == CallAutoAnswerStage.PAUSED -> Notice(getString(R.string.calls_auto_paused))
                     // Tapping opens the existing standby checklist with the reason, unless a call is on.
-                    state.backgroundStandbyBlockedReason != null -> Notice(trOr(this@CallStandbyService, R.string.calls_standby_unavailable),
+                    state.backgroundStandbyBlockedReason != null -> Notice(getString(R.string.calls_standby_unavailable),
                         opensStandbySettings = state.phase == CallPhase.IDLE)
-                    state.aiActive -> Notice(trOr(this@CallStandbyService, R.string.calls_standby_ai_active))
-                    else -> Notice(trOr(this@CallStandbyService, R.string.calls_standby_running))
+                    state.aiActive -> Notice(getString(R.string.calls_standby_ai_active))
+                    else -> Notice(getString(R.string.calls_standby_running))
                 }
             }.distinctUntilChanged().collect { notice ->
                 if (notice == null) requestStop()
@@ -124,7 +123,7 @@ class CallStandbyService : Service() {
     private fun notification(notice: Notice): Notification {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.sym_action_call)
-            .setContentTitle(trOr(this, R.string.app_name))
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(notice.summary)
             .setContentIntent(notificationContentIntent(this, notice.opensStandbySettings))
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -138,7 +137,7 @@ class CallStandbyService : Service() {
                         Intent(this@CallStandbyService, CallNotificationAction::class.java)
                             .setAction(CallNotifications.ACTION_CANCEL_LOCKED_DIAL)
                             .setData(Uri.fromParts(CallNotifications.LOCKED_DIAL_SCHEME, id, null)), PendingIntent.FLAG_IMMUTABLE)
-                    addAction(Notification.Action.Builder(null, trOr(this@CallStandbyService, R.string.calls_device_locked_dial_cancel), cancel).build())
+                    addAction(Notification.Action.Builder(null, getString(R.string.calls_device_locked_dial_cancel), cancel).build())
                 }
             }
             .build()
@@ -148,7 +147,7 @@ class CallStandbyService : Service() {
         const val CHANNEL = "mika_call_standby"
         private const val ACTION_START = "com.wangzan101.mika.calls.START_STANDBY"
         private const val EXTRA_REQUEST_ID = "standby_start_id"
-        private const val NOTIFICATION_ID = 90_118
+        internal const val NOTIFICATION_ID = 90_118
         private const val STANDBY_SETTINGS_REQUEST_CODE = 90_120
 
         /** Opens the phone page; when standby is blocked, the existing standby checklist (FlashPhone v1.1.15). */
@@ -164,7 +163,7 @@ class CallStandbyService : Service() {
 
         internal fun notificationsAvailable(context: Context, create: Boolean = false): Boolean = runCatching {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-            if (create) manager.createNotificationChannel(NotificationChannel(CHANNEL, trOr(context, R.string.calls_background_service), NotificationManager.IMPORTANCE_LOW).apply {
+            if (create) manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.calls_background_service), NotificationManager.IMPORTANCE_LOW).apply {
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)

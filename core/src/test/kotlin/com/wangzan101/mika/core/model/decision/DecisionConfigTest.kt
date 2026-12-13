@@ -17,6 +17,7 @@ class DecisionConfigTest {
         assertTrue(DecisionConfig.isValidEndpoint(config.endpoint))
         assertTrue(DecisionConfig.isValidEndpoint(DecisionConfig.TYPE_SAFE_ENDPOINT))
         assertTrue(DecisionConfig.isValidEndpoint(DecisionConfig.OPEN_ROUTER_ENDPOINT))
+        assertTrue(DecisionConfig.isValidEndpoint(DecisionConfig.ALIYUN_TOKEN_PLAN_ENDPOINT))
         assertFalse(Json.encodeToString(config).contains("apiKey", ignoreCase = true))
     }
 
@@ -48,6 +49,11 @@ class DecisionConfigTest {
             DecisionConfig(endpoint = DecisionConfig.OPEN_ROUTER_ENDPOINT, model = DecisionConfig.OPEN_ROUTER_MODEL).protocol,
         )
         assertEquals(
+            DecisionProtocol.SystemOne,
+            DecisionConfig(endpoint = DecisionConfig.ALIYUN_TOKEN_PLAN_ENDPOINT, model = DecisionConfig.ALIYUN_TOKEN_PLAN_MODEL).protocol,
+        )
+        assertFalse(DecisionConfig.isGoogleEndpoint(DecisionConfig.ALIYUN_TOKEN_PLAN_ENDPOINT))
+        assertEquals(
             DecisionProtocol.Google,
             DecisionConfig.inferredProtocol("http://127.0.0.1:8080/v1beta/decisions", "custom-model"),
         )
@@ -66,15 +72,23 @@ class DecisionConfigTest {
         assertEquals(DecisionProtocol.Google, Json.decodeFromString<DecisionConfig>("{}").protocol)
     }
 
-    @Test fun vertexEndpointsAreNotAllowedForGoogleDecisionsApi() {
+    @Test fun aliyunTokenPlanPresetConstantsAreStable() {
+        assertEquals(
+            "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/systemone",
+            DecisionConfig.ALIYUN_TOKEN_PLAN_ENDPOINT,
+        )
+        assertEquals("decision-model", DecisionConfig.ALIYUN_TOKEN_PLAN_MODEL)
+    }
+
+    @Test fun aiPlatformEndpointsAreNotAllowedForGoogleDecisionsApi() {
         assertTrue(DecisionConfig.isGoogleEndpoint(DecisionConfig.GOOGLE_ENDPOINT))
-        assertFalse(DecisionConfig.isVertexEndpoint(DecisionConfig.GOOGLE_ENDPOINT))
+        assertFalse(DecisionConfig.isAiPlatformEndpoint(DecisionConfig.GOOGLE_ENDPOINT))
         listOf(
             "https://aiplatform.googleapis.com/v1/decisions",
             "https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models/gemini-decision-1:decide",
             "https://europe-west4-aiplatform.googleapis.com/v1beta/decisions",
         ).forEach { endpoint ->
-            assertTrue(endpoint, DecisionConfig.isVertexEndpoint(endpoint))
+            assertTrue(endpoint, DecisionConfig.isAiPlatformEndpoint(endpoint))
             assertFalse(endpoint, DecisionConfig.isGoogleEndpoint(endpoint))
         }
     }

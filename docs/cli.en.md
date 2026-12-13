@@ -77,6 +77,14 @@ mika screen --device SERIAL --package com.wangzan101.mika.dev --json
 
 Inspection is read-only: it does not tap, type or change settings, and it does not need the phone's task service. Password fields (and their children) report no text or description, only `password: true`. One inspection reads at most 2,500 elements, 60 levels deep, 1,000 characters per text and about one million characters in total, reading focused and active windows first. Beyond that `truncated` is true and `truncated_by` names the limit (`nodes`, `depth`, `text`, `output`), so check `node_count` and `truncated` before relying on the result. If another UI automation session holds the phone, the result is `screen_unavailable` with `reason` `connect_failed`; if the phone cannot finish within 15 seconds, the reason is `timeout`. An older Mika without this entry point returns `reason` `outdated_app` and asks for an update; an ADB failure is `adb_failed` and output that is not a screen result is `unreadable`. Raw phone output is never treated as a result. The command is not available over LAN-only access (`--url`).
 
+## Diagnose missing app notifications
+
+```bash
+mika notification-doctor --device SERIAL --package com.example.app --json
+```
+
+When an app's notifications don't arrive, this reads that app's notification-related configuration over ADB; it does not need the phone's task service. `--dependency PACKAGE` also checks a related package (repeatable), `--listener PACKAGE/CLASS` checks a notification listener's access and binding, and `--user ID` inspects another Android user or profile (default 0). It does not launch apps, change settings or return notification contents. A clean report does not prove delivery; test with a real incoming notification afterward. The command is not available over LAN-only access (`--url`).
+
 ## Tasks
 
 ```bash
@@ -100,7 +108,11 @@ Queued, paused, question-waiting, phone-handoff and terminal tasks reject steeri
 
 `export` pulls the redacted on-disk record for a task id or run id (the same `run.json` and `events.jsonl` as the phone's process view, redacted again). The default is one JSON object with `exportFormat` 1. The header maps `task_id`, `conversation_id` and run_id, and `events` is an array. `partial: true` means the run is still in progress and the events are what has been written so far. `--events` prints the header as the first line and then one event per line. Screenshot files are omitted; `media` events keep only the id and step. An unknown id fails with an explicit error. Runs started on the phone itself are not exported. Older APKs without the run_export capability ask you to update.
 
-`--json` writes one JSON object to stdout for both success and errors. The default is indented JSON, with errors on stderr. Connection options and `--json` work before or after subcommands. `--request-timeout` controls HTTP timeouts; a wait request has at least its wait budget plus five seconds to receive a response.
+Export writes to stdout only; there is no `--output` option, so redirect to save a file, for example `mika task export RUN_ID --events > run.jsonl`. With `--events` the NDJSON is printed as is, `--json` has no effect, and line endings are always LF (on Windows too). The CLI reads at most 32 MiB and fails with `export_too_large` beyond that. When the phone reports `run_export_chunks`, the CLI reads the record in chunks of at most 512 KiB and joins them, so records over 1 MiB export over LAN, USB and the relay alike. If the record changes mid-read (the task is still running) it starts again; after three changing reads it fails with `export_changed`, so export once the task has finished.
+
+`task list` takes `--limit` from 1 to 50 (default 10). When older tasks remain, the result carries `next_before`; pass it to `--before` for the next page. Paging through saved conversations and runs (`offset` / `limit`) exists only in the HTTP history endpoints below; the CLI has no command for it.
+
+`--json` writes one JSON object to stdout for both success and errors. The default is indented JSON, with errors on stderr. Connection options and `--json` work before or after subcommands. `--request-timeout` controls HTTP timeouts (1–120 seconds, default 15); a wait request has at least its wait budget plus five seconds to receive a response. `--adb` sets the ADB executable (default `adb`) and `--version` prints the CLI version. Mika's own `--package` (the Mika application ID) is not accepted by `devices` or `notification-doctor`; for `notification-doctor`, `--package` names the app being investigated.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -128,6 +140,31 @@ mika task download TASK_ID FILE_ID --output checked.csv
 
 Use the file ID, name, size and export digest in the task’s `files` field. The CLI stages the download in the destination directory and creates the requested file only after verification. An existing file is preserved. On macOS and Linux volumes without hard links, such as exFAT, it copies the verified file into an exclusively created destination. Check that file if the final local write is interrupted. Files can be downloaded while the phone retains the remote task ID. The original export remains in the phone’s Downloads after the task receipt expires. If a submission with attachments loses its receipt, look up the original request ID. The desk retries with the same upload IDs in their original order. Running the CLI again with local paths creates new upload IDs. If the original request was accepted, the phone returns 409 and you can retrieve the task by its original request ID.
 
+## Wake, unlock, calls and mini apps
+
+These commands are the same phone tools as MCP `mika_wake_device`, `mika_call_*` and `mika_miniapp_*`: same argument names, result fields and refusals. Each needs its capability in the discovery response (`device_control`, `calls`, `miniapps`, `miniapp_import`); items the owner has not allowed under Connect a computer are absent, and the CLI names the missing capability.
+
+```bash
+mika device state --json                       # read-only device state
+mika device wake --json                        # turn the screen on
+mika device unlock --json                      # unlock with the credential saved on the phone
+mika call state --json
+mika call dial 10086 --sim-id 1 --task-file call-task.json --json
+mika call answer CALL_ID --json
+mika call hangup CALL_ID --json
+mika call takeover --json
+mika miniapp list --json
+mika miniapp authoring --json
+mika miniapp open APP_ID [--file PATH] --json
+mika miniapp query APP_ID --action ACTION [--params '{"k":"v"}'] --json
+mika miniapp query APP_ID --sql "SELECT ..." --json
+mika miniapp run APP_ID ACTION [--params '{"k":"v"}'] --json
+mika miniapp save request.json --json          # body = mika_miniapp_save arguments
+mika miniapp import app.mikaapp --json
+```
+
+A phone tool result with `"ok": false` exits with 1; its `message` says why. While Mika is paused, wake, unlock, dial, answer and mini-app run/save/import are refused with the same message as over MCP.
+
 ## Browser task desk
 
 ```bash
@@ -145,21 +182,29 @@ All paths below are relative to `/api/v1` and use the same Bearer authentication
 | --- | --- |
 | GET root | API version, server version, capabilities and input limits. |
 | GET /device | Read-only device state; 503 if unavailable. |
+| POST /device/wake, /device/unlock | Empty object; turn the screen on / unlock with the credential saved on the phone. |
+| GET /calls | Current call state. |
+| POST /calls/dial | `number`, optional `sim_id` and `task` (call brief). |
+| POST /calls/answer, /calls/hangup | `call_id`. |
+| POST /calls/takeover | Empty object; the owner takes over the current call. |
+| GET /miniapps, /miniapps/authoring | Mini-app list / authoring guide. |
+| POST /miniapps/open, /query, /run, /save, /import | Same arguments as the MCP `mika_miniapp_*` tools. |
 | POST /uploads | Send `name` and byte count `size` to obtain a single-use `upload_id`. |
 | POST /uploads/ID | Send the next `offset` and Base64 `data` (up to 128 KiB raw). The phone acknowledges `next_offset`. |
 | POST /uploads/ID/discard | An empty object discards a pending upload. Unused IDs expire after 30 idle minutes. |
 | POST /tasks | A goal, optional conversation, request_id and an ordered attachments array of upload IDs. With a request ID, the returned task_id equals that ID. |
-| GET /tasks/ID/files/FILE_ID?offset=N | Read a chunk of a file exported by that task. Returns the byte `offset` and Base64 `data`. |
-| GET /tasks?limit=10 | Recent remote tasks; limit 1–50. |
+| GET /tasks/ID/files/FILE_ID?offset=N | Read a chunk of a file exported by that task. Returns the byte `offset`, Base64 `data`, the file's total `size` and the `next_offset` to read (null at the end). |
+| GET /tasks?limit=10 | Recent remote tasks; limit 1–50. When older tasks remain, `next_before` is the `before` value for the next page. |
 | GET /tasks/ID | Current task state. |
+| GET /tasks/ID/export | The redacted run record as one JSON object. With `?events=jsonl` and `application/x-ndjson` in Accept, NDJSON instead. Accepts only `events` and `offset`. With `offset=N` the reply is one chunk: up to 512 KiB of Base64 `data` from that byte offset, the record's total `size`, `next_offset` (null at the end) and the whole record's `sha256`. Follow `next_offset` and join; a different `sha256` means the record changed, so restart at 0. Available when discovery lists `run_export_chunks`. |
 | POST /tasks/ID/wait | timeout_s 1–50, default 30; state and changed. |
 | POST /tasks/ID/answer | text; returns task_id and accepted. |
 | POST /tasks/ID/steer | text; 202 with task_id, message_id and accepted. Only accepts running tasks. |
 | POST /tasks/ID/cancel | Empty object; 202 when accepted, 200 for an already-terminal task; returns accepted. |
 
-Business validation errors return 400, missing tasks 404, answers incompatible with the current state 409, and refused starts 503. Authentication, origin and rate-limit policies are shared with `/mcp`. Both adapters control tasks in the same remote task index. When available, status also includes `"run_id"`, separate from the remote task ID.
+Business validation errors return 400, missing tasks 404, answers incompatible with the current state 409, and refused starts 503. Authentication, origin and rate-limit policies are shared with `/mcp`. Both adapters control tasks in the same remote task index. MCP and HTTP are built on the same service methods and phone tools: MCP `mika_upload_file`, `mika_download_file` and `mika_export_task` match the upload, file and export endpoints here. When available, status also includes `"run_id"`, separate from the remote task ID.
 
-Phones with history support advertise the `history` capability and the `"history_enabled"` field. The owner must enable history viewing under **Connect a computer → Advanced** on the phone before these GET endpoints can read saved conversations and runs. Missing permission, including revocation during a read, returns `403 history_disabled`. Missing conversations, runs or requests return 404.
+Phones with history support advertise the `history` capability and the `"history_enabled"` field. The owner must enable history viewing (**View history** under **Allow computers** in **Settings › Connect a computer**) on the phone before these GET endpoints can read saved conversations and runs. Missing permission, including revocation during a read, returns `403 history_disabled`. Missing conversations, runs or requests return 404.
 
 | Path | Response |
 | --- | --- |

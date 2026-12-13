@@ -27,7 +27,8 @@
     <string name="notif_attention_when">操作を引き継ぐとき、許可するとき、回答するとき</string>
     <string name="notif_result_when">タスクが終わったとき</string>
     <string name="notif_progress_when">タスクの実行中。常に通知シェードに表示されます</string>
-    <string name="notif_footer">Android では、通知の種類ごとにポップアップ表示や音を変更できるのは、システム設定でご自身が操作したときだけです。上の項目をタップすると、その設定ページが開きます。場所: 設定 › アプリ › Mika › 通知</string>
+    <string name="notif_footer">項目をタップするとシステム設定が開き、ポップアップや音を変更できます。</string>
+    <string name="notif_not_popping">ポップアップされず見逃しやすい状態です。タップしてオンに</string>
     <string name="channel_result">タスクの結果</string>
     <string name="heads_up_action">オンにする</string>
     <string name="heads_up_title">「%1$s」の通知はポップアップ表示されません</string>

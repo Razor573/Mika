@@ -35,11 +35,11 @@ internal class ChatNoteOps(private val vm: ChatViewModel, private val session: C
         }
     }
 
-    /** 做法:「不要」撤销这次新增;令牌没了就直接删掉那条。 */
+    /** 做法:「不要」拒绝这次改动:改已有条目的,原来批准过的那份留着;全新的一条删掉。 */
     fun rejectNote(runId: String, note: MemoryNote) {
+        val id = note.pendingId ?: return
         scope.launch {
-            val undone = note.undoToken?.let { learning?.undo(it) } ?: false
-            if (!undone) note.pendingId?.let { learning?.forget(it) }
+            learning?.reject(id, note.undoToken)
             editNotes(runId) { ex -> ex.copy(memoryNotes = ex.memoryNotes - note) }
         }
     }
@@ -64,6 +64,22 @@ internal class ChatNoteOps(private val vm: ChatViewModel, private val session: C
         val name = note.suspended ?: return
         scope.launch {
             learning?.deleteSkill(name)
+            editNotes(runId) { ex -> ex.copy(skillNotes = ex.skillNotes - note) }
+        }
+    }
+
+    fun restoreRoute(runId: String, note: SkillNote) {
+        val id = note.route ?: return
+        scope.launch {
+            learning?.restoreRoute(id)
+            editNotes(runId) { ex -> ex.copy(skillNotes = ex.skillNotes - note) }
+        }
+    }
+
+    fun deleteRoute(runId: String, note: SkillNote) {
+        val id = note.route ?: return
+        scope.launch {
+            learning?.deleteRoute(id)
             editNotes(runId) { ex -> ex.copy(skillNotes = ex.skillNotes - note) }
         }
     }

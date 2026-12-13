@@ -44,7 +44,7 @@
 - License: Apache-2.0
 - Usage: 以 shell 身份取得系统上下文(ActivityThread / 伪装包名的 Context)的做法仿照 scrcpy。
   源文件头部保留出处:
-  - `app/src/main/java/com/wangzan101/mika/shell/ShellContext.kt`
+  - `app/src/main/java/com/wangzan101/mika/cap/phone/shell/ShellContext.kt`
 
 ## Apache Commons Compress
 
@@ -62,6 +62,14 @@ Copyright 2002-2025 The Apache Software Foundation
 This product includes software developed at
 The Apache Software Foundation (https://www.apache.org/).
 ```
+
+## SnakeYAML Engine
+
+- Project: https://bitbucket.org/snakeyaml/snakeyaml-engine
+- Artifact: `org.snakeyaml:snakeyaml-engine:2.10`
+- License: Apache-2.0
+- Usage: 以库的形式依赖,导入别家技能时解析 SKILL.md 头部的 YAML
+  (`core/src/main/kotlin/com/wangzan101/mika/core/learn/skills/SkillYaml.kt`)。
 
 ## Apache Commons Codec
 
@@ -577,3 +585,40 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## jsoup
+
+- Project: https://jsoup.org/
+- Artifact: `org.jsoup:jsoup:1.18.3`
+- License: MIT
+- Usage: 以库的形式依赖,未修改其代码;web_fetch 直接取页面时把 HTML 解析成可读文字
+  (`core/src/main/kotlin/com/wangzan101/mika/core/search/HtmlReader.kt`)。
+- License text:
+
+```
+The MIT License
+
+Copyright (c) 2009-2025 Jonathan Hedley <https://jsoup.org/>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.
+```
+
+## Haze
+
+- Project: https://github.com/chrisbanes/haze
+- Artifact: `dev.chrisbanes.haze:haze:1.2.2`
+- License: Apache-2.0
+- Usage: 以库的形式依赖,未修改其代码;侧栏底部搜索框和新对话的玻璃效果(模糊后面滚过的对话列表)
+  (`app/src/main/java/com/wangzan101/mika/chat/ui/DrawerGlass.kt`)。

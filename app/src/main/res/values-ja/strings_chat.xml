@@ -17,7 +17,7 @@
     <string name="chat_example_replace_action">下書きを置き換える</string>
     <string name="recommendations_title">保存したタスク</string>
     <string name="recommendations_drag">ドラッグして順序を変更</string>
-    <string name="recommendations_drag_hint">ハンドルをドラッグして表示順を変更できます。</string>
+    <string name="recommendations_drag_hint">右のハンドルをドラッグして並べ替え、左のマイナスで削除します。</string>
     <string name="recommendations_move_up">上に移動</string>
     <string name="recommendations_move_down">下に移動</string>
     <string name="recommendations_add">タスクを追加</string>
@@ -57,7 +57,7 @@
     <string name="chat_missing">不足: %1$s</string>
     <string name="chat_go_settings">設定を開く</string>
     <string name="chat_menu">メニュー</string>
-    <string name="drawer_personal">パーソナルアシスタント</string>
+    <string name="personal_history_title">パーソナルアシスタント</string>
     <string name="chat_new">新しいチャット</string>
     <string name="chat_expand_steps">ステップを表示</string>
     <string name="chat_view_process">経過を見る</string>
@@ -82,14 +82,23 @@
     <string name="drawer_phone_not_ready">スマホの操作の準備ができていません</string>
     <string name="all_ready">準備完了</string>
     <string name="drawer_plans">スケジュールされたタスク</string>
-    <string name="memory_and_skills">メモリとスキル</string>
     <string name="drawer_browser">ブラウザ</string>
+    <string name="drawer_all_features">その他</string>
+    <string name="drawer_nav_pinned_hint">サイドバーに表示</string>
+    <string name="drawer_nav_more_hint">その他にしまう</string>
+    <string name="drawer_nav_move_up">上へ移動</string>
+    <string name="drawer_nav_move_down">下へ移動</string>
+    <string name="drawer_nav_pin">サイドバーに表示</string>
+    <string name="drawer_nav_unpin">サイドバーから外す</string>
     <string name="drawer_recent">最近</string>
     <string name="drawer_delete_title">このチャットを削除しますか？</string>
     <string name="drawer_delete_body">「%1$s」とその中のファイルが削除されます。</string>
     <string name="drawer_delete_running">実行中のタスクは停止します。</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="other">このチャットのスケジュールされたタスク %1$d 件は保持されます。</item>
+    </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="other">このチャットが作業のために開いた %1$d 件のチャットは残り、削除後はサイドバーに表示されます。</item>
     </plurals>
     <string name="drawer_select">選択</string>
     <string name="drawer_selected_count">%1$d 件選択中</string>
@@ -104,6 +113,9 @@
     </plurals>
     <plurals name="drawer_delete_many_schedules">
         <item quantity="other">その中のスケジュールされたタスク %1$d 件は保持されます。</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="other">これらのチャットが作業のために開いた %1$d 件のチャットは残り、削除後はサイドバーに表示されます。</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="other">%1$d 件のチャットを削除しています…</item>
@@ -181,6 +193,7 @@
     <string name="attach_grant_hint">上の「写真」をタップして、システムの写真ピッカーを使うこともできます</string>
     <string name="attach_full">一度に添付できるのは %1$d 件までです</string>
     <string name="attach_no_camera">使えるカメラアプリがありません</string>
+    <string name="attach_camera_denied">カメラが許可されていないため、写真を撮れません</string>
     <string name="attach_gone">この添付ファイルは見つかりません</string>
     <string name="attach_importing">添付を追加しています…</string>
     <string name="attach_remove">%1$s を削除</string>
@@ -309,4 +322,19 @@
     <string name="chat_example_share">Mika のプロジェクトリンク https://github.com/wangzan101/mika を友だちにシェアして、スマホを代わりに操作してくれると伝えて</string>
     <string name="chat_video">動画</string>
     <string name="chat_video_play">再生</string>
+    <string name="chat_editing_message">メッセージを編集中</string>
+    <string name="chat_edit_cancel">編集をキャンセル</string>
+    <string name="chat_edit_save_title">編集したメッセージを保存</string>
+    <string name="chat_edit_resend_warning_later">再送信すると、この返信と以降のすべてのメッセージが削除されます。</string>
+    <string name="chat_edit_resend_warning_reply">再送信すると、現在の返信が置き換わります。</string>
+    <string name="chat_edit_save_and_resend">保存して再送信</string>
+    <string name="chat_edit_save_only">保存のみ</string>
+    <string name="chat_edited_badge">編集済み</string>
+    <string name="chat_edited_resend">再送信</string>
+    <string name="chat_resend_edited_title">編集したメッセージを再送信</string>
+    <string name="chat_hide_edits">編集を非表示</string>
+    <string name="recommendations_home_group">新しいチャットのホーム</string>
+    <string name="recommendations_edit_list">編集</string>
+    <string name="drawer_nav_drag_hint">長押しで並べ替え</string>
+    <string name="drawer_update">更新</string>
 </resources>

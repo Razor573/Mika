@@ -23,7 +23,7 @@ class BundledKnowledgeTest {
     @Test fun bundledTreesPassValidationAndIndexIsCurrent() {
         val r = KnowledgeIndex.build(resources)
         assertTrue(r.errors.joinToString("\n"), r.errors.isEmpty())
-        assertEquals(mapOf("app" to 49, "site" to 29, "skill" to 7), r.entries.groupingBy { it.kind }.eachCount())
+        assertEquals(mapOf("app" to 49, "site" to 29, "skill" to 8), r.entries.groupingBy { it.kind }.eachCount())
         // 类路径上的索引就是按当前文件生成的那份
         assertEquals(r.entries, catalog.rows)
     }
@@ -87,7 +87,7 @@ class BundledKnowledgeTest {
     }
 
     @Test fun findSkillsMatchesTaskSkill() {
-        val hits = catalog.find("send message")
+        val hits = catalog.find("发消息")
         assertTrue(hits.size <= 10)
         assertTrue(hits.any { it.kind == "skill" && it.name == "messaging" })
         assertTrue(catalog.find("微信", kind = "app").all { it.kind == "app" })

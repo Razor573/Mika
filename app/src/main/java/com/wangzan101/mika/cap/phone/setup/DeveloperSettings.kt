@@ -49,8 +49,10 @@ object DeveloperSettings {
      * 把无线调试开关写成打开(要有修改系统设置的授权)。写入被拒(抛异常或返回 false)返回 false;
      * 写进去之后系统还可能马上拨回去(见 [com.wangzan101.mika.core.device.shell.WirelessDebuggingAutoOn]),由调用方再读。
      */
-    fun turnOnWirelessDebugging(cr: ContentResolver): Boolean =
-        runCatching { Settings.Global.putInt(cr, ADB_WIFI_ENABLED, 1) }.getOrDefault(false)
+    fun turnOnWirelessDebugging(cr: ContentResolver): Boolean = runCatching { writeWirelessDebuggingOn(cr) }.getOrDefault(false)
+
+    /** 同 [turnOnWirelessDebugging],只是写入被拒时把异常抛出来,好把系统给的原因带到界面上。 */
+    fun writeWirelessDebuggingOn(cr: ContentResolver): Boolean = Settings.Global.putInt(cr, ADB_WIFI_ENABLED, 1)
 
     /**
      * 把无线调试开关写成关闭(要有修改系统设置的授权,和打开同一条路)。

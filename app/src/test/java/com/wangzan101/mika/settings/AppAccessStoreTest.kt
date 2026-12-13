@@ -51,12 +51,13 @@ class AppAccessStoreTest {
         assertTrue(store.current().blocked.isEmpty())
     }
 
-    @Test fun corruptFileDoesNotAllowEveryApp() {
+    @Test fun corruptFileFallsBackToAllowingAndShowsResetOnThePage() {
         file().writeText("{bad")
         val store = AppAccessStore(file())
-        assertEquals("app_access_unavailable", store.current().denial("app")?.code)
-        store.reset()
+        assertFalse(store.current().available)
         assertNull(store.current().denial("app"))
+        store.reset()
+        assertTrue(store.current().available)
     }
 
     @Test fun livePolicyReferenceSeesChangesAndUnknownTargetIsSeparate() {

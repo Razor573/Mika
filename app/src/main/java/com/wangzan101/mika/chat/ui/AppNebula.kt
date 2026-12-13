@@ -31,11 +31,10 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import com.wangzan101.mika.ui.components.rememberMikaLogoPainter
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.wangzan101.mika.R
 import com.wangzan101.mika.ui.theme.MikaTheme
 import kotlinx.coroutines.flow.first
 import kotlin.math.PI
@@ -90,7 +89,7 @@ internal fun AppNebula(
         }
     }
     val colors = MikaTheme.colors
-    val logo = painterResource(R.drawable.mika_launcher_art)
+    val logo = rememberMikaLogoPainter()
     Canvas(
         modifier.testTag("empty-nebula").pointerInput(sim) {
             detectTapGestures { pos -> sim.hit(pos)?.let { node -> sim.tap(node); tap(node.app) } }

@@ -6,6 +6,7 @@
     <string name="workflow_continue">ادامه</string>
     <string name="workflow_review_note">پیش از ادامه، گفت‌وگوی این مرحله را بررسی کنید.</string>
     <string name="workflow_interrupted">اجرا قطع شد؛ ممکن است اقداماتی قبلاً انجام شده باشند.</string>
+    <string name="workflow_stopped">این مرحله را متوقف کردید؛ ممکن است اقداماتی قبلاً انجام شده باشند.</string>
     <string name="workflow_start_failed">این مرحله شروع نشد.</string>
     <string name="workflow_result_too_long">نتیجه بیش از حد طولانی است. پیش از ادامه آن را ویرایش کنید.</string>
     <string name="workflow_view_chat">نمایش گفت‌وگو</string>
@@ -45,4 +46,11 @@
     <string name="workflow_busy">کار چندمرحله‌ای دیگری در حال اجراست. ابتدا آن را متوقف کنید.</string>
     <string name="workflow_read_failed">خواندن کارهای ذخیره‌شده ممکن نشد. دوباره تلاش کنید.</string>
     <string name="workflow_result_save_failed">پیشرفت ذخیره نشد. مرحله‌های بعدی شروع نشده‌اند. ذخیره را دوباره امتحان کنید.</string>
+    <string name="workflow_empty_title">هنوز کار چندمرحله‌ای وجود ندارد</string>
+    <string name="workflow_empty_body">%1$d تا %2$d مرحله را در یک کار قابل تکرار ترکیب کنید. Mika آن‌ها را به ترتیب اجرا می‌کند و نتیجه هر مرحله را به مرحله بعد می‌دهد.</string>
+    <string name="workflow_saved_section">کارهای ذخیره‌شده</string>
+    <string name="workflow_no_templates_note">هیچ الگوی کاری ذخیره نشده است. سوابق اجرای قبلی در پایین باقی می‌مانند.</string>
+    <string name="workflow_delete_record_action">حذف سابقه</string>
+    <string name="workflow_delete_template_body">این کار الگوی ذخیره‌شده را حذف می‌کند. سوابق اجرای موجود تغییری نمی‌کنند.</string>
+    <string name="workflow_delete_record_body">این کار سابقه ذخیره‌شده و نتایج مرحله‌های آن را برای همیشه حذف می‌کند.</string>
 </resources>

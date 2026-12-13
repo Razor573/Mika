@@ -36,6 +36,15 @@ import com.wangzan101.mika.cap.phone.shell.ShellService.Companion.sameCopy
  * 以 shell 包名调 IActivityTaskManager.startActivityAsUser([ShellService.startActivityAsUser]),带 [options](落在哪块屏)。
  * 系统接下了(结果 >= 0)为 true;拒绝时记下结果码([what] 标明是哪一次启动)、返回 false。接口不可用时抛出,由调用方退回别的路。
  */
+/**
+ * 往 [displayId] 启动用的 ActivityOptions。主屏灭着时先唤醒 Mika 这块屏所在的组(见 [DisplayAwake.beforeUse]),
+ * 不然 App 落在睡着的屏上,启动后点不动。
+ */
+internal fun ShellService.launchOptions(displayId: Int): ActivityOptions {
+    awake.beforeUse(displayId)
+    return ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
+}
+
 internal fun ShellService.startAsShell(intent: Intent, resolvedType: String?, options: Bundle, userId: Int, what: String): Boolean {
     // (caller, callingPackage, callingFeatureId, intent, resolvedType, resultTo, resultWho,
     //  requestCode, flags, profilerInfo, options, userId)
@@ -79,7 +88,7 @@ internal fun ShellService.start(displayId: Int, packageName: String, userId: Int
     if (resumeKept(displayId, packageName, userId)) return START_OK
     val intent = launchIntent(packageName, userId) ?: return START_NOT_FOUND
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
+    val options = launchOptions(displayId).toBundle()
     // 另一份用户里的先走桌面打开图标的那条路:有的系统对程序启动的另一份先弹「用哪一个打开」,桌面这条路不弹
     val component = intent.component
     if (userId != myUser && component != null && startAsLauncher(component, userId, options)) return START_OK
@@ -230,7 +239,7 @@ internal fun ShellService.startOwnPage(displayId: Int, intent: Intent): Int {
     if (component.className != SystemIntents.OWN_PAGE_CLASS || (mine.isNotEmpty() && component.packageName !in mine)) return START_INVALID_LINK
     // 每次都从头开一页:旧的那一页连同它的任务清掉,新的一定在 Mika 屏的最上面
     val page = Intent().setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-    val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
+    val options = launchOptions(displayId).toBundle()
     val ok = try {
         startAsShell(page, null, options, USER_CURRENT, "own page")
     } catch (t: Throwable) {
@@ -274,7 +283,7 @@ internal fun ShellService.launchView(displayId: Int, action: String?, uri: Strin
     val handlers = candidates.map { it.first }.distinct()
     inUseCode(handlers, displayId) { linkInUseOnMain(handlers) }?.let { return it }
     candidates.singleOrNull()?.let { (pkg, cls) -> intent.component = ComponentName(pkg, cls) }
-    val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
+    val options = launchOptions(displayId).toBundle()
     val ok = try {
         startAsShell(intent, null, options, USER_CURRENT, "link")
     } catch (t: Throwable) {
@@ -295,7 +304,7 @@ internal fun ShellService.launchShare(displayId: Int, packageName: String, text:
     if (candidates.isEmpty()) return START_UNRESOLVED
     inUseCode(listOf(packageName), displayId) { inUseOnMainScreen(packageName) }?.let { return it }
     candidates.singleOrNull()?.let { (pkg, cls) -> intent.component = ComponentName(pkg, cls) }
-    val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
+    val options = launchOptions(displayId).toBundle()
     val ok = try {
         startAsShell(intent, ShareIntent.TYPE, options, USER_CURRENT, "share")
     } catch (t: Throwable) {
@@ -314,7 +323,7 @@ internal fun ShellService.launchShareFile(displayId: Int, packageName: String, u
     if (candidates.isEmpty()) return START_UNRESOLVED
     inUseCode(listOf(packageName), displayId) { inUseOnMainScreen(packageName) }?.let { return it }
     candidates.singleOrNull()?.let { (pkg, cls) -> intent.component = ComponentName(pkg, cls) }
-    val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
+    val options = launchOptions(displayId).toBundle()
     val ok = try {
         startAsShell(intent, mime, options, USER_CURRENT, "share file")
     } catch (t: Throwable) {
@@ -335,7 +344,7 @@ internal fun ShellService.launchSystemAction(displayId: Int, intent: Intent, asM
     if (candidates.isEmpty()) return START_UNRESOLVED
     val handlers = candidates.map { it.first }.distinct()
     inUseCode(handlers, displayId) { linkInUseOnMain(handlers) }?.let { return it }
-    val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
+    val options = launchOptions(displayId)
     val asShell = try {
         startAsShell(intent, intent.type, options.toBundle(), USER_CURRENT, "${intent.action}")
     } catch (t: Throwable) {

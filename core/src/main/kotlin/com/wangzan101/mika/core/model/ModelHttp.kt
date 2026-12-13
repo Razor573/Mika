@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.model
 
 import com.wangzan101.mika.core.net.jsonObjectOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -28,7 +29,8 @@ object ModelHttp {
      * 备援链接得住);只有 HTTP 200 的内容解析不了才是 [ModelError.BadResponse]。
      */
     fun openAiError(status: Int, retryAfter: String?, body: String, model: String): ModelError =
-        (ModelAccessErrors.of(status, body, model) ?: reasoningEffortRejected(status, body) ?: when {
+        ModelAccessErrors.of(status, body, model) ?: reasoningEffortRejected(status, body) ?: when {
+            status == 400 && errorCode(body) in Refusal.ERROR_CODES -> ModelError.ContentRefused()
             status == 401 -> ModelError.Auth()
             status == 402 || body.contains("insufficient_quota") -> ModelError.QuotaExceeded()
             status == 429 -> ModelError.RateLimited(HttpSupport.retryAfterMs(retryAfter, body))
@@ -36,13 +38,19 @@ object ModelHttp {
             status == 404 -> ModelError.ModelNotFound(model, ModelAccessErrors.jsonDetail(body))
             status == 403 -> ModelError.Auth()
             else -> fallback(status, body)
-        }).withDiagnostics(status, ModelErrorDiagnostics.extractJsonCode(body), body)
+        }
 
     /** 各家错误映射认不出具体原因时的收尾:5xx 是服务端错,其余 >= 400 带上错误详情,不是错误码就是回复读不懂。 */
     fun fallback(status: Int, body: String): ModelError = when {
         status in 500..599 -> ModelError.Server(status)
         status >= 400 -> ModelError.Server(status, ModelAccessErrors.detail(body))
         else -> ModelError.BadResponse("HTTP $status ${body.take(200)}")
+    }
+
+    /** 报错内容里的 `error.code`(没有时取 `error.type`);读不出为 null。 */
+    private fun errorCode(body: String): String? {
+        val error = json.jsonObjectOrNull(body)?.get("error") as? JsonObject ?: return null
+        return ((error["code"] ?: error["type"]) as? JsonPrimitive)?.contentOrNull
     }
 
     /** HTTP 200 SSE 中的错误帧也按 HTTP 错误的分类交给重试和备援。 */
@@ -52,18 +60,16 @@ object ModelHttp {
         val type = (errorObject?.get("type") as? JsonPrimitive)?.contentOrNull
             ?: (root["type"] as? JsonPrimitive)?.contentOrNull
         val detail = (errorObject?.get("message") as? JsonPrimitive)?.contentOrNull
-        val body = root.toString()
-        val mapped = when (type) {
-            "rate_limit_error" -> ModelError.RateLimited(null)
+        val code = (errorObject?.get("code") as? JsonPrimitive)?.contentOrNull
+        if (code in Refusal.ERROR_CODES || type in Refusal.ERROR_CODES) return ModelError.ContentRefused()
+        return when (type) {
+            "rate_limit_error", "rate_limit_exceeded" -> ModelError.RateLimited(null)
             "overloaded_error" -> ModelError.Server(529, detail)
+            // OpenAI 兼容的 server_error、Anthropic 的 api_error 都是偶发的上游故障,和 HTTP 5xx 一样可重试。
+            "server_error", "api_error" -> ModelError.Server(500, detail)
             else -> if (saysContextTooLong(error.toString())) ModelError.ContextTooLong()
             else ModelError.BadResponse(error.toString().take(200))
         }
-        return mapped.withDiagnostics(
-            status = (mapped as? ModelError.Server)?.status,
-            code = ModelErrorDiagnostics.extractJsonCode(body),
-            body = body,
-        )
     }
 
     /** HTTP 400 的报错说请求超出了模型的上下文(见 [saysContextTooLong])。OpenAI 兼容、Responses、Anthropic 三种接口共用;本机跑的服务三种接口都可能开。 */
@@ -99,14 +105,33 @@ object ModelHttp {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * Gemini 对失效的 Key 回 HTTP 400(INVALID_ARGUMENT),原因写在内容里:`error.details[*].reason` 是
+     * `API_KEY_INVALID`,或 `error.message` 明说「API key not valid」。只有这两种才算 Key 失效;
+     * 别的 400(参数非法、模型名写错、内容被拒等)不能被误判成鉴权问题。
+     */
+    fun isGeminiInvalidKey(status: Int, body: String): Boolean {
+        if (status != 400) return false
+        val error = json.jsonObjectOrNull(body)?.get("error") as? JsonObject
+        val reasons = (error?.get("details") as? JsonArray)?.mapNotNull { detail ->
+            ((detail as? JsonObject)?.get("reason") as? JsonPrimitive)?.contentOrNull
+        }.orEmpty()
+        if (reasons.any { it == "API_KEY_INVALID" }) return true
+        val message = (error?.get("message") as? JsonPrimitive)?.contentOrNull ?: body
+        return "API_KEY_INVALID" in message || "API key not valid" in message
+    }
+
     /** Gemini 原生接口的错误映射。 */
     fun geminiError(status: Int, retryAfter: String?, body: String, model: String): ModelError {
         val err = json.jsonObjectOrNull(body)?.get("error") as? JsonObject
         val st = (err?.get("status") as? JsonPrimitive)?.contentOrNull.orEmpty()
         val msg = (err?.get("message") as? JsonPrimitive)?.contentOrNull ?: body
         val lower = msg.lowercase()
-        val mapped = ModelAccessErrors.of(status, body, model) ?: when {
+        ModelAccessErrors.of(status, body, model)?.let { return it }
+        return when {
             status == 401 || status == 403 -> ModelError.Auth()
+            // 失效的 Key 回的是 400 + API_KEY_INVALID,不是请求本身有问题:按鉴权失败处理,坏 Key 才会被耗尽并换下一把
+            isGeminiInvalidKey(status, body) -> ModelError.Auth()
             // 这个模型额度为零的 429 上面已认成用不了;其余 429 按可重试限流处理(其限流与额度文案混用,无法可靠区分)
             status == 429 || st == "RESOURCE_EXHAUSTED" -> ModelError.RateLimited(HttpSupport.retryAfterMs(retryAfter, msg))
             status == 404 -> ModelError.ModelNotFound(model, ModelAccessErrors.jsonDetail(body))
@@ -114,6 +139,5 @@ object ModelHttp {
                 (lower.contains("exceed") || lower.contains("too long") || lower.contains("maximum"))) -> ModelError.ContextTooLong()
             else -> fallback(status, body)
         }
-        return mapped.withDiagnostics(status, ModelErrorDiagnostics.extractJsonCode(body), body)
     }
 }

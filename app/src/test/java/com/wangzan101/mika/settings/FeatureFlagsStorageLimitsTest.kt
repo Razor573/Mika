@@ -9,7 +9,7 @@ class FeatureFlagsStorageLimitsTest {
         val prefs = FeatureFlagsCapsuleTest.MemoryPrefs()
         val flags = FeatureFlags(prefs)
         assertEquals(com.wangzan101.mika.cap.sandbox.Attachments.MAX_BYTES, flags.attachmentMaxBytes())
-        assertEquals(com.wangzan101.mika.cap.sandbox.Attachments.WORKSPACE_MAX, flags.workspaceMaxBytes())
+        assertEquals(com.wangzan101.mika.core.cap.sandbox.SANDBOX_WORKSPACE_MAX_BYTES, flags.workspaceMaxBytes())
         flags.setAttachmentMaxMb(1024)
         assertEquals(1024, flags.attachmentMaxMb())
         assertEquals(1024L shl 20, flags.attachmentMaxBytes())

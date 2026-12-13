@@ -75,6 +75,7 @@
     <string name="plans_next">%1$s · próxima %2$s</string>
     <string name="plans_condition">Só executa se: %1$s · %2$s</string>
     <string name="plans_last">Última %1$s · %2$s</string>
+    <string name="plans_failed_reason">Falhou: %1$s</string>
     <string name="plans_never_run">Ainda não foi executada</string>
     <string name="plans_source_user">Manual</string>
     <string name="plans_source_model">Modelo</string>
@@ -109,7 +110,7 @@
     <string name="plans_screen_off_ready">Ativa e desbloqueia o celular quando um plano precisar</string>
     <string name="plans_screen_off_needs_setup">Primeiro salve o PIN ou a senha de bloqueio</string>
     <string name="plans_screen_off_blocked">Parou após uma falha no desbloqueio. Toque para conferir o PIN ou a senha salvos</string>
-    <string name="plans_screen_off_disabled">Desativado. As etapas no celular aguardam você desbloquear</string>
+    <string name="plans_screen_off_disabled">As etapas no celular esperam até você desbloquear</string>
     <string name="plans_next_in">Executa %1$s (em %2$s)</string>
     <string name="plans_time_past_hint">O horário selecionado já passou</string>
     <string name="plans_use_tomorrow">Usar amanhã</string>
@@ -136,5 +137,7 @@
     <string name="plans_completed_n">Concluído %1$d</string>
     <string name="plans_none_completed">Nenhuma tarefa pontual concluída ainda</string>
     <string name="plans_exit_after_title">Sair do Mika após as tarefas agendadas</string>
-    <string name="plans_exit_after_sub">Quando uma tarefa agendada termina e nada mais está em execução, o Mika sai e para os serviços em segundo plano, incluindo a conexão com o computador e o WeChat. A próxima tarefa agendada roda no horário; abra o Mika para restaurar tudo.</string>
+    <string name="plans_exit_after_sub">Fecha quando não há mais nada em execução. A próxima tarefa agendada roda no horário.</string>
+    <string name="plans_screen_off_unsupported">Este telefone não pode executar bloqueado (anterior ao Android 13). As etapas no telefone aguardam até você desbloquear</string>
+    <string name="plans_screen_off_unsupported_value">Não compatível</string>
 </resources>

@@ -1,25 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pause_title">Pausar o Mika</string>
-    <string name="pause_row_sub_active">Pare todo o trabalho do Mika até você retomar</string>
-    <string name="pause_row_sub_paused">Pausado: nenhuma tarefa ou plano é executado</string>
     <string name="pause_state_active">Ativo</string>
-    <string name="pause_explain">Ao pausar, todas as tarefas em andamento e na fila param, os planos que vencerem são pulados e novas tarefas do chat, de computadores e de canais de mensagens são recusadas até você retomar. O serviço de acessibilidade do Mika e a depuração sem fio também são desativados, e o assistente do celular é parado. Nada é desinstalado ou apagado, e o pareamento da depuração sem fio continua salvo.</string>
     <string name="pause_paused_title">O Mika está pausado</string>
     <string name="pause_paused_body">Nenhuma tarefa é executada, os planos são pulados e o assistente do celular fica parado até você retomar.</string>
     <string name="pause_active_title">O Mika está ativo</string>
-    <string name="pause_active_body">Pause o Mika quando quiser desligá-lo por completo por um tempo.</string>
-    <string name="pause_status_label">O que a pausa desativa</string>
-    <string name="pause_action">Pausar o Mika</string>
-    <string name="pause_action_sub">Parar tarefas, desativar acessibilidade e depuração sem fio, parar o assistente</string>
-    <string name="pause_resume">Retomar o Mika</string>
-    <string name="pause_resume_sub">Reconectar o assistente com o pareamento salvo</string>
     <string name="pause_resumed">O Mika está ativo de novo.</string>
-    <string name="pause_resume_note">O Mika não conseguiu reativar tudo sozinho. Conclua os passos abaixo.</string>
     <string name="pause_a11y_restoring">Reativando o serviço de acessibilidade do Mika…</string>
-    <string name="pause_a11y_label">Serviço de acessibilidade</string>
     <string name="pause_wireless_label">Depuração sem fio</string>
-    <string name="pause_helper_label">Assistente do celular</string>
     <string name="pause_helper_running">Em execução</string>
     <string name="pause_helper_paused">Pausado</string>
     <string name="pause_helper_not_running">Parado</string>
@@ -41,4 +29,11 @@
     <string name="workflow_stopped_paused">Parado porque o Mika foi pausado</string>
     <string name="channel_stop_reply">%1$d tarefa(s) deste chat foram interrompidas.</string>
     <string name="channel_stop_none">Não há tarefas em andamento ou na fila neste chat.</string>
+    <string name="pause_card_active">Pausado, o Mika não aceita tarefas novas nem executa planos até você retomar.</string>
+    <string name="pause_card_paused">Sem tarefas; os planos são pulados.</string>
+    <string name="pause_button">Pausar</string>
+    <string name="pause_resume_button">Retomar</string>
+    <string name="pause_safe_hint">Nada é desinstalado nem apagado, e o pareamento é mantido.</string>
+    <string name="pause_steps_label">Faltam alguns passos</string>
+    <string name="pause_used_label">O que o Mika usa</string>
 </resources>

@@ -79,6 +79,35 @@ class ResultDeliveryTest {
         assertEquals(listOf(result.id, "result:run:image:0", "failed:result:run"), channel.sent.map { it.id })
     }
 
+    // 文字已经送达、只有图片没发出时,说清文字已到了、几张图没发出,不说整份结果「送达失败」
+    @Test fun deliveredTextWithFailedImagesSaysTheTextArrived() = runTest {
+        val outbox = Outbox()
+        val channel = RecordingChannel { if (it is Delivery.Image) SendOutcome.Failed else SendOutcome.Delivered }
+        ResultDelivery.prepare(outbox, channel, peer, result, listOf(file("one.png", 1), file("two.jpg", 2)))
+        assertEquals(DeliveryState.Failed, ResultDelivery.send(outbox, channel, peer, result))
+
+        val notice = channel.sent.last() as Delivery.Notice
+        assertEquals("failed:result:run", notice.id)
+        assertEquals("上次任务的文字结果已送达，但有 2 张图片没能发出；请在对话里查看", notice.text)
+
+        // 再发一次不会再补一条提示
+        val sent = channel.sent.toList()
+        ResultDelivery.send(outbox, channel, peer, result)
+        assertEquals(sent, channel.sent)
+    }
+
+    // 文字本身没发出去时,维持「结果通知送达失败」
+    @Test fun failedTextKeepsTheDeliveryFailureNotice() = runTest {
+        val outbox = Outbox()
+        val channel = RecordingChannel { if (it is Delivery.Result) SendOutcome.Failed else SendOutcome.Delivered }
+        ResultDelivery.prepare(outbox, channel, peer, result, listOf(file("one.png", 1)))
+        assertEquals(DeliveryState.Failed, ResultDelivery.send(outbox, channel, peer, result))
+
+        val notice = channel.sent.last() as Delivery.Notice
+        assertEquals("failed:result:run", notice.id)
+        assertEquals("上次任务已完成，但结果通知送达失败；请在对话里查看", notice.text)
+    }
+
     @Test fun textOnlyChannelsDoNotReceiveImageDeliveries() = runTest {
         val outbox = Outbox()
         val channel = RecordingChannel(supportsImages = false)

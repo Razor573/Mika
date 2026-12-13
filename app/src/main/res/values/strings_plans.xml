@@ -74,6 +74,7 @@
     <string name="plans_next">%1$s · next %2$s</string>
     <string name="plans_condition">Runs only if: %1$s · %2$s</string>
     <string name="plans_last">Last %1$s · %2$s</string>
+    <string name="plans_failed_reason">Failed: %1$s</string>
     <string name="plans_never_run">Hasn’t run yet</string>
     <string name="plans_source_user">Manual</string>
     <string name="plans_source_model">Model</string>
@@ -108,7 +109,7 @@
     <string name="plans_screen_off_ready">Wakes and unlocks the phone when a plan needs it</string>
     <string name="plans_screen_off_needs_setup">Save your lock screen PIN or password first</string>
     <string name="plans_screen_off_blocked">Stopped after a failed unlock. Tap to check the saved PIN or password</string>
-    <string name="plans_screen_off_disabled">Off. Phone steps wait until you unlock</string>
+    <string name="plans_screen_off_disabled">Phone steps wait until you unlock</string>
     <string name="plans_next_in">Runs %1$s (in %2$s)</string>
     <string name="plans_time_past_hint">Selected time is in the past</string>
     <string name="plans_use_tomorrow">Use tomorrow</string>
@@ -135,5 +136,7 @@
     <string name="plans_completed_n">Done %1$d</string>
     <string name="plans_none_completed">No completed one-off tasks yet</string>
     <string name="plans_exit_after_title">Quit Mika after scheduled tasks finish</string>
-    <string name="plans_exit_after_sub">When a scheduled task finishes and nothing else is running, Mika quits and stops its background services, including the computer connection and WeChat. The next scheduled task still runs on time; open Mika to bring everything back.</string>
+    <string name="plans_exit_after_sub">Quits when nothing else is running. The next scheduled task still runs on time.</string>
+    <string name="plans_screen_off_unsupported">This phone can\'t run while locked (below Android 13). Phone steps wait until you unlock</string>
+    <string name="plans_screen_off_unsupported_value">Not supported</string>
 </resources>

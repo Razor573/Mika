@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.remote
 
+import com.wangzan101.mika.core.mcp.FakeRemoteTasks
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -133,6 +134,30 @@ class RelayClientTest {
         }
         assertEquals("relay|203.0.113.9", sources.first())
         assertFalse(sources.any { it == "0.0.0.0" || it.startsWith("127.") })
+    }
+
+    @Test fun eachGatewayCallerCountsAsItsOwnRecentClient() = runBlocking {
+        val opened = socket()
+        val endpoints = RemoteEndpoints(FakeRemoteTasks(), "test")
+        val access = RemoteAccess({ "phone-token" })
+        val client = start { req -> access.handle(req) { endpoints.handle(it) } }
+        var n = 0
+        suspend fun send(ws: WebSocket, caller: String): Int {
+            ws.send(Json.encodeToString(RelayFrame("request", "activity_request_${n++}_pad", "POST", "/mcp",
+                mapOf("content-type" to "application/json", "authorization" to "Bearer phone-token"),
+                Base64.getEncoder().encodeToString("""{"jsonrpc":"2.0","id":1,"method":"ping"}""".toByteArray()), client = caller)))
+            return replies.receive().status
+        }
+        withTimeout(3_000) {
+            val ws = opened.await(); client.state.first { it == RelayState.Online }
+            assertEquals(200, send(ws, "203.0.113.5"))
+            assertEquals(1, endpoints.activity.value.recentClients)
+            // The same caller again is still one client; a different caller is a second one.
+            assertEquals(200, send(ws, "203.0.113.5"))
+            assertEquals(1, endpoints.activity.value.recentClients)
+            assertEquals(200, send(ws, "198.51.100.7"))
+            assertEquals(2, endpoints.activity.value.recentClients)
+        }
     }
 
     @Test fun malformedCallerIsRejected() = runBlocking {

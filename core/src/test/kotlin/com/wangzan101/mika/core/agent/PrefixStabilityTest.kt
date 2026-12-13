@@ -59,7 +59,7 @@ class PrefixStabilityTest {
                     val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
                     bodies += body
                     val msgs = body["messages"]!!.jsonArray.map { it.jsonObject }
-                    val step = msgs.asReversed().firstNotNullOf { STEP.findAll(it.toString()).lastOrNull() }.groupValues[1].toInt()
+                    val step = STEP.findAll(msgs.last().toString()).last().groupValues[1].toInt()
                     if (step in fail && tried.add(step)) return MockResponse().setResponseCode(429).setHeader("retry-after", "0")
                     return MockResponse().setBody(reply(step, msgs, TokenEstimate.of(body.toString())).toString())
                 }
@@ -152,7 +152,7 @@ class PrefixStabilityTest {
     private fun nameOf(tool: String) = Json.parseToJsonElement(tool).jsonObject["function"]!!.jsonObject.str("name")
 
     /** 收着时也给的入口工具:展开时第一个变的工具只能是它们之一(或排在最后的新工具)。 */
-    private val entries = setOf("phone_launch_app", "phone_list_apps", "phone_set_alarm", "phone_set_timer", "phone_add_calendar_event", "phone_calendar_bulk_insert", "web_navigate", "web_read_page", "run_command")
+    private val entries = setOf("phone_system_command", "phone_launch_app", "phone_list_apps", "phone_set_alarm", "phone_set_timer", "phone_add_calendar_event", "phone_calendar_bulk_insert", "web_navigate", "web_read_page", "run_command")
 
     private val markers = listOf(HistoryPruner.OMITTED, HistoryPruner.OMITTED_READ, HistoryPruner.olderImage(0).substringBefore(";"), HistoryPruner.OMITTED_IMAGE, ContextCompressor.HEADER)
 
@@ -184,13 +184,8 @@ class PrefixStabilityTest {
         val changed = mutableListOf<Int>()
         for (i in 1 until reqs.size) {
             val (a, b) = reqs[i - 1] to reqs[i]
-            val aPersistent = if (a.raw.lastOrNull()?.str("content")?.startsWith("<context kind=\"notice\" source=\"light_escalation\"") == true) {
-                a.msgs.dropLast(1)
-            } else {
-                a.msgs
-            }
-            val same = aPersistent.zip(b.msgs).takeWhile { (x, y) -> x == y }.size
-            if (same == aPersistent.size) continue
+            val same = a.msgs.zip(b.msgs).takeWhile { (x, y) -> x == y }.size
+            if (same == a.msgs.size) continue
             changed += i
             // 第一条改写的就是被裁剪线裁掉(或折进摘要)的那条
             val first = b.msgs[same]
@@ -204,7 +199,7 @@ class PrefixStabilityTest {
     @Test fun textOnly() {
         val r = check(run(Setup()).single(), "text")
         // 第 1 步读屏之后的那次请求展开手机,第 3 步跑命令之后的展开沙箱
-        assertEquals(emptyList<Int>(), r.opened)
+        assertEquals(listOf(1, 3), r.opened)
         assertTrue("${r.share}", r.share > 0.95)
     }
 
@@ -244,8 +239,8 @@ class PrefixStabilityTest {
         val r = check(bodies, "compaction", appendOnly = false)
         assertTrue(bodies.any { ContextCompressor.HEADER in it.toString() })
         // 越过触发点的那一次压缩一次(改写一次),之后只追加,再长一个余量越过时才再压:30 步里改写两次
-        // (80K 窗口:提示词和展开的工具约 20K,触发点 47K,压到 30K 以下;新增工具说明会让后续越过触发点提前)
-        assertEquals(listOf(10, 19, 28), r.changed)
+        // (80K 窗口:提示词和展开的工具约 20K,触发点 47K,压到 30K 以下;新增工具说明、折叠摘要里留的每步要点都会让后续越过触发点提前)
+        assertEquals(listOf(10, 18, 27), r.changed)
         assertTrue("${r.share}", r.share > 0.85)
     }
 

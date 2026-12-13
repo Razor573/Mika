@@ -60,10 +60,10 @@ data class VoiceSettingsState(
     val streaming: Boolean = false,
     val autoRead: Boolean = false,
     val speakTool: Boolean = false,
-    /** 允许把生成的音频存进手机音乐库;默认关。 */
-    val saveEnabled: Boolean = false,
-    /** 每次保存前是否问用户;默认问。 */
-    val askBeforeSave: Boolean = true,
+    /** 允许把生成的音频存进手机音乐库;默认开。 */
+    val saveEnabled: Boolean = true,
+    /** 每次保存前是否问用户;默认不问。 */
+    val askBeforeSave: Boolean = false,
     val maxCharsPerSpeak: Int = DEFAULT_MAX_CHARS,
 ) {
     companion object {
@@ -209,8 +209,8 @@ class VoiceSettings(private val prefs: SharedPreferences) {
             streaming = streaming,
             autoRead = bool("autoRead", false),
             speakTool = bool("speakTool", false),
-            saveEnabled = bool("saveEnabled", false),
-            askBeforeSave = bool("askBeforeSave", true),
+            saveEnabled = bool("saveEnabled", true),
+            askBeforeSave = bool("askBeforeSave", false),
             maxCharsPerSpeak = ((obj["maxCharsPerSpeak"] as? JsonPrimitive)?.intOrNull ?: VoiceSettingsState.DEFAULT_MAX_CHARS)
                 .coerceIn(1, VoiceSettingsState.MAX_CHARS_LIMIT),
         )

@@ -17,6 +17,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -103,18 +105,21 @@ internal fun LazyListScope.exchange(
     highlightKey: String? = null,
     /** 终态后的两个新运行入口:true 从摘要断点继续,false 按原目标重新开始。 */
     recover: (Boolean) -> Unit = {},
-    /** 前台回的话紧接在上一条前台回话下面(Mika 连发):左上角收小、和上一条靠近。 */
-    joinedAbove: Boolean = false,
-    /** 下一条前台回话紧接在这条下面。 */
-    joinedBelow: Boolean = false,
+    /** 这一轮前台回的话上面多留的距离(见 [turnGapAbove])。 */
+    gapAbove: androidx.compose.ui.unit.Dp = 0.dp,
+    /** 前台这一轮派出、要画卡片的几件事,和卡片上「查看过程」。 */
+    deskCards: List<com.wangzan101.mika.core.frontdesk.DeskTaskView> = emptyList(),
+    onTaskDetail: (String) -> Unit = {},
 ) {
     // 前台的一轮:用户的话、前台回的话;不走任务那套步骤和状态卡
     if (ex.deskReply != null) {
-        deskExchange(index, ex, conversationId, reduceMotion, highlightKey, joinedAbove, joinedBelow)
+        deskExchange(index, ex, conversationId, reduceMotion, highlightKey, gapAbove, vm, deskCards, onTaskDetail)
         return
     }
     if (ex.goal.isNotEmpty()) item("u$index") {
-        JumpHighlight(highlightKey == "u$index", reduceMotion) { UserBubble(ex.goal, conversationId, key = "u$index") }
+        JumpHighlight(highlightKey == "u$index", reduceMotion) {
+            UserBubble(ex.goal, conversationId, key = "u$index", edited = ex.edited, editHistory = ex.editHistory, turnIndex = index)
+        }
     }
     val paused = ex.status is ExchangeStatus.Paused || ex.status is ExchangeStatus.WaitingUnlock ||
         ex.status is ExchangeStatus.NeedsTakeover || ex.status is ExchangeStatus.NeedsConfirmation ||
@@ -146,6 +151,7 @@ internal fun LazyListScope.exchange(
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { GeneratedPhotos(ex.photos, conversationId, 292.dp) }
     }
     if (ex.videos.isNotEmpty()) item("vi$index") { GeneratedVideoCards(ex.videos, vm) }
+    if (ex.miniapps.isNotEmpty()) item("ma$index") { com.wangzan101.mika.miniapp.ui.MiniAppCards(ex.miniapps) }
     if (ex.files.isNotEmpty()) item("f$index") {
         JumpHighlight(highlightKey == "f$index", reduceMotion) { FileCards(ex.files) }
     }
@@ -174,22 +180,80 @@ internal fun ExchangeStatus.isActive() =
     this !is ExchangeStatus.Done && this !is ExchangeStatus.Failed && this !is ExchangeStatus.Cancelled
 
 /**
- * 用户的话:淡蓝底气泡(深字),圆角 20、右下尾角 6,最宽八成。[note] 是插话的去向。
+ * 用户的话:淡蓝底气泡(深字),四角圆角一样([MikaShapes.UserBubble]),最宽八成。[note] 是插话的去向。
  * 带着用户此刻的屏幕时上面是截图缩略图和「你此刻的屏幕 · App · 时刻」,附言在下面的气泡里(见 [UserMessage])。
  * 带着附件时上面是照片格子和文件卡片(见 [SentAttachments]),点开在 App 里的查看页看;写的话在下面另起一个气泡,路径那几行不显示。
  * 引用了前面的消息时最上面是引的那条(见 [SentQuote])。长按气泡弹出复制 / 引用 / 选择文字([key] 认是哪一条,见 [MessageArea])。
  * 在浏览器页上对着一页问的,最上面是「网页 · 网站」和选中的字(见 [SentPage]),页面说明那几行不显示。
  */
 @Composable
-internal fun UserBubble(text: String, conversationId: String?, note: String? = null, key: String = "") {
+internal fun UserBubble(
+    text: String,
+    conversationId: String?,
+    note: String? = null,
+    key: String = "",
+    edited: Boolean = false,
+    editHistory: List<String> = emptyList(),
+    turnIndex: Int = -1,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val paged = remember(text) { AttachedPage.parse(text) }
     val quoted = remember(text) { QuoteMessage.parse(paged.words) }
     val attached = remember(text) { AttachmentMessage.parse(quoted.words) }
+    var showEdits by remember(key, editHistory.size) { mutableStateOf(false) }
+    val maxHistoryHeight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.28f
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp), contentAlignment = Alignment.CenterEnd) {
         val max = maxWidth * 0.8f
         Column(horizontalAlignment = Alignment.End) {
+            // 改过(还没重发,或重发后留着改前版本)就标「已编辑」,有改前版本时点开看
+            val hasHistory = editHistory.isNotEmpty()
+            if (edited || hasHistory) {
+                Text(
+                    stringResource(if (showEdits && hasHistory) R.string.chat_hide_edits else R.string.chat_edited_badge),
+                    Modifier
+                        .padding(bottom = 3.dp, end = 4.dp)
+                        .then(
+                            if (hasHistory) {
+                                Modifier.clickable { showEdits = !showEdits }.testTag("user-edited-history-$turnIndex")
+                            } else Modifier,
+                        ),
+                    style = MikaType.Hint,
+                    color = if (hasHistory) MikaTheme.colors.accent else MikaTheme.colors.ink3,
+                )
+                if (showEdits && hasHistory) {
+                    val colors = MikaTheme.colors
+                    Column(
+                        Modifier
+                            .padding(bottom = 4.dp)
+                            .widthIn(max = max)
+                            .heightIn(max = maxHistoryHeight)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        editHistory.forEachIndexed { idx, rawPrev ->
+                            val age = editHistory.size - idx
+                            val alpha = (0.72f - (age - 1) * 0.08f).coerceAtLeast(0.42f)
+                            val words = EditableMessageParts.parse(rawPrev).words.ifBlank { rawPrev }
+                            Box(
+                                Modifier
+                                    .widthIn(max = max)
+                                    .background(colors.userBubble.copy(alpha = alpha), MikaShapes.UserBubble)
+                                    .clip(MikaShapes.UserBubble)
+                                    .clickable { copyMessage(context, words) },
+                            ) {
+                                Text(
+                                    words,
+                                    Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                                    style = BubbleText,
+                                    color = colors.ink.copy(alpha = alpha),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             paged.page?.let { SentPage(it, max) }
             quoted.quote?.let { SentQuote(it, max) }
             if (attached.hasAttachments) {
@@ -212,6 +276,23 @@ internal fun UserBubble(text: String, conversationId: String?, note: String? = n
                 }
             }
             note?.let { Text(it, Modifier.padding(top = 3.dp, end = 4.dp), style = MikaType.Hint, color = MikaTheme.colors.ink3) }
+            if (edited) {
+                val c = MikaTheme.colors
+                val onResend = LocalResendEditedTurn.current
+                if (onResend != null && turnIndex >= 0) {
+                    Row(
+                        Modifier
+                            .padding(top = 4.dp, end = 4.dp)
+                            .clickable { onResend(turnIndex) }
+                            .testTag("user-edited-resend-$turnIndex"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(MikaIcons.Refresh, null, Modifier.size(12.dp), tint = c.accent)
+                        Text(stringResource(R.string.chat_edited_resend), style = MikaType.Hint, color = c.accent)
+                    }
+                }
+            }
         }
     }
 }
@@ -287,27 +368,24 @@ internal fun AnswerArea(key: String, answer: String, modifier: Modifier, content
 internal val ReplyGap = 8.dp
 
 /**
- * Mika 回答的底:浅色下是浅灰实色,深色下是亮一级的实色;不叠透明、不加阴影。左下尾角。
+ * Mika 回答的底:浅色下是浅灰实色,深色下是亮一级的实色;不叠透明、不加阴影。四角圆角一样。
  * 短的贴着字宽,长的铺满;前台回话、汇报、旧式回答都用这一种。
  */
 @Composable
-internal fun Modifier.answerSurface(joinedAbove: Boolean = false): Modifier =
-    background(MikaTheme.colors.answer, if (joinedAbove) MikaShapes.AnswerBubbleJoined else MikaShapes.AnswerBubble)
+internal fun Modifier.answerSurface(): Modifier =
+    background(MikaTheme.colors.answer, MikaShapes.AnswerBubble)
         .padding(horizontal = 13.dp, vertical = 10.dp)
 
-/** Mika 连发时两条回话之间的距离。 */
-internal val JoinedReplyGap = 3.dp
+/** Mika 两次说话(不同两轮)之间的距离;同一轮里几块之间是 [ReplyGap]。 */
+internal val TurnGap = 12.dp
 
 /**
- * 第 [i] 轮前台回的话是否紧接在上一轮前台回话下面:这一轮没有用户的话,上一轮的回话画出来了,
- * 中间也没有时间线、通话线隔开。
+ * 第 [i] 轮前台回的话上面要多留的距离:这一轮没有用户的话(汇报、Mika 接着说)、上面又是别的轮时,
+ * 补到 [TurnGap],让人看出是 Mika 另一次说话;有用户的话隔开或是第一轮时不多留。
  */
-internal fun replyJoinsAbove(exchanges: List<Exchange>, i: Int, calls: CallMarks): Boolean {
-    if (i <= 0 || i > exchanges.lastIndex) return false
-    val ex = exchanges[i]
-    val prev = exchanges[i - 1]
-    if (ex.deskReply == null || ex.goal.isNotEmpty() || !deskReplyShown(ex) || !deskReplyShown(prev)) return false
-    return calls.before(i).isEmpty() && timeMarkAt(exchanges, i, calls) == null
+internal fun turnGapAbove(exchanges: List<Exchange>, i: Int): androidx.compose.ui.unit.Dp {
+    val ex = exchanges.getOrNull(i) ?: return 0.dp
+    return if (i > 0 && ex.deskReply != null && ex.goal.isEmpty()) TurnGap - ReplyGap else 0.dp
 }
 
 // ---------- 进度 ----------

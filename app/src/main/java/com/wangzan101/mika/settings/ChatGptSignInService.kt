@@ -78,7 +78,7 @@ class ChatGptSignInService : Service() {
         private const val TAG = "MikaChatGpt"
         private const val ACTION_CANCEL = "com.wangzan101.mika.chatgpt.CANCEL_SIGN_IN"
         /** 和任务、电脑连接的通知错开。 */
-        private const val NOTIFICATION_ID = 30_002
+        internal const val NOTIFICATION_ID = 30_002
 
         /** 登录开始时调(用户刚点了登录,Mika 在前台,可以开前台服务);开不了抛出,由调用方记下。 */
         fun start(context: Context) {

@@ -149,7 +149,7 @@ class SystemPromptTest {
 
     @Test fun barriersReportedAndClassified() {
         val p = rules()
-        assertTrue("use available signed-in or autofill options first" in p && "call handle_obstacle and hand over that step" in p)
+        assertTrue("use available signed-in, one-tap or autofill options" in p && "read it yourself" in p && "Hand over (handle_obstacle) only for a password" in p)
         // 登录墙的四种表现
         assertTrue("will not\n  close" in p && "redirect to a sign-in page" in p && "while signed\n  out" in p && "covered by a sign-in prompt" in p)
         assertTrue("do not call a risk-control page" in p && "arbitrary popup a CAPTCHA" in p)
@@ -239,10 +239,11 @@ class SystemPromptAssemblyTest {
                 val first = SystemPrompt.read(section).lineSequence().first()
                 assertEquals("$name: $section", offered.any { it in tools }, first in m.system!!)
             }
-            // 系统提示词与全量工具定义开局一次性冻结，与是否预先展开无关
+            // 各组都收着:能力的段落都不给,只有入口那一段
             val (d2, flags2) = make()
             val collapsed = run(d2, flags2, open = false).system!!
-            assertEquals("$name frozen prompt", m.system!!, collapsed)
+            for (section in SECTION_TOOLS.keys + "handover") assertFalse("$name collapsed: $section", SystemPrompt.read(section).lineSequence().first() in collapsed)
+            assertTrue(name, SystemPrompt.read("groups").lineSequence().first() in collapsed)
         }
     }
 
@@ -252,7 +253,7 @@ class SystemPromptAssemblyTest {
         assertFalse(promptOf(toolDispatcher(FakeScreen())).contains(rule))
         assertFalse(promptOf(toolDispatcher(accessScreen(AppAccessState()))).contains(rule))
         assertTrue(promptOf(toolDispatcher(accessScreen(AppAccessState(blocked = setOf("com.bank"))))).contains(rule))
-        assertTrue(promptOf(toolDispatcher(accessScreen(AppAccessState(available = false)))).contains(rule))
+        assertFalse(promptOf(toolDispatcher(accessScreen(AppAccessState(available = false)))).contains(rule))
     }
 
     @Test fun sandboxSectionFollowsToolAvailability() {

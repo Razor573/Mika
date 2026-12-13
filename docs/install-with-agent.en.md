@@ -196,7 +196,9 @@ adb shell dumpsys package com.android.settings | grep -iE 'wireless.?debug|AdbWi
 If the user has not chosen a startup method, explain the difference:
 
 - **A. Pair wireless debugging (recommended, set up once)**: pair on the phone. With the required permissions retained and wireless debugging and network conditions met, it can recover after a reboot without a computer.
-- **B. Start over USB**: run once with the cable connected, without pairing. Run it again after each phone reboot unless A can already recover automatically.
+- **B. Start over USB**: run once with the cable connected, without pairing. Until the next reboot, Mika restarts the helper by itself if it stops or after a Mika update. Run it again after each phone reboot unless A can already recover automatically.
+
+If Shizuku is already installed and running on the phone, there is one more route: ask the user to open "Built-in helper" (内置助手) in Settings › Phone control and, under "Other ways to start" (其他启动方式), tap the "Shizuku" row to grant Mika permission ("Prefer Shizuku" is on by default, so Mika uses Shizuku whenever it is ready). That needs no pairing and no computer, and works on Wi-Fi or mobile data; Mika never starts Shizuku itself, so after a phone reboot the user has to start Shizuku again. Don't suggest it unless the user brings up Shizuku.
 
 You can use B first, then configure A for recovery. This pairing starts Mika's phone helper; it does not pair the computer for wireless ADB or enable computer access. Computer access is covered in step 10.
 
@@ -224,7 +226,7 @@ Success: the second command prints `granted=true`.
 
 2. Tell the user: in Mika, open Settings › Phone control to reach the "Set up phone control" (设置手机操作) wizard. (It also opens on first launch after the model setup. If it does not show up, tap the notice in the status card at the top of Settings, or tap Settings › Phone control › Pair again.) The wizard checks Developer options, USB debugging and Wireless debugging by itself and ticks the steps that are already done.
 
-3. The user has to pair on the phone themselves: in the system's "Wireless debugging" page, tap "Pair device with pairing code", and enter the 6-digit code in Mika's notification (or let Mika read it). You cannot pair for them. Wait until the user says pairing is done.
+3. Pairing happens on the phone; you cannot pair for the user. Wait until the user says pairing is done. On Android 11 or later, when Mika recognizes this phone's settings pages (stock Android included) and step 5 turned on accessibility, the wizard's button for this step is "Open pairing": once the user taps it, Mika turns on Wireless debugging, opens the pairing window and reads the code to finish pairing by itself; system confirmation prompts are still tapped by the user. Otherwise the user taps "Pair device with pairing code" in the system's "Wireless debugging" page and enters the 6-digit code in Mika's notification.
 
 4. For where to tap at each step and what to do when stuck, point the user to the [phone control setup guide](setup-guide.en.md).
 
@@ -237,18 +239,20 @@ adb shell ls /sdcard/Android/data/com.wangzan101.mika/files/
 adb shell cat /sdcard/Android/data/com.wangzan101.mika/files/usb-start.sh
 ```
 
-The file list should contain `usb-start.sh`. With the cable plugged in, run:
+The file list should contain `usb-start.sh`. With the cable plugged in, run (the same command the Mika wizard's "Copy" gives):
 
 ```
-adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/usb-start.sh
+adb tcpip 5555; sleep 3; adb wait-for-device; adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/usb-start.sh
 ```
+
+`adb tcpip 5555` makes the phone open a local adb port that stays open until the next reboot. Once the helper is up, Mika asks that port to remember it over the phone's own `127.0.0.1:5555`, and the phone shows "Allow USB debugging?" once: ask the user to tick "Always allow" and tap "Allow" (the user taps it). From then until the next reboot, if the helper stops or Mika updates, Mika restarts it by itself, with no computer. If `adb tcpip` fails the helper still starts, just without this automatic recovery.
 
 - If it says the file does not exist: open Mika with the command above, wait a few seconds and try again. If it is still missing, the Mika version on the phone may not have this feature yet; use A instead.
 - If it says `Mika was updated or reinstalled`, `Mika helper did not start` or `is not running`: open Mika once so it regenerates the script for the current APK, then run the same command again.
-- After unplugging, check the helper status on the phone. If phone control becomes unavailable, reconnect and run this command again, or recover through an already-paired option A.
-- After a phone reboot, run this command again from the computer unless option A successfully restores the helper. Open Mika once first after the reboot.
+- After unplugging, check the helper status on the phone. If phone control becomes unavailable and doesn't recover by itself, reconnect and run this command again, or recover through an already-paired option A.
+- A phone reboot closes the local port: run this command again from the computer unless option A successfully restores the helper. Open Mika once first after the reboot.
 - Do not run `connect-computer.sh` to pair or start the phone helper. It enables computer access in step 10, starts a local service and generates a token; run it only when the user explicitly requests computer access.
-- Do not use `adb tcpip 5555` and `adb connect <phone-IP>:5555` as the default alternative for this flow: that is network ADB from the computer to the phone and may be blocked by Wi-Fi AP isolation. Mika's own pairing and connection use `127.0.0.1` on the phone and are unaffected by AP isolation, so there is no need to change router settings for this.
+- The `adb tcpip 5555` in the command is for Mika's own use on the phone (`127.0.0.1`), not for the computer to reach the phone over the network. Don't run `adb connect <phone-IP>:5555` afterwards, and don't use network ADB from the computer to the phone as a substitute for this flow: it may be blocked by Wi-Fi AP isolation. Mika's own pairing and connection use `127.0.0.1` on the phone and are unaffected by AP isolation, so there is no need to change router settings for this.
 
 ### Check that it is running
 
@@ -258,7 +262,7 @@ You can use the process list as a supplementary check:
 adb shell ps -A -o USER,PID,NAME | grep -i mika
 ```
 
-You will normally see `shell ... com.wangzan101.mika:helper` and `u0_aXXX ... com.wangzan101.mika`. A running process alone does not prove that handoff has completed. Finally, ask the user to open Mika's Settings and look at the status card at the top: "Phone control" shows ready (with a model set up too, it says "Model set up · Phone control ready"). If it says "Phone control isn't ready", redo the steps above or see "Troubleshooting" below.
+You will normally see `shell ... com.wangzan101.mika:helper` and `u0_aXXX ... com.wangzan101.mika`. A running process alone does not prove that handoff has completed. Finally, ask the user to open Mika's Settings and check that the "Phone control" row shows "Ready"; with a model set up too and nothing else wrong, the status card at the top says "All set". If the status card reports a phone control problem (such as "Phone control isn’t set up" or "Phone control has a problem"), follow the card or redo the steps above or see "Troubleshooting" below.
 
 ## Step 8: Add a model
 
@@ -344,7 +348,7 @@ Tell the user:
 
 - After unplugging and replugging the cable (or after adb restarts), `adb forward tcp:8765 tcp:8765` has to be run again. The token stays the same.
 - After a phone restart USB mode is off. Run the command in 1 again; the token changes then, so the MCP configuration needs the new one.
-- To turn it off: `adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh off`, the switch in Mika's Settings › Connect a computer › Advanced settings, or "Turn off" on the notification. The old token stops working at once.
+- To turn it off: `adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh off`, the switch under "Allow computers" in Mika's Settings › Connect a computer, or "Turn off" on the notification. The old token stops working at once.
 
 ## Troubleshooting
 
@@ -353,8 +357,8 @@ Tell the user:
 | The phone is not in `adb devices` | Use a cable that carries data; check that USB debugging is on; set the USB mode to "File transfer"; unplug and plug in again. |
 | State is `unauthorized` | Ask the user to tap "Allow" on the phone's "Allow USB debugging?" prompt. No prompt: unplug and replug, or tap "Revoke USB debugging authorizations" in Developer options and plug in again. |
 | The install is blocked | Ask the user to check the phone for a confirmation prompt, and to turn on a switch like "Install via USB" in Developer options if there is one. For the different-signature error see step 3; uninstalling is the user's call. |
-| Accessibility turns itself off again | Redo step 5. Once wireless debugging is paired, Mika turns it back on by itself (on by default in Settings › Recovery & repair). |
-| The phone helper is not running after a restart | With A: connect to Wi-Fi and wait a moment; Mika recovers by itself. If not, tap Pair again in Settings › Phone control. With only B: run the command from step 7 B again from the computer, or set up A. |
+| Accessibility turns itself off again | Redo step 5. Once wireless debugging is paired, Mika turns it back on by itself (on by default in Settings › Phone control › Stay connected). |
+| The phone helper is not running after a restart | With A: connect to Wi-Fi and wait a moment; Mika recovers by itself. If not, open Settings › Phone control › Built-in helper and tap "Wireless debugging" to pair again. With only B: run the command from step 7 B again from the computer, or set up A. |
 | GitHub cannot be reached | Ask the user to open [Releases](https://github.com/wangzan101/Mika/releases/latest) in a browser and download the APK by hand, then run `adb install -r <path to the APK>`. |
 | Wireless debugging won't turn on | The phone must be on Wi-Fi, and the user must allow wireless debugging on this network in the prompt. If it still won't, use B. |
 | The MCP client can't reach Mika over USB (step 10) | Run `adb forward tcp:8765 tcp:8765` again (needed after every replug). After a phone restart, run the step 10 command that turns it on again and update the token. |

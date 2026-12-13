@@ -69,6 +69,11 @@ class DeviceAccessSettings(private val dir: File, private val cipher: KeyCipher)
         return true
     }
 
+    /** 按键被系统拒绝、凭据一个键都没进锁屏:撤掉这次落的那个占位(落占位前它一定是开着的)。 */
+    @Synchronized override fun releaseAttempt(local: Boolean) {
+        update(if (local) config.value.copy(localBlocked = false) else config.value.copy(blocked = false))
+    }
+
     /** 本机任务的独立占位:与 [beginAttempt] 的占位互不通,同样输入前落、失败即停。 */
     @Synchronized override fun beginLocalAttempt(): Boolean {
         if (!localEnabled || config.value.localBlocked || config.value.kind == null) return false

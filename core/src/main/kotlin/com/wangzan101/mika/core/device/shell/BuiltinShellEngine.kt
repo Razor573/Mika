@@ -3,7 +3,6 @@ package com.wangzan101.mika.core.device.shell
 import com.wangzan101.mika.core.device.adb.AdbConnectionException
 import com.wangzan101.mika.core.device.adb.AdbKeyUnreadableException
 import com.wangzan101.mika.core.device.adb.AdbPairingException
-import com.wangzan101.mika.core.device.adb.AdbServiceTypes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -11,10 +10,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,7 +29,7 @@ interface BuiltinShellPlatform {
     /** 无线调试开关;读不到为 null(不拦着往下走)。 */
     fun wirelessDebugging(): Boolean?
     fun wifiConnected(): Boolean
-    suspend fun findPairingPort(timeoutMs: Long): Int?
+    suspend fun findPairingPorts(timeoutMs: Long): List<Int>
     /** 用配对码配对;失败抛 [AdbPairingException]。 */
     fun pair(port: Int, code: String)
     /** 连本机 adbd 并起助手(不等交接);失败抛 [AdbConnectionException],存着的钥匙读不出抛 [AdbKeyUnreadableException]。 */
@@ -59,6 +60,18 @@ interface BuiltinShellPlatform {
     fun shizukuState(): ShizukuPlatformState = ShizukuPlatformState.Unavailable
     /** 经 Shizuku 调起助手(不等交接);成功返回 null,失败返回具体原因。 */
     suspend fun launchHelperViaShizuku(): BuiltinShellFailure? = BuiltinShellFailure.ShizukuNotRunning
+    /** 本机 `adb tcpip` 端口上 Mika 的钥匙被信任过(用户点过「允许 USB 调试」):端口开着时 Mika 能自己起助手。持久化。 */
+    fun localPortAuthorized(): Boolean = false
+    fun setLocalPortAuthorized(on: Boolean) {}
+    /** 经本机 `adb tcpip` 端口起助手(不等交接);失败抛 [AdbConnectionException]。 */
+    suspend fun launchHelperViaLocalPort() {
+        throw AdbConnectionException(AdbConnectionException.Reason.CONNECT_FAILED, "no local adb port")
+    }
+    /**
+     * 本机 `adb tcpip` 端口开着时,让它记住 Mika 的钥匙:手机会弹「允许 USB 调试吗」。
+     * 认了返回 true;端口没开或没人允许返回 false。
+     */
+    suspend fun authorizeLocalPort(): Boolean = false
 }
 
 /** 看门狗重起助手的间隔:第 n 次失败后等 base·2^(n-1),封顶 [maxMs];连续失败 [maxAttempts] 次后停下等人或等开关变化。 */
@@ -72,7 +85,7 @@ data class Backoff(val baseMs: Long = 2_000, val maxMs: Long = 60_000, val maxAt
 object BuiltinShellFailures {
     fun ofPairing(reason: AdbPairingException.Reason) = when (reason) {
         AdbPairingException.Reason.WRONG_CODE -> BuiltinShellFailure.WrongCode
-        // 配对端口连不上:配对窗口已经关了(端口随窗口一起消失)
+        // 所有配对端口都连不上:配对窗口可能已经关了(端口随窗口一起消失)
         AdbPairingException.Reason.CONNECT_FAILED -> BuiltinShellFailure.PairingWindowClosed
         AdbPairingException.Reason.TLS_FAILED, AdbPairingException.Reason.PROTOCOL -> BuiltinShellFailure.Unknown
         AdbPairingException.Reason.NOT_LOCAL -> BuiltinShellFailure.NotLocal
@@ -132,6 +145,8 @@ class BuiltinShellEngine(
     private var turnedOnThisLaunch = false
     private var failures = 0
     private var retryJob: Job? = null
+    private val pairingLock = Mutex()
+    private val discoveryLock = Mutex()
     private var discoveryJob: Job? = null
     private var pendingImmediate = false
     private var started = false
@@ -150,12 +165,10 @@ class BuiltinShellEngine(
                 retryJob?.cancel()
                 retryJob = null
                 pendingImmediate = false
-                discoveryJob?.cancel()
-                discoveryJob = null
+                stopDiscovery()
             }
             // 正在起的那次也取消:它可能正等着无线调试打开或交接,收尾时自己把替用户打开的无线调试关回去
             launchJob?.cancel()
-            _discovery.value = PairingDiscovery.Idle
             runCatching { platform.stopHelper() }
             _status.value = BuiltinShellStatus.Paused
             return
@@ -184,17 +197,37 @@ class BuiltinShellEngine(
             (platform.transport() == ShellTransport.Auto &&
                 (platform.shizukuState().ready || (!platform.paired() && platform.shizukuState().installed))) -> HelperRestart.Shizuku
         platform.paired() -> HelperRestart.Wireless
+        platform.localPortAuthorized() -> HelperRestart.LocalPort
         platform.usbStarted() -> HelperRestart.UsbCommand
         else -> HelperRestart.None
     }
 
     override val rootStart: Boolean get() = platform.rootStart() == RootStart.Ready
 
-    /** Mika 自己起得来助手:按当前通道看 Shizuku、su 或已配对的无线调试。 */
+    /** Mika 自己起得来助手:按当前通道看 Shizuku、su、已配对的无线调试或授权过的本机端口。 */
     private fun selfStart(): Boolean = when (platform.transport()) {
         ShellTransport.Shizuku -> platform.shizukuState().ready
-        ShellTransport.WirelessDebugging -> rootStart || platform.paired()
-        ShellTransport.Auto -> platform.shizukuState().ready || rootStart || platform.paired()
+        ShellTransport.WirelessDebugging -> rootStart || adbStart()
+        ShellTransport.Auto -> platform.shizukuState().ready || rootStart || adbStart()
+    }
+
+    /** 经 adbd 起得来:配过无线调试,或本机 `adb tcpip` 端口认过 Mika 的钥匙。 */
+    private fun adbStart(): Boolean = platform.paired() || platform.localPortAuthorized()
+
+    /** 只由助手交接的收集协程访问，防止两次交接同时请求授权。 */
+    private var localPortAuthorization: Job? = null
+
+    /**
+     * 助手是电脑经 USB 起的(没配对、没授权过本机端口):命令里顺带打开了本机端口时,趁用户就在手机旁边让它认下 Mika 的钥匙,
+     * 以后助手停了、Mika 更新了,Mika 就能自己经这个端口起助手。端口没开就什么都不做。
+     */
+    private fun askLocalPort() {
+        if (localPortAuthorization?.isCompleted == false || platform.paired() || platform.localPortAuthorized()) return
+        if (platform.rootStart() != RootStart.Off || platform.transport() == ShellTransport.Shizuku) return
+        localPortAuthorization = scope.launch {
+            val ok = runCatching { withContext(io) { platform.authorizeLocalPort() } }.getOrDefault(false)
+            if (ok) platform.setLocalPortAuthorized(true)
+        }
     }
 
     private fun initialStatus(): BuiltinShellStatus = when {
@@ -250,6 +283,7 @@ class BuiltinShellEngine(
                     // 没配对、也没用 root 或 Shizuku 就来了:是电脑经 USB 起的。记下来,它停了才知道该怎么提示
                     if (!platform.paired() && platform.rootStart() == RootStart.Off && !shizukuStart && platform.transport() != ShellTransport.Shizuku) {
                         platform.setUsbStarted(true)
+                        askLocalPort()
                     }
                     _status.value = BuiltinShellStatus.Running
                 } else if (!selfStart()) {
@@ -480,7 +514,7 @@ class BuiltinShellEngine(
                         _status.value = BuiltinShellStatus.Running
                         return
                     }
-                    if (!rootStart && !platform.paired()) {
+                    if (!rootStart && !adbStart()) {
                         failed(failure)
                         return
                     }
@@ -493,6 +527,22 @@ class BuiltinShellEngine(
             if (stoppedByPause()) return
             _status.value = BuiltinShellStatus.Connecting
             val failure = attemptRoot()
+            if (stoppedByPause()) return
+            if (failure == null) {
+                lastError = null
+                _status.value = BuiltinShellStatus.Running
+                return
+            }
+            if (!adbStart()) {
+                failed(failure)
+                return
+            }
+        }
+        // 本机 adb tcpip 端口:不用配对、不用 Wi-Fi;端口没开(多半是重启过)且没配对时,让用户插线再运行一次命令
+        if (platform.localPortAuthorized()) {
+            if (stoppedByPause()) return
+            _status.value = BuiltinShellStatus.Connecting
+            val failure = attemptLocalPort()
             if (stoppedByPause()) return
             if (failure == null) {
                 lastError = null
@@ -582,6 +632,26 @@ class BuiltinShellEngine(
         }
     }
 
+    /** 经本机 adb tcpip 端口起一次助手并等交接。钥匙不被认了(用户撤销了 USB 调试授权)就忘掉这条路。 */
+    private suspend fun attemptLocalPort(): BuiltinShellFailure? = try {
+        withContext(io) { platform.launchHelperViaLocalPort() }
+        if (withTimeoutOrNull(handoffTimeoutMs) { helper.first { it != null } } != null) null
+        else BuiltinShellFailure.HelperStartFailed.also { lastError = "helper handoff timed out (local port)" }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: AdbConnectionException) {
+        lastError = "local port: " + describe(e)
+        if (e.reason == AdbConnectionException.Reason.UNAUTHORIZED) platform.setLocalPortAuthorized(false)
+        if (e.reason == AdbConnectionException.Reason.UNAUTHORIZED || e.reason == AdbConnectionException.Reason.CONNECT_FAILED) {
+            BuiltinShellFailure.UsbHelperStopped
+        } else {
+            BuiltinShellFailures.ofConnection(e.reason)
+        }
+    } catch (e: Exception) {
+        lastError = "local port: " + describe(e)
+        BuiltinShellFailure.Unknown
+    }
+
     private suspend fun attempt(): BuiltinShellFailure? = try {
         withContext(io) { platform.launchHelper() }
         if (withTimeoutOrNull(handoffTimeoutMs) { helper.first { it != null } } != null) null
@@ -605,58 +675,113 @@ class BuiltinShellEngine(
             (e.message?.let { ": " + it.take(200) } ?: "")
 
     override fun startDiscovery() {
-        if (pausedFlag()) return
         synchronized(this) {
+            if (pausedFlag() || pairingLock.isLocked) return
+            // 配对码填错后又回到配对这一步(引导页刷新、重开配对框):照常重新找,配对框重开过端口就换了;
+            // 找到之前先留着刚应答过的端口,通知里的输入框不消失,找到新的就换掉它
+            val answered = (_discovery.value as? PairingDiscovery.Found)
+                ?.takeIf { _status.value == BuiltinShellStatus.Failed(BuiltinShellFailure.WrongCode) }
             // 还在找也重新开始:用户又回到配对这件事上了,找的时限从现在算
             discoveryJob?.cancel()
-            _discovery.value = PairingDiscovery.Searching
+            if (answered == null) _discovery.value = PairingDiscovery.Searching
             discoveryJob = scope.launch {
-                val port = withContext(io) { platform.findPairingPort(discoveryTimeoutMs) }
-                _discovery.value = port?.let { PairingDiscovery.Found(it) } ?: PairingDiscovery.Idle
+                val ports = findPairingPorts(discoveryTimeoutMs)
+                synchronized(this@BuiltinShellEngine) {
+                    ensureActive()
+                    _discovery.value = ports.firstOrNull()?.let { PairingDiscovery.Found(it, ports.drop(1)) }
+                        ?: answered ?: PairingDiscovery.Idle
+                }
             }
         }
+    }
+
+    // 等上一次搜寻注销系统监听后再查,包括配对时取消的后台搜寻。
+    private suspend fun findPairingPorts(timeoutMs: Long): List<Int> = discoveryLock.withLock {
+        withContext(io) { if (pausedFlag()) emptyList() else platform.findPairingPorts(timeoutMs) }
     }
 
     override fun stopDiscovery() {
         synchronized(this) {
             discoveryJob?.cancel()
             discoveryJob = null
+            _discovery.value = PairingDiscovery.Idle
         }
-        _discovery.value = PairingDiscovery.Idle
     }
 
     override suspend fun startPairing(code: String, port: Int?) {
-        if (pausedFlag()) {
-            _status.value = BuiltinShellStatus.Paused
-            return
+        if (!pairingLock.tryLock()) return
+        try {
+            if (pausedFlag()) {
+                _status.value = BuiltinShellStatus.Paused
+                return
+            }
+            val previousStatus = _status.getAndUpdate { BuiltinShellStatus.Connecting }
+            val candidates = synchronized(this) {
+                val found = _discovery.value as? PairingDiscovery.Found
+                stopDiscovery()
+                listOfNotNull(port, found?.port) + found?.otherPorts.orEmpty()
+            }
+            val paired = try {
+                pairWithFallback(code, candidates)
+            } catch (e: CancellationException) {
+                val restored = if (pausedFlag()) BuiltinShellStatus.Paused else previousStatus
+                _status.compareAndSet(BuiltinShellStatus.Connecting, restored)
+                throw e
+            } catch (e: Exception) {
+                val wrongCode = e as? WrongCodeAtPort
+                val error = wrongCode?.error ?: e
+                lastError = describe(error)
+                val failure = (error as? AdbPairingException)?.let { BuiltinShellFailures.ofPairing(it.reason) }
+                    ?: BuiltinShellFailure.Unknown
+                synchronized(this) {
+                    if (pausedFlag()) {
+                        _status.value = BuiltinShellStatus.Paused
+                    } else {
+                        if (wrongCode != null) _discovery.value = PairingDiscovery.Found(wrongCode.port)
+                        _status.value = BuiltinShellStatus.Failed(failure)
+                    }
+                }
+                return
+            }
+            if (!paired) {
+                _status.value = BuiltinShellStatus.Paused
+                return
+            }
+            platform.setPaired(true)
+            retry()
+        } finally {
+            pairingLock.unlock()
         }
-        _status.value = BuiltinShellStatus.Connecting
-        val target = port ?: (_discovery.value as? PairingDiscovery.Found)?.port
-            ?: withContext(io) { platform.findPairingPort(pairingPortTimeoutMs) }
-        if (target == null) {
-            lastError = "pairing port not found"
-            _status.value = BuiltinShellStatus.Failed(BuiltinShellFailure.PairingWindowClosed)
-            return
+    }
+
+    private class WrongCodeAtPort(val port: Int, val error: AdbPairingException) : Exception(error)
+
+    private suspend fun pairWithFallback(code: String, candidates: List<Int>): Boolean = withContext(io) {
+        val tried = HashSet<Int>()
+        var connectionFailure: AdbPairingException? = null
+        fun tryPorts(ports: List<Int>): Boolean {
+            for (port in ports) {
+                ensureActive()
+                if (pausedFlag()) return false
+                if (port !in 1..65535 || !tried.add(port)) continue
+                try {
+                    platform.pair(port, code)
+                    return true
+                } catch (e: AdbPairingException) {
+                    when (e.reason) {
+                        AdbPairingException.Reason.WRONG_CODE -> throw WrongCodeAtPort(port, e)
+                        AdbPairingException.Reason.CONNECT_FAILED -> connectionFailure = e
+                        else -> throw e
+                    }
+                }
+            }
+            return false
         }
-        val failure = try {
-            withContext(io) { platform.pair(target, code) }
-            null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: AdbPairingException) {
-            lastError = describe(e)
-            BuiltinShellFailures.ofPairing(e.reason)
-        } catch (e: Exception) {
-            lastError = describe(e)
-            BuiltinShellFailure.Unknown
-        }
-        if (failure != null) {
-            _status.value = BuiltinShellStatus.Failed(failure)
-            return
-        }
-        platform.setPaired(true)
-        stopDiscovery()
-        retry()
+        if (tryPorts(candidates)) return@withContext true
+        if (pausedFlag()) return@withContext false
+        if (tryPorts(findPairingPorts(pairingPortTimeoutMs))) return@withContext true
+        if (pausedFlag()) return@withContext false
+        throw connectionFailure ?: AdbPairingException(AdbPairingException.Reason.CONNECT_FAILED, "pairing port not found")
     }
 
     override suspend fun retry() {

@@ -170,9 +170,9 @@ class McpTaskToolsTest {
     @Test fun cancelLeavesFinishedTasksAlone() = runTest {
         call(McpTaskTools.RUN, args("goal" to "x"))
         fake.set("t1", TaskState.Running(1, "x"))
-        assertEquals("true", call(McpTaskTools.CANCEL, args("task_id" to "t1")).str("cancelled"))
+        assertEquals("true", call(McpTaskTools.CANCEL, args("task_id" to "t1")).str("accepted"))
         fake.set("t1", TaskState.Succeeded("ok"))
-        assertEquals("false", call(McpTaskTools.CANCEL, args("task_id" to "t1")).str("cancelled"))
+        assertEquals("false", call(McpTaskTools.CANCEL, args("task_id" to "t1")).str("accepted"))
         assertEquals(listOf("t1"), fake.cancelled)
     }
 

@@ -14,6 +14,8 @@ import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.wangzan101.mika.core.device.DeviceProfile
+import com.wangzan101.mika.core.device.VendorFamily
 import com.wangzan101.mika.i18n.AppLanguage
 import kotlinx.coroutines.flow.Flow
 import java.util.Locale
@@ -149,7 +151,7 @@ object SystemSpeech {
         manufacturer: String = Build.MANUFACTURER,
         incremental: String = Build.VERSION.INCREMENTAL,
         sdk: Int = Build.VERSION.SDK_INT,
-    ): Boolean = sdk >= 34 && manufacturer.trim().lowercase(Locale.ROOT) in setOf("xiaomi", "redmi", "poco") &&
+    ): Boolean = sdk >= 34 && DeviceProfile.family(manufacturer, null) == VendorFamily.Xiaomi &&
         Regex("""^OS[0-9]+\..*""").matches(incremental.trim())
 
     /** 一次会话最多试几个识别服务(含默认的)。 */

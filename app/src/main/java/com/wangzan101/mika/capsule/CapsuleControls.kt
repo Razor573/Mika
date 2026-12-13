@@ -19,6 +19,17 @@ object CapsuleEdge {
         enabled && !pill && !kind.needsYou && kind != CapsuleKind.HandedOver && needs == 0 &&
             !expanded && !dragging && !talking && !note && idleFor >= CapsuleFade.IDLE_MS
 
+    /**
+     * Tapping outside a fully shown ball tucks it the same way the idle timeout does: only when edge auto-hide
+     * is on, the ball is not tucked already, and nothing asks for attention (pill, request, handed over) or
+     * keeps it open (open card or arc, dragging, speech, a flashing note).
+     */
+    fun shouldTuckOnOutside(
+        hideAtEdge: Boolean, edgeHidden: Boolean, kind: CapsuleKind, pill: Boolean, needs: Int,
+        expanded: Boolean, arcOpen: Boolean, dragging: Boolean, talking: Boolean, note: Boolean,
+    ): Boolean = hideAtEdge && !edgeHidden && !pill && !kind.needsYou && kind != CapsuleKind.HandedOver &&
+        needs == 0 && !expanded && !arcOpen && !dragging && !talking && !note
+
     internal fun shouldWake(
         hideAtEdge: Boolean,
         visible: Boolean,

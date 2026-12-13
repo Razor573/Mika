@@ -6,6 +6,7 @@
     <string name="workflow_continue">Продолжить</string>
     <string name="workflow_review_note">Проверьте диалог этого шага и выберите, как продолжить.</string>
     <string name="workflow_interrupted">Выполнение прервано; действия могли уже произойти.</string>
+    <string name="workflow_stopped">Вы остановили этот шаг; действия могли уже произойти.</string>
     <string name="workflow_start_failed">Не удалось начать этот шаг.</string>
     <string name="workflow_result_too_long">Результат слишком длинный. Измените его перед продолжением.</string>
     <string name="workflow_view_chat">Открыть диалог</string>
@@ -45,4 +46,11 @@
     <string name="workflow_busy">Другая многошаговая задача выполняется. Сначала приостановите её.</string>
     <string name="workflow_read_failed">Не удалось прочитать сохранённые задачи. Повторите попытку.</string>
     <string name="workflow_result_save_failed">Не удалось сохранить прогресс. Следующие шаги не начаты. Повторите сохранение.</string>
+    <string name="workflow_empty_title">Пока нет многошаговых задач</string>
+    <string name="workflow_empty_body">Объедините от %1$d до %2$d шагов в повторяемую задачу. Mika выполнит их по порядку и передаст результат каждого шага следующему.</string>
+    <string name="workflow_saved_section">Сохранённые задачи</string>
+    <string name="workflow_no_templates_note">Нет сохранённых шаблонов. Предыдущие запуски остались ниже.</string>
+    <string name="workflow_delete_record_action">Удалить запись</string>
+    <string name="workflow_delete_template_body">Сохранённый шаблон задачи будет удалён. Существующие записи запусков не пострадают.</string>
+    <string name="workflow_delete_record_body">Запись запуска и результаты её шагов будут удалены безвозвратно.</string>
 </resources>

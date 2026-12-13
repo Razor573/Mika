@@ -11,22 +11,15 @@ import com.wangzan101.mika.core.safety.guard.GuardVerdict
 import com.wangzan101.mika.core.safety.guard.OperationGuards
 import com.wangzan101.mika.core.safety.guard.PAGE_READ_VERBS
 import com.wangzan101.mika.core.safety.guard.GuardScope
-import com.wangzan101.mika.core.safety.guard.StepHashOutcome
 import com.wangzan101.mika.core.safety.guard.elementsHash
-import com.wangzan101.mika.core.safety.guard.extractedItemsHash
 import com.wangzan101.mika.core.safety.guard.resultFingerprint
-import com.wangzan101.mika.core.safety.guard.screenContentHash
-import com.wangzan101.mika.core.general.HISTORY_READ
-import com.wangzan101.mika.core.general.HistoryRead
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.learn.replay.Anchors
 import com.wangzan101.mika.core.learn.replay.effectiveWrite
 import com.wangzan101.mika.core.screen.uistate.Described
-import com.wangzan101.mika.core.screen.uistate.ScreenJson
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
-import com.wangzan101.mika.core.screen.uistate.UiTreeJson
 import com.wangzan101.mika.core.screen.uistate.interfaces
 import com.wangzan101.mika.core.tool.ActionPass
 import com.wangzan101.mika.core.tool.ToolDispatcher
@@ -81,28 +74,17 @@ class ActionExecutor(
     /** 不动屏幕的工具的守卫叫停的结论;没叫停为 null。 */
     val offScreenStop: GuardVerdict? get() = offScreen?.stop
 
-    /** 最近一次模型单步调用后的屏幕/提取哈希与循环计数遥测。 */
-    var lastStepTelemetry: StepHashOutcome? = null
-
     suspend fun run(call: Part.ToolCall, origin: Origin, followUp: FollowUp = FollowUp.NONE): ActionOutcome =
         run(call, origin, followUp, reads = null)
 
     /** [reads]:页面脚本一次调用里的读单独计数的范围(来源要求隔离时);那里的动作仍按任务计。 */
     private suspend fun run(call: Part.ToolCall, origin: Origin, followUp: FollowUp, reads: GuardScope?): ActionOutcome {
-        if (origin is Origin.Model) lastStepTelemetry = null
         val control = tools.manualControl ?: return runAutomatic(call, origin, followUp, reads)
         return try { control.plan(tools) { runAutomatic(call, origin, followUp, reads) } }
         catch (e: com.wangzan101.mika.core.run.ManualControl.Interrupted) {
             val content = buildJsonObject {
                 put("ok", false); put("error", com.wangzan101.mika.core.run.ManualControl.CHANGED)
                 put("message", e.message); put("executed", false)
-            }
-            if (origin is Origin.Model) {
-                lastStepTelemetry = guards.snapshotTelemetry(
-                    call.name,
-                    if (tools.offScreen(call.name)) null else currentModelScreenHash(),
-                    if (call.name == HISTORY_READ) HistoryRead.sanitizedReason(parseArgs(call.argsJson)) else null,
-                )
             }
             if (origin.policy.recordsRefusal) followUp.refused(content)
             recorder.result(origin.step, call.name, tools.verb(call.name), content, content, null, null, 0, origin.policy.source, call.id)
@@ -127,13 +109,6 @@ class ActionExecutor(
             val content = buildJsonObject {
                 put("ok", false); put("error", e.code); put("message", e.message); put("retryable", false)
                 e.packageName?.let { put("package", it) }
-            }
-            if (origin is Origin.Model) {
-                lastStepTelemetry = guards.snapshotTelemetry(
-                    call.name,
-                    if (offScreen) null else currentModelScreenHash(),
-                    if (call.name == HISTORY_READ) HistoryRead.sanitizedReason(args) else null,
-                )
             }
             // 单步:作为这次工具调用的结果交给模型,让它换路线或向用户说明;批和脚本按 Refused 自己处理
             if (origin.policy.recordsRefusal) followUp.refused(content)
@@ -165,50 +140,8 @@ class ActionExecutor(
             readScope != null -> guards.beforeAction(call.name, args, verb in DIAGNOSTIC_VERBS, readScope)
             else -> guards.beforeAction(call.name, args, verb in DIAGNOSTIC_VERBS)
         }
-        if (guards.stop != null) {
-            if (origin is Origin.Model) {
-                lastStepTelemetry = guards.blockedTelemetry(
-                    call.name,
-                    screenHash = currentModelScreenHash(),
-                    historyReadReason = if (call.name == HISTORY_READ) HistoryRead.sanitizedReason(args) else null,
-                )
-            }
-            return refuse("guard_stopped", origin, before)
-        }
-        if (policy.stopOnGuardWarning && before.isNotEmpty()) {
-            if (origin is Origin.Model) {
-                lastStepTelemetry = guards.blockedTelemetry(
-                    call.name,
-                    screenHash = currentModelScreenHash(),
-                    historyReadReason = if (call.name == HISTORY_READ) HistoryRead.sanitizedReason(args) else null,
-                )
-            }
-            return refuse("guard_warning", origin, before)
-        }
-        if (origin is Origin.Model && tools.definitions().any { it.name == call.name }) {
-            // Loop/stuck-screen breaker only applies to a tool the model can
-            // actually call right now. A tool that is not currently offered
-            // (e.g. audio_transcribe while transcription is off) must fall
-            // through to the dispatcher and come back as unknown_tool, not
-            // be misreported as tool_sequence_loop_blocked.
-            guards.checkBeforeTool(call.name)?.let { verdict ->
-                lastStepTelemetry = guards.blockedTelemetry(
-                    call.name,
-                    screenHash = currentModelScreenHash(),
-                    historyReadReason = if (call.name == HISTORY_READ) HistoryRead.sanitizedReason(args) else null,
-                )
-                if (guards.stop != null) return refuse("guard_stopped", origin, before + verdict)
-                return ran(Step(
-                    call, args, origin, before + verdict, writing = false, offScreen, verb, null, followUp, reads,
-                    preset = ToolExecution(buildJsonObject {
-                        put("ok", false)
-                        put("error", verdict.code)
-                        put("message", verdict.nudge.orEmpty())
-                        put("counts_as_failure", false)
-                    }),
-                ))
-            }
-        }
+        if (guards.stop != null) return refuse("guard_stopped", origin, before)
+        if (policy.stopOnGuardWarning && before.isNotEmpty()) return refuse("guard_warning", origin, before)
         val writing = tools.writesScreen(call.name)
         if (writing && !policy.gatedByCaller) try {
             gate()
@@ -228,14 +161,16 @@ class ActionExecutor(
         }
         // 没有可用的同意就不执行,也不计入失败熔断
         var d = decision.judge(call.name, args, origin)
-        // 不在屏上、工具声明要问的一步(会改动东西的 root 命令):调用方问得到人就当场问,同意了按这次同意再判一次;
+        // 不在屏上、工具声明要问的一步(拨号、重置清空):调用方问得到人就当场问,同意了按这次同意再判一次;
         // 问不到人(这次运行不能问、调用方不是模型单步)就不做,照被拦下记
-        val ask = if (d is Decision.Required || d is Decision.Denied) tools.approvalRisk(call.name, args)?.ask else null
+        val declared = if (d is Decision.Required || d is Decision.Denied) tools.approvalRisk(call.name, args) else null
+        val ask = declared?.ask
         if (ask != null) {
             val hit = Irreversible(ask.action, ask.content)
-            val answer = (if (d is Decision.Required) followUp.approve(ask) else null)
+            val answer = (if (d is Decision.Required) followUp.approve(ask, declared.taskWide) else null)
                 ?: return declined(call, args, origin, before, hit, ToolExecution(Refusals.unavailable()), followUp, "approval_unavailable")
-            if (answer.content["ok"] != JsonPrimitive(true)) return declined(call, args, origin, before, hit, answer, followUp, "confirmation_declined")
+            if (answer.content["ok"] != JsonPrimitive(true)) return declined(call, args, origin, before, hit, answer, followUp,
+                if (answer.content["error"] == JsonPrimitive("approval_unavailable")) "approval_unavailable" else "confirmation_declined")
             d = decision.judge(call.name, args, origin)
         }
         when (d) {
@@ -260,10 +195,7 @@ class ActionExecutor(
         dwelt.stop?.let { stop ->
             return ran(Step(call, args, origin, before, writing = false, offScreen, verb, null, followUp, reads, preset = stop, pacedMs = paced + dwelt.waitMs))
         }
-        if (writing) {
-            guards.noteAction()
-            decision.noteWrite(call.name)
-        }
+        if (writing) guards.noteAction()
         val step = Step(call, args, origin, before, writing, offScreen, verb, (d as? Decision.Traced)?.detail, followUp, reads, note = note,
             pacedMs = paced + dwelt.waitMs, idleScrolls = dwelt.idleScrolls, outward = site != null)
         // 动作一旦开始就做完并记下:脚本超时、任务取消都不能把它掐在半中间、漏掉记录
@@ -271,7 +203,7 @@ class ActionExecutor(
         site?.let(tools::outwardStart)
         var done = false
         try {
-            val outcome = if (policy.actionCapMs == null) ran(step) else {
+            val outcome = if (!policy.finishOnceStarted) ran(step) else {
                 // 先在可取消区取得执行权，再保护脚本动作与记录；不能在 NonCancellable 内等人工交回。
                 suspend fun finishAction() = withContext(NonCancellable) { ran(step) }
                 tools.withScreenControl(call.name, successful = {
@@ -334,13 +266,6 @@ class ActionExecutor(
         val failed = raw.content["ok"] == JsonPrimitive(false) && raw.changed != true
         if (changes && s.preset == null && !failed) recorder.noteChange(mark)
         val durationMs = recorder.now() - started
-        if (s.origin is Origin.Model && (raw.outcome is com.wangzan101.mika.core.tool.Outcome.Input || raw.outcome is com.wangzan101.mika.core.tool.Outcome.Takeover)) {
-            lastStepTelemetry = guards.snapshotTelemetry(
-                call.name,
-                if (s.offScreen) null else currentModelScreenHash(),
-                if (call.name == HISTORY_READ) HistoryRead.sanitizedReason(s.args) else null,
-            )
-        }
         val resolved = s.followUp.resolve(raw) ?: return ActionOutcome.Cancelled(s.before)
         tools.interfaces.checkAppAccess(tools.declared(call.name), after = true)
 
@@ -367,7 +292,6 @@ class ActionExecutor(
                 guards.pageChanged()
             }
         }
-        val telemetry = computeStepTelemetry(s, resolved, elements)
         val (exec, content) = s.followUp.present(resolved, s.before + after)
 
         if (!s.offScreen) onScreenAction?.invoke(s.verb, s.args, exec)
@@ -395,69 +319,14 @@ class ActionExecutor(
         if (policy.frames == Frames.WhenChanged && shotId != null) recorder.event(RunEvent.Media(recorder.now(), shotId, n, RunEvent.placeLabel(exec.place)))
         val seen = if (policy.routeTargets) routeTarget(call, s.verb, s.origin, exec) else null
         s.traced?.let { recorder.event(RunEvent.State(recorder.now(), "gate_unresolved", "${call.name} $it")) }
-        return ActionOutcome.Ran(exec, s.before, after, content, durationMs, shotId.takeIf { picture != null }, picture, seen, telemetry)
-    }
-
-    internal fun currentModelScreenHash(): String? =
-        tools.interfaces.session.takeUnless { it.stale }?.lastSnapshot?.let(::snapshotHash)
-            ?: guards.currentLastScreenHash
-
-    private fun computeStepTelemetry(s: Step, resolved: ToolExecution, elements: JsonArray?): StepHashOutcome? {
-        if (s.origin !is Origin.Model) return null
-        if (s.preset != null) {
-            if (lastStepTelemetry != null) return lastStepTelemetry
-            return guards.snapshotTelemetry(
-                s.call.name,
-                screenHash = if (s.offScreen) null else currentModelScreenHash(),
-                historyReadReason = if (s.call.name == HISTORY_READ) HistoryRead.sanitizedReason(s.args) else null,
-            ).also { lastStepTelemetry = it }
-        }
-        val session = tools.interfaces.session
-        val screenObj = resolved.content["screen"] as? JsonObject
-        val hasScreenPayload = elements != null ||
-            "elements" in resolved.content || "tree" in resolved.content || "windows" in resolved.content ||
-            screenObj?.let { "elements" in it || "tree" in it || "windows" in it } == true
-        val isDiffWithoutTree = screenObj?.let {
-            it["full"] == JsonPrimitive(false) && "tree" !in it && "windows" !in it
-        } == true
-        val screenHash = when {
-            s.offScreen -> null
-            hasScreenPayload && !isDiffWithoutTree -> screenContentHash(elements, resolved.content)
-                ?: session.lastSnapshot?.takeUnless { session.stale }?.let(::snapshotHash)
-            !session.stale -> session.lastSnapshot?.let(::snapshotHash)
-                ?: screenContentHash(elements, resolved.content)
-            else -> null
-        }
-        val extracted = if (!s.offScreen && s.call.name in EXTRACT_HASH_TOOLS) extractedItemsHash(resolved.content) else null
-        val ok = resolved.content["ok"] == JsonPrimitive(true)
-        val outcome = guards.recordStepOutcome(
-            tool = s.call.name,
-            screenHash = screenHash,
-            extractedHash = extracted?.hash,
-            itemHashes = extracted?.itemHashes.orEmpty(),
-            writing = s.writing,
-            ok = ok,
-            changed = resolved.changed,
-        )
-        return (if (s.call.name == HISTORY_READ) outcome.copy(historyReadReason = HistoryRead.sanitizedReason(s.args)) else outcome).also {
-            lastStepTelemetry = it
-        }
-    }
-
-    private fun snapshotHash(snap: ScreenSnapshot): String? {
-        val snapContent = buildJsonObject {
-            (snap.packageName ?: snap.unreadableApp)?.let { put("currentApp", it) }
-            snap.web?.title?.let { put("title", it) }
-            if (snap.windows.isNotEmpty()) put("tree", UiTreeJson.windows(snap))
-        }
-        val (snapElements, _) = ScreenJson.elements(snap, Int.MAX_VALUE)
-        return screenContentHash(snapElements, snapContent)
+        return ActionOutcome.Ran(exec, s.before, after, content, durationMs, shotId.takeIf { picture != null }, picture, seen)
     }
 
     private suspend fun execute(s: Step, sub: SubActions?): ToolExecution {
         val call = if (s.offScreen && offScreen != null) offScreen.capTimeout(s.call, s.args) else s.call
-        val cap = s.origin.policy.actionCapMs ?: return tools.execute(call, pass, s.origin.step, sub)
-        // 动作自己有上限
+        val cap = s.origin.policy.actionCapMs
+        // 每个单步动作都有总时限(见 [OriginPolicy.actionCapMs]);容器里的动作各自有时限,外层不再套(见 [AgentTool.boundedInside])
+        if (tools.boundedInside(call.name)) return tools.execute(call, pass, s.origin.step, sub)
         return withTimeoutOrNull(cap) { tools.execute(call, pass, s.origin.step, sub) } ?: ToolExecution(buildJsonObject {
             put("ok", false); put("error", "action_timeout"); put("message", "the action did not finish within ${cap / 1000} s; read the screen before going on")
         })
@@ -493,13 +362,6 @@ class ActionExecutor(
     private fun ownApp(call: Part.ToolCall, args: JsonObject, origin: Origin, before: List<GuardVerdict>, followUp: FollowUp): ActionOutcome {
         val content = Refusals.content(Refusals.OWN_APP, origin.policy.refusals, before, null, null)
         if (origin.policy.recordsRefusal) {
-            if (origin is Origin.Model) {
-                lastStepTelemetry = guards.snapshotTelemetry(
-                    call.name,
-                    if (tools.offScreen(call.name)) null else currentModelScreenHash(),
-                    if (call.name == HISTORY_READ) HistoryRead.sanitizedReason(args) else null,
-                )
-            }
             followUp.refused(content)
             recorder.result(origin.step, call.name, tools.verb(call.name), content, tools.portRecord(call.name, args), null, null, 0, origin.policy.source, call.id)
         }
@@ -515,13 +377,6 @@ class ActionExecutor(
         val code = "approval_unavailable"
         val content = Refusals.content(code, origin.policy.refusals, before, hit, null)
         if (origin.policy.recordsRefusal) {
-            if (origin is Origin.Model) {
-                lastStepTelemetry = guards.snapshotTelemetry(
-                    call.name,
-                    if (tools.offScreen(call.name)) null else currentModelScreenHash(),
-                    if (call.name == HISTORY_READ) HistoryRead.sanitizedReason(args) else null,
-                )
-            }
             followUp.refused(content)
             recorder.result(origin.step, call.name, tools.verb(call.name), content, tools.portRecord(call.name, args), null, null, 0, origin.policy.source, call.id)
         }
@@ -535,13 +390,6 @@ class ActionExecutor(
     ): ActionOutcome {
         recorder.confirmation(hit, if (code == "confirmation_declined") "declined" else "denied")
         if (origin.policy.recordsRefusal) {
-            if (origin is Origin.Model) {
-                lastStepTelemetry = guards.snapshotTelemetry(
-                    call.name,
-                    if (tools.offScreen(call.name)) null else currentModelScreenHash(),
-                    if (call.name == HISTORY_READ) HistoryRead.sanitizedReason(args) else null,
-                )
-            }
             followUp.refused(answer.content)
             recorder.result(origin.step, call.name, tools.verb(call.name), answer.content, tools.portRecord(call.name, args), null, null, 0, origin.policy.source, call.id)
         }
@@ -555,20 +403,9 @@ class ActionExecutor(
         val code = if (reason != null) "confirmation_mismatch" else "confirmation_required"
         val content = Refusals.content(code, origin.policy.refusals, before, hit, reason)
         if (origin.policy.recordsRefusal) {
-            if (origin is Origin.Model) {
-                lastStepTelemetry = guards.snapshotTelemetry(
-                    call.name,
-                    if (tools.offScreen(call.name)) null else currentModelScreenHash(),
-                    if (call.name == HISTORY_READ) HistoryRead.sanitizedReason(args) else null,
-                )
-            }
             followUp.refused(content)
             recorder.result(origin.step, call.name, tools.verb(call.name), content, tools.portRecord(call.name, args), null, null, 0, origin.policy.source, call.id)
         }
         return ActionOutcome.Refused(code, content, before, hit)
-    }
-
-    private companion object {
-        val EXTRACT_HASH_TOOLS = setOf("phone_extract", "phone_collect", "phone_query")
     }
 }

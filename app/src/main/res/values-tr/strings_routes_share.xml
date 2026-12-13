@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routes_import">Rota içe aktar</string>
+    <string name="routes_list">Rotalar</string>
+    <string name="routes_share">Rotayı paylaş</string>
+    <string name="routes_share_failed">Paylaşılamadı</string>
+    <string name="routes_step_count">Adım: %1$d</string>
+    <string name="routes_step_target">%1$s “%2$s”</string>
+    <string name="routes_import_hint">Biriyle paylaşılan bir rotayı yapıştırın veya paylaşılan dosyayı seçin.</string>
+    <string name="routes_import_read">Oku</string>
+    <string name="routes_import_paste">Panodan yapıştır</string>
+    <string name="routes_import_pick_file">Dosya seç</string>
+    <string name="routes_import_read_failed">Bu dosya okunamadı</string>
+    <string name="routes_import_clipboard_empty">Panoda metin yok</string>
+    <string name="routes_import_not_route">Bu, Mika’dan paylaşılmış bir rota değil. Paylaşılan metnin tamamını yapıştırın veya paylaşılan dosyayı seçin.</string>
+    <string name="routes_import_unsupported">Bu rota, bu sürümün okuyamadığı farklı bir Mika sürümünden geliyor. Mika’yı güncelleyip tekrar deneyin.</string>
+    <string name="routes_import_invalid">Bu rota eksik veya değiştirilmiş, bu yüzden içe aktarılamıyor:\n%1$s</string>
+    <string name="routes_import_add">Bu rotayı ekle</string>
+    <string name="routes_import_phrase">Ne zaman kullanılır</string>
+    <string name="routes_import_apps">İlgili uygulamalar</string>
+    <string name="routes_import_privacy">Rota yalnızca hangi uygulamada nereye dokunulacağını kaydeder. Eklendikten sonra aynı şeyi istediğinizde Mika bu rotayı izler ve her adımda ekranı yine kontrol eder.</string>
+    <string name="routes_import_duplicate_title">Bu rota zaten var</string>
+    <string name="routes_import_duplicate_body">“%1$s” rotalarınızda zaten var. Değiştirilsin mi, yoksa kopya olarak mı kaydedilsin?</string>
+    <string name="routes_import_overwrite">Değiştir</string>
+    <string name="routes_import_save_copy">Kopya kaydet</string>
+    <string name="routes_imported">“%1$s” rotası eklendi</string>
+</resources>

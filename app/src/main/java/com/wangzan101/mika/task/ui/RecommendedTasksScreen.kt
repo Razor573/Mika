@@ -1,5 +1,11 @@
 package com.wangzan101.mika.task.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.wangzan101.mika.ui.components.GroupLabel
+import com.wangzan101.mika.ui.components.RowChevron
+import com.wangzan101.mika.ui.theme.MikaType
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -87,13 +93,24 @@ fun RecommendedTasksScreen(store: RecommendedTaskStore, onBack: () -> Unit, onPi
     )
 
     val c = MikaTheme.colors
+    // 设置入口平时只看、点开编辑;右上「编辑」后才出现删除的减号和拖动把手
+    var editMode by rememberSaveable { mutableStateOf(false) }
+    val canEdit = onPick == null && !unreadable && tasks.isNotEmpty()
+    if (!canEdit && editMode) editMode = false
     PageScaffold(stringResource(R.string.recommendations_title), onBack, scrollState = scroll,
-        viewportModifier = Modifier.onGloballyPositioned { reorder.viewport = it.boundsInWindow() }) {
-        onOpenChecklists?.let { open ->
-            ListRow(MikaIcons.ListChecks, stringResource(R.string.checklists_title), first = true, onClick = open)
-        }
-        onOpenWorkflows?.let { open ->
-            ListRow(MikaIcons.Route, stringResource(R.string.workflows_title), first = false, onClick = open)
+        viewportModifier = Modifier.onGloballyPositioned { reorder.viewport = it.boundsInWindow() },
+        actions = if (canEdit) ({
+            TextButton({ editMode = !editMode }, Modifier.testTag("recommendations-edit-mode")) {
+                Text(stringResource(if (editMode) R.string.done else R.string.recommendations_edit_list), style = MikaType.BodyStrong, color = c.ink)
+            }
+        }) else null) {
+        if (onOpenChecklists != null || onOpenWorkflows != null) GroupCard {
+            onOpenChecklists?.let { open ->
+                ListRow(MikaIcons.ListChecks, stringResource(R.string.checklists_title), first = true, onClick = open) { RowChevron() }
+            }
+            onOpenWorkflows?.let { open ->
+                ListRow(MikaIcons.Route, stringResource(R.string.workflows_title), first = onOpenChecklists == null, onClick = open) { RowChevron() }
+            }
         }
         if (unreadable) {
             FooterNote(stringResource(R.string.recommendations_unreadable), color = c.bad)
@@ -106,7 +123,13 @@ fun RecommendedTasksScreen(store: RecommendedTaskStore, onBack: () -> Unit, onPi
                 size = ButtonSize.Medium,
             )
         } else {
-            GroupCard {
+            val listNote = listOfNotNull(
+                if (tasks.size >= RecommendedTaskStore.MAX_TASKS) stringResource(R.string.recommendations_too_many, RecommendedTaskStore.MAX_TASKS) else null,
+                if (editMode) stringResource(R.string.recommendations_drag_hint) else null,
+                if (onPick == null && !editMode) stringResource(R.string.recommendations_footer) else null,
+            ).joinToString("\n").ifEmpty { null }
+            if (onPick == null) GroupLabel(stringResource(R.string.recommendations_home_group))
+            GroupCard(note = listNote) {
                 if (tasks.isEmpty()) {
                     ListRow(
                         MikaIcons.Message,
@@ -119,19 +142,27 @@ fun RecommendedTasksScreen(store: RecommendedTaskStore, onBack: () -> Unit, onPi
                         key(task.id) {
                             ReorderableRow(reorder, task.id, index, "recommendations-drag-${task.id}") { first, dragHandle ->
                                 val preview = promptPreview(task.prompt)
-                                ListRow(
-                                    MikaIcons.Message, task.title, preview.takeIf { it != task.title },
-                                    first = first, onClick = { if (!reorder.busy) {
-                                        if (onPick != null) onPick(task) else editing = task
-                                    } },
-                                ) {
-                                    if (onPick != null) androidx.compose.material3.IconButton(
-                                        onClick = { editing = task }, enabled = !reorder.busy,
-                                    ) {
-                                        Icon(MikaIcons.Edit, stringResource(R.string.recommendations_edit), Modifier.size(MikaSize.Icon), tint = c.ink3)
+                                val open = { if (!reorder.busy) { if (onPick != null) onPick(task) else editing = task } }
+                                val delete = { if (!reorder.busy) { deleteError = null; deleting = task } }
+                                when {
+                                    // 编辑中:左边减号删,右边把手拖
+                                    editMode -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                        MinusButton(delete)
+                                        Box(Modifier.weight(1f)) {
+                                            ListRow(null, task.title, preview.takeIf { it != task.title }, first = first, onClick = open) { dragHandle() }
+                                        }
                                     }
-                                    DeleteTaskButton { if (!reorder.busy) { deleteError = null; deleting = task } }
-                                    if (onPick == null) dragHandle()
+                                    // 设置里平时:点一行改它
+                                    onPick == null -> ListRow(MikaIcons.Message, task.title, preview.takeIf { it != task.title }, first = first, onClick = open) {
+                                        RowChevron()
+                                    }
+                                    // 对话里选取:点一行填进输入框,行尾能改、能删
+                                    else -> ListRow(MikaIcons.Message, task.title, preview.takeIf { it != task.title }, first = first, onClick = open) {
+                                        androidx.compose.material3.IconButton(onClick = { editing = task }, enabled = !reorder.busy) {
+                                            Icon(MikaIcons.Edit, stringResource(R.string.recommendations_edit), Modifier.size(MikaSize.Icon), tint = c.ink3)
+                                        }
+                                        DeleteTaskButton(delete)
+                                    }
                                 }
                             }
                         }
@@ -141,12 +172,7 @@ fun RecommendedTasksScreen(store: RecommendedTaskStore, onBack: () -> Unit, onPi
                     ListRow(MikaIcons.Plus, stringResource(R.string.recommendations_add), first = false, onClick = { if (!reorder.busy) adding = true })
                 }
             }
-            if (tasks.size >= RecommendedTaskStore.MAX_TASKS) {
-                FooterNote(stringResource(R.string.recommendations_too_many, RecommendedTaskStore.MAX_TASKS))
-            }
             reorderError?.let { FooterNote(recommendationError(it), color = c.bad) }
-            if (onPick == null && tasks.size > 1) FooterNote(stringResource(R.string.recommendations_drag_hint))
-            if (onPick == null) FooterNote(stringResource(R.string.recommendations_footer))
         }
     }
 
@@ -293,6 +319,22 @@ internal fun RecommendedTaskDialog(store: RecommendedTaskStore, initial: Recomme
         dismissButton = { TextButton({ addingField = false }) { Text(stringResource(R.string.cancel)) } },
     )
 
+}
+
+/** 编辑模式里行首的删除:黑底圆里一道白横线。 */
+@Composable
+private fun MinusButton(onClick: () -> Unit) {
+    val c = MikaTheme.colors
+    Box(
+        Modifier.padding(start = 12.dp).size(MikaSize.IconButton).clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.recommendations_delete), onClick = onClick)
+            .testTag("recommendations-minus"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(22.dp).background(c.ink, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = 10.dp, height = 2.dp).background(c.surface, RoundedCornerShape(1.dp)))
+        }
+    }
 }
 
 /** 行尾的删除。单独可点,不会连着打开编辑。 */

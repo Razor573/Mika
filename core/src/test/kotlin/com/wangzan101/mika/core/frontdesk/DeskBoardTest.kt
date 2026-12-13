@@ -30,6 +30,18 @@ class DeskBoardTest {
         )
     }
 
+    // 要用户做的事(问题、接手、前提)原文照列:进展行剥了引号、截到 40 字,引号里的按钮名正是用户要照着点的
+    @Test
+    fun whatTheTaskIsWaitingOnIsListedInFull() {
+        val question = "小应用已经建好了（t27e-取件码，版本 1）。通知来源只能你自己开：打开小应用，菜单里点「数据来源」，把「取件码通知」打开，再点「去开通知使用权」给 Mika 通知使用权。要现在去开吗？"
+        val asking = DeskTaskView("t1", "取件码", DeskTaskPhase.NeedsYou, deskLine(question), null, listOfNotNull(deskLine(question)),
+            need = DeskNeed(question, listOf("现在去开", "先不开")))
+        val board = DeskBoard.render(listOf(asking))!!
+        assertTrue(board, "waiting on the user for: $question (options: 现在去开 | 先不开)" in board)
+        val takeover = DeskTaskView("t2", "付款", DeskTaskPhase.NeedsYou, "要你本人确认", null, need = DeskNeed("要你本人在「支付」页确认付款", action = ActionKind.Takeover))
+        assertTrue(DeskBoard.render(listOf(takeover))!!.endsWith("waiting on the user for: 要你本人在「支付」页确认付款"))
+    }
+
     @Test
     fun runningWithoutRecentFallsBackToLine() {
         assertEquals(

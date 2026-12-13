@@ -74,6 +74,7 @@
     <string name="plans_next">%1$s · اجرای بعدی %2$s</string>
     <string name="plans_condition">فقط با تحقق شرط اجرا می‌شود: %1$s · %2$s</string>
     <string name="plans_last">آخرین مورد %1$s · %2$s</string>
+    <string name="plans_failed_reason">انجام نشد: %1$s</string>
     <string name="plans_never_run">هنوز اجرا نشده</string>
     <string name="plans_source_user">دستی</string>
     <string name="plans_source_model">مدل</string>
@@ -108,7 +109,7 @@
     <string name="plans_screen_off_ready">وقتی برنامه‌ای لازم داشته باشد، گوشی را بیدار می‌کند و قفلش را باز می‌کند</string>
     <string name="plans_screen_off_needs_setup">اول پین یا رمز قفل صفحه را ذخیره کنید</string>
     <string name="plans_screen_off_blocked">پس از ناموفق بودن باز کردن قفل متوقف شد. برای بررسی پین یا رمز ذخیره‌شده بزنید</string>
-    <string name="plans_screen_off_disabled">خاموش. مراحل گوشی منتظر می‌مانند تا قفل را باز کنید</string>
+    <string name="plans_screen_off_disabled">مراحل گوشی منتظر می‌مانند تا قفل را باز کنید</string>
     <string name="plans_next_in">اجرا %1$s (%2$s دیگر)</string>
     <string name="plans_time_past_hint">زمان انتخاب‌شده در گذشته است</string>
     <string name="plans_use_tomorrow">تنظیم برای فردا</string>
@@ -135,5 +136,7 @@
     <string name="plans_completed_n">انجام شده %1$d</string>
     <string name="plans_none_completed">هیچ کار یکباره انجام نشده است</string>
     <string name="plans_exit_after_title">خروج از Mika پس از پایان کارهای زمان‌بندی‌شده</string>
-    <string name="plans_exit_after_sub">وقتی یک کار زمان‌بندی‌شده تمام شود و کار دیگری در حال اجرا نباشد، Mika خارج می‌شود و سرویس‌های پس‌زمینه، از جمله اتصال رایانه و WeChat، را متوقف می‌کند. کار زمان‌بندی‌شدهٔ بعدی سر وقت اجرا می‌شود؛ برای بازگرداندن همه‌چیز Mika را باز کنید.</string>
+    <string name="plans_exit_after_sub">وقتی کار دیگری در حال اجرا نیست بسته می‌شود. کار زمان‌بندی‌شدهٔ بعدی سر وقت اجرا می‌شود.</string>
+    <string name="plans_screen_off_unsupported">این گوشی وقتی قفل است نمی‌تواند خودکار اجرا شود (پایین‌تر از Android 13). مراحل گوشی تا باز کردن قفل منتظر می‌مانند</string>
+    <string name="plans_screen_off_unsupported_value">پشتیبانی نمی‌شود</string>
 </resources>

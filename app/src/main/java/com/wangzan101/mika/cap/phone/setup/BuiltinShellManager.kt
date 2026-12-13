@@ -80,7 +80,7 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
     val shizuku = ShizukuController(app, hub, scope) { engine.shizukuChanged() }
 
     private val _transport = MutableStateFlow(
-        ShellTransport.parse(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TRANSPORT, null)),
+        ShellTransport.Auto,
     )
     val transport: StateFlow<ShellTransport> = _transport.asStateFlow()
 
@@ -108,7 +108,7 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
             wants = { consent().wants(RecoveryCapability.AutoWirelessDebugging) },
             canWrite = { app.checkSelfPermission(PermissionCommands.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED },
             read = platform::wirelessDebugging,
-            write = { DeveloperSettings.turnOnWirelessDebugging(app.contentResolver) },
+            write = { DeveloperSettings.writeWirelessDebuggingOn(app.contentResolver) },
             writeOff = { DeveloperSettings.turnOffWirelessDebugging(app.contentResolver) },
         )
     }
@@ -117,7 +117,7 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
     val engine: BuiltinShellEngine by lazy {
         BuiltinShellEngine(
             platform, hub.shell, scope, Dispatchers.IO, autoOn = wirelessAutoOn,
-            pausedFlag = { MikaPause.get(app).paused() },
+            pausedFlag = MikaPause.get(app)::paused,
         )
     }
 
@@ -236,7 +236,8 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
         }
 
         override fun transport(): ShellTransport =
-            ShellTransport.parse(prefs.getString(KEY_TRANSPORT, null))
+            // 设置里不再选:Shizuku 就绪就优先用,用不了退回无线调试
+            ShellTransport.Auto
 
         override fun setTransport(transport: ShellTransport) {
             prefs.edit().putString(KEY_TRANSPORT, transport.name).apply()
@@ -245,7 +246,35 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
 
         override fun shizukuState(): ShizukuPlatformState = shizuku.state.value
 
-        override suspend fun launchHelperViaShizuku(): BuiltinShellFailure? = shizuku.launchHelper()
+        override suspend fun launchHelperViaShizuku(): BuiltinShellFailure? {
+            shizuku.launchHelper()?.let { return it }
+            dropRootShizukuHelper()
+            return null
+        }
+
+        /**
+         * Shizuku 的 root 模式下 UserService 是 uid 0,建不了虚拟屏(见 [HelperHandoff.mustDropRoot])。
+         * 请它起一个内置助手:那个助手和 adbd 是 root 时一样先降成 shell 再起,经 provider 交接(口令、APK、签名照旧核对)。
+         * 交接到了就放掉 Shizuku 的这一个;没起成、没交接到就照旧用 root 的这一个。
+         */
+        private suspend fun dropRootShizukuHelper() {
+            val bound = withTimeoutOrNull(HANDOFF_WAIT_MS) { hub.shell.first { it != null } } ?: return
+            val uid = runCatching { bound.identity()[0] }.getOrNull() ?: return
+            if (!HelperHandoff.mustDropRoot(uid)) return
+            val started = runCatching {
+                bound.startShellHelper(app.applicationInfo.sourceDir, app.packageName, Process.myUid(), ownCertPin(app), hub.issueLaunchNonce())
+            }.getOrDefault(false)
+            if (!started) {
+                Log.w(TAG, "shizuku runs as root and could not start a shell helper; keeping the root one")
+                return
+            }
+            if (withTimeoutOrNull(HANDOFF_WAIT_MS) { hub.shell.first { it != null && it !== bound } } == null) {
+                Log.w(TAG, "shell helper from shizuku root did not hand off; keeping the root one")
+                return
+            }
+            Log.i(TAG, "shizuku runs as root: switched to a shell helper")
+            shizuku.stopHelper()
+        }
 
         /**
          * 经 su 以 shell 身份起同一个助手:`su 2000 -c '<id -u; 和无线调试同样的命令>'`。先读到 2000(su 答应了、也切到了 shell)
@@ -274,13 +303,33 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
                     write(HelperHandoff.stdinLine(hub.issueLaunchNonce()))
                     flush()
                 }
-                val handedOff = withTimeoutOrNull(HANDOFF_WAIT_MS) { hub.shell.first { s -> s != null && s !== before } }
-                if (handedOff != null && MikaPause.get(app).paused()) stopHelper()
+                withTimeoutOrNull(HANDOFF_WAIT_MS) { hub.shell.first { s -> s != null && s !== before } }
                 return SuAnswer.Granted
             } finally {
                 runCatching { p.outputStream.close() }
                 if (!p.waitFor(2, TimeUnit.SECONDS)) p.destroy()
             }
+        }
+
+        override fun localPortAuthorized() = prefs.getBoolean(KEY_LOCAL_PORT, false)
+
+        override fun setLocalPortAuthorized(on: Boolean) {
+            prefs.edit().putBoolean(KEY_LOCAL_PORT, on).apply()
+        }
+
+        override suspend fun launchHelperViaLocalPort() {
+            val tls = AndroidAdb.tls(AndroidAdb.identity(app))
+            launchOver { AdbConnection.open(LOCALHOST, AdbConnectPort.TCPIP_PORT, tls, timeoutMs = LOCAL_PORT_TIMEOUT_MS) }
+        }
+
+        override suspend fun authorizeLocalPort(): Boolean = runCatching {
+            val tls = AndroidAdb.tls(AndroidAdb.pairingIdentity(app))
+            AdbConnection.open(LOCALHOST, AdbConnectPort.TCPIP_PORT, tls, timeoutMs = LOCAL_PORT_TIMEOUT_MS, offerKey = true).close()
+            Log.i(PAIRING_TAG, "local adb port accepted our key")
+            true
+        }.getOrElse {
+            Log.i(PAIRING_TAG, "local adb port not authorized: ${it.message}")
+            false
         }
 
         override fun usbStarted() = prefs.getBoolean("usbStarted", false)
@@ -299,9 +348,9 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
             cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
         }.getOrDefault(true)
 
-        override suspend fun findPairingPort(timeoutMs: Long): Int? =
-            finder.findPorts(AdbServiceTypes.PAIRING, timeoutMs).firstOrNull()
-                .also { Log.i(PAIRING_TAG, if (it != null) "found the pairing window on port $it" else "no pairing window within $timeoutMs ms") }
+        override suspend fun findPairingPorts(timeoutMs: Long): List<Int> =
+            finder.findPorts(AdbServiceTypes.PAIRING, timeoutMs)
+                .also { Log.i(PAIRING_TAG, if (it.isNotEmpty()) "found pairing ports $it" else "no pairing window within $timeoutMs ms") }
 
         override fun pair(port: Int, code: String) {
             AdbPairing(AndroidAdb.tls(AndroidAdb.pairingIdentity(app))).pair(LOCALHOST, port, code)
@@ -310,10 +359,15 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
         override suspend fun launchHelper() {
             launchStage("preparing")
             val tls = AndroidAdb.tls(AndroidAdb.identity(app))
+            launchOver { connect(tls) }
+        }
+
+        /** 拿到一条到 adbd 的连接后起助手:无线调试和本机 adb tcpip 端口共用。 */
+        private suspend fun launchOver(open: suspend () -> AdbConnection) {
             // 助手每次交接前都核对 Mika 的签名
             val command = HelperHandoff.command(app.applicationInfo.sourceDir, app.packageName, Process.myUid(), ownCertPin(app))
             launchStage("adb_connecting")
-            val connection = connect(tls)
+            val connection = open()
             launchStage("adb_connected")
             // 流开着 sh 就一直等;交接到了(或超时)再关,交接结果仍由引擎从 HelperHub 判断
             val before = hub.shell.value
@@ -323,7 +377,6 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
                 stream.write(HelperHandoff.stdinLine(hub.issueLaunchNonce()))
                 launchStage("launch_nonce_written")
                 val handedOff = withTimeoutOrNull(HANDOFF_WAIT_MS) { hub.shell.first { s -> s != null && s !== before } }
-                if (handedOff != null && MikaPause.get(app).paused()) stopHelper()
                 launchStage(if (handedOff != null) "handoff_received" else "handoff_timeout")
             }
         }
@@ -362,7 +415,7 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
             root.turnOffStart()
             hub.forget()
             AndroidAdb.forget(app)
-            prefs.edit().remove("port").apply()
+            prefs.edit().remove("port").remove(KEY_LOCAL_PORT).apply()
         }
 
         @SuppressLint("PrivateApi")
@@ -380,9 +433,12 @@ class BuiltinShellManager(context: Context, private val hub: HelperHub, private 
         private const val SHIZUKU_COMMAND_WAIT_MS = 5_000L
         /** 和配对其余几处(PairingCoordinator、PairingCodeReader)用同一个,按它一条命令就能看完配对经过。 */
         private const val PAIRING_TAG = "MikaPairing"
+        private const val TAG = "MikaBuiltinShell"
         /** 安卓原版 adbd 把无线调试的连接端口写在这个系统属性里;读不到时靠缓存、mDNS、扫本机端口和用户填的端口。 */
         private const val TLS_PORT_PROPERTY = "service.adb.tls.port"
         private const val LOCALHOST = AdbConnectPort.LOCALHOST
+        private const val KEY_LOCAL_PORT = "localPortAuthorized"
+        private const val LOCAL_PORT_TIMEOUT_MS = 3_000
         private const val PORT_RANGE_FILE = "/proc/sys/net/ipv4/ip_local_port_range"
         private const val HANDOFF_WAIT_MS = 15_000L
         /** 看门狗经 su 起助手时等 su 回话(授权过的马上回;要弹授权框时给用户一点时间)。 */

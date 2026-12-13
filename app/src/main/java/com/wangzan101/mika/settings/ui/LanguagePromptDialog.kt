@@ -168,7 +168,7 @@ internal fun LanguagePromptDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                stringResource(R.string.file_library_empty),
+                                stringResource(R.string.sheet_no_matches),
                                 style = MikaType.Caption,
                                 color = colors.ink3,
                             )

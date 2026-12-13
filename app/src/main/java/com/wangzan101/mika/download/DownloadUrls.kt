@@ -44,8 +44,8 @@ object DownloadUrls {
             return
         }
         require(mirrors.any { url == it.prefix + official }) { "not an official or configured mirror URL" }
-        // 更新包的官方地址调用方已先验过;语音包有两种官方地址,镜像只能套在 Release 地址上。
-        if (suffix == null) requireRelease(official, null)
+        // 无论更新包还是语音包，镜像只能套在受信任的 Release 地址上（更新包仅限 fork 仓库）。
+        requireRelease(official, suffix)
         val parsed = url.toHttpUrl()
         require(parsed.isHttps)
         require(parsed.username.isEmpty() && parsed.password.isEmpty())

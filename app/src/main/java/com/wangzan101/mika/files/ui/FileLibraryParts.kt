@@ -289,7 +289,7 @@ internal fun LibraryFileRow(
                     Modifier.width(56.dp).height(48.dp).clip(MikaShapes.Tile).clickable(enabled = !working, onClick = onOpen),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(stringResource(R.string.file_library_preview), style = MikaType.Label, color = c.accent)
+                    Text(stringResource(R.string.file_library_preview), style = MikaType.Label, color = c.ink)
                 }
             } else {
                 Box(

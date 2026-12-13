@@ -258,7 +258,7 @@ class ChatScreenDeviceTest {
         awaitState { it is TaskState.WaitingTakeover }
         compose.waitForIdle()
         assertTrue(vm.ui.value.pip.expanded)
-        compose.onNodeWithText("需要你处理:验证码").assertExists()
+        compose.onNodeWithText("需要你处理：验证码").assertExists()
         compose.onNodeWithText("已暂停").assertExists()
         shot("06-takeover")
 

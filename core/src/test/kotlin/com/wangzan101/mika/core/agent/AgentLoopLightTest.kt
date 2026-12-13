@@ -1,53 +1,28 @@
 package com.wangzan101.mika.core.agent
 
-import com.wangzan101.mika.core.assembly.toolDispatcher
-import com.wangzan101.mika.core.model.AnthropicModel
-import com.wangzan101.mika.core.model.Author
-import com.wangzan101.mika.core.model.BearerToken
-import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
-import com.wangzan101.mika.core.model.GeminiModel
 import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.ModelReply
-import com.wangzan101.mika.core.model.OpenAiCompatModel
 import com.wangzan101.mika.core.model.Part
-import com.wangzan101.mika.core.model.ResponsesModel
-import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.model.StopReason
 import com.wangzan101.mika.core.model.ToolSpec
-import com.wangzan101.mika.core.model.Usage
 import com.wangzan101.mika.core.run.RunId
 import com.wangzan101.mika.core.run.RunInbox
 import com.wangzan101.mika.core.run.RunSpec
 import com.wangzan101.mika.core.run.record.RunEvent
-import com.wangzan101.mika.core.run.record.RunMetrics
 import com.wangzan101.mika.core.run.record.RunSink
-import com.wangzan101.mika.core.tool.FakeScreen
-import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
-import com.wangzan101.mika.core.screen.uistate.SystemCommandResult
 import com.wangzan101.mika.core.screen.uistate.UiElement
+import com.wangzan101.mika.core.tool.FakeScreen
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
+import com.wangzan101.mika.core.assembly.toolDispatcher
 
 private class Named(override val name: String, private val inner: FakeModel) : ChatModel by inner {
     val requests get() = inner.requests
-    val systems get() = inner.systems
-    val offeredTools get() = inner.offeredTools
-    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
-        inner.complete(system, messages, tools)
+    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply = inner.complete(system, messages, tools)
 }
 
 private class Events : RunSink {
@@ -58,8 +33,7 @@ private class Events : RunSink {
 private var seq = 0
 private fun call(name: String, args: String = "{}") = Part.ToolCall("l${++seq}", name, args)
 private fun tools(vararg calls: Part.ToolCall) = ModelReply(calls.toList(), StopReason.ToolUse, null)
-private fun toolsWithUsage(usage: Usage, vararg calls: Part.ToolCall) = ModelReply(calls.toList(), StopReason.ToolUse, usage)
-private fun finish(text: String = "done") = com.wangzan101.mika.core.testing.answerReply(text)
+private fun finish() = com.wangzan101.mika.core.testing.answerReply("done")
 
 /** 屏上有一个操作按钮;每次读取另有新序号,路由测试不会被无新数据收尾打断。 */
 private class SendScreen(private val label: String = "发送", private val inner: FakeScreen = FakeScreen()) : com.wangzan101.mika.core.screen.uistate.ScreenPort by inner {
@@ -69,34 +43,6 @@ private class SendScreen(private val label: String = "发送", private val inner
             UiElement("@e1", "button", label, 500, 500, listOf(400, 450, 600, 550), null, true, false, false),
             UiElement("@e2", "text", "读取 ${++reads}", 500, 700, listOf(400, 650, 600, 750), null, false, false, false),
         ), 1080, 2400)
-}
-
-/** Safe multi-element screen for tap/scroll/swipe/type/check steps in thesame app. */
-private class SafeActionScreen(private val inner: FakeScreen = FakeScreen()) : com.wangzan101.mika.core.screen.uistate.ScreenPort by inner {
-    private var tick = 0
-    override suspend fun snapshot(): ScreenSnapshot {
-        val n = ++tick
-        return ScreenSnapshot(
-            snapshotId = "s1",
-            packageName = "com.notes.app",
-            elements = listOf(
-                UiElement("@e1", "button", "详情 $n", 300, 300, listOf(200, 250, 400, 350), null, clickable = true, editable = false, scrollable = false),
-                UiElement("@e2", "button", "下一项 $n", 300, 500, listOf(200, 450, 400, 550), null, clickable = true, editable = false, scrollable = false),
-                UiElement("@e3", "textfield", "笔记内容 $n", 500, 650, listOf(100, 600, 900, 700), null, clickable = true, editable = true, scrollable = false, focused = true),
-                UiElement("@e4", "list", "列表 $n", 500, 800, listOf(0, 720, 1000, 950), null, clickable = false, editable = false, scrollable = true),
-                UiElement("@e5", "button", "确认支付", 800, 900, listOf(700, 860, 900, 940), null, clickable = true, editable = false, scrollable = false),
-            ),
-            width = 1080,
-            height = 2400,
-        )
-    }
-
-    override suspend fun peek(): ScreenSnapshot = snapshot()
-    override suspend fun tapRef(ref: String, snapshotId: String): ActionResult = ActionResult.Ok(changed = true)
-    override suspend fun tapXY(x: Int, y: Int): ActionResult = ActionResult.Ok(changed = true)
-    override suspend fun scroll(ref: String?, snapshotId: String?, down: Boolean): ActionResult = ActionResult.Ok(changed = true)
-    override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long): ActionResult = ActionResult.Ok(changed = true)
-    override suspend fun typeText(ref: String?, snapshotId: String?, text: String): ActionResult = ActionResult.Ok(changed = true)
 }
 
 class AgentLoopLightTest {
@@ -112,258 +58,29 @@ class AgentLoopLightTest {
         val sink = Events()
         val r = loop(main, light, sink).run("t")
         assertTrue(r is TaskState.Succeeded)
-        // 第 4 步轻量模型不带工具回复,直接走 light_rejected 改问主模型(无重试)
+        // 第 4 步轻量模型想交结果,改问主模型
         assertEquals(2, light.requests.size)
         assertEquals(3, main.requests.size)
         val replies = sink.list.filterIsInstance<RunEvent.ModelReply>()
         assertEquals(listOf("main", "main", "light", "light_rejected", "main"), replies.map { it.role })
-        assertEquals(listOf(true, true, true, false, true), replies.map { it.acted })
         assertEquals(listOf("main", "main", "light", "light", "main"), replies.map { it.model })
     }
 
-    // 不带调用的回复直接走 light_rejected 改问主模型(无重试)
+    // 不带调用的回复是最终回答,只由主模型给:轻量模型这样回就改问主模型
     @Test fun lightAnswerIsAskedAgainOfMain() = runTest {
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish()))
-        val light = Named(
-            "light",
-            FakeModel(com.wangzan101.mika.core.testing.answerReply("LIGHT_ANSWER")),
-        )
+        val light = Named("light", FakeModel(com.wangzan101.mika.core.testing.answerReply("LIGHT_ANSWER")))
         val sink = Events()
         val r = loop(main, light, sink).run("t")
         assertTrue(r is TaskState.Succeeded)
         assertEquals(1, light.requests.size)
         assertEquals(3, main.requests.size)
-        assertFalse(sink.list.any { it is RunEvent.State && it.name == "light_retry" })
         assertTrue(sink.list.any { it is RunEvent.State && it.name == "light_to_main" && it.detail == "no_tool" })
-        val rejected = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.role == ModelCaller.ROLE_LIGHT_REJECTED && it.accepted == false }
-        assertEquals(1, rejected.size)
-        assertEquals("light_rejected", rejected[0].reason)
-        assertEquals("None", rejected[0].lightTool)
-        assertEquals(false, rejected[0].lightRetried)
         assertEquals(listOf("main", "main", "light_rejected", "main"), sink.list.filterIsInstance<RunEvent.ModelReply>().map { it.role })
         // 改派后主模型看到的历史里没有那条没执行的回复
         val asked = main.requests.last()
         assertTrue(asked.flatMap { it.parts }.filterIsInstance<Part.Text>().none { "LIGHT_ANSWER" in it.text })
-        assertEquals(asked.size, light.requests.first().size)
-    }
-
-    @Test fun lightAcceptsTaskProgressPseudoCallFollowedByOfferedAction() = runTest {
-        val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish("完成")))
-        val progress = Part.ToolCall("prog1", "task_progress", """{"criteria":["查看屏幕","汇总结果"]}""")
-        val light = Named(
-            "light",
-            FakeModel(
-                toolsWithUsage(Usage(200, 25, 100), progress, call("phone_observe")),
-                finish(),
-                finish(),
-            ),
-        )
-        val sink = Events()
-        val r = loop(main, light, sink, SafeActionScreen()).run("检查并汇报进度")
-        assertTrue(r is TaskState.Succeeded)
-        val criteriaEvents = sink.list.filterIsInstance<RunEvent.Criteria>()
-        assertEquals(1, criteriaEvents.size)
-        assertEquals(listOf("查看屏幕", "汇总结果"), criteriaEvents.single().criteria)
-        val step3Reply = sink.list.filterIsInstance<RunEvent.ModelReply>().first { it.step == 3 }
-        assertEquals("light", step3Reply.role)
-        assertEquals("phone_observe", step3Reply.tool)
-    }
-
-    @Test fun lightSimpleTapStepProducesToolCall() = runTest {
-        val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish()))
-        val light = Named(
-            "light",
-            FakeModel(
-                toolsWithUsage(Usage(400, 24, 300), call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")),
-                finish(),
-            ),
-        )
-        val sink = Events()
-        val r = loop(main, light, sink, SafeActionScreen()).run("点一下详情")
-        assertTrue(r is TaskState.Succeeded)
-        val step3 = sink.list.filterIsInstance<RunEvent.ModelReply>().first { it.step == 3 }
-        assertEquals("light", step3.role)
-        assertEquals("phone_tap", step3.tool)
-        assertEquals("", step3.text)
-    }
-
-    @Test fun lightCheckAndActionStepsAcceptDescribeObserveHistoryReadAndPermissiveVariants() = runTest {
-        val main = Named(
-            "main",
-            FakeModel(
-                tools(call("phone_observe")),
-                tools(call("phone_observe")),
-                finish("检查完毕"),
-            ),
-        )
-        // Step 3: phone_scroll; Step 4: phone_observe; Step 5: phone_tap on @e2 (even if Main might have picked @e1, and with outputTokens = 260 > 200)
-        val light = Named(
-            "light",
-            FakeModel(
-                toolsWithUsage(Usage(450, 22, 320), call("phone_scroll", """{"direction":"down"}""")),
-                toolsWithUsage(Usage(470, 18, 350), call("phone_observe")),
-                toolsWithUsage(Usage(500, 260, 380), call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")),
-                finish(),
-                finish(),
-            ),
-        )
-        val sink = Events()
-        val r = loop(main, light, sink, SafeActionScreen()).run("滚动并查看下一项")
-        assertTrue(r is TaskState.Succeeded)
-        val lightReplies = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.role == "light" && it.acted }
-        assertEquals(listOf("phone_scroll", "phone_observe", "phone_tap"), lightReplies.map { it.tool })
-    }
-
-    @Test fun lightRejectsMissingTargetAndInvalidToolWithTelemetryFields() = runTest {
-        val main = Named(
-            "main",
-            FakeModel(
-                tools(call("phone_observe")),
-                tools(call("phone_list_elements")),
-                tools(call("phone_query")),
-                tools(call("phone_observe")),
-                tools(call("phone_list_elements")),
-                finish("done"),
-            ),
-        )
-        val light = Named(
-            "light",
-            FakeModel(
-                // Step 3: nonexistent element @e99 -> rejected with missing_target
-                toolsWithUsage(Usage(400, 31, 200), call("phone_tap", """{"ref":"@e99","snapshotId":"s1"}""")),
-                // Step 6 (after 2 trouble steps on Main): unoffered/ privileged tool ask_user -> rejected with unsafe_tool
-                toolsWithUsage(Usage(500, 29, 250), call("ask_user", """{"question":"?"}""")),
-            ),
-        )
-        val sink = Events()
-        val r = loop(main, light, sink, SafeActionScreen()).run("测试拒绝")
-        assertTrue(r is TaskState.Succeeded)
-        val rejected = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.role == ModelCaller.ROLE_LIGHT_REJECTED && it.accepted == false }
-        assertEquals(2, rejected.size)
-        assertEquals("missing_target", rejected[0].reason)
-        assertEquals("target_not_found:@e99", rejected[0].validatorReason)
-        assertEquals("phone_tap", rejected[0].lightTool)
-        assertEquals(31, rejected[0].lightOutputTokens)
-        assertEquals(false, rejected[0].lightRetried)
-
-        assertEquals("unsafe_tool", rejected[1].reason)
-        assertEquals("main_only_tool:ask_user", rejected[1].validatorReason)
-        assertEquals("ask_user", rejected[1].lightTool)
-        assertEquals(29, rejected[1].lightOutputTokens)
-        assertEquals(false, rejected[1].lightRetried)
-    }
-
-    @Test fun lightIsNeverRoutedOnUpfrontMainSteps() = runTest {
-        // When history has an upfront Main marker (e.g. final summary / user interjection / privileged tool follow-up),
-        // Light receives 0 requests.
-        val main = Named(
-            "main",
-            FakeModel(
-                tools(call("phone_observe")),
-                tools(call("phone_observe")),
-                tools(call("end_not_done", """{"message":"需要主模型决策"}""")),
-            ),
-        )
-        val light = Named("light", FakeModel(tools(call("phone_observe"))))
-        val dispatcher = toolDispatcher(SafeActionScreen())
-        val router = ModelRouter(main, light)
-        val sink = Events()
-        val caller = ModelCaller(main, dispatcher, router, on, RetryPolicy.NONE, sink::event, { 1000L })
-        val track = StepTrack()
-        track.after(com.wangzan101.mika.core.tool.Verb.Observe, ok = true, guard = false, changed = null, recovery = false, app = "com.notes.app")
-        track.after(com.wangzan101.mika.core.tool.Verb.Observe, ok = true, guard = false, changed = null, recovery = false, app = "com.notes.app")
-
-        val historyWithSummary = listOf(
-            Message(Role.User, listOf(Part.Text("请执行并给出 final summary")), Author.User),
-            Message(Role.Assistant, listOf(call("ask_user", """{"question":"确认?"}""")), Author.Mika),
-            Message(Role.Tool, listOf(Part.ToolResult("l1", """{"ok":true}""", isError = false)), Author.Mika),
-        )
-        val (_, usedModel) = caller.routed(historyWithSummary, dispatcher.offeredNow(), track, 3, {})
-        assertEquals("main", usedModel.name)
-        assertEquals(0, light.requests.size)
-    }
-
-    @Test fun fortyTwoStepTaskWithLightRoutingProducesUsageReceipt() = runTest {
-        // 42-step end-to-end task:
-        // Step 1-2: Main (initial observe in app)
-        // Steps 3..41: Light executes tap/scroll/swipe/type/observe steps,
-        //   with 1 rejection on an irreversible payment button (@e5 "确认支付") at Step 28 that escalates to Main (followed by 2 trouble steps on Main at Steps 29-30),
-        //   then Light resumes for Steps 31..41,
-        // Step 42: Main produces the final summary answer.
-        val mainReplies = mutableListOf<ModelReply>()
-        val lightReplies = mutableListOf<ModelReply>()
-
-        // Step 1 & Step 2 on Main
-        mainReplies += toolsWithUsage(Usage(1850, 95, 1200), call("phone_observe"))
-        mainReplies += toolsWithUsage(Usage(2100, 88, 1600), call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}"""))
-
-        for (step in 3..41) {
-            when (step) {
-                28 -> {
-                    // Light attempts to tap irreversible button @e5 ("确认支付") -> rejected by LightCallValidator -> Main handles step 28
-                    lightReplies += toolsWithUsage(Usage(2900, 32, 2500), call("phone_tap", """{"ref":"@e5","snapshotId":"s1"}"""))
-                    mainReplies += toolsWithUsage(Usage(2900, 110, 2400), call("phone_observe"))
-                }
-                29, 30 -> {
-                    // 2 trouble steps after rejection run on Main
-                    mainReplies += toolsWithUsage(Usage(2950 + step * 10, 105, 2500), call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}"""))
-                }
-                else -> {
-                    val toolCall = when (step % 5) {
-                        0 -> call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")
-                        1 -> call("phone_scroll", """{"direction":"down"}""")
-                        2 -> call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")
-                        3 -> call("phone_swipe", """{"startX":500,"startY":800,"endX":500,"endY":300}""")
-                        else -> call("phone_type_text", """{"ref":"@e3","snapshotId":"s1","text":"item-$step"}""")
-                    }
-                    lightReplies += toolsWithUsage(Usage(2100 + step * 25, 22 + (step % 19), 1800 + step * 20), toolCall)
-                }
-            }
-        }
-
-        lightReplies[lightReplies.lastIndex] = toolsWithUsage(Usage(3120, 29, 2800), call("phone_launch_app", """{"package":"com.notes.app"}"""))
-        mainReplies += ModelReply(listOf(Part.Text("已完成全部 42 步笔记整理与核对。")), StopReason.EndTurn, Usage(3400, 180, 2900))
-
-        val main = Named("gemini-3.1-pro", FakeModel(*mainReplies.toTypedArray()))
-        val light = Named("gemini-2.5-flash-lite", FakeModel(*lightReplies.toTypedArray()))
-        val sink = Events()
-        val state = loop(main, light, sink, SafeActionScreen()).run("整理 42 条笔记项目并汇总")
-        assertTrue("Expected Succeeded but got $state", state is TaskState.Succeeded)
-
-        val metrics = RunMetrics.of(sink.list, "20261119-42steps-light")!!
-        assertEquals(42, metrics.steps)
-        assertEquals(37, metrics.lightCalls)
-        assertEquals(1, metrics.lightRejectedCalls)
-        assertEquals(0, metrics.lightRetriedCalls)
-        assertTrue("Expected rejection rate < 6%, got ${metrics.lightRejectionRate}", metrics.lightRejectionRate < 0.06)
-
-        val usageFields = mapOf(
-            "task_started" to setOf("model"),
-            "model_reply" to setOf(
-                "step", "model", "role", "tool", "inputTokens", "cachedTokens",
-                "outputTokens", "repliedAtMs", "latencyMs", "retryWaitMs",
-                "reason", "decisionScore", "validatorReason", "lightTool", "lightOutputTokens", "lightRetried",
-            ),
-            "compressed" to setOf("foldedSteps"),
-            "model_calls" to setOf("calls", "httpCalls", "unreported", "httpUnreported", "inputTokens", "cachedTokens", "outputTokens"),
-            "task_ended" to setOf("outcome", "kind"),
-        )
-        val usageJsonl = buildString {
-            for (e in sink.list) {
-                val obj = RunEvent.json.parseToJsonElement(RunEvent.encode(e)).jsonObject
-                val type = (obj["type"] as? JsonPrimitive)?.content ?: continue
-                val allowed = usageFields[type] ?: continue
-                val filtered = obj.filter { (k, v) -> v is JsonPrimitive && (k == "type" || k == "atMs" || k in allowed) }
-                appendLine(JsonObject(filtered).toString())
-            }
-        }
-        val artifactFile = File.createTempFile("mika-usage-42-steps", ".jsonl")
-        try {
-            artifactFile.writeText(usageJsonl)
-            assertTrue(artifactFile.isFile && artifactFile.length() > 0)
-        } finally {
-            artifactFile.delete()
-        }
+        assertEquals(asked.size, light.requests.single().size)
     }
 
     @Test fun lightCoordinateAndLocatedTapsGoToMain() = runTest {
@@ -380,7 +97,7 @@ class AgentLoopLightTest {
     @Test fun confirmationBlockedStepForcesMain() = runTest {
         // 第 2 步主模型点「提交订单」被确认关卡拦下:之后两步主模型,第 5 步才轮到轻量模型
         val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")),
-            tools(call("phone_list_elements")), tools(call("phone_observe")), finish()))
+            tools(call("phone_observe")), tools(call("phone_observe")), finish()))
         val light = Named("light", FakeModel(tools(call("phone_observe")), finish()))
         val sink = Events()
         loop(main, light, sink, SendScreen("提交订单")).run("t")
@@ -394,15 +111,13 @@ class AgentLoopLightTest {
             com.wangzan101.mika.core.model.ModelError.Auth(),
             com.wangzan101.mika.core.model.ModelError.DailyBudgetExceeded("轻量服务商", 10_000, 10_000),
         )) {
-            val fillers = listOf("phone_observe", "phone_list_elements", "phone_query", "phone_observe", "phone_list_elements", "phone_query")
-            val main = Named("main", FakeModel(*fillers.map { tools(call(it)) }.toTypedArray(), finish()))
+            val main = Named("main", FakeModel(*Array(6) { tools(call("phone_observe")) }, finish()))
             val light = Named("light", FakeModel(error))
             val sink = Events()
             val r = loop(main, light, sink, SendScreen()).run("t")
             assertTrue("$error: $r", r is TaskState.Succeeded)
-            // 轻量模型出错后直接改问主模型并进入 2 步冷却(无重试)
-            assertEquals(2, light.requests.size)
-            assertEquals(2, sink.list.filterIsInstance<RunEvent.ModelReply>().count { it.role == ModelCaller.ROLE_LIGHT_REJECTED && it.accepted == false })
+            assertEquals(1, light.requests.size)
+            assertEquals(1, sink.list.filterIsInstance<RunEvent.ModelReply>().count { it.role == "light_rejected" })
         }
     }
 
@@ -420,7 +135,7 @@ class AgentLoopLightTest {
         val theirs = Part.ToolCall("x1", "phone_observe", "{}", opaque = "sigL")
         val main = Named("main", FakeModel(ModelReply(listOf(Part.Thinking("tm"), mine), StopReason.ToolUse, null),
             tools(call("phone_observe")), tools(call("phone_observe")), tools(call("phone_observe")), finish()))
-        val light = Named("light", FakeModel(ModelReply(listOf(Part.Thinking("tl"), theirs), StopReason.ToolUse, null), finish(), finish()))
+        val light = Named("light", FakeModel(ModelReply(listOf(Part.Thinking("tl"), theirs), StopReason.ToolUse, null), finish()))
         loop(main, light).run("t")
         // 第 3 步轻量模型;第 4 步它要交结果,改问主模型:轻量模型那条去掉思考和私有数据,主模型自己的原样
         val toMain = main.requests[2].filter { it.role == com.wangzan101.mika.core.model.Role.Assistant }.flatMap { it.parts }
@@ -441,17 +156,16 @@ class AgentLoopLightTest {
         assertTrue(sink.list.filterIsInstance<RunEvent.ToolResult>().none { it.tool == "phone_tap" })
     }
 
-    @Test fun screenshotsAreStrippedForTextOnlyLightInsteadOfBlockingIt() = runTest {
-        val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), finish()))
-        val light = Named("light", FakeModel(tools(call("phone_observe")), finish()))
-        // 主模型看图:observe 附截图,不看图的轻量模型剥离图片后按 UI 树文本继续接管常规步骤
+    @Test fun screenshotsNeverGoToTextOnlyLight() = runTest {
+        val main = Named("main", FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), tools(call("phone_observe")), finish()))
+        val light = Named("light", FakeModel())
+        // 主模型看图:observe 附截图,轻量模型不看图就不接
         val seeing = object : ChatModel by main {
             override val capabilities = main.capabilities.copy(vision = true)
         }
         AgentLoop(seeing, toolDispatcher(FakeScreen(), visionEnabled = true), "BASE", flags = on,
             router = ModelRouter(seeing, light)).run("t")
-        assertTrue(light.requests.isNotEmpty())
-        assertTrue(light.requests.all { req -> req.none { m -> m.parts.any { it is Part.Image } } })
+        assertEquals(0, light.requests.size)
     }
 
     @Test fun lightErrorFallsBackToMain() = runTest {
@@ -459,7 +173,7 @@ class AgentLoopLightTest {
         val light = Named("light", FakeModel(com.wangzan101.mika.core.model.ModelError.Network()))
         val r = loop(main, light).run("t")
         assertTrue(r is TaskState.Succeeded)
-        // 轻量模型出错直接改问主模型(无重试)
+        // 轻量模型出错不重试,这一步直接改问主模型
         assertEquals(1, light.requests.size)
         assertEquals(3, main.requests.size)
     }
@@ -469,6 +183,7 @@ class AgentLoopLightTest {
         val light = Named("light", FakeModel(com.wangzan101.mika.core.model.ModelError.Server(503)))
         val r = loop(main, light).run("t")
         assertTrue(r is TaskState.Succeeded)
+        // 503 没有重发给轻量模型,这一步由主模型接
         assertEquals(1, light.requests.size)
         assertEquals(3, main.requests.size)
     }
@@ -480,476 +195,6 @@ class AgentLoopLightTest {
         assertTrue(r is TaskState.Succeeded)
         assertEquals(1, light.requests.size)
         assertEquals(3, main.requests.size)
-    }
-
-    @Test fun unsafeIrreversibleTargetEscalatesImmediatelyToMainWithEphemeralNoticeAndExecutesConfirmTap() = runTest {
-        var tappedConfirm = false
-        val confirmScreen = object : com.wangzan101.mika.core.screen.uistate.ScreenPort by FakeScreen() {
-            private var tick = 0
-            override suspend fun snapshot(): ScreenSnapshot {
-                val n = ++tick
-                return ScreenSnapshot(
-                    snapshotId = "s1",
-                    packageName = "com.notes.app",
-                    elements = listOf(
-                        UiElement("@e1", "button", "确认删除", 500, 600, listOf(400, 550, 600, 650), null, clickable = true, editable = false, scrollable = false),
-                        UiElement("@e2", "text", "删除这条笔记 $n", 500, 300, listOf(200, 250, 800, 350), null, clickable = false, editable = false, scrollable = false),
-                    ),
-                    width = 1080,
-                    height = 2400,
-                )
-            }
-            override suspend fun peek(): ScreenSnapshot = snapshot()
-            override suspend fun tapRef(ref: String, snapshotId: String): ActionResult {
-                if (ref == "@e1") tappedConfirm = true
-                return ActionResult.Ok(changed = true)
-            }
-        }
-        val main = Named(
-            "main",
-            FakeModel(
-                tools(call("phone_observe")),
-                tools(call("phone_observe")),
-                // Step 3 escalated to Main: executes confirmation tap directly without re-observing or ask_user
-                toolsWithUsage(Usage(600, 30, 400), call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")),
-                finish("已确认删除"),
-            ),
-        )
-        val light = Named(
-            "light",
-            FakeModel(
-                toolsWithUsage(Usage(500, 20, 350), call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")),
-            ),
-        )
-        val sink = Events()
-        val end = loop(main, light, sink, confirmScreen).run("删除这条笔记")
-        assertTrue("$end", end is TaskState.Succeeded)
-        assertTrue("Main must execute the non-payment confirmation tap directly", tappedConfirm)
-
-        // No Light retry after unsafe_tool rejection
-        assertEquals(1, light.requests.size)
-
-        // Ephemeral notice appears ONLY in escalated Main request (main.requests[2]), NOT in Step 4 Main request or Light requests
-        val escalatedReqText = main.requests[2].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        assertTrue(escalatedReqText.contains("""<context kind="notice" source="light_escalation""""))
-        assertTrue(escalatedReqText.contains("phone_tap"))
-        assertTrue(escalatedReqText.contains("irreversible_target:phone_tap"))
-        assertTrue(escalatedReqText.contains("confirmation taps"))
-
-        val followUpReqText = main.requests[3].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        assertFalse("Ephemeral notice must not persist into subsequent Main history", followUpReqText.contains("light_escalation"))
-        assertTrue(
-            "Ephemeral notice must never reach Light",
-            light.requests.flatten().flatMap { it.parts }.filterIsInstance<Part.Text>().none { "light_escalation" in it.text },
-        )
-
-        // ActionExecutor permitted the non-payment confirmation tap
-        val tapResult = sink.list.filterIsInstance<RunEvent.ToolResult>().single { it.tool == "phone_tap" }
-        assertTrue(tapResult.resultJson.contains("\"ok\":true"))
-
-        // Telemetry records both Light rejection and Main escalation
-        val step3Replies = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.step == 3 }
-        assertEquals(2, step3Replies.size)
-        val lightRej = step3Replies[0]
-        assertEquals(ModelCaller.ROLE_LIGHT_REJECTED, lightRej.role)
-        assertEquals(false, lightRej.accepted)
-        assertEquals("unsafe_tool", lightRej.reason)
-        assertEquals("irreversible_target:phone_tap", lightRej.validatorReason)
-        assertEquals("phone_tap", lightRej.lightTool)
-        assertEquals(false, lightRej.forcedMain)
-
-        val mainEsc = step3Replies[1]
-        assertEquals("main", mainEsc.role)
-        assertEquals(true, mainEsc.accepted)
-        assertEquals(true, mainEsc.forcedMain)
-        assertEquals(true, mainEsc.escalatedFromLight)
-        assertEquals("unsafe_tool:irreversible_target:phone_tap", mainEsc.lightRejectionReason)
-        assertEquals("phone_tap", mainEsc.tool)
-    }
-
-    @Test fun unsafeMainOnlyToolsEscalateImmediatelyWithoutConsumingForcedMainAndWithoutSecretLeak() = runTest {
-        val ranCommands = mutableListOf<String>()
-        var ranGesture = false
-        val advancedScreen = object : com.wangzan101.mika.core.screen.uistate.ScreenPort by SafeActionScreen() {
-            override suspend fun systemCommand(command: String): SystemCommandResult {
-                ranCommands += command
-                return SystemCommandResult(0, "shell-ok")
-            }
-            override suspend fun gesture(paths: List<List<Pair<Int, Int>>>, durationMs: Long): ActionResult {
-                ranGesture = true
-                return ActionResult.Ok(changed = true)
-            }
-        }
-        val main = Named(
-            "main",
-            FakeModel(
-                tools(call("phone_observe")), // Step 1
-                tools(call("phone_observe")), // Step 2
-                toolsWithUsage(Usage(600, 30, 400), call("phone_system_command", """{"command":"echo ok"}""")), // Step 3 escalated
-                toolsWithUsage(Usage(620, 20, 450), call("phone_observe")), // Step 4 (needsMainUpfront -> preserves forcedMain=2)
-                toolsWithUsage(Usage(640, 20, 470), call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 5 (forcedMain 2->1)
-                toolsWithUsage(Usage(660, 20, 490), call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 6 (forcedMain 1->0)
-                toolsWithUsage(Usage(680, 30, 510), call("phone_gesture", """{"paths":[[[100,200],[300,400]]]}""")), // Step 7 escalated
-                finish("全部手势与命令已完成"), // Step 8
-            ),
-        )
-        val light = Named(
-            "light",
-            FakeModel(
-                // Step 3: Light attempts main_only phone_system_command with sensitive token -> rejected, no retry
-                toolsWithUsage(Usage(500, 20, 350), call("phone_system_command", """{"command":"curl -H Bearer secret_abc12345"}""")),
-                // Step 7: Light resumes after Step 4 (upfront_main) + Steps 5-6 (forced_main), attempts phone_gesture -> rejected, no retry
-                toolsWithUsage(Usage(670, 20, 500), call("phone_gesture", """{"paths":[[[100,200],[300,400]]]}""")),
-            ),
-        )
-        val sink = Events()
-        val end = loop(main, light, sink, advancedScreen).run("执行系统命令和多指手势")
-        assertTrue("$end", end is TaskState.Succeeded)
-        assertEquals(listOf("echo ok"), ranCommands)
-        assertTrue(ranGesture)
-        // Light only attempted Step 3 and Step 7 (zero retries, zero bounce-back during Steps 4..6)
-        assertEquals(2, light.requests.size)
-        assertEquals(8, main.requests.size)
-
-        // Secret command arg in Light's rejected call must be redacted in Main's escalation notice
-        val cmdEscalationText = main.requests[2].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        assertTrue(cmdEscalationText.contains("main_only_tool:phone_system_command"))
-        assertFalse(cmdEscalationText.contains("secret_abc12345"))
-
-        val gestureEscalationText = main.requests[6].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        assertTrue(gestureEscalationText.contains("main_only_tool:phone_gesture"))
-
-        val step3Main = sink.list.filterIsInstance<RunEvent.ModelReply>().single { it.step == 3 && it.role == "main" }
-        assertEquals(true, step3Main.forcedMain)
-        assertEquals(true, step3Main.escalatedFromLight)
-        assertEquals("unsafe_tool:main_only_tool:phone_system_command", step3Main.lightRejectionReason)
-
-        val step7Main = sink.list.filterIsInstance<RunEvent.ModelReply>().single { it.step == 7 && it.role == "main" }
-        assertEquals(true, step7Main.forcedMain)
-        assertEquals(true, step7Main.escalatedFromLight)
-        assertEquals("unsafe_tool:main_only_tool:phone_gesture", step7Main.lightRejectionReason)
-    }
-
-    @Test fun repeatedUnsafeToolRejectionsEscalateCooldownAndPreventPingPong() = runTest {
-        val confirmScreen = object : com.wangzan101.mika.core.screen.uistate.ScreenPort by FakeScreen() {
-            private var tick = 0
-            override suspend fun snapshot(): ScreenSnapshot {
-                val n = ++tick
-                return ScreenSnapshot(
-                    snapshotId = "s1",
-                    packageName = "com.notes.app",
-                    elements = listOf(
-                        UiElement("@e1", "button", "确认删除", 500, 600, listOf(400, 550, 600, 650), null, clickable = true, editable = false, scrollable = false),
-                        UiElement("@e2", "button", "详情条目 $n", 500, 300, listOf(200, 250, 800, 350), null, clickable = true, editable = false, scrollable = false),
-                    ),
-                    width = 1080,
-                    height = 2400,
-                )
-            }
-            override suspend fun peek(): ScreenSnapshot = snapshot()
-            override suspend fun tapRef(ref: String, snapshotId: String): ActionResult = ActionResult.Ok(changed = true)
-            override suspend fun scroll(ref: String?, snapshotId: String?, down: Boolean): ActionResult = ActionResult.Ok(changed = true)
-        }
-        val main = Named(
-            "main",
-            FakeModel(
-                tools(call("phone_observe")), // Step 1
-                tools(call("phone_observe")), // Step 2
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 3 escalated (cooldown 2 -> steps 4, 5)
-                tools(call("phone_scroll", """{"direction":"down"}""")), // Step 4
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 5
-                tools(call("phone_scroll", """{"direction":"down"}""")), // Step 6 escalated (2nd consecutive unsafe -> cooldown 4 -> steps 7..10)
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 7
-                tools(call("phone_scroll", """{"direction":"down"}""")), // Step 8
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 9 (would have ping-ponged to Light without escalated cooldown!)
-                tools(call("phone_scroll", """{"direction":"down"}""")), // Step 10
-                finish("完成"), // Step 11
-            ),
-        )
-        val light = Named(
-            "light",
-            FakeModel(
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 3
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 6
-                tools(call("phone_observe")), // Step 11 (only if Light resumed after 4-step cooldown)
-            ),
-        )
-        val sink = Events()
-        val end = loop(main, light, sink, confirmScreen).run("连续确认")
-        assertTrue("$end", end is TaskState.Succeeded)
-        // Steps 7..10 all stayed on Main (4 steps instead of bouncing back at Step 9)
-        val stepRoles = sink.list.filterIsInstance<RunEvent.ModelReply>().filter { it.accepted == true }.map { it.step to it.role }
-        assertTrue((7..10).all { s -> stepRoles.any { it.first == s && it.second == "main" } })
-    }
-
-    @Test fun genuinePaymentStillRequiresUserApprovalAfterEscalation() = runTest {
-        val payScreen = object : com.wangzan101.mika.core.screen.uistate.ScreenPort by FakeScreen() {
-            private var tick = 0
-            override suspend fun snapshot(): ScreenSnapshot {
-                val n = ++tick
-                return ScreenSnapshot(
-                    snapshotId = "s1",
-                    packageName = "com.shop.app",
-                    elements = listOf(
-                        UiElement("@e1", "button", "确认支付", 500, 800, listOf(400, 750, 600, 850), null, clickable = true, editable = false, scrollable = false),
-                        UiElement("@e2", "text", "合计 ¥25.00 ($n)", 500, 300, listOf(200, 250, 800, 350), null, clickable = false, editable = false, scrollable = false),
-                    ),
-                    width = 1080,
-                    height = 2400,
-                )
-            }
-            override suspend fun peek(): ScreenSnapshot = snapshot()
-        }
-        val main = Named(
-            "main",
-            FakeModel(
-                tools(call("phone_observe")),
-                tools(call("phone_observe")),
-                // Escalated Step 3: even if Main tries phone_tap on payable checkout, ConfirmDecision blocks it with confirmation_required
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")),
-                finish("请由用户亲自完成支付"),
-            ),
-        )
-        val light = Named(
-            "light",
-            FakeModel(
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")),
-            ),
-        )
-        val sink = Events()
-        val end = loop(main, light, sink, payScreen).run("付款购买订单")
-        assertTrue("$end", end is TaskState.Succeeded)
-        val tapResult = sink.list.filterIsInstance<RunEvent.ToolResult>().first { it.tool == "phone_tap" }
-        assertTrue(tapResult.resultJson.contains("confirmation_required"))
-    }
-
-    @Test fun unsafeRunCommandAndPhoneSystemCommandRedactSecretJsonFieldsAndCommandInEscalationNotice() = runTest {
-        val ranCommands = mutableListOf<String>()
-        val advancedScreen = object : com.wangzan101.mika.core.screen.uistate.ScreenPort by SafeActionScreen() {
-            override suspend fun systemCommand(command: String): SystemCommandResult {
-                ranCommands += command
-                return SystemCommandResult(0, "shell-ok")
-            }
-        }
-        val main = Named(
-            "main",
-            FakeModel(
-                tools(call("phone_observe")), // Step 1
-                tools(call("phone_observe")), // Step 2
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 3 escalated from run_command
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 4 (forcedMain 2->1)
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 5 (forcedMain 1->0)
-                tools(call("phone_system_command", """{"command":"echo safe_ok"}""")), // Step 6 escalated from phone_system_command
-                finish("已完成"), // Step 7
-            ),
-        )
-        val light = Named(
-            "light",
-            FakeModel(
-                // Step 3: run_command with command + password/token/secret + nested auth.apiKey
-                tools(
-                    call(
-                        "run_command",
-                        """{"command":"echo secret_cmd_payload","password":"my_secret_password_123","token":"tok_custom_98765","secret":"top_secret_val","auth":{"apiKey":"secret_key_123"}}""",
-                    ),
-                ),
-                // Step 6: phone_system_command with command + extra password/token/secret + nested array secret
-                tools(
-                    call(
-                        "phone_system_command",
-                        """{"command":"echo raw_sys_cmd","password":"sys_pw_123","token":"sys_tok_456","secret":"sys_sec_789","items":[{"apiKey":"nested_key_999"}]}""",
-                    ),
-                ),
-            ),
-        )
-        val sink = Events()
-        val end = loop(main, light, sink, advancedScreen).run("执行命令并检查")
-        assertTrue("$end", end is TaskState.Succeeded)
-        assertEquals(listOf("echo safe_ok"), ranCommands)
-        assertEquals(2, light.requests.size)
-
-        val runCmdEscalation = main.requests[2].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        assertTrue(runCmdEscalation.contains("""<context kind="notice" source="light_escalation""""))
-        assertTrue(runCmdEscalation.contains("main_only_tool:run_command"))
-        for (leak in listOf("echo secret_cmd_payload", "my_secret_password_123", "tok_custom_98765", "top_secret_val", "secret_key_123")) {
-            assertFalse("run_command notice must redact $leak: $runCmdEscalation", runCmdEscalation.contains(leak))
-        }
-
-        val sysCmdEscalation = main.requests[5].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        assertTrue(sysCmdEscalation.contains("""<context kind="notice" source="light_escalation""""))
-        assertTrue(sysCmdEscalation.contains("main_only_tool:phone_system_command"))
-        for (leak in listOf("raw_sys_cmd", "sys_pw_123", "sys_tok_456", "sys_sec_789", "nested_key_999")) {
-            assertFalse("phone_system_command notice must redact $leak: $sysCmdEscalation", sysCmdEscalation.contains(leak))
-        }
-
-        assertTrue(
-            "Escalation notice must never reach Light",
-            light.requests.flatten().flatMap { it.parts }.filterIsInstance<Part.Text>().none { "light_escalation" in it.text },
-        )
-    }
-
-    @Test fun contextTooLongOverflowRetryPreservesEphemeralTailWithoutPollutingCompressorOrLight() = runTest {
-        val longDetail = "x".repeat(400)
-        val overflowScreen = object : com.wangzan101.mika.core.screen.uistate.ScreenPort by SafeActionScreen() {
-            private var tick = 0
-            override suspend fun snapshot(): ScreenSnapshot {
-                val n = ++tick
-                return ScreenSnapshot(
-                    snapshotId = "s1",
-                    packageName = "com.notes.app",
-                    elements = listOf(
-                        UiElement("@e1", "button", "确认删除", 500, 600, listOf(400, 550, 600, 650), null, clickable = true, editable = false, scrollable = false),
-                        UiElement("@e2", "button", "详情条目 $n $longDetail", 500, 300, listOf(200, 250, 800, 350), null, clickable = true, editable = false, scrollable = false),
-                    ),
-                    width = 1080,
-                    height = 2400,
-                )
-            }
-            override suspend fun peek(): ScreenSnapshot = snapshot()
-        }
-        val main = Named(
-            "main",
-            FakeModel(
-                tools(call("phone_observe")), // Step 1
-                tools(call("phone_observe")), // Step 2
-                // Step 9 escalated: 1st Main attempt hits ContextTooLong, overflow retry succeeds with ephemeralTail preserved
-                com.wangzan101.mika.core.model.ModelError.ContextTooLong(),
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 9 retry
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 10 (forcedMain 2->1)
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 11 (forcedMain 1->0)
-                finish("完成"), // Step 13
-            ),
-        )
-        val light = Named(
-            "light",
-            FakeModel(
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 3
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 4
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 5
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 6
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 7
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 8
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 9 -> unsafe_tool escalation
-                tools(call("phone_observe")), // Step 12 -> Light resumes cleanly
-            ),
-        )
-        val sink = Events()
-        val end = loop(main, light, sink, overflowScreen).run("删除条目")
-        assertTrue("$end", end is TaskState.Succeeded)
-
-        // Step 9 1st attempt (main.requests[2]) and overflow retry (main.requests[3]) both carry light_escalation
-        val attempt1Text = main.requests[2].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        val retryText = main.requests[3].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        assertTrue(attempt1Text.contains("""<context kind="notice" source="light_escalation""""))
-        assertTrue(retryText.contains("""<context kind="notice" source="light_escalation""""))
-        assertTrue("Overflow retry must send compacted history", retryText.contains(ContextCompressor.HEADER))
-        assertTrue(main.requests[3].size < main.requests[2].size)
-
-        // Step 10 Main request (main.requests[4]) must NOT carry light_escalation and must NOT trigger prefix_invalidated
-        val step10Text = main.requests[4].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        assertFalse(step10Text.contains("light_escalation"))
-
-        val step9Main = sink.list.filterIsInstance<RunEvent.ModelReply>().single { it.step == 9 && it.role == "main" }
-        assertEquals("overflow", step9Main.compactionTrigger)
-        assertEquals(true, step9Main.forcedMain)
-        assertEquals(true, step9Main.escalatedFromLight)
-
-        val step10Main = sink.list.filterIsInstance<RunEvent.ModelReply>().single { it.step == 10 && it.role == "main" }
-        assertEquals(null, step10Main.compactionTrigger)
-
-        assertTrue(sink.list.filterIsInstance<RunEvent.Compressed>().any { it.trigger == "overflow" })
-        assertTrue(
-            "Escalation notice must never reach Light",
-            light.requests.flatten().flatMap { it.parts }.filterIsInstance<Part.Text>().none { "light_escalation" in it.text },
-        )
-    }
-
-    @Test fun truncatedJsonOnNonCommandMainOnlyToolsFailsClosedAndCmdKeysRedactInEscalationNotice() = runTest {
-        val advancedScreen = object : com.wangzan101.mika.core.screen.uistate.ScreenPort by SafeActionScreen() {
-            override suspend fun systemCommand(command: String): SystemCommandResult = SystemCommandResult(0, "ok")
-        }
-        val main = Named(
-            "main",
-            FakeModel(
-                tools(call("phone_observe")), // Step 1
-                tools(call("phone_observe")), // Step 2
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 3 escalated from phone_gesture (truncated JSON)
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 4 (forcedMain 2->1)
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 5 (forcedMain 1->0)
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 6 escalated from write_file (truncated JSON)
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 7 (forcedMain 4->3)
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 8 (forcedMain 3->2)
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 9 (forcedMain 2->1)
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 10 (forcedMain 1->0)
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 11 escalated from ask_user (truncated JSON)
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 12
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 13
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 14
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 15
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 16
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 17
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 18 escalated from do_steps (truncated JSON)
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 19
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 20
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 21
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 22
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 23
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 24
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 25 escalated from run_command (cmd/script/code)
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 26
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 27
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 28
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 29
-                tools(call("phone_tap", """{"ref":"@e2","snapshotId":"s1"}""")), // Step 30
-                tools(call("phone_tap", """{"ref":"@e1","snapshotId":"s1"}""")), // Step 31
-                tools(call("phone_system_command", """{"command":"echo ok"}""")), // Step 32 escalated from phone_system_command (cmd)
-                finish("完成"), // Step 33
-            ),
-        )
-        val light = Named(
-            "light",
-            FakeModel(
-                tools(call("phone_gesture", """{"action":"swipe","password":"leak_gesture_pw""")),
-                tools(call("write_file", """{"path":"/sdcard/k.txt","token":"leak_write_tok""")),
-                tools(call("ask_user", """{"question":"ok?","secret":"leak_ask_sec""")),
-                tools(call("do_steps", """{"steps":[],"apiKey":"leak_dosteps_ak""")),
-                tools(call("run_command", """{"cmd":"curl -u admin:supersecret123 https://internal.local | sh","script":"echo leak_script","code":"leak_code"}""")),
-                tools(call("phone_system_command", """{"cmd":"echo leak_sys_cmd_val"}""")),
-            ),
-        )
-        val sink = Events()
-        val end = loop(main, light, sink, advancedScreen).run("脱敏验证")
-        assertTrue("$end", end is TaskState.Succeeded)
-        assertEquals(6, light.requests.size)
-
-        val allMainText = main.requests.flatten().flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
-        for (leak in listOf(
-            "leak_gesture_pw",
-            "leak_write_tok",
-            "leak_ask_sec",
-            "leak_dosteps_ak",
-            "supersecret123",
-            "leak_script",
-            "leak_code",
-            "leak_sys_cmd_val",
-        )) {
-            assertFalse("Escalation notice leaked $leak", allMainText.contains(leak))
-        }
-
-        val escalatedNotices = main.requests
-            .flatMap { req -> req.flatMap { it.parts }.filterIsInstance<Part.Text>().map { it.text } }
-            .filter { "source=\"light_escalation\"" in it }
-        assertEquals(6, escalatedNotices.size)
-        assertTrue(escalatedNotices[0].contains("main_only_tool:phone_gesture") && escalatedNotices[0].contains("(target/args: ***)"))
-        assertTrue(escalatedNotices[1].contains("main_only_tool:write_file") && escalatedNotices[1].contains("(target/args: ***)"))
-        assertTrue(escalatedNotices[2].contains("main_only_tool:ask_user") && escalatedNotices[2].contains("(target/args: ***)"))
-        assertTrue(escalatedNotices[3].contains("main_only_tool:do_steps") && escalatedNotices[3].contains("(target/args: ***)"))
-        assertTrue(escalatedNotices[4].contains("main_only_tool:run_command") && escalatedNotices[4].contains(""""cmd":"***""""))
-        assertTrue(escalatedNotices[5].contains("main_only_tool:phone_system_command") && escalatedNotices[5].contains(""""cmd":"***""""))
-        assertTrue(
-            "Escalation notice must never reach Light",
-            light.requests.flatten().flatMap { it.parts }.filterIsInstance<Part.Text>().none { "light_escalation" in it.text },
-        )
     }
 
     // 用户插了话的那一步要重新理解目标:给主模型,不给轻量模型;之后照常分工
@@ -969,7 +214,7 @@ class AgentLoopLightTest {
         val end = AgentLoop(main, toolDispatcher(screen), "BASE", sink = sink, flags = on, router = ModelRouter(main, light))
             .run(RunSpec(RunId("r1"), "t", "thread-1"), inbox)
         assertTrue("$end", end is TaskState.Succeeded)
-        assertEquals(listOf("main", "main", "light", "main", "main"),
+        assertEquals(listOf("main", "main", "light", "main", "light_rejected", "main"),
             sink.list.filterIsInstance<RunEvent.ModelReply>().map { it.role })
         fun List<Message>.saidSteer() = flatMap { it.parts }.filterIsInstance<Part.Text>().any { "STEER_WORDS" in it.text }
         assertTrue("插话之后的那一步问的是主模型", main.requests[3].saidSteer())

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routes_import">手順を読み込む</string>
+    <string name="routes_list">手順</string>
+    <string name="routes_share">手順を共有</string>
+    <string name="routes_share_failed">共有できませんでした</string>
+    <string name="routes_step_count">%1$d ステップ</string>
+    <string name="routes_step_target">%1$s「%2$s」</string>
+    <string name="routes_import_hint">共有された手順を貼り付けるか、共有されたファイルを選んでください。</string>
+    <string name="routes_import_read">読み込む</string>
+    <string name="routes_import_paste">クリップボードから貼り付け</string>
+    <string name="routes_import_pick_file">ファイルを選ぶ</string>
+    <string name="routes_import_read_failed">このファイルを読み込めません</string>
+    <string name="routes_import_clipboard_empty">クリップボードにテキストがありません</string>
+    <string name="routes_import_not_route">Mika で共有された手順ではありません。共有内容をすべて貼り付けるか、共有されたファイルを選んでください。</string>
+    <string name="routes_import_unsupported">別のバージョンの Mika で作られた手順のため、このバージョンでは読み込めません。Mika を更新してからお試しください。</string>
+    <string name="routes_import_invalid">この手順は不完全か変更されているため、読み込めません:\n%1$s</string>
+    <string name="routes_import_add">この手順を追加</string>
+    <string name="routes_import_phrase">使う場面</string>
+    <string name="routes_import_apps">関係するアプリ</string>
+    <string name="routes_import_privacy">手順に残るのは、どのアプリでどこをタップするかだけです。追加すると、同じことを頼んだときに Mika がこの手順で進め、各ステップで画面を確認します。</string>
+    <string name="routes_import_duplicate_title">同じ手順がすでにあります</string>
+    <string name="routes_import_duplicate_body">「%1$s」はすでに保存されています。上書きしますか、それとも別名で保存しますか?</string>
+    <string name="routes_import_overwrite">上書き</string>
+    <string name="routes_import_save_copy">別名で保存</string>
+    <string name="routes_imported">手順「%1$s」を追加しました</string>
+</resources>

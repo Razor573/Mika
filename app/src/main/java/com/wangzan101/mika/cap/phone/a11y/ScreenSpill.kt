@@ -74,6 +74,15 @@ internal class ScreenSpill(private val screen: AndroidScreen) {
     /** 不算开到主屏上的:Mika 自己、桌面 App。 */
     internal val notSpills: Set<String> by lazy { homeApps + screen.a11y.packageName }
 
+    /** 用户自己打开 App 的系统入口:桌面、系统界面(通知栏、最近任务)。 */
+    internal val launchSurfaces: Set<String> by lazy { homeApps + "com.android.systemui" }
+
+    /** 系统记的最后一次启动是不是用户从系统入口打开 [pkg]([MainScreenSpill.userLaunched]);读不到算不是。 */
+    internal fun userLaunched(pkg: String): Boolean {
+        val dump = runCatching { screen.shell.runCommand("dumpsys activity starter").getString("output") }.getOrNull() ?: return false
+        return MainScreenSpill.userLaunched(pkg, MainScreenSpill.lastStart(dump), launchSurfaces)
+    }
+
     /** 动作之前:请内置助手盯着主屏,记下此刻两块屏最上面的任务;没有屏、接管中或助手不支持时为 null(不盯)。 */
     internal fun armSpillWatch(): Watch? {
         if (!screen.hasDisplay || screen.handedOver()) return null
@@ -128,6 +137,11 @@ internal class ScreenSpill(private val screen: AndroidScreen) {
         for (v in MainScreenSpill.decide(arrivals, w.since, AndroidScreen.SPILL_WINDOW_MS, w.topBefore, notSpills, userTaps.toList(), homeApps, userActiveBefore)) {
             val a = v.arrival
             val pkg = a.packageName ?: continue
+            // 用户自己从桌面、通知栏打开的不是这次动作开的,不挪也不报
+            if (v is MainScreenSpill.PullBack && userLaunched(pkg)) {
+                Log.i(AndroidScreen.TAG, "task ${a.taskId} ($pkg) was opened by the user from a launch surface; leaving it on the main screen")
+                continue
+            }
             // 开到用户主屏上的不在应用访问边界看的那块屏上:被禁用的不挪、不读
             screen.appAccess.current().denial(pkg)?.let { throw it }
             last = when (v) {

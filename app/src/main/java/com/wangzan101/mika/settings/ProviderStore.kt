@@ -10,7 +10,6 @@ import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.ClientHeaders
 import com.wangzan101.mika.core.model.ListFailure
-import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelCatalog
 import com.wangzan101.mika.core.model.ModelEndpoint
 import com.wangzan101.mika.core.model.ModelGroup
@@ -19,7 +18,6 @@ import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.ToolSpec
 import com.wangzan101.mika.core.net.NetProxy
 import com.wangzan101.mika.core.model.oauth.AccountTokens
-import com.wangzan101.mika.core.model.oauth.AntigravityAuth
 import com.wangzan101.mika.core.model.oauth.OpenRouterAuth
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.model.oauth.VertexServiceAccount
@@ -73,9 +71,6 @@ class ProviderStore(
     val xaiAuth: XaiAuth = defaultXaiAuth,
     /** OpenRouter 账号授权(换 Key)。 */
     val openRouterAuth: OpenRouterAuth = defaultOpenRouterAuth,
-    /** Antigravity Google OAuth 授权(换令牌、刷新)。 */
-    val antigravityAuth: AntigravityAuth = defaultAntigravityAuth,
-    internal val clock: () -> Long = System::currentTimeMillis,
     /** 主动能力今天已报告的 Token(各服务商合计)、它的每日预算、今天已发出的请求数;每次请求前实时读。 */
     internal val proactiveUsage: () -> Long = { 0L },
     internal val proactiveLimit: () -> Long = { ProactiveBudget.DEFAULT_DAILY_LIMIT },
@@ -129,10 +124,6 @@ class ProviderStore(
     /** 服务商 id → 加密后的 Key。 */
     internal var keys: Map<String, String> = emptyMap()
 
-    /** 模型列表刷新完成后的异步回调（如刷新实时定价表）。 */
-    @Volatile
-    internal var onModelsRefreshed: (suspend (Provider) -> Unit)? = null
-
     init {
         dir.mkdirs()
         load()
@@ -153,6 +144,8 @@ class ProviderStore(
             val apiKey: String,
             val model: String,
             val sessionHeader: String?,
+            /** 这把密钥出自哪家服务商:搜索接地按它的密钥池轮换。 */
+            val providerId: String,
         ) : GroundingTarget
 
         class Vertex(
@@ -187,7 +180,7 @@ class ProviderStore(
         val name = model.trim()
         if (name.isEmpty()) return false
         val existing = _configs.value.firstOrNull { it.providerId == p.id && it.model == name }
-        val config = existing ?: ProviderConfig(newId(), p.kind, p.baseUrl, name, caps, p.name, p.id)
+        val config = existing ?: ProviderConfig(newId(), p.kind, p.baseUrl, name, caps, p.name, p.id, p.projectId, p.location)
         val selected = if (role == ModelRole.Main) config.copy(capabilities = config.capabilities.copy(toolCalls = true)) else config
         var roles = _roles.value.with(role, RoleChoice.Model(config.id)) ?: return false
         roles.main?.let { roles = roles.copy(mainFallbacks = roles.mainFallbacks - it) }
@@ -213,27 +206,11 @@ class ProviderStore(
         internal const val USE_MAIN = "main"
         internal const val USE_NONE = "none"
 
-        internal const val DEFAULT_CONNECT_TIMEOUT_SECONDS = 10L
-        internal const val DEFAULT_READ_TIMEOUT_SECONDS = 30L
-        internal const val DEFAULT_WRITE_TIMEOUT_SECONDS = 30L
-
         // 连服务商的客户端都经 NetProxy 建:走设置 › 网络代理,本机、局域网地址(本地模型)直连
-        internal val http by lazy {
-            NetProxy.shared.client(
-                OkHttpClient.Builder()
-                    .connectTimeout(DEFAULT_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                    .readTimeout(DEFAULT_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                    .writeTimeout(DEFAULT_WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            )
-        }
+        internal val http by lazy { NetProxy.shared.client(OkHttpClient.Builder().readTimeout(DEFAULT_MODEL_READ_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)) }
 
-        /** 和对话模型共用的连接池;同一服务商的其他请求也用它。 */
+        /** 和对话模型共用的连接池;同一服务商的其他请求(如语音转写)也用它。 */
         val modelHttp: OkHttpClient get() = http
-
-        /** 语音转写可能上传较大音频，读超时保留 120 秒，仍与对话模型共用连接池。 */
-        val transcribeHttp: OkHttpClient by lazy {
-            http.newBuilder().readTimeout(120, TimeUnit.SECONDS).build()
-        }
 
         /** 列模型、账号登录换令牌用的:读超时短一些,同样走网络代理。 */
         internal val shortHttp by lazy { NetProxy.shared.client(OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS)) }
@@ -277,10 +254,17 @@ class ProviderStore(
                 ProviderConfig.Kind.Vertex -> {
                     val sa = vertexServiceAccountFromJson(apiKey.orEmpty())
                         ?: return ModelListResult.Failed(ListFailure.Auth, "Invalid Vertex AI service account JSON")
-                    catalog.vertex(token = VertexTokenProvider(http, { apiKey }), location = VertexEndpoints.DEFAULT_LOCATION, projectId = sa.projectId, headers = headers)
+                    catalog.vertex(
+                        token = VertexTokenProvider(http, { apiKey }),
+                        location = VertexEndpoints.DEFAULT_LOCATION,
+                        projectId = sa.projectId,
+                        headers = headers,
+                    )
                 }
-                ProviderConfig.Kind.Antigravity -> ModelListResult.Ok(emptyList())
             }
+
+        internal fun vertexServiceAccountFromJson(raw: String): VertexServiceAccount? =
+            runCatching { VertexServiceAccount.parse(raw) }.getOrNull()
 
         /**
          * 调用这个模型用哪种适配器、交给它什么 Base URL。建模型([buildModel])和给思考档位([ReasoningOptions])都按它。
@@ -299,15 +283,6 @@ class ProviderStore(
             ProviderStore(File(context.applicationContext.filesDir, "settings"), KeystoreKeyCipher(), usage,
                 dailyUsage = dailyUsage, userAgent = userAgent, proactiveUsage = proactiveUsage, proactiveLimit = proactiveLimit,
                 proactiveCalls = proactiveCalls, externalConfigReferences = externalConfigReferences)
-
-        internal val defaultAntigravityAuth: AntigravityAuth by lazy { AntigravityAuth(http) }
-        internal const val ANTIGRAVITY_NAME = "Antigravity"
-
-        internal fun vertexServiceAccountFromJson(raw: String): VertexServiceAccount? =
-            runCatching { VertexServiceAccount.parse(raw) }.getOrNull()
-
-        internal fun collapseAntigravityListedModels(models: List<ListedModel>): List<ListedModel> =
-            ModelOptions.collapseAntigravity(models)
 
         /** App 内共用的那份(经 [Owner] 给出)。 */
         fun get(context: Context): ProviderStore = (context.applicationContext as? Owner)?.providers

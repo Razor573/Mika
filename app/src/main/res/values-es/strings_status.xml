@@ -31,7 +31,8 @@
     <string name="notif_attention_when">Cuando tienes que tomar el control, aprobar o responder</string>
     <string name="notif_result_when">Cuando termina una tarea</string>
     <string name="notif_progress_when">Mientras se ejecuta una tarea, siempre en el panel</string>
-    <string name="notif_footer">En Android, solo tú puedes cambiar si cada tipo de notificación aparece en pantalla o suena, en los ajustes del sistema. Toca cualquier elemento de arriba para abrir su página de ajustes. Ruta: Ajustes › Apps › Mika › Notificaciones</string>
+    <string name="notif_footer">Toca un elemento para abrir sus ajustes del sistema y cambiar las ventanas emergentes y el sonido.</string>
+    <string name="notif_not_popping">No aparece en pantalla y es fácil pasarla por alto. Toca para activarla</string>
     <string name="channel_result">Resultados de tareas</string>
     <string name="heads_up_action">Activar</string>
     <string name="heads_up_title">Las notificaciones de “%1$s” no aparecerán en pantalla</string>

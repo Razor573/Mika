@@ -418,15 +418,11 @@ class VertexModelTest {
     }
 
     @Test
-    fun inferenceProtocolGeminiUnwrapsDirectAndWrappedUsageMetadata() {
+    fun inferenceProtocolGeminiReadsUsageMetadata() {
         val direct = Json.parseToJsonElement(
             """{"usageMetadata":{"promptTokenCount":120,"candidatesTokenCount":30,"thoughtsTokenCount":10,"cachedContentTokenCount":40}}""",
         ).jsonObject
-        val wrapped = Json.parseToJsonElement(
-            """{"response":{"usageMetadata":{"promptTokenCount":120,"candidatesTokenCount":30,"thoughtsTokenCount":10,"cachedContentTokenCount":40}}}""",
-        ).jsonObject
         assertEquals(ReportedTokens(120, 40, 40), InferenceProtocol.Gemini.usageIn(direct))
-        assertEquals(ReportedTokens(120, 40, 40), InferenceProtocol.Gemini.usageIn(wrapped))
     }
 
     @Test
@@ -469,40 +465,25 @@ class VertexModelTest {
 
         server.enqueue(
             MockResponse().setResponseCode(400)
-                .setBody("""{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Invalid value at 'generation_config.thinking_config.thinking_level'","details":[{"@type":"type.googleapis.com/google.rpc.BadRequest","fieldViolations":[{"field":"generation_config.thinking_config.thinking_level","description":"bad"}]}]}}"""),
+                .setBody("""{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Invalid value at 'generation_config.thinking_config.thinking_level'"}}"""),
         )
         try {
             model(modelId = "gemini-3.8-flash").complete("s", user, listOf(ToolSpec("phone_tap", "Tap", """{"type":"object","properties":{"x":{"type":"integer"}}}""")))
             fail("expected ModelError")
-        } catch (e: ModelError) {
-            assertEquals(400, e.httpStatus)
-            assertEquals("INVALID_ARGUMENT", e.errorCode)
-            assertEquals("generation_config.thinking_config.thinking_level", e.errorField)
-            server.takeRequest()
-        }
-
-        server.enqueue(
-            MockResponse().setResponseCode(400)
-                .setBody("""{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Request contains an invalid argument."}}"""),
-        )
-        try {
-            model(modelId = "gemini-3.8-flash", reasoningEffort = "low").complete("s", user, listOf(ToolSpec("phone_tap", "Tap", """{"type":"object","properties":{"x":{"type":"integer"}}}""")))
-            fail("expected ModelError")
-        } catch (e: ModelError) {
-            assertEquals(400, e.httpStatus)
-            assertTrue(e.errorField?.contains("generationConfig.thinkingConfig=low") == true)
+        } catch (e: ModelError.Server) {
+            assertEquals(400, e.status)
+            assertTrue(e.message.orEmpty().contains("thinking_level"))
             server.takeRequest()
         }
     }
 
     @Test
-    fun postInferenceTagsLogicalPayloadAndPostsWirePayload() = runTest {
+    fun postInferenceTagsPayloadAndPostsJson() = runTest {
         val logical = buildJsonObject { put("model", "gemini-4-argon") }
-        val wire = buildJsonObject { put("request", logical) }
         val built = withContext(ModelHttpAttempts()) {
             Request.Builder()
                 .url(server.url("/v1/test"))
-                .postInference(InferenceProtocol.Gemini, logical, wirePayload = wire)
+                .postInference(InferenceProtocol.Gemini, logical)
                 .build()
         }
         val tag = built.tag(InferenceRequest::class.java)!!
@@ -510,6 +491,6 @@ class VertexModelTest {
         assertEquals(logical, tag.payload)
         val sink = okio.Buffer()
         built.body!!.writeTo(sink)
-        assertEquals(wire.toString(), sink.readUtf8())
+        assertEquals(logical.toString(), sink.readUtf8())
     }
 }

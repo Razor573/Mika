@@ -60,10 +60,10 @@ class SettingsSearchScreenTest {
     @Test
     fun typingShowsLocalizedMatchesWithWhereTheyAre() {
         home(setOf(SettingsRequirement.Sandbox))
-        compose.onNodeWithTag("settings-search-input").performTextInput("运行环境")
+        compose.onNodeWithTag("settings-search-input").performTextInput("计算环境")
         compose.onNodeWithTag("settings-search-sandbox").assertIsDisplayed()
-        // 搜索时首页的状态卡和各组收起来
-        compose.onNodeWithTag("settings-status").assertDoesNotExist()
+        // 搜索时首页的各组收起来
+        compose.onNodeWithText("语言与外观").assertDoesNotExist()
         compose.onNodeWithTag("settings-search-sandbox").performClick()
         assertEquals(listOf<SettingsDestination>(SettingsDestination.Page(SettingsPage.Sandbox)), opened)
     }
@@ -98,14 +98,14 @@ class SettingsSearchScreenTest {
         compose.onNodeWithTag("settings-search-input").performTextInput("通知")
         compose.onNodeWithTag("settings-search-notifications").assertIsDisplayed()
         compose.onNodeWithTag("settings-search-clear").performClick()
-        compose.onNodeWithTag("settings-status").assertIsDisplayed()
+        compose.onNodeWithText("语言与外观").assertExists()
         assertEquals("", query)
 
         compose.onNodeWithTag("settings-search-input").performTextInput("通知")
         compose.waitForIdle()
         Espresso.closeSoftKeyboard()
         Espresso.pressBack()
-        compose.onNodeWithTag("settings-status").assertIsDisplayed()
+        compose.onNodeWithText("语言与外观").assertExists()
         assertEquals("", query)
     }
 
@@ -123,7 +123,7 @@ class SettingsSearchScreenTest {
         assertEquals(
             listOf(
                 SettingsDestination.Proxy,
-                SettingsDestination.Page(SettingsPage.DuringWork, SettingsFocusKey.STEP_LIMIT),
+                SettingsDestination.Page(SettingsPage.UsageLimits, SettingsFocusKey.STEP_LIMIT),
             ),
             opened,
         )
@@ -135,7 +135,7 @@ class SettingsSearchScreenTest {
         assertEquals(
             listOf(
                 SettingsDestination.Proxy,
-                SettingsDestination.Page(SettingsPage.DuringWork, SettingsFocusKey.STEP_LIMIT),
+                SettingsDestination.Page(SettingsPage.UsageLimits, SettingsFocusKey.STEP_LIMIT),
                 SettingsDestination.Page(SettingsPage.Language, SettingsFocusKey.APPEARANCE),
             ),
             opened,

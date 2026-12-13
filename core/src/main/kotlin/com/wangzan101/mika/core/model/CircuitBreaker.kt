@@ -129,6 +129,7 @@ class CircuitBreaker(
             is ModelError.Network,
             is ModelError.Proxy,
             is ModelError.StreamCut -> true
+            is ModelError.BadResponse -> ModelErrors.streamFault(error)
             else -> false
         }
     }

@@ -119,6 +119,18 @@ class StringResourcesTest {
         }
     }
 
+    /** 中文里挨着汉字的逗号、分号、冒号、问号、叹号、括号用全角;网址和地址模板(带 // 或 @ 的一截、http(s))照原样。 */
+    @Test
+    fun chineseUsesFullWidthPunctuation() {
+        val han = "\\u4e00-\\u9fff"
+        val halfNextToHan = Regex("[$han][,;:?!()]|[,;:?!()][$han]")
+        val address = Regex("\\S*(//|@)\\S*|[A-Za-z]+\\([A-Za-z]+\\)")
+        fun bad(texts: ResFileTexts) = (texts.strings + texts.plurals.flatMap { (k, forms) -> forms.map { (q, v) -> "$k/$q" to v } })
+            .filter { (_, v) -> halfNextToHan.containsMatchIn(address.replace(v, " ")) }.keys
+        assertEquals(emptySet<String>(), bad(zh))
+        assertEquals(emptySet<String>(), bad(hant))
+    }
+
     @Test
     fun englishHasNoChineseLeftOver() {
         val cjk = Regex("[\\u4e00-\\u9fff]")

@@ -67,9 +67,11 @@ import com.wangzan101.mika.ui.MarkdownText
 internal class NeedOps(
     val cancel: () -> Unit, val resume: () -> Unit, val takeOver: () -> Unit, val handBack: () -> Unit,
     val finishedMyself: () -> Unit, val skip: () -> Unit, val approve: (Int) -> Unit, val decline: (Int) -> Unit,
+    val approveForTask: (Int) -> Unit = approve,
 ) {
     companion object {
-        fun of(vm: ChatViewModel) = NeedOps(vm::cancel, vm::resume, vm::takeOver, vm::handBack, vm::finishedMyself, vm::skip, vm::approve, vm::decline)
+        fun of(vm: ChatViewModel) = NeedOps(vm::cancel, vm::resume, vm::takeOver, vm::handBack, vm::finishedMyself, vm::skip, vm::approve, vm::decline,
+            vm::approveForTask)
     }
 }
 
@@ -94,9 +96,10 @@ internal fun NeedStatusCard(status: ExchangeStatus, stage: Takeover.Stage, ops: 
                 }
             }
         }
-        // 只有花钱的操作要你同意,每次只同意这一次
+        // 花钱的操作每次只同意这一次;其余([ExchangeStatus.NeedsConfirmation.taskWide])还能这次任务内同类都同意
         is ExchangeStatus.NeedsConfirmation -> NeedCard(status.title, status.body + "\n" + ConfirmationCopy.NOTE) {
             CardButton(stringResource(R.string.chat_refuse), onClick = { ops.decline(status.key) })
+            if (status.taskWide) CardButton(stringResource(R.string.confirm_allow_task), onClick = { ops.approveForTask(status.key) })
             CardButton(stringResource(R.string.chat_allow_once), primary = true, onClick = { ops.approve(status.key) })
         }
         is ExchangeStatus.Paused -> NeedCard(title ?: stringResource(if (status.resumable) R.string.chat_paused else R.string.chat_waiting_for_you), status.why) {
@@ -237,16 +240,16 @@ internal fun GeneratedAudioCards(audios: List<com.wangzan101.mika.core.agent.Gen
     }
 }
 
-/** 这一轮生成的视频:首帧封面、时长、点开用系统播放器。 */
+/** 这一轮生成的视频:首帧封面、时长、点开用系统播放器。文件在 [owner] 那条对话的工作区里(null 为当前对话)。 */
 @Composable
-internal fun GeneratedVideoCards(videos: List<com.wangzan101.mika.core.agent.GeneratedVideo>, vm: ChatViewModel) {
+internal fun GeneratedVideoCards(videos: List<com.wangzan101.mika.core.agent.GeneratedVideo>, vm: ChatViewModel, owner: String? = null) {
     val c = MikaTheme.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         videos.forEach { v ->
-            val poster by produceState<android.graphics.Bitmap?>(null, v.path) { value = vm.loadVideoPoster(v.path) }
+            val poster by produceState<android.graphics.Bitmap?>(null, v.path, owner) { value = vm.loadVideoPoster(v.path, owner) }
             Row(
                 Modifier.fillMaxWidth().cardSurface(c, MikaShapes.Card).clip(MikaShapes.Card)
-                    .clickable(role = Role.Button) { vm.playVideo(v.path) }
+                    .clickable(role = Role.Button) { vm.playVideo(v.path, owner) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -296,6 +299,9 @@ private fun RecoveryActions(runId: String?, recover: (Boolean) -> Unit) {
     }
 }
 
+/** 为 true 时 [NeedCard] 画在任务卡里面:不再自带白卡,改成一块浅橙底([deskTaskCards] 里那件事自己在问)。 */
+internal val LocalNeedInline = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /**
  * 「需要你」卡片(要你处理、提问、确认、暂停、锁屏、被拦下):白卡,标题前一个橙色圆点,下面说明;
  * [options] 是一列可点的答案;按钮并排,次要的在左(浅色)、主要的在右(蓝色);[footer] 在最下面。
@@ -309,8 +315,13 @@ internal fun NeedCard(
     buttons: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val c = MikaTheme.colors
-    MikaCard(Modifier.padding(top = 8.dp, bottom = 12.dp)) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+    val inline = LocalNeedInline.current
+    val container: @Composable (@Composable () -> Unit) -> Unit = { body ->
+        if (inline) Box(Modifier.fillMaxWidth().background(c.warnSoft, MikaShapes.Tile)) { body() }
+        else MikaCard(Modifier.padding(top = 8.dp, bottom = 12.dp)) { body() }
+    }
+    container {
+        Column(Modifier.padding(horizontal = if (inline) 12.dp else 16.dp, vertical = if (inline) 12.dp else 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(8.dp).background(c.warnSolid, CircleShape))
                 Text(title, style = NeedTitle, color = c.ink)

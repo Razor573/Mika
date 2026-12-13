@@ -180,11 +180,11 @@ class RemoteTaskApiTest {
         }
     }
 
-    @Test fun exportsByTaskAndRunIdAreBoundToTheSameComputerToken() {
+    @Test fun exportsByTaskAndRunIdStayWithTheTokenSlotAcrossRotation() {
         var token = "one"
         val runId = "20261102-033700-abc123"
         val record = RunExportRecord("private", "mcp-chat", null, null, emptyList())
-        val owner = RemoteOwnership.of("one")
+        val owner = RemoteOwnership.NETWORK
         val all = mapOf("$owner:t1" to record, "$owner:$runId" to record)
         val source = object : RunExportSource {
             override fun scope(owner: String) = object : RunExportSource {
@@ -199,9 +199,10 @@ class RemoteTaskApiTest {
         try {
             assertEquals(200, export("t1").status)
             assertEquals(200, export(runId).status)
+            // 换了网络令牌:旧令牌进不来,新令牌照样看得到原来的任务
             token = "two"
-            assertEquals(404, export("t1").status)
-            assertEquals(404, export(runId).status)
+            assertEquals(200, export("t1").status)
+            assertEquals(200, export(runId).status)
         } finally { scoped.stop() }
     }
 

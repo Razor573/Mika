@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="calls_title">Звонки с ИИ</string>
+    <string name="calls_title">ИИ-звонки</string>
     <string name="calls_action_failed">Не удалось выполнить действие со звонком. Проверьте готовность и повторите попытку.</string>
     <string name="calls_ai_active">ИИ ведёт разговор</string>
     <string name="calls_answer_pending">Ожидается автоматический ответ</string>
@@ -17,7 +17,7 @@
     <string name="calls_all_incoming">Включать все входящие номера</string>
     <string name="calls_all_note">В том числе номера вне списка и скрытые номера</string>
     <string name="calls_allowlist">Номера, разрешённые для автоответа</string>
-    <string name="calls_privacy_note">Звук разговора отправляется в выбранный голосовой сервис, только пока звонок ведёт ИИ. Аудиозаписи не сохраняются, пока вы не включите запись в настройках звонков. Расшифровки хранятся на этом телефоне в зашифрованном виде. Перехватить разговор можно в любой момент.</string>
+    <string name="calls_privacy_note">Звук звонка отправляется в голосовой сервис, только пока ИИ ведёт разговор. По умолчанию ничего не записывается.</string>
     <string name="calls_history_empty">В истории пока нет звонков с ИИ</string>
     <string name="calls_collapse">Свернуть</string>
     <string name="calls_transcript">Показать расшифровку</string>
@@ -37,8 +37,6 @@
     <string name="calls_duration">Максимальное время работы ИИ (0 = без ограничений, 15–600 с)</string>
     <string name="calls_speaker">Идентификатор голоса</string>
     <string name="calls_audio_route">Маршрут звука звонка</string>
-    <string name="calls_audio_verified">Подтверждаю, что обе стороны слышат звук при звонках с ИИ на этом телефоне</string>
-    <string name="calls_verify_note">Сначала вручную совершите пробный звонок или ответьте на него. Убедитесь, что звук слышен в обе стороны, и только затем включите автоответ.</string>
     <string name="calls_tool_state">Состояние звонка</string>
     <string name="calls_tool_dial">Позвонить</string>
     <string name="calls_tool_hangup">Завершить звонок</string>
@@ -63,7 +61,6 @@
     <string name="calls_no_transcript">Для этого вызова расшифровка не сохранена.</string>
     <string name="calls_only_list">Только номера из списка</string>
     <string name="calls_original_transcript">Расшифровка вызова</string>
-    <string name="calls_rules">Правила автоответа</string>
     <string name="calls_setup_shell">Сначала подключите встроенный помощник Mika.</string>
     <string name="calls_sim_preferred">Предпочитаемая SIM: %1$s</string>
     <string name="calls_sim_unavailable">Выбранная SIM недоступна. Выберите другую.</string>
@@ -111,7 +108,6 @@
     <string name="calls_notification_connecting_audio">Подключение звука звонка</string>
     <string name="calls_notification_connected_waiting">ИИ подключён. Ожидание речи собеседника. Вы можете перехватить звонок в любой момент.</string>
     <string name="calls_notification_connected">ИИ подключён. Вы можете перехватить звонок в любой момент.</string>
-    <string name="calls_summary_updated">Сводка обновлена</string>
     <string name="calls_only_types">Только выбранные типы звонков</string>
     <string name="calls_pick_types">Выберите хотя бы один тип звонков</string>
     <string name="calls_type_note">Mika использует специальные возможности для сверки метки и номера в приложении телефона с входящим вызовом. Если их не удалось подтвердить, вы можете ответить сами.</string>
@@ -137,7 +133,7 @@
     <string name="calls_default_greeting">Здравствуйте, я Mika, ИИ-помощник для звонков. Что-нибудь передать?</string>
     <string name="calls_task_greeting">Здравствуйте, я Mika, ИИ-помощник для звонков. Вам сейчас удобно говорить?</string>
     <string name="calls_closing_line">Наше время подходит к концу, давайте на этом закончим. До свидания.</string>
-    <string name="calls_audio_probe_ready">Аудиоканал готов, но двустороннюю связь всё ещё нужно проверить тестовым звонком</string>
+    <string name="calls_audio_probe_ready">Аудиоканал готов</string>
     <string name="calls_audio_probe_unavailable">Встроенный помощник не смог определить аудио звонка</string>
     <string name="calls_history_summary_updated">Сводка обновлена</string>
     <string name="calls_voice_briefing_left_foreground">Приложение свернуто, звонок не выполнен</string>
@@ -153,6 +149,15 @@
     <string name="calls_result_handed_off_to_dialer">Передано в системную звонилку</string>
     <string name="calls_result_answer_canceled">Ответ ИИ отменён</string>
     <string name="calls_label_value">%1$s: %2$s</string>
-    <string name="calls_prepare_done">Режим компаньона вызовов настроен; поддержку звука вызовов на этой модели ещё нужно проверить отдельно</string>
+    <string name="calls_prepare_done">Режим компаньона вызовов настроен</string>
     <string name="calls_turned_off_dialer_works">Звонки с ИИ отключены; системная звонилка работает как обычно</string>
+    <string name="calls_audio_conflict_hint">Если во время звонка слышно только одну сторону, звук вызова может занимать другая функция телефона, например автоматическая запись звонков или ИИ-помощник для звонков. Отключите её и попробуйте снова.</string>
+    <string name="calls_audio_conflict_hint_xiaomi">На телефонах Xiaomi, Redmi и POCO: в настройках приложения «Телефон» отключите автоматическую запись звонков и ИИ-помощника для звонков (звонки Xiao Ai).</string>
+    <string name="calls_voice_openai_key">API-ключ OpenAI</string>
+    <string name="calls_audio_check_title">Обе стороны слышали друг друга?</string>
+    <string name="calls_audio_check_text">В этом звонке ИИ Mika и собеседник слышали друг друга? Что было слышно, видно в записи звонка.</string>
+    <string name="calls_audio_check_ok">Да</string>
+    <string name="calls_audio_check_bad">Нет</string>
+    <string name="calls_audio_check_off">Автоответ выключен. Попробуйте другой способ в «%1$s» и включите его снова.</string>
+    <string name="calls_audio_check_note">После первого звонка ИИ Mika один раз спросит, слышали ли стороны друг друга. Если нет, автоответ выключится.</string>
 </resources>

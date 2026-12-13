@@ -33,7 +33,8 @@
     <string name="notif_attention_when">Когда нужно взять управление, одобрить или ответить</string>
     <string name="notif_result_when">Когда задача завершена</string>
     <string name="notif_progress_when">Пока идёт задача; всегда в шторке</string>
-    <string name="notif_footer">В Android только вы можете менять в системных настройках, будет ли каждый вид уведомлений всплывать и издавать звук. Нажмите на любой пункт выше, чтобы открыть его страницу настроек. Путь: Настройки › Приложения › Mika › Уведомления</string>
+    <string name="notif_footer">Нажмите на пункт, чтобы открыть его системные настройки и изменить всплывающие окна и звук.</string>
+    <string name="notif_not_popping">Не всплывает, легко пропустить. Нажмите, чтобы включить</string>
     <string name="channel_result">Результаты задач</string>
     <string name="heads_up_action">Включить</string>
     <string name="heads_up_title">Уведомления «%1$s» не всплывают</string>

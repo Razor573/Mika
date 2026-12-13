@@ -38,20 +38,22 @@ class DeviceFilesTest {
         }
     }
     private fun call(name: String, args: String) = Part.ToolCall("1", name, args)
-    private fun spec(origin: RunOrigin = RunOrigin.Ui, attendance: Attendance = Attendance.Present, readOnly: Boolean = false) =
-        RunSpec(RunId("test"), "test", "test", provenance = RunProvenance(origin, attendance), readOnly = readOnly)
+    private fun spec(origin: RunOrigin = RunOrigin.Ui, attendance: Attendance = Attendance.Present, readOnly: Boolean = false, groupChat: Boolean = false) =
+        RunSpec(RunId("test"), "test", "test", provenance = RunProvenance(origin, attendance, groupChat), readOnly = readOnly)
 
-    @Test fun availabilityIsLimitedToAttendedUi() {
+    @Test fun availabilityIsLimitedToOwnerTasks() {
         val port = Port()
         fun names(spec: RunSpec) = toolDispatcher(FakeScreen(), deviceFiles = port, runSpec = spec).definitions().map { it.name }
         assertFalse(toolDispatcher(FakeScreen()).definitions().any { it.name == "list_device_files" })
         assertTrue("list_device_files" in names(spec()))
         assertTrue("copy_device_file" in names(spec()))
         assertFalse("copy_device_file" in names(spec(readOnly = true)))
-        for (origin in listOf(RunOrigin.Channel, RunOrigin.Trigger, RunOrigin.Mcp)) assertFalse("list_device_files" in names(spec(origin)))
+        for (origin in listOf(RunOrigin.Channel, RunOrigin.Trigger)) assertTrue("list_device_files" in names(spec(origin)))
+        assertTrue("list_device_files" in names(spec(attendance = Attendance.Unattended)))
+        assertFalse("list_device_files" in names(spec(RunOrigin.Mcp)))
+        assertFalse("list_device_files" in names(spec(RunOrigin.Channel, groupChat = true)))
         val child = toolDispatcher(FakeScreen(), web = com.wangzan101.mika.core.cap.web.FakeWebPort(), deviceFiles = port, runSpec = spec(RunOrigin.Child))
         assertFalse(child.definitions().any { it.name == "list_device_files" })
-        assertFalse("list_device_files" in names(spec(attendance = Attendance.Unattended)))
     }
 
     @Test fun searchForwardsFiltersAndReportsTruncation() = runTest {

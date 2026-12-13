@@ -11,7 +11,7 @@ Agent 想走固定的最短路径：见 [Agent 快速路径](agent-quickstart.md
 - 让能执行命令、支持 Skill 的电脑 Agent 用 Mika：装 [Skill](#skill安装)，它自带 CLI 脚本，不必另装 CLI。
 - 在终端或脚本里派任务：装 [CLI](#cli安装)，使用 `mika` 命令。
 
-手机端的前提：装好 APK（[Releases](https://github.com/wangzan101/Mika/releases/latest)）、打开过一次 Mika、配好模型。**只让 Mika 聊天、上网和处理文件时，可以不开无障碍、不启动手机助手，安卓 11 也能用**；要操作手机 App，才需要按[设置指南](setup-guide.md)完成手机操作设置（安卓 12+）。电脑端工具的安装和升级不会安装或更新手机上的 APK。
+手机端的前提：装好 APK（[Releases](https://github.com/wangzan101/Mika/releases/latest)）、打开过一次 Mika、配好模型。**只让 Mika 聊天、上网和处理文件时，可以不开无障碍、不启动手机助手，安卓 10、11 也能用**；要操作手机 App，才需要按[设置指南](setup-guide.md)完成手机操作设置（安卓 12+）。电脑端工具的安装和升级不会安装或更新手机上的 APK。
 
 下文的 `<tag>` 指 [最新 release](https://github.com/wangzan101/Mika/releases/latest) 的版本标签（页面标题里的 `v0.1.x`）。电脑端和手机上的 APK 尽量用同一个版本。
 
@@ -75,7 +75,7 @@ mika connect --device SERIAL --json
 mika doctor --device SERIAL --json
 ```
 
-直接经 Wi-Fi／私有网络（先在手机的 设置 › 连接电脑 里开启网络访问）：
+直接经 Wi-Fi／私有网络（先在手机 设置 › 连接电脑 的「允许电脑」里打开「经 Wi-Fi 连接」）：
 
 ```bash
 mika --url http://PHONE:8765 --token-file /path/to/private-token-file doctor --json

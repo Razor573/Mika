@@ -47,7 +47,6 @@ class PhoneHistoryDeviceTest {
         try {
             runtime.settings.setHistoryEnabled(false)
             compose.setContent { MikaTheme { McpScreen(runtime, onBack = {}) } }
-            compose.onNodeWithText(app.getString(R.string.mcp_advanced)).performScrollTo().performClick()
             compose.onNodeWithTag("computer-history").performScrollTo().assertIsOff()
             compose.runOnIdle { runtime.setUsbEnabled(true) }
             compose.waitUntil(15_000) { runtime.state.value is McpServerState.Listening }

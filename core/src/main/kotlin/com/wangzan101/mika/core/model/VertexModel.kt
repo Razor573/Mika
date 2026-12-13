@@ -13,7 +13,7 @@ class VertexModel(
     override val capabilities: Capabilities,
     private val http: OkHttpClient,
     private val headers: Map<String, String> = emptyMap(),
-    private val maxOutputTokens: Int? = null,
+    maxOutputTokens: Int? = null,
     private val reasoningEffort: String? = null,
     baseUrl: String? = null,
     private val googleSearch: Boolean = false,
@@ -21,9 +21,9 @@ class VertexModel(
     private val cleanProjectId = VertexEndpoints.validateProjectId(projectId)
     private val cleanLocation = VertexEndpoints.normalizeLocation(location)
     private val cleanModel = VertexEndpoints.validateModelId(model)
+    private val maxOutputTokens = maxOutputTokens ?: OutputLimit.known(capabilities)
 
     override val name: String get() = cleanModel
-    override val provider: String get() = "vertex"
 
     private val endpoint: String
     private val streamEndpoint: String
@@ -52,7 +52,6 @@ class VertexModel(
             googleSearch = googleSearch && tools.isEmpty(),
             model = cleanModel,
         )
-        val errorHint = requestErrorHint(reasoningEffort, maxOutputTokens)
         var fresh = false
         while (true) {
             val accessToken = token.get(fresh)?.takeIf { it.isNotBlank() } ?: throw ModelError.Auth()
@@ -62,7 +61,7 @@ class VertexModel(
                 fresh = true
                 continue
             }
-            throw mapError(status, retryAfter, text, errorHint)
+            throw mapError(status, retryAfter, text)
         }
     }
 
@@ -82,7 +81,6 @@ class VertexModel(
             googleSearch = googleSearch && tools.isEmpty(),
             model = cleanModel,
         )
-        val errorHint = requestErrorHint(reasoningEffort, maxOutputTokens)
         var fresh = false
         while (true) {
             val accessToken = token.get(fresh)?.takeIf { it.isNotBlank() } ?: throw ModelError.Auth()
@@ -95,7 +93,7 @@ class VertexModel(
                 fresh = true
                 continue
             }
-            throw mapError(status, retryAfter, text, errorHint)
+            throw mapError(status, retryAfter, text)
         }
     }
 
@@ -110,18 +108,6 @@ class VertexModel(
             .postInference(InferenceProtocol.Gemini, payload)
             .build()
 
-    private fun requestErrorHint(effort: String?, maxOut: Int?): String? =
-        listOfNotNull(
-            effort?.let { "generationConfig.thinkingConfig=$it" },
-            maxOut?.let { "generationConfig.maxOutputTokens=$it" },
-        ).takeIf { it.isNotEmpty() }?.joinToString(",")
-
-    private fun mapError(status: Int, retryAfter: String?, body: String, requestHint: String? = null): ModelError =
+    private fun mapError(status: Int, retryAfter: String?, body: String): ModelError =
         ModelHttp.geminiError(status, retryAfter, body, cleanModel)
-            .withDiagnostics(
-                status = status,
-                code = ModelErrorDiagnostics.extractJsonCode(body),
-                body = body,
-                field = ModelErrorDiagnostics.extractErrorField(body, requestHint?.takeIf { status == 400 }),
-            )
 }

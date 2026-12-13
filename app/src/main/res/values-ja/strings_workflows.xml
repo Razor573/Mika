@@ -6,6 +6,7 @@
     <string name="workflow_continue">続行</string>
     <string name="workflow_review_note">このステップの会話を確認し、続行方法を選んでください。</string>
     <string name="workflow_interrupted">実行が中断されました。操作はすでに行われた可能性があります。</string>
+    <string name="workflow_stopped">このステップを停止しました。操作はすでに行われた可能性があります。</string>
     <string name="workflow_start_failed">このステップを開始できませんでした。</string>
     <string name="workflow_result_too_long">結果が長すぎます。編集してから続行してください。</string>
     <string name="workflow_view_chat">実行の会話を見る</string>
@@ -45,4 +46,11 @@
     <string name="workflow_busy">別の複数ステップタスクが実行中です。先に一時停止してください。</string>
     <string name="workflow_read_failed">保存したタスクを読み込めません。再試行してください。</string>
     <string name="workflow_result_save_failed">進捗を保存できませんでした。後続のステップは未開始です。保存を再試行してください。</string>
+    <string name="workflow_empty_title">複数ステップのタスクはまだありません</string>
+    <string name="workflow_empty_body">%1$d–%2$d 個のステップをまとめて繰り返し使えるタスクにします。Mika が順番に実行し、各ステップの結果を次へ引き継ぎます。</string>
+    <string name="workflow_saved_section">保存済みのタスク</string>
+    <string name="workflow_no_templates_note">保存済みのタスクテンプレートはありません。以前の実行記録は下に残っています。</string>
+    <string name="workflow_delete_record_action">実行記録を削除</string>
+    <string name="workflow_delete_template_body">保存済みのタスクテンプレートを削除します。既存の実行記録には影響しません。</string>
+    <string name="workflow_delete_record_body">この実行記録と各ステップの結果を完全に削除します。</string>
 </resources>

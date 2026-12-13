@@ -6,19 +6,19 @@ import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.ListFailure
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.Message
+import com.wangzan101.mika.core.model.ModelEndpoint
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.ModelListResult
+import com.wangzan101.mika.core.model.ModelProtocol
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.StopReason
 import com.wangzan101.mika.core.model.ToolSpec
-import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.i18n.ChineseTexts
-import com.wangzan101.mika.i18n.ResFileTexts
-import com.wangzan101.mika.i18n.UiText
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.AesGcmKeyCipher
+import com.wangzan101.mika.settings.BaseUrlUpdate
 import com.wangzan101.mika.settings.ClientSetup
 import com.wangzan101.mika.settings.FeatureFlagsCapsuleTest.MemoryPrefs
 import com.wangzan101.mika.settings.KeyCipher
@@ -52,9 +52,6 @@ import com.wangzan101.mika.voice.model.VoiceModel
 import com.wangzan101.mika.voice.model.VoiceModelRef
 import com.wangzan101.mika.voice.model.VoiceService
 import com.wangzan101.mika.voice.model.voiceTestEnvironment
-import java.io.File
-import java.security.KeyPairGenerator
-import java.util.Base64
 import javax.crypto.KeyGenerator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -63,7 +60,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -84,13 +80,11 @@ class ModelSetupViewModelTest {
     /** 下一次列模型抛这个;用来确认异常收成失败,不打掉测试协程。 */
     private var listBoom: Throwable? = null
     private var ids = 0
-    private var nowMs = 1_700_000_000_000L
 
     private fun store() = ProviderStore(
         tmp.root, AesGcmKeyCipher { key },
         newId = { "id${++ids}" },
         userAgent = "Mika/1.2.3",
-        clock = { nowMs },
         modelFactory = { cfg, _, _, setup -> built += cfg.model to setup; Fake(cfg.capabilities) { reply() } },
         modelLister = { kind, url, apiKey, headers ->
             listBoom?.let { throw it }
@@ -362,21 +356,32 @@ class ModelSetupViewModelTest {
         assertTrue(built.isEmpty())
     }
 
-    @Test fun settingsCatalogErrorsAreShownEvenWithAManualModel() = runTest {
-        val store = store()
-        val vm = vm(store)
-        vm.selectPreset(ProviderPresets.custom.label)
-        vm.setBaseUrl(localSpeechUrl)
-        vm.setManual(true)
-        vm.setModel("fishaudio/drama-3-int4")
-        for (failure in listOf(ListFailure.Auth, ListFailure.Network)) {
-            listing[localSpeechUrl] = ModelListResult.Failed(failure)
+    /** 列模型失败(任何原因)时，手填的模型改为直接试调用：调不通显示原因不保存，调通就保存。 */
+    @Test fun settingsCatalogErrorsFallBackToProbingTheManualModel() = runTest {
+        for ((i, failure) in listOf(ListFailure.Auth, ListFailure.Network).withIndex()) {
+            val url = "http://192.168.2.${231 + i}:8091/v1"
+            val store = store()
+            val vm = vm(store)
+            vm.selectPreset(ProviderPresets.custom.label)
+            vm.setBaseUrl(url)
+            vm.setManual(true)
+            vm.setModel("fishaudio/drama-3-int4")
+            listing[url] = ModelListResult.Failed(failure)
+            reply = { throw ModelError.ModelNotFound("fishaudio/drama-3-int4") }
             vm.testAndSave()
             runCurrent()
 
-            assertEquals(ListState.Failed(failure.text), vm.state.value.form.test)
-            assertTrue(store.providers.value.isEmpty())
-            assertTrue(built.isEmpty())
+            assertTrue(vm.state.value.form.test is ListState.Failed)
+            assertTrue(store.providers.value.none { it.baseUrl == url })
+
+            reply = { ModelReply(listOf(Part.ToolCall("c1", "get_time", "{}")), StopReason.ToolUse, null) }
+            vm.testAndSave()
+            runCurrent()
+
+            val p = store.providers.value.single { it.baseUrl == url }
+            assertEquals(setOf("fishaudio/drama-3-int4"), p.typedModels)
+            assertEquals(setOf("fishaudio/drama-3-int4"), p.verifiedModels)
+            if (i == 0) assertEquals("fishaudio/drama-3-int4", store.configFor(ModelRole.Main)?.model)
         }
     }
 
@@ -390,10 +395,6 @@ class ModelSetupViewModelTest {
         runCurrent()
         assertTrue(vm.state.value.form.noList)
         vm.setModel("fishaudio/drama-3-int4")
-        vm.testAndSave()
-        runCurrent()
-        assertTrue(store.providers.value.isEmpty())
-        assertTrue(built.isEmpty())
 
         vm.saveWithoutTest()
         runCurrent()
@@ -711,9 +712,9 @@ class ModelSetupViewModelTest {
         val main = store.roles.value.main
         vm.openForm()
         assertTrue(vm.state.value.showForm)
-        vm.selectPreset("Qwen")
+        vm.selectPreset("通义千问")
         vm.setApiKey("qk"); vm.testAndSave(); runCurrent()
-        assertEquals(listOf("DeepSeek", "Qwen"), vm.state.value.providers.map { it.name })
+        assertEquals(listOf("DeepSeek", "通义千问"), vm.state.value.providers.map { it.name })
         assertEquals(listOf("sk", "qk"), store.providers.value.map { store.providerKey(it.id) })
         assertEquals("第二家不改主模型", main, store.roles.value.main)
         assertEquals(1, store.list().size)
@@ -727,8 +728,8 @@ class ModelSetupViewModelTest {
         val vm = vm(store)
         vm.setApiKey("sk"); vm.testAndSave(); runCurrent()
         vm.pick(ModelRole.Main, store.providers.value.single().id, "deepseek-chat"); runCurrent()
-        vm.openForm(); vm.selectPreset("Qwen"); vm.setApiKey("qk"); vm.testAndSave(); runCurrent()
-        val qwen = vm.state.value.providers.first { it.name == "Qwen" }
+        vm.openForm(); vm.selectPreset("通义千问"); vm.setApiKey("qk"); vm.testAndSave(); runCurrent()
+        val qwen = vm.state.value.providers.first { it.name == "通义千问" }
         // 选择页列出所有服务商的全部模型,不按能力过滤
         assertEquals(listOf(3, 2), vm.state.value.providers.map { vm.state.value.options(it).size })
         vm.pick(ModelRole.Vision, qwen.id, "qwen-plain"); runCurrent()
@@ -770,7 +771,7 @@ class ModelSetupViewModelTest {
     @Test fun nextNeedsAMainModel() = runTest {
         val store = store()
         val vm = vm(store)
-        vm.selectPreset("Custom")
+        vm.selectPreset("自定义")
         vm.setBaseUrl("http://192.168.1.5:8000/v1")
         assertTrue("自定义的 OpenAI 兼容接口可以不填 Key", vm.state.value.form.canTest)
         listing["http://192.168.1.5:8000/v1"] = ModelListResult.Failed(ListFailure.NotSupported)
@@ -879,7 +880,7 @@ class ModelSetupViewModelTest {
         assertEquals("DeepSeek", vm.state.value.form.copy(name = "别的名字").providerName)
     }
 
-    /** 列模型出错时显示原因，手填后再测试仍只查询目录。 */
+    /** 列模型出错时显示原因并打开手填；手填后再测试就试调用这个模型，通了即保存。 */
     @Test fun listErrorShowsTheReasonAndOpensTheModelField() = runTest {
         for ((i, failure) in listOf(ListFailure.Auth, ListFailure.Server, ListFailure.BadResponse).withIndex()) {
             val url = "https://relay$i.example.com/v1"
@@ -891,12 +892,12 @@ class ModelSetupViewModelTest {
             val f = vm.state.value.form
             assertEquals(ListState.Failed(failure.text), f.test)
             assertTrue("出错后可以手填", f.showModel)
-            assertTrue(store.providers.value.isEmpty())
+            assertTrue(store.providers.value.none { it.baseUrl == url })
             vm.setModel("plan-model"); vm.testAndSave(); runCurrent()
-            assertEquals(ListState.Failed(failure.text), vm.state.value.form.test)
-            assertTrue(store.providers.value.isEmpty())
-            assertTrue(built.isEmpty())
-            vm.closeForm()
+            val p = store.providers.value.single { it.baseUrl == url }
+            assertEquals(setOf("plan-model"), p.typedModels)
+            assertEquals(setOf("plan-model"), p.verifiedModels)
+            assertEquals("plan-model", built.last().first)
         }
     }
 
@@ -1019,6 +1020,132 @@ class ModelSetupViewModelTest {
         assertTrue(vm.state.value.form.canSaveUntested)
     }
 
+    @Test fun updateBaseUrlUpdatesStateAndRefreshesModelsFromNewHost() = runTest {
+        val s = store()
+        val p = s.connect(
+            "Ollama", ProviderConfig.Kind.OpenAiCompat, "http://192.168.1.10:11434/v1", "k1",
+            listOf(ListedModel("llama3")),
+        )
+        listing["http://machine.local:11434/v1"] = ModelListResult.Ok(listOf(ListedModel("qwen3")))
+        val vm = vm(s)
+        runCurrent()
+
+        assertEquals(BaseUrlUpdate.Updated, vm.updateBaseUrl(p.id, "http://machine.local:11434/v1/"))
+        assertEquals("http://machine.local:11434/v1", vm.state.value.providers.single().baseUrl)
+        runCurrent()
+
+        assertEquals(listOf("http://machine.local:11434/v1"), listCalls.map { it.second })
+        assertEquals(listOf("qwen3"), vm.state.value.providers.single().models?.map { it.id })
+    }
+
+    @Test fun updateBaseUrlRejectsInvalidAndDuplicateWithoutRefreshing() = runTest {
+        val s = store()
+        val a = s.connect("Ollama", ProviderConfig.Kind.OpenAiCompat, "http://192.168.1.10:11434/v1", "k1", emptyList())
+        val b = s.connect("Ollama", ProviderConfig.Kind.OpenAiCompat, "http://192.168.1.20:11434/v1", "k2", emptyList())
+        val vm = vm(s)
+        runCurrent()
+
+        assertEquals(BaseUrlUpdate.Invalid, vm.updateBaseUrl(a.id, "ftp://invalid"))
+        assertEquals(BaseUrlUpdate.Duplicate, vm.updateBaseUrl(b.id, "http://192.168.1.10:11434/v1"))
+        runCurrent()
+
+        assertTrue(listCalls.isEmpty())
+        assertEquals("http://192.168.1.10:11434/v1", s.provider(a.id)!!.baseUrl)
+        assertEquals("http://192.168.1.20:11434/v1", s.provider(b.id)!!.baseUrl)
+    }
+
+    @Test fun baseUrlProblemAcceptsLanHostnamesAndFlagsMalformedUrls() {
+        assertNull(baseUrlProblem("http://machine.local:11434/v1"))
+        assertNull(baseUrlProblem("http://nas:8000/v1"))
+        assertEquals(tr(com.wangzan101.mika.R.string.model_url_scheme), baseUrlProblem("machine.local:11434"))
+        assertEquals(tr(com.wangzan101.mika.R.string.provider_url_invalid), baseUrlProblem("http://"))
+        assertEquals(tr(com.wangzan101.mika.R.string.provider_url_invalid), baseUrlProblem("http://bad host/v1"))
+        for (bad in listOf(
+            "http://nas.local:11434/v1?profile=lan",
+            "http://nas.local:11434/v1?",
+            "http://nas.local:11434/v1#api",
+            "http://nas.local:11434/v1#",
+        )) {
+            assertEquals(bad, tr(com.wangzan101.mika.R.string.provider_url_invalid), baseUrlProblem(bad))
+            val form = AddForm.of(ProviderPresets.custom).copy(baseUrl = bad, apiKey = "k")
+            assertFalse(bad, form.canTest)
+            assertFalse(bad, form.canSaveUntested)
+        }
+    }
+
+    @Test fun updateBaseUrlClearsCachedEndpointsEvenWhenRefreshFails() = runTest {
+        val s = store()
+        val p = s.connect(
+            "Gateway", ProviderConfig.Kind.OpenAiCompat, "http://192.168.1.10:8080/v1", "k1",
+            listOf(ListedModel("m1", endpoint = ModelEndpoint(ModelProtocol.ChatCompletions, "http://192.168.1.10:8080/inference/v1"))),
+        )
+        assertTrue(s.use(ModelRole.Main, p.id, "m1", Capabilities(toolCalls = true, vision = false, contextTokens = 64_000, reasoning = false)))
+        listing["http://192.168.1.20:8080/v1"] = ModelListResult.Failed(ListFailure.Network)
+        val vm = vm(s)
+        runCurrent()
+
+        assertEquals(BaseUrlUpdate.Updated, vm.updateBaseUrl(p.id, "http://192.168.1.20:8080/v1"))
+        runCurrent()
+
+        val updatedModel = s.provider(p.id)!!.models!!.single()
+        assertNull(updatedModel.endpoint)
+        assertTrue(vm.state.value.listing[p.id] is ListState.Failed)
+        assertEquals(
+            ProviderConfig.Kind.OpenAiCompat to "http://192.168.1.20:8080/v1",
+            ProviderStore.adapterFor(s.configFor(ModelRole.Main)!!, updatedModel.endpoint),
+        )
+    }
+
+    @Test fun addFormDeduplicatesAgainstLegacyMixedCaseDefaultPortProvider() = runTest {
+        val s = store()
+        val legacy = s.connect("Ollama", ProviderConfig.Kind.OpenAiCompat, "http://NAS.local:80/v1", "k1", emptyList())
+        val legacyCustom = s.connect("api.example.com", ProviderConfig.Kind.OpenAiCompat, "https://API.Example.com:443/v1", "k2", emptyList())
+        val reloaded = store()
+        listing["http://nas.local/v1"] = ModelListResult.Ok(listOf(ListedModel("llama3", toolCalls = true)))
+        val vm = vm(reloaded)
+        runCurrent()
+
+        vm.openForm()
+        vm.selectPreset("Ollama")
+        vm.setBaseUrl("http://nas.local/v1")
+        vm.testAndSave()
+        runCurrent()
+
+        assertEquals(2, reloaded.providers.value.size)
+        assertEquals(legacy.id, reloaded.providers.value.first().id)
+
+        vm.openForm()
+        vm.selectPreset(ProviderPresets.custom.label)
+        vm.setBaseUrl("https://api.example.com/v1")
+        vm.setApiKey("k2-new")
+        vm.saveWithoutTest()
+        runCurrent()
+
+        assertEquals(2, reloaded.providers.value.size)
+        assertEquals("k2-new", reloaded.providerKey(legacyCustom.id))
+    }
+
+    @Test fun updateBaseUrlAppliesAndClearsPresetSessionHeaderOnImmediateRefresh() = runTest {
+        val go = ProviderPresets.all.first { it.sessionHeader != null }
+        val goHeader = go.sessionHeader!!
+        val s = store()
+        val p = s.connect("Gateway", ProviderConfig.Kind.OpenAiCompat, "http://192.168.1.10:8080/v1", "k1", emptyList())
+        listing[go.baseUrl] = ModelListResult.Ok(listOf(ListedModel("m1")))
+        listing["http://192.168.1.20:8080/v1"] = ModelListResult.Ok(listOf(ListedModel("m2")))
+        val vm = vm(s)
+        runCurrent()
+
+        assertEquals(BaseUrlUpdate.Updated, vm.updateBaseUrl(p.id, go.baseUrl))
+        runCurrent()
+        assertEquals(goHeader, s.provider(p.id)!!.sessionHeader)
+        assertTrue(listHeaders.last()[goHeader].orEmpty().isNotEmpty())
+
+        assertEquals(BaseUrlUpdate.Updated, vm.updateBaseUrl(p.id, "http://192.168.1.20:8080/v1"))
+        runCurrent()
+        assertNull(s.provider(p.id)!!.sessionHeader)
+        assertNull(listHeaders.last()[goHeader])
+    }
+
     /** 已经测过的那家再跳过测试存一次:服务商不重复,Key 换成新的,已核实过的模型留着。 */
     @Test fun saveWithoutTestKeepsExistingProviderAndItsVerifiedModels() = runTest {
         listing[deepseekUrl] = deepseek
@@ -1035,91 +1162,6 @@ class ModelSetupViewModelTest {
         assertEquals("列过的列表留着", listOf("deepseek-chat", "deepseek-reasoner", "deepseek-coder"), after.models!!.map { it.id })
         assertEquals(setOf("deepseek-chat"), after.verifiedModels)
         assertFalse("核实过的模型让这家不算没测过", after.savedUntested)
-    }
-
-    private fun testVertexSaJson(projectId: String, clientEmail: String): String {
-        val kp = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
-        val b64 = Base64.getMimeEncoder(64, byteArrayOf('\n'.code.toByte())).encodeToString(kp.private.encoded)
-        val escapedPem = ("-----BEGIN PRIVATE KEY-----\n$b64\n-----END PRIVATE KEY-----\n").replace("\n", "\\n")
-        return """{"type":"service_account","project_id":"$projectId","client_email":"$clientEmail","private_key":"$escapedPem","token_uri":"https://oauth2.googleapis.com/token"}"""
-    }
-
-    @Test fun vertexFormParsesServiceAccountUpdatesSettingsAndValidatesKeyRotation() = runTest {
-        listing[VertexEndpoints.GLOBAL_HOST] = ModelListResult.Ok(
-            listOf(ListedModel("gemini-4-hydrogen"), ListedModel("gemini-4-argon"), ListedModel("gemini-3.8-flash")),
-        )
-        val store = store()
-        val vm = vm(store)
-        runCurrent()
-
-        vm.selectPreset("Vertex AI")
-        assertTrue(vm.state.value.form.isVertex)
-        assertEquals(VertexEndpoints.DEFAULT_LOCATION, vm.state.value.form.location)
-        assertFalse(vm.state.value.form.canTest)
-
-        // Malformed SA JSON sets saError without exposing raw input and blocks save/test.
-        vm.setServiceAccountJson("not-json-PRIVATE-SECRET")
-        assertNotNull(vm.state.value.form.saError)
-        assertFalse(vm.state.value.form.saError!!.contains("PRIVATE-SECRET"))
-        assertFalse(vm.state.value.form.canTest)
-        assertFalse(vm.state.value.form.canSaveUntested)
-
-        val sa1 = testVertexSaJson("proj-v1", "sa1@proj-v1.iam.gserviceaccount.com")
-        vm.setServiceAccountJson(sa1)
-        assertNull(vm.state.value.form.saError)
-        assertEquals("sa1@proj-v1.iam.gserviceaccount.com (proj-v1)", vm.state.value.form.saSummary)
-        assertEquals("proj-v1", vm.state.value.form.projectId)
-        assertTrue(vm.state.value.form.canTest)
-
-        // Explicit projectId edit is preserved when re-pasting SA JSON; switching away clears credentials.
-        vm.setProjectId("custom-proj")
-        vm.setServiceAccountJson(sa1)
-        assertEquals("custom-proj", vm.state.value.form.projectId)
-        vm.selectPreset("OpenAI")
-        assertEquals("", vm.state.value.form.apiKey)
-        assertEquals("", vm.state.value.form.projectId)
-        assertEquals("", vm.state.value.form.saSummary)
-        assertNull(vm.state.value.form.saError)
-
-        vm.selectPreset("Vertex AI")
-        vm.setServiceAccountJson(sa1)
-        vm.testAndSave(); runCurrent()
-
-        val p = store.providers.value.single()
-        assertEquals(ProviderConfig.Kind.Vertex, p.kind)
-        assertEquals("proj-v1", p.projectId)
-        assertEquals("global", p.location)
-        assertEquals("sa1@proj-v1.iam.gserviceaccount.com (proj-v1)", vm.state.value.vertexSummaries[p.id])
-        assertEquals("gemini-4-argon", store.configFor(ModelRole.Main)!!.model)
-        tmp.root.walk().filter(File::isFile).forEach { f -> assertFalse(f.name, f.readText().contains("PRIVATE KEY")) }
-
-        assertTrue(vm.updateVertexSettings(p.id, "proj-renamed", "us-central1")); runCurrent()
-        assertEquals("proj-renamed", store.provider(p.id)!!.projectId)
-        assertEquals("us-central1", store.provider(p.id)!!.location)
-        assertEquals("sa1@proj-v1.iam.gserviceaccount.com (proj-renamed)", vm.state.value.vertexSummaries[p.id])
-
-        // Invalid key rotation must leave the encrypted SA JSON untouched; valid rotation updates summary.
-        vm.changeKey(p.id, "{invalid}"); runCurrent()
-        assertEquals(sa1, store.providerKey(p.id))
-        val sa2 = testVertexSaJson("proj-ignored", "sa2@proj-renamed.iam.gserviceaccount.com")
-        vm.changeKey(p.id, sa2); runCurrent()
-        assertEquals(sa2, store.providerKey(p.id))
-        assertEquals("sa2@proj-renamed.iam.gserviceaccount.com (proj-renamed)", vm.state.value.vertexSummaries[p.id])
-
-        // Multiline pretty-printed SA JSON must bypass ApiKeyText header rejection across setApiKey/save/changeKey.
-        val multilineSa2 = sa2.replace(",", ",\n  ").replace("{", "{\n  ").replace("}", "\n}")
-        vm.changeKey(p.id, multilineSa2); runCurrent()
-        assertEquals(multilineSa2, store.providerKey(p.id))
-        assertEquals("sa2@proj-renamed.iam.gserviceaccount.com (proj-renamed)", vm.state.value.vertexSummaries[p.id])
-
-        vm.openForm()
-        vm.selectPreset("Vertex AI")
-        vm.setApiKey(multilineSa2)
-        assertEquals(ApiKeyText.Notice.None, vm.state.value.form.keyNotice)
-        assertFalse(vm.state.value.form.keyRejected)
-        assertTrue(vm.state.value.form.canSaveUntested)
-        vm.saveWithoutTest(); runCurrent()
-        assertEquals(multilineSa2, store.providerKey(p.id))
     }
 
     // ---------- 粘贴进来的 Key 里有换行、零宽或非 ASCII ----------
@@ -1268,118 +1310,11 @@ class ModelSetupViewModelTest {
         vm.setApiKey("sk"); vm.testAndSave(); runCurrent()
         val id = store.providers.value.single().id
         listBoom = IllegalArgumentException("Unexpected char 0x0a in Authorization value: Bearer sk-\nabc")
-        val prev = UiText.source
-        try {
-            UiText.source = ResFileTexts.english
-            vm.refresh(id); runCurrent()
-            val failed = vm.state.value.listing[id] as ListState.Failed
-            assertEquals("This key has characters that cannot be used. Paste only the key itself.", failed.message)
-            assertFalse(failed.message.contains("Bearer"))
-            assertEquals("sk", store.providerKey(id))
-        } finally {
-            UiText.source = prev
-        }
-    }
-
-    @Test fun geminiLiveRefreshUpdatesCachedModelsAndPreservesCacheOnFailure() = runTest {
-        val geminiUrl = "https://generativelanguage.googleapis.com"
-        val initialId = "gemini-live-init-${System.nanoTime()}"
-        val updatedId = "gemini-live-next-${System.nanoTime()}"
-        val manualId = "gemini-manual-fallback"
-        listing[geminiUrl] = ModelListResult.Ok(listOf(ListedModel(initialId)))
-        val store = store()
-        val vm = vm(store)
-        nowMs = 1_700_000_000_000L
-        vm.selectPreset("Gemini"); vm.setApiKey("gem-key"); vm.testAndSave(); runCurrent()
-
-        val p = store.providers.value.single()
-        assertEquals(listOf(initialId), p.models?.map { it.id })
-        assertEquals(1_700_000_000_000L, p.modelsRefreshedAtMs)
-
-        nowMs = 1_700_000_120_000L
-        listing[geminiUrl] = ModelListResult.Ok(listOf(ListedModel(updatedId)))
-        vm.refresh(p.id); runCurrent()
-
-        assertEquals(Triple(ProviderConfig.Kind.Gemini, geminiUrl, "gem-key"), listCalls.last())
-        assertEquals(ListState.Idle, vm.state.value.listing[p.id])
-        assertEquals(listOf(updatedId), store.provider(p.id)!!.models?.map { it.id })
-        assertEquals(1_700_000_120_000L, store.provider(p.id)!!.modelsRefreshedAtMs)
-
-        nowMs = 1_700_000_240_000L
-        listing[geminiUrl] = ModelListResult.Failed(ListFailure.Network)
-        vm.refresh(p.id); runCurrent()
-        assertEquals(ListState.Failed(ListFailure.Network.text), vm.state.value.listing[p.id])
-        assertEquals(listOf(updatedId), store.provider(p.id)!!.models?.map { it.id })
-        assertEquals(1_700_000_120_000L, store.provider(p.id)!!.modelsRefreshedAtMs)
-
-        listing[geminiUrl] = ModelListResult.Failed(ListFailure.NotSupported)
-        vm.refresh(p.id); runCurrent()
-        assertEquals(ListState.Failed(ListFailure.NotSupported.text), vm.state.value.listing[p.id])
-        assertEquals(listOf(updatedId), store.provider(p.id)!!.models?.map { it.id })
-        assertEquals(1_700_000_120_000L, store.provider(p.id)!!.modelsRefreshedAtMs)
-
-        var picked = 0
-        vm.pickManual(ModelRole.Main, p.id, manualId) { picked++ }; runCurrent()
-        assertEquals(1, picked)
-        assertEquals(manualId, store.configFor(ModelRole.Main)?.model)
-    }
-
-    @Test fun vertexLiveRefreshUpdatesCachedModelsAndPreservesCacheOnFailure() = runTest {
-        val initialId = "gemini-vx-init-${System.nanoTime()}"
-        val updatedId = "gemini-vx-next-${System.nanoTime()}"
-        val manualId = "gemini-vx-manual"
-        val sa = testVertexSaJson("proj-v1", "sa1@proj-v1.iam.gserviceaccount.com")
-        listing[VertexEndpoints.GLOBAL_HOST] = ModelListResult.Ok(listOf(ListedModel(initialId)))
-        val store = store()
-        val vm = vm(store)
-        nowMs = 1_700_000_000_000L
-        vm.selectPreset("Vertex AI"); vm.setServiceAccountJson(sa); vm.testAndSave(); runCurrent()
-
-        val p = store.providers.value.single()
-        assertEquals(listOf(initialId), p.models?.map { it.id })
-        assertEquals(1_700_000_000_000L, p.modelsRefreshedAtMs)
-
-        nowMs = 1_700_000_180_000L
-        listing[VertexEndpoints.GLOBAL_HOST] = ModelListResult.Ok(listOf(ListedModel(updatedId)))
-        vm.refresh(p.id); runCurrent()
-
-        assertEquals(Triple(ProviderConfig.Kind.Vertex, VertexEndpoints.GLOBAL_HOST, sa), listCalls.last())
-        assertEquals(ListState.Idle, vm.state.value.listing[p.id])
-        assertEquals(listOf(updatedId), store.provider(p.id)!!.models?.map { it.id })
-        assertEquals(1_700_000_180_000L, store.provider(p.id)!!.modelsRefreshedAtMs)
-
-        nowMs = 1_700_000_300_000L
-        listing[VertexEndpoints.GLOBAL_HOST] = ModelListResult.Failed(ListFailure.Network)
-        vm.refresh(p.id); runCurrent()
-        assertEquals(ListState.Failed(ListFailure.Network.text), vm.state.value.listing[p.id])
-        assertEquals(listOf(updatedId), store.provider(p.id)!!.models?.map { it.id })
-        assertEquals(1_700_000_180_000L, store.provider(p.id)!!.modelsRefreshedAtMs)
-
-        listing[VertexEndpoints.GLOBAL_HOST] = ModelListResult.Failed(ListFailure.NotSupported)
-        vm.refresh(p.id); runCurrent()
-        assertEquals(ListState.Failed(ListFailure.NotSupported.text), vm.state.value.listing[p.id])
-        assertEquals(listOf(updatedId), store.provider(p.id)!!.models?.map { it.id })
-        assertEquals(1_700_000_180_000L, store.provider(p.id)!!.modelsRefreshedAtMs)
-
-        var picked = 0
-        vm.pickManual(ModelRole.Main, p.id, manualId) { picked++ }; runCurrent()
-        assertEquals(1, picked)
-        assertEquals(manualId, store.configFor(ModelRole.Main)?.model)
-    }
-
-    @Test fun formatLastRefreshedUsesClockTodayAndDateOtherwise() {
-        val zone = java.time.ZoneId.of("UTC")
-        val now = java.time.Instant.parse("2026-11-19T14:30:00Z").toEpochMilli()
-        val sameDay = java.time.Instant.parse("2026-11-19T09:05:00Z").toEpochMilli()
-        val earlierDay = java.time.Instant.parse("2026-11-18T22:15:00Z").toEpochMilli()
-        assertEquals("09:05", formatLastRefreshed(sameDay, now, zone))
-        val prev = UiText.source
-        try {
-            UiText.source = ResFileTexts.english
-            assertEquals("Nov 18, 22:15", formatLastRefreshed(earlierDay, now, zone))
-        } finally {
-            UiText.source = prev
-        }
+        vm.refresh(id); runCurrent()
+        val failed = vm.state.value.listing[id] as ListState.Failed
+        assertEquals("Key 里有无法使用的字符，请只粘贴密钥本身。", failed.message)
+        assertFalse(failed.message.contains("Bearer"))
+        assertEquals("sk", store.providerKey(id))
     }
 
     /** 删服务商前预览依赖它的语音模型:能力引用照实返回,确认面板靠它说清影响。 */

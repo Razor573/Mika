@@ -36,19 +36,26 @@ class OpenAiImagesModel(
     private val http: OkHttpClient,
     /** 每个请求都带的头（客户端标识、服务商会话号等，见 [ClientHeaders]）；Key 的头由这里自己加。 */
     private val headers: Map<String, String> = emptyMap(),
+    private val keySupplier: (() -> String?)? = null,
+    /** 每把密钥的结果交给密钥池记账:被拒(429/401/403)带上 HTTP 状态码,用成功了报一声(见 [KeyLedger])。 */
+    private val keyLedger: KeyLedger? = null,
 ) : ImageModel {
     override val name: String get() = model
     private val root = baseUrl.trimEnd('/')
     private val json = Json { ignoreUnknownKeys = true }
 
+    private fun resolveKey(): String? = keySupplier?.invoke()?.takeIf { it.isNotBlank() } ?: apiKey
+
     override suspend fun generate(request: ImageRequest): ImageResponse {
         checkRequest(request)
-        val req = if (request.references.isEmpty()) generationRequest(request) else editRequest(request)
-        val response = HttpSupport.execute(http, req)
-        if (response.status !in 200..299) {
-            throw ModelHttp.openAiError(response.status, response.retryAfter, response.body, model)
+        return withKeyRotationOnFailure(::resolveKey, keyLedger) { key ->
+            val req = if (request.references.isEmpty()) generationRequest(request, key) else editRequest(request, key)
+            val response = HttpSupport.execute(http, req)
+            if (response.status !in 200..299) {
+                throw ModelHttp.openAiError(response.status, response.retryAfter, response.body, model)
+            }
+            parse(response.body)
         }
-        return parse(response.body)
     }
 
     private fun checkRequest(request: ImageRequest) {
@@ -67,7 +74,7 @@ class OpenAiImagesModel(
         }
     }
 
-    private suspend fun generationRequest(request: ImageRequest): Request {
+    private suspend fun generationRequest(request: ImageRequest, key: String?): Request {
         val payload = buildJsonObject {
             put("model", model)
             put("prompt", request.prompt)
@@ -76,12 +83,12 @@ class OpenAiImagesModel(
         }
         return Request.Builder().url("$root/images/generations")
             .withHeaders(headers)
-            .apply { if (!apiKey.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $apiKey") }
+            .apply { if (!key.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $key") }
             .postInference(InferenceProtocol.Chat, payload)
             .build()
     }
 
-    private fun editRequest(request: ImageRequest): Request {
+    private fun editRequest(request: ImageRequest, key: String?): Request {
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("model", model)
             .addFormDataPart("prompt", request.prompt)
@@ -94,7 +101,7 @@ class OpenAiImagesModel(
         }
         return Request.Builder().url("$root/images/edits")
             .withHeaders(headers)
-            .apply { if (!apiKey.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $apiKey") }
+            .apply { if (!key.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $key") }
             .post(body.build())
             .build()
     }

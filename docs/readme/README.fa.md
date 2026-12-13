@@ -1,22 +1,23 @@
-<!-- translated-from: README.md @ fea7c52c1ced -->
+<!-- translated-from: README.md @ eb7eb50f49c5 -->
 
 <div dir="rtl">
 
 <div align="center">
 
-<img src="../media/logo.png" alt="Mika 2" width="88" />
+<img src="../media/logo.png" alt="Mika" width="88" />
 
-# Mika 2
+# Mika
 
 **دستیار هوش مصنوعی‌ای که در گوشی شما زندگی می‌کند: یک جمله بگویید تا کار را در پس‌زمینه انجام دهد.**
 
 با برنامه‌ها کار می‌کند، در وب می‌گردد، کد اجرا می‌کند، تصویر و ویدیو می‌سازد، به تماس‌ها پاسخ می‌دهد و تماس می‌گیرد، و داده‌های گوشی‌تان را می‌خواند و می‌نویسد. روی یک صفحهٔ پس‌زمینهٔ پنهان کار می‌کند، پس شما مثل همیشه از گوشی‌تان استفاده می‌کنید.
 
-<a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="دانلود APK" /></a> <a href="#شروع-در-سه-گام"><img src="https://img.shields.io/badge/Get%20started-↓-555?style=for-the-badge" alt="شروع" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Docs-Guide-555?style=for-the-badge" alt="مستندات" /></a>
+<a href="https://github.com/wangzan101/Mika/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/download.fa.dark.svg" /><img src="../media/readme/download.fa.light.svg" height="102" alt="دانلود APK" /></picture></a>&nbsp;<a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star.fa.dark.svg" /><img src="../media/readme/star.fa.light.svg" height="102" alt="Star" /></picture></a>
 
-<a href="https://github.com/Razor573/Mika"><img src="https://img.shields.io/github/stars/Razor573/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="ستاره‌ها" /></a> <a href="https://github.com/Razor573/Mika/releases"><img src="https://img.shields.io/github/downloads/Razor573/Mika/total?label=downloads&color=2ea043" alt="دانلودها" /></a> <a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/Razor573/Mika?include_prereleases&label=version" alt="نسخه" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: رتبهٔ نخست مخزن‌های Kotlin در روز و هفته" /></a>
+<sub>Android 10+ · متن‌باز و رایگان · بدون سرور · بدون روت</sub><br/>
+<sub><a href="#شروع-در-سه-گام">شروع ↓</a> · <a href="../README.en.md">مستندات</a></sub>
 
-<sub>متن‌باز و رایگان · بدون سرور · بدون روت</sub>
+<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="ستاره‌ها" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=downloads&color=2ea043" alt="دانلودها" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=version" alt="نسخه" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: رتبهٔ نخست مخزن‌های Kotlin در روز و هفته" /></a>
 
 <img src="../media/readme/hero.webp" width="100%" alt="انیمیشن معرفی Mika: با لوگوی Mika و جملهٔ «دستیار هوش مصنوعی‌ای که در گوشی شما زندگی می‌کند» شروع می‌شود؛ سپس می‌گویید «سه مغازهٔ چای‌شیر همین نزدیکی را مقایسه کن و یک جدول بساز» و همچنان در گوشی‌تان می‌گردید، در حالی که Mika یک برنامهٔ سفارش غذا را روی صفحهٔ پس‌زمینه‌اش باز می‌کند، مغازه‌ها را یکی‌یکی مقایسه می‌کند و یک جدول تحویل می‌دهد؛ سپس سه ضبط واقعی از صفحه: مقایسهٔ دو گوشی در وب به شکل جدول، ذخیرهٔ سه کافه‌ای که در Xiaohongshu دیده شده در Dianping، و رسم نمودار یک صورت‌حساب؛ و در پایان هشت نوع کاری که از پسش برمی‌آید" />
 
@@ -78,10 +79,11 @@
 - **برنامه‌ها**: «خلاصه کن امروز در گروه دربارهٔ چه حرف زدند»؛ Mika را «دستیار دیجیتال پیش‌فرض» کنید و دکمهٔ پاور را نگه دارید تا آن را همراه با صفحهٔ فعلی صدا بزنید <sub>(با هر برنامه‌ای کار می‌کند، بدون روت و بدون یکپارچه‌سازی جداگانه برای هر برنامه؛ ورود به حساب، کدهای تأیید و پرداخت به خود شما سپرده می‌شود)</sub>
 - **وب**: «ببین مردم دربارهٔ این ایربادها چه می‌گویند و مزایا و معایبش را خلاصه کن»، «PDF این مقاله را دانلود کن و به فارسی ترجمه کن» <sub>(یک مرورگر داخلی در حد مرورگرهای دسکتاپ که وارد می‌ماند و دانلود و آپلود می‌کند)</sub>
 - **فایل‌ها**: «این فایل صوتی را پیاده کن و از آن صورت‌جلسه بساز»، «جدول‌های این اسکرین‌شات‌ها را در یک فایل Excel یکی کن» <sub>(هر گفتگو یک سندباکس لینوکس دارد که Python، Node و shell اجرا می‌کند)</sub>
-- **ساختن**: یک عکس بفرستید و بگویید «پس‌زمینه را ساحل کن»؛ «از این عکس یک ویدیوی 5 ثانیه‌ای بساز» <sub>(تصویر با OpenAI یا Gemini، ویدیو با Volcengine Ark Seedance، همه با کلید خودتان)</sub>
-- **تماس‌ها**: «به تعمیرکار زنگ بزن و بپرس فردا چه ساعتی می‌تواند برای تعمیر کولر بیاید»؛ بعد از تماس، پیش‌نویس یک پیام پیگیری <sub>(صدای بلادرنگ با OpenAI Realtime یا Volcengine Ark Doubao)</sub>
-- **داده‌های گوشی**: «جلسهٔ فردا را به ساعت 4 منتقل کن و به همهٔ دعوت‌شده‌ها پیامک بزن»، «کد تأیید چند لحظه پیش چه بود؟»، «حالت مزاحم نشوید را روشن کن و فردا ساعت 7 خاموشش کن» <sub>(پیش از حذف یا فرستادن پیامک از شما می‌پرسد)</sub>
+- **ساختن**: یک عکس بفرستید و بگویید «پس‌زمینه را ساحل کن»؛ «از این عکس یک ویدیوی 5 ثانیه‌ای بساز» <sub>(تصویر با OpenAI یا Gemini، ویدیو با Volcengine Ark Seedance یا OpenAI، همه با کلید خودتان)</sub>
+- **تماس‌ها**: «به تعمیرکار زنگ بزن و بپرس فردا چه ساعتی می‌تواند برای تعمیر کولر بیاید»؛ بعد از تماس، پیش‌نویس یک پیام پیگیری <sub>(حالت استاندارد: تشخیص گفتار ← مدل گفتگوی شما ← تبدیل متن به گفتار، با هر مدلی؛ یا حالت بی‌درنگ با OpenAI Realtime یا Volcengine Ark Doubao)</sub>
+- **داده‌های گوشی**: «جلسهٔ فردا را به ساعت 4 منتقل کن و به همهٔ دعوت‌شده‌ها پیامک بزن»، «کد تأیید چند لحظه پیش چه بود؟»، «حالت مزاحم نشوید را روشن کن و فردا ساعت 7 خاموشش کن»
 - **خودکارسازی**: «حضور روزانه‌ام را در این برنامه‌های خرید ثبت کن و از این به بعد هر روز ساعت 8 تکرارش کن»، «هر وقت قیمت این بیش از 50 دلار پایین آمد خبرم کن»
+- **مینی‌اپ‌ها**: «برایم یک ثبت‌کنندهٔ آب نوشیدن بساز»، «این هفته چقدر آب خوردم؟» <sub>(ابزارهای کوچکی که میکا در گفتگو می‌سازد، هر کدام با داده و صفحهٔ خودش؛ کارهای زمان‌بندی‌شده و یادآورها هم می‌توانند در آن‌ها ثبت کنند)</sub>
 
 ## از هر جایی صدایش بزنید
 
@@ -100,16 +102,14 @@
 
 ## شروع در سه گام
 
-> **فورک Mika 2 (`com.wangzan101.mika2`، `0.1.60` / v65):** کنار Mika اصلی نصب می‌شود و از **Vertex AI** (فایل JSON حساب سرویس) و **Antigravity** (ورود با Google) پشتیبانی می‌کند. برای ثبت Google Play به‌عنوان نصب‌کننده، از `./tools/install-mika2.sh path/to/mika2-release.apk` (macOS / Linux) یا `.\tools\install-mika2.ps1 -ApkPath .\mika2-release.apk` (Windows PowerShell) استفاده کنید.
-
-1. **نصب**: فایل APK را از [صفحهٔ انتشارها (Releases)](https://github.com/Razor573/Mika/releases/latest) دانلود کنید.
+1. **نصب**: فایل APK را از [صفحهٔ انتشارها (Releases)](https://github.com/wangzan101/Mika/releases/latest) دانلود کنید.
 2. **اتصال یک مدل**: در تنظیمات › مدل، یک کلید API وارد کنید، یا خیلی ساده با حساب ChatGPT، xAI یا OpenRouter وارد شوید ([مدل‌ها و ورود](../models.en.md)). هزینهٔ مدل‌ها با قیمت‌های خود ارائه‌دهنده حساب می‌شود؛ خود Mika رایگان است.
 3. **برای کار با برنامه‌های گوشی**: راهنمای گام‌به‌گام «راه‌اندازی کنترل گوشی» را در تنظیمات دنبال کنید و یک بار «اشکال‌زدایی بی‌سیم» را روی گوشی جفت کنید ([راهنمای راه‌اندازی](../setup-guide.en.md)). اگر فقط گفتگو، وب و فایل‌ها را می‌خواهید، از این مرحله بگذرید.
 
 بعد امتحان کنید و بگویید: «برای فردا صبح ساعت 9:40 و 10:00 زنگ هشدار بگذار».
 
 > 💡 کامپیوتری دم دستتان است؟ این را برای ایجنت هوش مصنوعی روی آن بفرستید تا همه‌چیز را برایتان راه بیندازد:<br/>
-> `Follow https://github.com/Razor573/Mika/blob/main/docs/install-with-agent.en.md to install Mika on the Android phone connected over USB.`
+> `Follow https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.en.md to install Mika on the Android phone connected over USB.`
 
 ## و بیشتر
 
@@ -148,7 +148,7 @@ Mika به‌طور پیش‌فرض در **حالت پرسش** کار می‌کن
 
 ## روی کدام گوشی‌ها
 
-گفتگو، وب و فایل‌ها از Android 10 کار می‌کنند؛ کار با برنامه‌ها به Android 12 نیاز دارد و **Android 14 به بالا توصیه می‌شود**. مطمئن نیستید گوشی‌تان از پسش برمی‌آید؟ تنظیمات › بازیابی و تعمیر › **بررسی سازگاری** را اجرا کنید: حدود یک دقیقه طول می‌کشد و می‌توانید با یک ضربه [نتیجه را برای ما بفرستید](https://github.com/Razor573/Mika/issues/new?template=device-report.yml).
+گفتگو، وب و فایل‌ها از Android 10 کار می‌کنند؛ کار با برنامه‌ها به Android 12 نیاز دارد و **Android 14 به بالا توصیه می‌شود**. مطمئن نیستید گوشی‌تان از پسش برمی‌آید؟ تنظیمات › پیشرفته › **بررسی سازگاری** را اجرا کنید: حدود یک دقیقه طول می‌کشد و می‌توانید با یک ضربه [نتیجه را برای ما بفرستید](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml).
 
 <details>
 <summary>الزامات با جزئیات</summary>
@@ -164,9 +164,9 @@ Mika به‌طور پیش‌فرض در **حالت پرسش** کار می‌کن
 
 ## حریم خصوصی و امنیت
 
-- **Mika هیچ سروری ندارد**: آنچه می‌گویید و آنچه روی صفحه‌تان است فقط به ارائه‌دهندهٔ مدلی که تنظیم کرده‌اید می‌رود؛ کلیدهای API و حافظه به‌صورت رمزنگاری‌شده روی گوشی ذخیره می‌شوند، گفتگوها و سوابق اجرا روی دستگاه می‌مانند، و بررسی به‌روزرسانی فقط با GitHub ارتباط می‌گیرد.
-- حافظه فقط ترجیحات و روش‌های انجام کار را که صریحاً به آن گفته‌اید نگه می‌دارد و می‌توانید آن‌ها را ببینید، ویرایش یا حذف کنید؛ رمزهای عبور، کدهای تأیید و شماره‌کارت‌ها هرگز نگه داشته نمی‌شوند.
-- کار خودکار با برنامه‌ها و وب‌سایت‌های شخص ثالث ممکن است شرایط استفادهٔ آن‌ها را نقض کند، پس خودتان قضاوت کنید. برای کارهای مهم از حالت پرسش استفاده کنید و نتیجه را بررسی کنید ([سلب مسئولیت](../disclaimer.en.md)).
+- **Mika هیچ سروری ندارد**: آنچه می‌گویید و آنچه روی صفحه‌تان است فقط به ارائه‌دهندهٔ مدلی که تنظیم کرده‌اید می‌رود؛ کلیدهای API به‌صورت رمزنگاری‌شده روی گوشی ذخیره می‌شوند؛ حافظه، گفتگوها و سوابق اجرا روی دستگاه می‌مانند (پشتیبان‌گیری و انتقال اندروید آن‌ها را بدون کلیدها به گوشی جدید می‌برد)، و بررسی به‌روزرسانی فقط با GitHub ارتباط می‌گیرد (و با آینه‌های به‌روزرسانی فهرست‌شده در «درباره»؛ به‌طور پیش‌فرض روشن‌اند و می‌توانید آن‌ها را ویرایش یا خاموش کنید).
+- حافظه فقط ترجیحات و روش‌های انجام کار را که صریحاً به آن گفته‌اید نگه می‌دارد و می‌توانید آن‌ها را ببینید، ویرایش یا حذف کنید؛ رمزهای عبور، کدها و شماره‌کارت‌ها فقط وقتی نگه داشته می‌شوند که از آن بخواهید به خاطر بسپارد.
+- کار خودکار با برنامه‌ها و وب‌سایت‌های شخص ثالث ممکن است شرایط استفادهٔ آن‌ها را نقض کند، پس خودتان قضاوت کنید. برای کارهای مهم از حالت پرسش استفاده کنید و نتیجه را بررسی کنید ([سلب مسئولیت](../disclaimer.en.md)). برنامه‌هایی مثل WeChat سامانهٔ کنترل ریسک خودشان را دارند و ممکن است هنگام کار خودکار هشدار امنیتی نشان دهند یا ورود را محدود کنند: سرعت را کم نگه دارید و با حساب‌های مهم محتاط باشید.
 
 <details>
 <summary><b>پرسش‌های رایج</b></summary>
@@ -179,9 +179,9 @@ Mika به‌طور پیش‌فرض در **حالت پرسش** کار می‌کن
 
 **می‌توانم از مدلی که روی کامپیوتر خودم اجرا می‌شود استفاده کنم؟** بله: «سفارشی» را به‌عنوان ارائه‌دهنده انتخاب کنید و نشانی آن را در شبکهٔ محلی‌تان وارد کنید.
 
-**برنامه فارسی دارد؟** بله. رابط برنامه به فارسی، انگلیسی، عربی، چینی ساده‌شده، چینی سنتی، ژاپنی، کره‌ای، اسپانیایی، پرتغالی، روسی، اندونزیایی، ترکی و ویتنامی در دسترس است، از زبان سیستم پیروی می‌کند و می‌توانید آن را در تنظیمات › زبان عوض کنید. دانش داخلی دربارهٔ برنامه‌ها و وب‌سایت‌ها به چینی نوشته شده، اما این برای شما محدودیتی نیست: مدل آن را به‌خوبی می‌فهمد و می‌توانید به فارسی با Mika حرف بزنید.
+**برنامه فارسی دارد؟** بله. رابط برنامه به فارسی، انگلیسی، عربی، چینی ساده‌شده، چینی سنتی، ژاپنی، کره‌ای، اسپانیایی، پرتغالی، روسی، اندونزیایی، ترکی و ویتنامی در دسترس است، از زبان سیستم پیروی می‌کند و می‌توانید آن را در تنظیمات › زبان و ظاهر عوض کنید. دانش داخلی دربارهٔ برنامه‌ها و وب‌سایت‌ها به چینی نوشته شده، اما این برای شما محدودیتی نیست: مدل آن را به‌خوبی می‌فهمد و می‌توانید به فارسی با Mika حرف بزنید.
 
-**به‌روزرسانی‌ها از کجا می‌آیند؟** فقط از [صفحهٔ انتشارها (Releases)](https://github.com/Razor573/Mika/releases) همین مخزن؛ داخل برنامه هم می‌توانید از دربارهٔ میکا › بررسی به‌روزرسانی‌ها ارتقا دهید.
+**به‌روزرسانی‌ها از کجا می‌آیند؟** فقط از [صفحهٔ انتشارها (Releases)](https://github.com/wangzan101/Mika/releases) همین مخزن؛ داخل برنامه هم می‌توانید از دربارهٔ میکا › بررسی به‌روزرسانی‌ها ارتقا دهید.
 
 پاسخ‌های بیشتر در [پرسش‌های رایج](../faq.en.md).
 
@@ -211,17 +211,17 @@ flowchart LR
 - **مستندات**: همهٔ مستندات و ترتیب پیشنهادی خواندن در [فهرست مستندات](../README.en.md)
 - **جامعه**: به [گروه گفتگو در X](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL) بپیوندید؛ برای تماس با سازنده در WeChat، کد QR را داخل برنامه در دربارهٔ میکا › تماس با سازنده اسکن کنید (در درخواستتان به Mika اشاره کنید)
 - **دنبال کردن سازنده**: X [@wangzan101](https://x.com/wangzan101)
-- **گزارش مشکل**: [یک issue باز کنید](https://github.com/Razor573/Mika/issues/new/choose)؛ گزینهٔ دربارهٔ میکا › ارسال بازخورد در برنامه می‌تواند اطلاعات عیب‌یابی پیوست کند
+- **گزارش مشکل**: [یک issue باز کنید](https://github.com/wangzan101/Mika/issues/new/choose)؛ گزینهٔ دربارهٔ میکا › ارسال بازخورد در برنامه می‌تواند اطلاعات عیب‌یابی پیوست کند
 - **مشارکت**: ساده‌ترین شروع، افزودن دانش استفاده برای یک برنامه یا وب‌سایت است (متن ساده، بدون نیاز به کد)؛ از مشارکت در کد هم استقبال می‌کنیم، [راهنمای مشارکت](../../.github/CONTRIBUTING.md) را ببینید
 
-<p align="center">⭐ اگر Mika در وقتتان صرفه‌جویی می‌کند، به آن ستاره بدهید — این کمک می‌کند افراد بیشتری پیدایش کنند.</p>
+<p align="center"><a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star-card.fa.dark.svg" /><img src="../media/readme/star-card.fa.light.svg" width="640" alt="اگر Mika در وقتتان صرفه‌جویی می‌کند، به آن ستاره بدهید — این کمک می‌کند افراد بیشتری پیدایش کنند." /></picture></a></p>
 
 ## تاریخچهٔ ستاره‌ها
 
-<a href="https://star-history.com/#Razor573/Mika&Date">
+<a href="https://star-history.com/#wangzan101/Mika&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="نمودار تاریخچهٔ ستاره‌ها" src="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&v=20261125-2135" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
+    <img alt="نمودار تاریخچهٔ ستاره‌ها" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
   </picture>
 </a>
 
@@ -229,8 +229,8 @@ flowchart LR
 
 از همهٔ کسانی که در ساختن Mika کمک کرده‌اند سپاسگزاریم:
 
-<a href="https://github.com/Razor573/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Razor573/Mika&max=100&columns=12" alt="مشارکت‌کنندگان" />
+<a href="https://github.com/wangzan101/Mika/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="مشارکت‌کنندگان" />
 </a>
 
 ## مجوز

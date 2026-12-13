@@ -16,19 +16,19 @@ internal suspend fun <T : Any> awaitCallAudioOpen(
     val startedAt = nowMs()
     while (true) {
         currentCoroutineContext().ensureActive()
-        if (!isCurrent()) throw CallMediaFailure("Call state or mute changed; AI did not join call audio")
+        if (!isCurrent()) throw CallMediaFailure(CallMsg.STATE_CHANGED_AUDIO_NOT_CONNECTED())
         val beforeAttempt = nowMs() - startedAt
         if (beforeAttempt !in 0L until AUDIO_OPEN_WINDOW_MS) {
-            throw CallMediaFailure("Carrier call audio did not become ready in time; handed back to the system")
+            throw CallMediaFailure(CallMsg.CARRIER_AUDIO_NOT_READY())
         }
         // Deliberately do not catch: permission, routing, IPC and allocation faults are not retryable.
         val opened = attempt()
         currentCoroutineContext().ensureActive()
-        if (!isCurrent()) throw CallMediaFailure("Call state or mute changed; AI did not join call audio")
+        if (!isCurrent()) throw CallMediaFailure(CallMsg.STATE_CHANGED_AUDIO_NOT_CONNECTED())
         if (opened != null) return opened
         val elapsed = nowMs() - startedAt
         if (elapsed !in 0L until AUDIO_OPEN_WINDOW_MS) {
-            throw CallMediaFailure("Carrier call audio did not become ready in time; handed back to the system")
+            throw CallMediaFailure(CallMsg.CARRIER_AUDIO_NOT_READY())
         }
         delay(minOf(AUDIO_OPEN_RETRY_MS, AUDIO_OPEN_WINDOW_MS - elapsed))
     }

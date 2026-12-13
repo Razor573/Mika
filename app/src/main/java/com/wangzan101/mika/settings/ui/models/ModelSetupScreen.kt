@@ -49,10 +49,13 @@ import com.wangzan101.mika.voice.model.VoiceCatalogSnapshot
 import com.wangzan101.mika.settings.VoiceSettings
 import com.wangzan101.mika.ui.components.FooterNote
 import com.wangzan101.mika.ui.components.GroupCard
+import com.wangzan101.mika.ui.components.RowValue
+import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.PageBackground
+import com.wangzan101.mika.ui.components.PageIntro
 import com.wangzan101.mika.ui.components.ProgressDots
 import com.wangzan101.mika.ui.components.TopBar
 import com.wangzan101.mika.ui.theme.MikaIcons
@@ -92,6 +95,8 @@ fun ModelSetupScreen(
     onOpenVoiceCatalog: (() -> Unit)? = null,
     /** 设置里打开「语音通话」选择页;上手流程不传。 */
     onOpenCallMode: (() -> Unit)? = null,
+    /** 打开「网页搜索」;为 null 时模型页不显示这一行(上手流程)。 */
+    onOpenWebSearch: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -128,7 +133,10 @@ fun ModelSetupScreen(
     var openProvider by rememberSaveable { mutableStateOf<String?>(null) }
     var allModels by rememberSaveable { mutableStateOf(false) }
     var openDecision by rememberSaveable { mutableStateOf(false) }
+    var fallbacksOpen by rememberSaveable { mutableStateOf(false) }
     var showProviders by rememberSaveable { mutableStateOf(false) }
+    // 「高级设置」开着时,从它进去的各页返回落回它
+    var advancedOpen by rememberSaveable { mutableStateOf(false) }
     // 账号登录的面板:在添加表单和服务商详情里都能打开,登录中关掉也不打断登录
     var signInSheet by rememberSaveable { mutableStateOf<SignInKind?>(null) }
 
@@ -152,6 +160,7 @@ fun ModelSetupScreen(
     val role = picking
     val actions = ModelSetupActions(
         selectPreset = vm::selectPreset, setKind = vm::setKind, setBaseUrl = vm::setBaseUrl, setAccountId = vm::setAccountId, setApiKey = vm::setApiKey,
+        setProjectId = vm::setProjectId, setLocation = vm::setLocation,
         setModel = vm::setModel, setManual = vm::setManual, setName = vm::setName, setNickname = vm::setNickname,
         testAndSave = vm::testAndSave,
         saveUntested = vm::saveWithoutTest,
@@ -168,10 +177,12 @@ fun ModelSetupScreen(
         moveFallback = vm::moveFallback,
         openProviders = { showProviders = true },
         openGroups = { groupsOpen = true },
+        openFallbacks = { fallbacksOpen = true },
         next = onDone, openSpeech = onOpenSpeech,
         openVoice = onOpenVoice, openImage = onOpenImage, openVideo = onOpenVideo, openUsage = onOpenUsage,
         openVoiceCatalog = onOpenVoiceCatalog, openCallMode = onOpenCallMode,
         openDecision = { openDecision = true }, openSignIn = { signInSheet = it },
+        openAdvanced = { advancedOpen = true }, openWebSearch = onOpenWebSearch,
         setReasoningEffort = vm::setReasoningEffort, setModelContext = vm::setModelContext,
     )
     // 内部子页:标识稳定(换数据不重演动画)、带着层级(决定滑动方向)
@@ -182,8 +193,10 @@ fun ModelSetupScreen(
         provider != null && allModels -> ModelSubPage.AllModels(provider.id, showProviders)
         provider != null -> ModelSubPage.Detail(provider.id, showProviders)
         showProviders -> ModelSubPage.Providers
-        pickingFallbackSlot != null -> ModelSubPage.FallbackPick(pickingFallbackRole ?: ModelRole.Main, pickingFallbackSlot!!)
+        pickingFallbackSlot != null -> ModelSubPage.FallbackPick(pickingFallbackRole ?: ModelRole.Main, pickingFallbackSlot!!, fallbacksOpen)
+        fallbacksOpen -> ModelSubPage.Fallbacks
         role != null -> ModelSubPage.RolePick(role)
+        advancedOpen -> ModelSubPage.Advanced
         else -> ModelSubPage.Main
     }
     val subPage = if (ui.formOpen) ModelSubPage.AddProvider(origin.depth + 1) else origin
@@ -215,6 +228,7 @@ fun ModelSetupScreen(
                     refresh = { vm.refresh(p.id) }, changeKey = { vm.changeKey(p.id, it) },
                     addKey = { vm.addProviderKey(p.id, it) },
                     removeKey = { vm.removeProviderKey(p.id, it) },
+                    reactivateKeys = { vm.reactivateProviderKeys(p.id) },
                     remove = { vm.removeProvider(p.id); openProvider = null; allModels = false },
                     use = { r, model, done -> vm.useFromProvider(r, p.id, model, done) },
                     clearPick = vm::clearManualPick,
@@ -236,6 +250,8 @@ fun ModelSetupScreen(
                     useAsMain = { vm.useAsMain(p.id) },
                     setDailyBudget = { vm.setDailyTokenBudget(p.id, it) },
                     rename = { vm.renameProvider(p.id, it) },
+                    updateBaseUrl = { vm.updateBaseUrl(p.id, it) },
+                    updateVertexSettings = { projectId, location -> vm.updateVertexSettings(p.id, projectId, location) },
                 )
                 if (page is ModelSubPage.AllModels) {
                     BackHandler { allModels = false }
@@ -244,6 +260,18 @@ fun ModelSetupScreen(
                     BackHandler { openProvider = null }
                     ProviderDetailContent(ui, p, detailActions, onBack = { openProvider = null })
                 }
+            }
+        }
+        is ModelSubPage.Advanced -> {
+            BackHandler { advancedOpen = false }
+            Page(stringResource(R.string.models_advanced), onBack = { advancedOpen = false }) {
+                AdvancedModelsContent(ui, actions)
+            }
+        }
+        is ModelSubPage.Fallbacks -> {
+            BackHandler { fallbacksOpen = false }
+            Page(stringResource(R.string.models_fallbacks), onBack = { fallbacksOpen = false }) {
+                for (r in ModelRole.entries) FallbackSection(ui, r, actions.pickRoleFallback, actions.clearFallback, actions.moveFallback)
             }
         }
         is ModelSubPage.Groups -> {
@@ -363,16 +391,21 @@ fun ModelSetupScreen(
  */
 private sealed class ModelSubPage(val depth: Int) {
     data object Main : ModelSubPage(0)
-    data object Decision : ModelSubPage(1)
+    /** 「高级设置」:轻量模型、思考强度、上下文、备用模型、模型组、决策模型的入口。 */
+    data object Advanced : ModelSubPage(1)
+    data object Decision : ModelSubPage(2)
     data object Providers : ModelSubPage(1)
-    data object Groups : ModelSubPage(1)
+    data object Groups : ModelSubPage(2)
     /** id 为空串表示新建组。 */
-    data class GroupEdit(val id: String) : ModelSubPage(2)
+    data class GroupEdit(val id: String) : ModelSubPage(3)
     data class AddProvider(val level: Int) : ModelSubPage(level)
     data class Detail(val id: String, val fromProviders: Boolean) : ModelSubPage(if (fromProviders) 2 else 1)
     data class AllModels(val id: String, val fromProviders: Boolean) : ModelSubPage(if (fromProviders) 3 else 2)
-    data class FallbackPick(val role: ModelRole, val slot: Int) : ModelSubPage(1)
-    data class RolePick(val role: ModelRole) : ModelSubPage(1)
+    /** 「备用模型」:各用途的故障转移链。 */
+    data object Fallbacks : ModelSubPage(2)
+    data class FallbackPick(val role: ModelRole, val slot: Int, val fromFallbacks: Boolean = false) : ModelSubPage(if (fromFallbacks) 3 else 1)
+    /** 轻量模型从「高级设置」里选,比主页直进的两个用途深一层。 */
+    data class RolePick(val role: ModelRole) : ModelSubPage(if (role == ModelRole.Light) 2 else 1)
 }
 
 /** 主页面上的全部动作。 */
@@ -382,6 +415,8 @@ class ModelSetupActions(
     val setBaseUrl: (String) -> Unit = {},
     val setAccountId: (String) -> Unit = {},
     val setApiKey: (String) -> Unit = {},
+    val setProjectId: (String) -> Unit = {},
+    val setLocation: (String) -> Unit = {},
     val setModel: (String) -> Unit = {},
     /** 「手动填写模型名」的开和收。 */
     val setManual: (Boolean) -> Unit = {},
@@ -409,6 +444,8 @@ class ModelSetupActions(
     val openImage: (() -> Unit)? = null,
     /** 打开「视频模型」设置页;为 null 时不显示这张卡(上手流程)。 */
     val openVideo: (() -> Unit)? = null,
+    /** 打开「备用模型」子页(各用途的故障转移链)。 */
+    val openFallbacks: () -> Unit = {},
     /** 打开 Token 用量;为 null 时不显示入口(上手流程)。 */
     val openUsage: (() -> Unit)? = null,
     /** 打开统一语音模型目录;为 null 时不显示入口(上手流程)。 */
@@ -422,6 +459,10 @@ class ModelSetupActions(
     val openSignIn: (SignInKind) -> Unit = {},
     /** 打开模型组管理页;上手流程不显示入口。 */
     val openGroups: () -> Unit = {},
+    /** 打开「高级设置」子页。 */
+    val openAdvanced: () -> Unit = {},
+    /** 打开「网页搜索」;为 null 时不显示这一行(上手流程)。 */
+    val openWebSearch: (() -> Unit)? = null,
     val setReasoningEffort: (ModelRole, String?) -> Unit = { _, _ -> },
     val setModelContext: (String, ModelContextSettings) -> Boolean = { _, _ -> false },
 )
@@ -449,16 +490,12 @@ fun ModelSetupContent(
             TopBar(if (onboarding) ModelSetupCopy.TITLE else ModelsCopy.TITLE, MikaIcons.Back, onBack, stringResource(R.string.back))
             Column(Modifier.weight(1f).verticalScroll(scrollState).padding(horizontal = 16.dp)) {
                 if (onboarding) {
-                    Text(
-                        ModelSetupCopy.LEAD, Modifier.padding(top = 4.dp, bottom = 12.dp),
-                        style = MikaType.Body, color = c.ink2,
-                    )
+                    PageIntro(ModelSetupCopy.LEAD)
                 }
                 // 上手时先连服务商再选模型;设置里先看用途
                 if (onboarding) {
                     ProvidersSection(ui, actions)
-                    // 上手时不放「上下文与压缩」,设置里再调
-                    RolesSection(ui, onPick, actions.setReasoningEffort)
+                    RolesSection(ui, onPick)
                     FooterNote(ModelSetupCopy.ONBOARDING_NOTE)
                 } else {
                     // 服务商入口的副标题:写服务商数,池里有多把 Key 时再带上 Key 数
@@ -466,14 +503,14 @@ fun ModelSetupContent(
                         ui.providers.size,
                         ui.providers.sumOf { p -> ui.providerKeyMap[p.id]?.size ?: 0 },
                     )
+                    // 服务商和 Token 用量放一张卡;服务商数写在右边
                     GroupCard {
-                        ListRow(MikaIcons.Key, ModelsCopy.PROVIDERS, providerSubtitle, first = true, onClick = actions.openProviders) {
+                        ListRow(MikaIcons.Key, ModelsCopy.PROVIDERS, first = true, onClick = actions.openProviders) {
+                            RowValue(providerSubtitle)
                             RowChevron()
                         }
-                    }
-                    actions.openUsage?.let { openUsage ->
-                        GroupCard {
-                            ListRow(MikaIcons.Chart, UsageCopy.TITLE, first = true, onClick = openUsage) { RowChevron() }
+                        actions.openUsage?.let { openUsage ->
+                            ListRow(MikaIcons.Chart, UsageCopy.TITLE, onClick = openUsage) { RowChevron() }
                         }
                     }
                     // 存下服务商、推荐的模型没试通过时的说明和「选主模型」(上手时在服务商一组下面)
@@ -484,33 +521,25 @@ fun ModelSetupContent(
                     val hubOpen = voiceCatalog != null && actions.openSpeech != null && actions.openVoice != null &&
                         actions.openCallMode != null && actions.openVoiceCatalog != null
                     if (voiceCatalog != null && hubOpen) {
-                        RolesSection(ui, onPick, actions.setReasoningEffort, actions.setModelContext)
-                        ImageModelSection(ui, actions.openImage)
-                        VideoModelSection(actions.openVideo)
+                        RolesSection(ui, onPick)
+                        GenerateSection(actions.openImage, actions.openVideo)
                         VoiceHubSection(
                             voiceCatalog, ui.providers, readAloudOn,
                             onStt = actions.openSpeech!!, onTts = actions.openVoice!!,
                             onCallMode = actions.openCallMode!!, onServices = actions.openVoiceCatalog!!,
                         )
                     } else {
-                        RolesSection(ui, onPick, actions.setReasoningEffort, actions.setModelContext, actions.openVoice, voiceChoice)
+                        RolesSection(ui, onPick, actions.openVoice, voiceChoice)
                         SpeechSection(ui, actions.openSpeech)
-                        ImageModelSection(ui, actions.openImage)
-                        VideoModelSection(actions.openVideo)
+                        GenerateSection(actions.openImage, actions.openVideo)
                         VoiceCatalogSection(actions.openVoiceCatalog)
                     }
-                    GroupCard(Modifier.padding(top = 8.dp)) {
-                        ListRow(MikaIcons.Leaf, ModelsCopy.GROUPS, first = true, onClick = actions.openGroups) { RowChevron() }
+                    WebSearchSection(actions.openWebSearch)
+                    // 不设也能正常用的调法(轻量模型、思考强度、上下文、备用模型、模型组、决策模型)收在一页里
+                    GroupCard {
+                        ListRow(MikaIcons.More, stringResource(R.string.models_advanced), stringResource(R.string.models_advanced_sub),
+                            first = true, onClick = actions.openAdvanced, modifier = Modifier.testTag("models-advanced")) { RowChevron() }
                     }
-                    actions.openDecision?.let { openDecision ->
-                        GroupCard {
-                            ListRow(MikaIcons.Route, stringResource(R.string.jev_title),
-                                first = true, onClick = openDecision) { RowChevron() }
-                        }
-                    }
-                    FallbackSection(ui, ModelRole.Main, actions.pickRoleFallback, actions.clearFallback, actions.moveFallback)
-                    FallbackSection(ui, ModelRole.Vision, actions.pickRoleFallback, actions.clearFallback, actions.moveFallback)
-                    FallbackSection(ui, ModelRole.Light, actions.pickRoleFallback, actions.clearFallback, actions.moveFallback)
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -558,7 +587,7 @@ object ModelSetupCopy {
     /** 手填模型名时举的例子,按接口类型(各家模型名的样子不同)。 */
     fun modelExample(kind: ProviderConfig.Kind): String = tr(
         when (kind) {
-            ProviderConfig.Kind.Gemini, ProviderConfig.Kind.Vertex, ProviderConfig.Kind.Antigravity -> R.string.model_example_gemini
+            ProviderConfig.Kind.Gemini, ProviderConfig.Kind.Vertex -> R.string.model_example_gemini
             ProviderConfig.Kind.Anthropic -> R.string.model_example_anthropic
             ProviderConfig.Kind.OpenAiResponses, ProviderConfig.Kind.ChatGpt -> R.string.model_example_openai
             ProviderConfig.Kind.Xai -> R.string.model_example_grok

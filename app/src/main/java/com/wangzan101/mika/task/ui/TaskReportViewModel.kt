@@ -5,6 +5,7 @@ import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.core.run.record.PlaybackMark
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.record.RunStore
+import com.wangzan101.mika.core.model.takeWhole
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -124,7 +125,7 @@ class TaskReportViewModel(private val store: RunStore, val runId: String) {
 
         internal fun excerpt(answer: String): String {
             val text = answer.trim()
-            return if (text.length <= 240) text else text.take(240).trimEnd() + "…"
+            return if (text.length <= 240) text else text.takeWhole(240).trimEnd() + "…"
         }
     }
 }

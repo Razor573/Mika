@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routes_import">Importar ruta</string>
+    <string name="routes_list">Rutas</string>
+    <string name="routes_share">Compartir ruta</string>
+    <string name="routes_share_failed">No se pudo compartir</string>
+    <string name="routes_step_count">Pasos: %1$d</string>
+    <string name="routes_step_target">%1$s «%2$s»</string>
+    <string name="routes_import_hint">Pega una ruta que alguien te compartió o elige el archivo compartido.</string>
+    <string name="routes_import_read">Leer</string>
+    <string name="routes_import_paste">Pegar del portapapeles</string>
+    <string name="routes_import_pick_file">Elegir archivo</string>
+    <string name="routes_import_read_failed">No se pudo leer este archivo</string>
+    <string name="routes_import_clipboard_empty">El portapapeles no tiene texto</string>
+    <string name="routes_import_not_route">Esto no es una ruta compartida desde Mika. Pega todo el texto compartido o elige el archivo compartido.</string>
+    <string name="routes_import_unsupported">Esta ruta viene de otra versión de Mika que esta versión no puede leer. Actualiza Mika e inténtalo de nuevo.</string>
+    <string name="routes_import_invalid">Esta ruta está incompleta o fue modificada, así que no se puede importar:\n%1$s</string>
+    <string name="routes_import_add">Añadir esta ruta</string>
+    <string name="routes_import_phrase">Cuándo se usa</string>
+    <string name="routes_import_apps">Apps implicadas</string>
+    <string name="routes_import_privacy">Una ruta solo registra en qué app y dónde tocar. Una vez añadida, Mika la sigue cuando pides lo mismo y sigue comprobando la pantalla en cada paso.</string>
+    <string name="routes_import_duplicate_title">Ya tienes esta ruta</string>
+    <string name="routes_import_duplicate_body">«%1$s» ya está en tus rutas. ¿Reemplazarla o guardar una copia?</string>
+    <string name="routes_import_overwrite">Reemplazar</string>
+    <string name="routes_import_save_copy">Guardar copia</string>
+    <string name="routes_imported">Ruta «%1$s» añadida</string>
+</resources>

@@ -66,7 +66,7 @@
     <string name="speech_doubao_provider">Volcengine · konuşma tanıma</string>
     <string name="speech_doubao_model">Doubao akışlı ASR 2.0</string>
     <string name="speech_doubao_note">Volcengine · ayrı konuşma kimlik bilgileri</string>
-    <string name="speech_doubao_missing">Doubao konuşma kimlik bilgilerini Ayarlar › Model › Konuşmadan yazıya bölümünde yapılandırın.</string>
+    <string name="speech_doubao_missing">Doubao konuşma kimlik bilgilerini Ayarlar › Model › Sesle giriş bölümünde yapılandırın.</string>
     <string name="speech_doubao_new">Yeni konsol</string>
     <string name="speech_doubao_legacy">Eski konsol</string>
     <string name="speech_doubao_enter_app">Konuşma uygulama kimliği</string>
@@ -102,7 +102,7 @@
     <string name="speech_bailian_model_label">Model</string>
     <string name="speech_bailian_other_model">Diğer</string>
     <string name="speech_bailian_privacy">Kaydetme, ses göndermeden anahtarı bir kez denetlemek için bağlanır. Konuşmak için basılı tutarken ses Alibaba Cloud\'a gider ve süreye göre ücretlendirilir. Anahtar bu telefonda şifrelenir.</string>
-    <string name="speech_bailian_missing">Bailian API anahtarını Ayarlar › Model › Konuşmadan yazıya bölümünde ayarlayın.</string>
+    <string name="speech_bailian_missing">Bailian API anahtarını Ayarlar › Model › Sesle giriş bölümünde ayarlayın.</string>
     <string name="speech_bailian_remove">Kayıtlı API anahtarını kaldır</string>
     <string name="speech_live_save">Bağlan ve kullan</string>
     <string name="speech_live_testing">Bağlanıyor…</string>
@@ -161,12 +161,17 @@
     <string name="drawer_new_project">Yeni proje</string>
     <string name="drawer_project_new_title">Yeni proje</string>
     <string name="drawer_project_name_hint">Proje adı</string>
+    <string name="drawer_project_name_too_long">Proje adı çok uzun (en fazla %1$d karakter).</string>
     <string name="drawer_project_rename_title">Projeyi yeniden adlandır</string>
     <string name="drawer_project_new_chat">Projede yeni sohbet</string>
     <string name="drawer_project_empty">Henüz sohbet yok</string>
     <string name="drawer_project_delete_title">Bu proje silinsin mi?</string>
     <string name="drawer_project_delete_body">"%1$s" içindeki tüm sohbetler ve paylaşılan çalışma alanı dosyaları silinir ve geri alınamaz.</string>
     <string name="drawer_project_actions">Proje işlemleri</string>
+    <string name="drawer_project_env">Ortam değişkenleri</string>
+    <string name="drawer_project_env_title">Ortam değişkenleri · %1$s</string>
+    <string name="drawer_project_env_hint">Her satıra bir AD=değer yazın. Bu projede çalışan her komut, sohbetlerinden başlatılan görevler ve alt görevler dahil, bunları alır. Bu telefonda şifreli saklanır.</string>
+    <string name="drawer_project_env_invalid">%1$s. satır geçersiz: AD=değer biçimini kullanın; adlar yalnızca harf, rakam ve _ içerebilir, PATH, HOME, proxy gibi yerleşik adlar olamaz.</string>
     <string name="chat_project_shared">Proje</string>
     <string name="desk_report_line">%1$s: %2$s</string>
     <string name="desk_report_started">Başladı</string>
@@ -179,4 +184,7 @@
     <string name="desk_report_cancelled">İptal edildi</string>
     <string name="desk_task_not_started">Görev hiç başlamadı. Mika\'yı açıp tekrar deneyin.</string>
     <string name="sheet_no_matches">Eşleşen sonuç yok</string>
+    <string name="drawer_project_new_short">Yeni</string>
+    <string name="drawer_project_new_desc">Bir projedeki sohbetler aynı dosyaları paylaşır: bir sohbetin indirdiği veya oluşturduğu dosyayı sonraki sohbet hemen kullanabilir. Birkaç seferde bitirilen işler için uygundur.</string>
+    <string name="drawer_project_name_example">Proje adı, örn. \"Ev bütçesi\"</string>
 </resources>

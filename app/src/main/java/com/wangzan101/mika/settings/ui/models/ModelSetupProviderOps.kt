@@ -3,6 +3,9 @@ package com.wangzan101.mika.settings.ui.models
 import com.wangzan101.mika.core.model.ListFailure
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelListResult
+import com.wangzan101.mika.core.model.oauth.VertexEndpoints
+import com.wangzan101.mika.core.model.oauth.VertexServiceAccount
+import com.wangzan101.mika.settings.BaseUrlUpdate
 import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.accountSession
@@ -11,13 +14,13 @@ import com.wangzan101.mika.settings.chatGptSession
 import com.wangzan101.mika.settings.hasKey
 import com.wangzan101.mika.settings.listModels
 import com.wangzan101.mika.settings.rememberModels
+import com.wangzan101.mika.settings.reactivateProviderKeys
 import com.wangzan101.mika.settings.removeProvider
 import com.wangzan101.mika.settings.removeProviderKey
 import com.wangzan101.mika.settings.setProviderNickname
 import com.wangzan101.mika.settings.signOutAccount
 import com.wangzan101.mika.settings.signOutChatGpt
-import com.wangzan101.mika.core.model.oauth.VertexEndpoints
-import com.wangzan101.mika.core.model.oauth.VertexServiceAccount
+import com.wangzan101.mika.settings.updateProviderBaseUrl
 import com.wangzan101.mika.settings.updateProviderKey
 import com.wangzan101.mika.settings.updateVertexSettings
 import com.wangzan101.mika.voice.model.VoiceModelRef
@@ -34,6 +37,17 @@ fun ModelSetupViewModel.renameProvider(providerId: String, nickname: String?) {
     sync()
 }
 
+/** 就地修改这家的接口地址；改好后取消旧的列表请求并按新地址重新拉取。 */
+fun ModelSetupViewModel.updateBaseUrl(providerId: String, baseUrl: String): BaseUrlUpdate {
+    val result = store.updateProviderBaseUrl(providerId, baseUrl)
+    if (result == BaseUrlUpdate.Updated) {
+        refreshJobs.remove(providerId)?.cancel()
+        sync()
+        refresh(providerId)
+    }
+    return result
+}
+
 /** 重新列一次这个服务商的模型并记下;失败时记下原因。 */
 fun ModelSetupViewModel.refresh(providerId: String) {
     val p = store.provider(providerId) ?: return
@@ -41,15 +55,11 @@ fun ModelSetupViewModel.refresh(providerId: String) {
     _state.update { it.copy(listing = it.listing + (providerId to ListState.Running)) }
     refreshJobs[providerId] = scope.launch {
         val r = listSafely { store.listModels(p) }
-        val preserveCacheOnNotSupported = p.kind == ProviderConfig.Kind.Vertex || p.kind == ProviderConfig.Kind.Gemini
         val models: List<ListedModel>? = when (r) {
             is ModelListResult.Ok -> r.models
-            is ModelListResult.Failed -> if (!preserveCacheOnNotSupported && r.reason == ListFailure.NotSupported) emptyList() else null
+            is ModelListResult.Failed -> if (r.reason == ListFailure.NotSupported) emptyList() else null
         }
         if (models != null) withContext(io) { store.rememberModels(p.id, models) }
-        if (p.kind == ProviderConfig.Kind.Vertex || p.kind == ProviderConfig.Kind.Gemini) {
-            runCatching { withContext(io) { store.onModelsRefreshed?.invoke(p) } }
-        }
         val after = if (r is ModelListResult.Failed && models == null) ListState.Failed(listMessage(r)) else ListState.Idle
         _state.update { snapshot(it.copy(listing = it.listing + (providerId to after))) }
     }
@@ -71,23 +81,24 @@ internal fun ModelSetupViewModel.listable(p: Provider) = if (p.signIn != null) s
  * 换 Key,然后用新 Key 重新列一次模型。零宽先去掉;换行和其它放不进请求头的字符不保存、不列模型。
  */
 fun ModelSetupViewModel.changeKey(providerId: String, apiKey: String) {
-    val isVertex = store.provider(providerId)?.kind == ProviderConfig.Kind.Vertex
+    val p = store.provider(providerId) ?: return
+    val isVertex = p.kind == ProviderConfig.Kind.Vertex
     val k = if (isVertex) apiKey.trim() else (headerKey(apiKey) ?: return)
     if (k.isEmpty()) return
     scope.launch {
-        val updated = try {
+        val saved = try {
             withContext(io) {
-                val p = store.provider(providerId) ?: return@withContext false
-                if (p.kind == ProviderConfig.Kind.Vertex) {
+                if (isVertex) {
                     val sa = runCatching { VertexServiceAccount.parse(k) }.getOrNull() ?: return@withContext false
                     store.updateProviderKey(providerId, k)
                     if (p.projectId.isBlank() && sa.projectId.isNotBlank()) {
                         store.updateVertexSettings(providerId, sa.projectId, p.location.ifBlank { VertexEndpoints.DEFAULT_LOCATION })
                     }
+                    true
                 } else {
                     store.updateProviderKey(providerId, k)
+                    true
                 }
-                true
             }
         } catch (e: CancellationException) {
             throw e
@@ -95,7 +106,7 @@ fun ModelSetupViewModel.changeKey(providerId: String, apiKey: String) {
             _state.update { it.copy(listing = it.listing + (providerId to ListState.Failed(listFailureText(e)))) }
             return@launch
         }
-        if (!updated) return@launch
+        if (!saved) return@launch
         refreshJobs.remove(providerId)?.cancel()
         refresh(providerId)
         sync()
@@ -134,6 +145,12 @@ fun ModelSetupViewModel.removeProviderKey(providerId: String, keyToRemove: Strin
         refresh(providerId)
         sync()
     }
+}
+
+/** 让这家被上游拒绝过的 Key 重新参与轮换:不马上发请求,轮到它们时再试;池里的状态变了,界面跟着更新。 */
+fun ModelSetupViewModel.reactivateProviderKeys(providerId: String) {
+    store.reactivateProviderKeys(providerId)
+    sync()
 }
 
 /** 删服务商前预览它名下的语音模型能力引用;删除面板靠它说清影响。 */

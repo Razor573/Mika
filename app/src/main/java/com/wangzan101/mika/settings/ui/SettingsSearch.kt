@@ -13,12 +13,12 @@ internal sealed interface SettingsDestination {
     data class ModelRoute(val route: SettingsModelRoute) : SettingsDestination
     data object Plans : SettingsDestination
     data object Files : SettingsDestination
-    data object Personal : SettingsDestination
+    data object MiniApps : SettingsDestination
     data object Personas : SettingsDestination
     data object Memory : SettingsDestination
+    data object Skills : SettingsDestination
     data object AutoArchive : SettingsDestination
     data object Proxy : SettingsDestination
-    data object WebSearch : SettingsDestination
     data object Quit : SettingsDestination
     data object About : SettingsDestination
 }
@@ -36,8 +36,8 @@ internal enum class SettingsRequirement {
     /** 调试版与性能测试版才有的开发者选项。 */
     Developer,
     /** 「个人助手设为首屏」打开着。 */
-    PersonalStart,
     Personas,
+    /** 记忆页、技能页接进来了。 */
     Memory,
     /** 接入了模型下的子页路由。 */
     ModelSubPages,

@@ -21,8 +21,10 @@ class RunStoreTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private var clock = 1_760_000_000_000L
-    private fun store(keep: Int = 30, external: File? = null, encode: (ByteArray) -> ByteArray? = { png -> png + byteArrayOf(9) }) =
-        RunStore(tmp.root.resolve("files"), { external }, keep, { clock }, encode)
+    private fun store(
+        keep: Int = 30, external: File? = null, keepDays: Int = 0, maxBytes: Long = Long.MAX_VALUE,
+        encode: (ByteArray) -> ByteArray? = { png -> png + byteArrayOf(9) },
+    ) = RunStore(tmp.root.resolve("files"), { external }, keep, { clock }, keepDays, maxBytes, encode)
 
     @Test fun exportsUsageAndCompactionFromExistingRunInRecordedOrder() {
         val id = "20250102-030405-abc123"
@@ -54,57 +56,10 @@ class RunStoreTest {
         assertEquals("128", replies.last().getValue("cachedTokens").jsonPrimitive.content)
         assertEquals("200", replies.last().getValue("inputTokens").jsonPrimitive.content)
         assertEquals(Json.parseToJsonElement("""{"type":"compressed","atMs":420,"foldedSteps":16}"""), rows[42])
-        assertEquals(Json.parseToJsonElement("""{"type":"compressed","atMs":784,"foldedSteps":20}"""), rows[rows.lastIndex - 2])
-        assertEquals("task_ended", rows[rows.lastIndex - 1].getValue("type").jsonPrimitive.content)
-        assertEquals("run_summary", rows.last().getValue("type").jsonPrimitive.content)
+        assertEquals(Json.parseToJsonElement("""{"type":"compressed","atMs":784,"foldedSteps":20}"""), rows[rows.lastIndex - 1])
         assertFalse(exported.contains("private"))
         assertFalse(exported.contains("screenshotId"))
         assertEquals(log, events.readText())
-    }
-
-    @Test fun usageSummaryAndChildUsageLogsAreStoredAndReadable() {
-        val s = store()
-        val id = s.open("parent goal").also { it.close() }.runId
-        tmp.root.resolve("files/runs/$id/events.jsonl").writeText(
-            """
-            {"type":"task_started","atMs":1,"goal":"g","model":"gemini-4-hydrogen"}
-            {"type":"model_reply","atMs":2,"step":1,"model":"gemini-4-hydrogen","role":"main","tool":"finish","inputTokens":100,"outputTokens":20,"cachedTokens":80}
-            {"type":"task_ended","atMs":3,"outcome":"succeeded","answerOrReason":"ok"}
-            """.trimIndent() + "\n",
-        )
-        s.writeChildUsageLog(id, "child-1", """{"type":"run_summary","runId":"child-1"}""" + "\n")
-        val childText = s.childUsageLog(id, "child-1")
-        assertTrue(childText != null && "child-1" in childText)
-        assertEquals(1, s.childUsageLogs(id).size)
-        val summaryJson = Json.parseToJsonElement(s.usageSummary(id)).jsonObject
-        assertEquals("run_summary", summaryJson.getValue("type").jsonPrimitive.content)
-        assertEquals(id, summaryJson.getValue("runId").jsonPrimitive.content)
-    }
-
-    @Test fun usageLogExportsLightRejectionTelemetryAndRedactsPrivateFields() {
-        val id = "20250102-030405-rej123"
-        val dir = tmp.root.resolve("files/runs/$id").also { it.mkdirs() }
-        val events = dir.resolve("events.jsonl")
-        events.writeText(
-            """
-            {"type":"task_started","atMs":1,"goal":"private goal","model":"main"}
-            {"type":"model_reply","atMs":10,"step":3,"model":"gemini-flash","role":"light_rejected","text":"private text","tool":"phone_tap","argsJson":"{\"private\":\"arg\"}","inputTokens":150,"outputTokens":42,"cachedTokens":120,"reason":"validator_rejected","decisionScore":2,"validatorReason":"irreversible_element","lightTool":"phone_tap","lightOutputTokens":42,"lightRetried":true}
-            """.trimIndent(),
-        )
-
-        val exported = store().usageLog(id)
-        val rows = exported.lineSequence().filter { it.isNotEmpty() }.map { Json.parseToJsonElement(it).jsonObject }.toList()
-        val reply = rows.single { it["type"]?.jsonPrimitive?.content == "model_reply" }
-        assertEquals("light_rejected", reply.getValue("role").jsonPrimitive.content)
-        assertEquals("validator_rejected", reply.getValue("reason").jsonPrimitive.content)
-        assertEquals(2, reply.getValue("decisionScore").jsonPrimitive.content.toInt())
-        assertEquals("irreversible_element", reply.getValue("validatorReason").jsonPrimitive.content)
-        assertEquals("phone_tap", reply.getValue("lightTool").jsonPrimitive.content)
-        assertEquals(42, reply.getValue("lightOutputTokens").jsonPrimitive.content.toInt())
-        assertEquals("true", reply.getValue("lightRetried").jsonPrimitive.content)
-        assertFalse(reply.containsKey("text"))
-        assertFalse(reply.containsKey("argsJson"))
-        assertFalse(exported.contains("private"))
     }
 
     @Test fun usageLogMarksADamagedLineAndPreservesMissingCounters() {
@@ -196,6 +151,36 @@ class RunStoreTest {
         ids.take(5).forEach { assertFalse(tmp.root.resolve("files/runs/$it").exists()) }
     }
 
+    // 7 天内的全部留着(超过 30 次也留),更早的只留最近 30 次
+    @Test fun keepsEverythingWithinDaysAndAtLeastLatestCount() {
+        val day = 24L * 60 * 60 * 1000
+        val s = store(keep = 3, keepDays = 7)
+        val old = (1..5).map { clock += 1_000; s.open("旧 $it").also { h -> h.close() }.runId }
+        clock += 10 * day
+        val fresh = (1..5).map { clock += 1_000; s.open("新 $it").also { h -> h.close() }.runId }
+        assertEquals(fresh.reversed(), s.list().map { it.id })
+        old.forEach { assertFalse(tmp.root.resolve("files/runs/$it").exists()) }
+        clock += 10 * day
+        s.open("再后来").close()
+        assertEquals(3, s.list().size)
+    }
+
+    // 总字节超了从最旧的删起,正在写的那次不删
+    @Test fun byteLimitEvictsOldestButNeverTheOpenRun() {
+        val s = store(keep = 30, keepDays = 7, maxBytes = 3_000)
+        val ids = (1..4).map {
+            clock += 1_000
+            s.open("任务 $it").also { h -> h.media(1, ByteArray(1_000)); h.close() }.runId
+        }
+        val left = s.list().map { it.id }
+        assertTrue(ids.last() in left)
+        assertTrue(ids.first() !in left)
+        assertTrue(tmp.root.resolve("files/runs").walkTopDown().filter { it.isFile }.sumOf { it.length() } <= 3_000 + 2_000)
+        val open = s.open("很大")
+        assertTrue(open.runId in s.list().map { it.id })
+        open.close()
+    }
+
     @Test fun eventsRoundTrip() {
         val s = store()
         val h = s.open("g")
@@ -233,18 +218,16 @@ class RunStoreTest {
         assertTrue(goal.contains("***"))
     }
 
-    @Test fun slowEncoderNeverBlocksCallerAndDropsOldestFrames() {
+    /** 编码器一直卡着(不放行就不回来):调用方的这些调用都能返回,就证明没被它挡住,不量墙钟。 */
+    @Test(timeout = 20_000) fun slowEncoderNeverBlocksCallerAndDropsOldestFrames() {
         val release = CountDownLatch(1)
         val entered = CountDownLatch(1)
-        val s = store(encode = { png -> entered.countDown(); release.await(5, TimeUnit.SECONDS); png })
+        val s = store(encode = { png -> entered.countDown(); release.await(); png })
         val h = s.open("g")
-        val t0 = System.nanoTime()
         h.media(1, byteArrayOf(1))
         assertTrue(entered.await(5, TimeUnit.SECONDS)) // 写线程卡在第 1 张上
         for (id in 2..20) h.media(id, byteArrayOf(id.toByte()))
         repeat(50) { h.event(RunEvent.State(clock, "x", "$it")) }
-        val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0)
-        assertTrue("caller blocked for $elapsedMs ms", elapsedMs < 1_000)
         release.countDown()
         h.close()
         val saved = (1..20).filter { s.screen(h.runId, it) != null }
@@ -305,5 +288,55 @@ class RunStoreTest {
         assertTrue(internal.resolve("run.json").isFile)
         assertTrue(external.resolve("run.json").isFile)
         assertEquals(1, s.list().size)
+    }
+
+    /** 生产代码每次任务都新建 RunStore:并发任务开第二个实例时,字节配额不能删掉第一个实例还在写的目录。 */
+    @Test fun byteLimitAcrossStoreInstancesNeverEvictsAnOpenRun() {
+        val s1 = store(keep = 30, keepDays = 7, maxBytes = 2_000)
+        val s2 = store(keep = 30, keepDays = 7, maxBytes = 2_000)
+        val open = s1.open("并发中")
+        open.media(1, ByteArray(2_500))
+        val screen = tmp.root.resolve("files/runs/${open.runId}/screens/0001.jpg")
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!screen.isFile && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertTrue(screen.isFile)
+
+        clock += 1_000
+        val other = s2.open("后来者")
+        assertTrue("并发运行目录被另一个 RunStore 实例删掉了", tmp.root.resolve("files/runs/${open.runId}").isDirectory)
+        assertTrue(screen.isFile)
+        other.close()
+        open.close()
+        assertTrue(open.runId in s2.list().map { it.id })
+    }
+
+    /** 正在写的运行即使落到 keep/keepDays 窗口之外,过期分支也不能把它删掉。 */
+    @Test fun expiredRetentionNeverEvictsAnOpenRun() {
+        val s = store(keep = 1, keepDays = 0)
+        val open = s.open("还没结束")
+        clock += 1_000
+        val newer = s.open("新任务")
+        assertTrue("正在写的运行被过期分支删掉了", tmp.root.resolve("files/runs/${open.runId}").isDirectory)
+        newer.close()
+        open.close()
+    }
+
+    /** 另一处代码新建 RunStore 清掉截图后,共享大小缓存随之失效,原实例不再按旧体积误删旧记录。 */
+    @Test fun clearScreensFromAnotherStoreInvalidatesCachedSizes() {
+        val s1 = store(keep = 30, keepDays = 7, maxBytes = 2_000)
+        val s2 = store(keep = 30, keepDays = 7, maxBytes = 2_000)
+        val first = s1.open("旧运行").also { h -> h.media(1, ByteArray(1_500)); h.close() }.runId
+        clock += 1_000
+        s1.open("触发缓存").close()
+        assertTrue(tmp.root.resolve("files/runs/$first").isDirectory)
+
+        s2.clearScreens()
+        assertNull(s1.screen(first, 1))
+
+        clock += 1_000
+        s1.open("新运行").also { h -> h.media(1, ByteArray(1_000)); h.close() }
+        clock += 1_000
+        s1.open("再开一次").close()
+        assertTrue("清截图后体积已在上限内,不该按旧缓存删掉 $first", first in s1.list().map { it.id })
     }
 }

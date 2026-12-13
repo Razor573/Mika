@@ -1,6 +1,7 @@
 package com.wangzan101.mika.settings.ui.models
 
 import android.content.ClipData
+import com.wangzan101.mika.ui.components.MikaSheet
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
@@ -14,9 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,7 +46,7 @@ import com.wangzan101.mika.ui.theme.MikaRadius
 import com.wangzan101.mika.ui.theme.MikaShapes
 import com.wangzan101.mika.ui.openInBrowser
 
-/** 「添加模型」里「用账号登录」那一组。ChatGPT 的登录另有一套,xAI、OpenRouter、Antigravity 对应 [AccountProvider]。 */
+/** 「添加模型」里「用账号登录」那一组的三家。ChatGPT 的登录另有一套,xAI、OpenRouter 对应 [AccountProvider]。 */
 enum class SignInKind(val account: AccountProvider?, val label: String, val tag: String) {
     ChatGpt(null, "ChatGPT", "chatgpt"),
     Xai(AccountProvider.Xai, "xAI / Grok", "xai"),
@@ -72,18 +71,11 @@ internal fun ModelSetupUi.signInState(kind: SignInKind): Triple<String?, Boolean
         chatGptSignIn == ListState.Running,
         (chatGptSignIn as? ListState.Failed)?.message,
     )
-    SignInKind.Xai, SignInKind.OpenRouter -> {
-        val signedIn = when (kind) {
-            SignInKind.Xai -> xaiAccount?.signedIn == true
-            SignInKind.OpenRouter -> openRouterAccount?.signedIn == true
-            SignInKind.ChatGpt -> false
-        }
+    else -> {
+        val signedIn = if (kind == SignInKind.Xai) xaiAccount?.signedIn == true else openRouterAccount?.signedIn == true
         val id = providers.firstOrNull {
-            when (kind) {
-                SignInKind.Xai -> it.kind == ProviderConfig.Kind.Xai
-                SignInKind.OpenRouter -> it.signIn == ProviderStore.OPENROUTER_SIGN_IN
-                SignInKind.ChatGpt -> false
-            }
+            if (kind == SignInKind.Xai) it.kind == ProviderConfig.Kind.Xai
+            else it.signIn == ProviderStore.OPENROUTER_SIGN_IN
         }?.id
         val mine = accountSignIn.provider == kind.account
         Triple(id?.takeIf { signedIn }, mine && accountSignIn.running, accountSignIn.failure?.takeIf { mine })
@@ -132,11 +124,8 @@ class SignInSheetActions(
 @Composable
 internal fun SignInSheet(ui: ModelSetupUi, kind: SignInKind, actions: SignInSheetActions) {
     val c = MikaTheme.colors
-    ModalBottomSheet(
+    MikaSheet(
         onDismissRequest = actions.dismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surface,
-        shape = MikaShapes.SheetTop,
     ) {
         SignInSheetBody(ui, kind, actions)
     }
@@ -174,7 +163,7 @@ private fun IntroBody(kind: SignInKind, running: Boolean, failure: String?, busy
             Text(
                 ModelSetupCopy.CANCEL,
                 Modifier.clickable { actions.cancel(kind) }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp).testTag("signin-cancel"),
-                style = MikaType.Caption, color = c.accent,
+                style = MikaType.Caption, color = c.ink,
             )
         }
     }

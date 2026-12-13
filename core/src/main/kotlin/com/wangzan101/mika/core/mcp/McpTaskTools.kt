@@ -5,7 +5,7 @@ import com.wangzan101.mika.core.remote.RemoteTasks
 import com.wangzan101.mika.core.remote.RemoteTask
 import com.wangzan101.mika.core.remote.RemoteTaskService
 import com.wangzan101.mika.core.remote.RemoteTaskError
-import com.wangzan101.mika.core.remote.refuseRemote
+import com.wangzan101.mika.core.remote.PendingUploads
 import com.wangzan101.mika.core.device.DeviceAccess
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -20,17 +20,26 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
-/** 电脑能用的工具:只给高层的「把事交给 Mika」,具体怎么做由手机上的 Mika 自己决定。 */
+/**
+ * 电脑能用的工具:只给高层的「把事交给 Mika」,具体怎么做由手机上的 Mika 自己决定。
+ * 任务、附件、结果文件、导出调 [RemoteTaskService],亮屏/通话/小应用调 [PhoneTools];HTTP 接口(CLI)调的是同一份。
+ */
 class McpTaskTools(
     private val service: RemoteTaskService,
-    device: DeviceAccess? = null,
-    calls: com.wangzan101.mika.core.calls.PhoneCallPort? = null,
+    private val phone: PhoneTools,
 ) {
+    constructor(
+        service: RemoteTaskService,
+        device: DeviceAccess? = null,
+        calls: com.wangzan101.mika.core.calls.PhoneCallPort? = null,
+        miniapps: com.wangzan101.mika.core.miniapp.MiniAppPort? = null,
+        /** 装一个 .mikaapp（和导入页同一条路）；为 null 时没有 mika_miniapp_import。 */
+        miniappInstall: (suspend (com.wangzan101.mika.core.miniapp.PackageContent) -> com.wangzan101.mika.core.miniapp.InstallResult)? = null,
+    ) : this(service, PhoneTools(device, calls, miniapps, miniappInstall, service.paused))
+
     constructor(tasks: RemoteTasks, pollMs: Long = 250, device: DeviceAccess? = null) :
         this(RemoteTaskService(tasks, pollMs), device)
 
-    private val deviceTools = device?.let(::McpDeviceTools)
-    private val callTools = calls?.let(::McpCallTools)
     class ToolError(message: String) : Exception(message)
 
     data class Tool(val name: String, val description: String, val schema: JsonObject, val readOnly: Boolean)
@@ -48,6 +57,11 @@ class McpTaskTools(
                 putJsonObject("conversation") {
                     put("type", "string")
                     put("description", "Optional: continue a conversation returned by an earlier task so Mika keeps its context.")
+                }
+                if (service.fileAccess != null) putJsonObject("attachments") {
+                    put("type", "array"); put("maxItems", MAX_ATTACHMENTS)
+                    put("items", buildJsonObject { put("type", "string") })
+                    put("description", "Optional: upload_ids from $UPLOAD, completely sent, in the order to attach. goal may then be empty.")
                 }
             }, readOnly = false),
         Tool(STATUS, "Current state of a task: status, latest progress note, the question it is waiting on, or the final answer.",
@@ -74,13 +88,51 @@ class McpTaskTools(
                 taskIdProp()
                 putJsonObject("text") { put("type", "string"); put("minLength", 1); put("maxLength", RemoteTaskService.MAX_STEER) }
             }, readOnly = false),
-        Tool(CANCEL, "Stop a remote task.",
+        Tool(CANCEL, "Ask Mika to stop a remote task. accepted=true means the stop request reached the task, not that it has stopped; " +
+            "check mika_task_status for status cancelled. accepted=false with status means the task had already finished.",
             schema(required = listOf("task_id")) { taskIdProp() }, readOnly = false),
         Tool(LIST, "Recent remote tasks, newest first.",
             schema(required = emptyList()) {
                 putJsonObject("limit") { put("type", "integer"); put("minimum", 1); put("maximum", MAX_LIST); put("description", "How many (default $DEFAULT_LIST).") }
+                putJsonObject("before") { put("type", "string"); put("description", "next_before from the previous page, for older tasks.") }
             }, readOnly = true),
-    ) + deviceTools?.tools.orEmpty() + callTools?.tools.orEmpty()
+    ) + fileTools() + exportTools() + phone.tools
+
+    private fun fileTools(): List<Tool> = if (service.fileAccess == null) emptyList() else listOf(
+        Tool(UPLOAD, "Send a file from this computer so a task can use it, in order, in base64 chunks of at most " +
+            "${PendingUploads.CHUNK_BYTES / 1024} KiB raw. First call with name and size to get an upload_id; then call with upload_id, " +
+            "offset and data until next_offset equals size; then pass the upload_id in mika_run_task attachments " +
+            "(at most ${PendingUploads.MAX_FILES} files, ${PendingUploads.MAX_BYTES shr 20} MiB in all). discard=true drops an unused upload; " +
+            "unused uploads expire after 30 idle minutes.",
+            schema(required = emptyList()) {
+                putJsonObject("name") { put("type", "string"); put("maxLength", 255); put("description", "File name, to start an upload.") }
+                putJsonObject("size") { put("type", "integer"); put("minimum", 0); put("description", "Total bytes, to start an upload.") }
+                putJsonObject("upload_id") { put("type", "string"); put("description", "The upload to continue or discard.") }
+                putJsonObject("offset") { put("type", "integer"); put("minimum", 0); put("description", "Byte offset of this chunk: the last next_offset.") }
+                putJsonObject("data") { put("type", "string"); put("description", "This chunk, base64.") }
+                putJsonObject("discard") { put("type", "boolean"); put("description", "true to drop this upload.") }
+            }, readOnly = false),
+        Tool(DOWNLOAD, "Read one file a task exported (listed in files of mika_task_status), one chunk at a time from offset. " +
+            "Returns base64 data, the file's size, and next_offset (null when this chunk reaches the end). Check the file's sha256 after the last chunk.",
+            schema(required = listOf("task_id", "file_id")) {
+                taskIdProp()
+                putJsonObject("file_id") { put("type", "string"); put("description", "id from the task's files.") }
+                putJsonObject("offset") { put("type", "integer"); put("minimum", 0); put("description", "Byte offset (default 0).") }
+            }, readOnly = true),
+    )
+
+    private fun exportTools(): List<Tool> = if (!service.exportEnabled) emptyList() else listOf(
+        Tool(EXPORT, "Export the redacted run record of a remote task (by task_id or run_id) for troubleshooting: a header " +
+            "(exportFormat, partial, task_id, conversation_id, run_id, run) and the run's events, without screenshots. " +
+            "events=jsonl gives the header line followed by one event per line as text. Large records: pass offset (start at 0) " +
+            "to read the UTF-8 text in base64 chunks of at most ${RemoteTaskService.EXPORT_CHUNK_BYTES / 1024} KiB; follow next_offset until null " +
+            "and concatenate. sha256 is the digest of the whole record; if it changes between chunks the record grew, start again from 0.",
+            schema(required = listOf("task_id")) {
+                putJsonObject("task_id") { put("type", "string"); put("description", "A task_id from mika_run_task, or a run_id.") }
+                putJsonObject("events") { put("type", "string"); put("enum", buildJsonArray { add("jsonl") }); put("description", "jsonl for line-delimited text.") }
+                putJsonObject("offset") { put("type", "integer"); put("minimum", 0); put("description", "Byte offset for chunked reading (next_offset of the previous chunk).") }
+            }, readOnly = true),
+    )
 
     /** MCP 的工具定义(tools/list 的一项)。 */
     fun definitions(): JsonArray = buildJsonArray {
@@ -105,7 +157,16 @@ class McpTaskTools(
         when (name) {
             RUN -> {
                 val requestId = if ("request_id" in args) string(args, "request_id").orEmpty() else null
-                describe(service.start(string(args, "goal").orEmpty(), optString(args, "conversation"), requestId))
+                describe(service.start(string(args, "goal").orEmpty(), optString(args, "conversation"), requestId, attachments(args)))
+            }
+            UPLOAD -> upload(args)
+            DOWNLOAD -> com.wangzan101.mika.core.remote.RemoteTaskApi.fileChunk(
+                service.readFile(taskId(args), string(args, "file_id").orEmpty(), (optInt(args, "offset") ?: 0).toLong()))
+            EXPORT -> {
+                val jsonl = when (optString(args, "events")) { null -> false; "jsonl" -> true; else -> throw ToolError("events must be jsonl") }
+                val offset = optInt(args, "offset")
+                if (offset != null) com.wangzan101.mika.core.remote.RemoteTaskApi.exportChunk(service.exportChunk(taskId(args), jsonl, offset.toLong()))
+                else service.export(taskId(args)).let { if (jsonl) buildJsonObject { put("text", it.jsonl) } else it.json }
             }
             STATUS -> describe(service.get(taskId(args)))
             WAIT -> service.wait(taskId(args), optInt(args, "timeout_s") ?: DEFAULT_WAIT_S).let { r ->
@@ -122,26 +183,15 @@ class McpTaskTools(
                 put("task_id", r.taskId); put("message_id", r.messageId); put("accepted", true)
             } }
             CANCEL -> service.cancel(taskId(args)).let { r -> buildJsonObject {
-                put("task_id", r.taskId); put("cancelled", r.accepted)
+                put("task_id", r.taskId); put("accepted", r.accepted)
                 r.status?.let { put("status", it) }
             } }
-            LIST -> buildJsonObject {
-                putJsonArray("tasks") {
-                    service.list(optInt(args, "limit") ?: DEFAULT_LIST).forEach { t ->
-                        add(buildJsonObject {
-                            put("task_id", t.id); put("status", RemoteStatus.of(t.state)); put("goal", t.goal)
-                            put("conversation", t.conversation); put("started_at_ms", t.createdAtMs)
-                        })
-                    }
-                }
-            }
-            else -> {
-                // 会动手机的设备与通话工具:暂停时和任务工具同样拒;读状态、挂断、交还听筒照常
-                if (name in PAUSE_REFUSED) service.paused.refuseRemote()
-                if (deviceTools?.tools?.any { it.name == name } == true) deviceTools.call(name, args)
-                else if (callTools?.tools?.any { it.name == name } == true) callTools.call(name, args)
-                else throw ToolError("Unknown tool: $name")
-            }
+            // 和 HTTP GET /tasks 同一个服务方法、同一份任务描述和翻页游标
+            LIST -> service.page(optInt(args, "limit") ?: DEFAULT_LIST, optString(args, "before")).let { page -> buildJsonObject {
+                putJsonArray("tasks") { page.tasks.forEach { add(describe(it)) } }
+                page.nextBefore?.let { put("next_before", it) }
+            } }
+            else -> if (phone.has(name)) phone.call(name, args) else throw ToolError("Unknown tool: $name")
         }
     } catch (e: RemoteTaskError) {
         // 按错误类型换回原 MCP 客户端看到的说法(带 MCP 工具名);共用服务不包含 MCP 命令名。
@@ -156,6 +206,30 @@ class McpTaskTools(
     }
 
     private fun taskId(args: JsonObject) = string(args, "task_id").orEmpty()
+
+    private fun attachments(args: JsonObject): List<String> = when (val v = args["attachments"]) {
+        null, JsonNull -> emptyList()
+        is JsonArray -> v.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: throw ToolError("attachments must be upload_ids") }
+        else -> throw ToolError("attachments must be an array of upload_ids")
+    }
+
+    /** 三步同 HTTP:POST /uploads、POST /uploads/ID、POST /uploads/ID/discard,都调同一个服务方法。 */
+    private fun upload(args: JsonObject): JsonObject {
+        val id = optString(args, "upload_id")
+        if (id == null) {
+            val name = string(args, "name") ?: throw ToolError("Give name and size to start an upload, or upload_id to continue one")
+            val size = optInt(args, "size") ?: throw ToolError("size is required")
+            return buildJsonObject { put("upload_id", service.createUpload(name, size.toLong())) }
+        }
+        if ((args["discard"] as? JsonPrimitive)?.contentOrNull == "true") {
+            service.discardUpload(id)
+            return buildJsonObject { put("discarded", true) }
+        }
+        val offset = optInt(args, "offset") ?: throw ToolError("offset is required")
+        val data = string(args, "data") ?: throw ToolError("data is required")
+        val bytes = try { java.util.Base64.getDecoder().decode(data) } catch (_: IllegalArgumentException) { throw ToolError("data must be base64") }
+        return buildJsonObject { put("next_offset", service.appendUpload(id, offset.toLong(), bytes)) }
+    }
 
     private fun describe(task: RemoteTask): JsonObject = buildJsonObject {
         RemoteStatus.describe(task).forEach { (k, v) -> put(k, v) }
@@ -182,8 +256,10 @@ class McpTaskTools(
     }
 
     companion object {
-        /** 暂停时拒绝的设备与通话工具(任务工具的拒绝在 [RemoteTaskService] 与任务入口里)。 */
-        private val PAUSE_REFUSED = setOf(McpDeviceTools.WAKE, McpDeviceTools.UNLOCK, McpCallTools.DIAL, McpCallTools.ANSWER)
+        const val UPLOAD = "mika_upload_file"
+        const val DOWNLOAD = "mika_download_file"
+        const val EXPORT = "mika_export_task"
+        private const val MAX_ATTACHMENTS = PendingUploads.MAX_FILES
         const val RUN = "mika_run_task"
         const val STEER = "mika_steer_task"
         const val STATUS = "mika_task_status"

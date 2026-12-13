@@ -8,7 +8,7 @@ import com.wangzan101.mika.core.prompt.Feedback
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-internal const val PROGRESS_CALL = "task_progress"
+private const val PROGRESS_CALL = "task_progress"
 
 internal fun List<Part>.firstActionCall(): Part.ToolCall? =
     filterIsInstance<Part.ToolCall>().firstOrNull { it.name != PROGRESS_CALL }

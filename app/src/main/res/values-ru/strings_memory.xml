@@ -11,14 +11,11 @@
     <string name="memory_fact">Факты</string>
     <string name="search">Поиск</string>
     <string name="memory_unreadable">Прежнюю память прочитать не удалось: она отложена в сторону, и Mika начинает с чистого листа.</string>
-    <string name="memory_pending_n">На проверке: %1$d</string>
-    <string name="memory_pending">На проверке</string>
     <string name="memory_memory">Память</string>
     <string name="memory_skills">Навыки</string>
     <string name="memory_empty">Пока ничего не запомнено</string>
     <string name="not_found">Ничего не найдено</string>
     <string name="memory_add">Написать самому</string>
-    <string name="memory_nothing_pending">Проверять нечего</string>
     <string name="memory_pending_title">Память ждёт вашего согласия</string>
     <string name="memory_switches">Переключатели</string>
     <string name="memory_use">Использовать память</string>
@@ -35,16 +32,16 @@
     <string name="edit_it">Изменить</string>
     <string name="unpin">Открепить</string>
     <string name="pin">Закрепить</string>
-    <string name="memory_clear_q">Очистить всё?</string>
+    <string name="memory_clear_q">Очистить память?</string>
     <string name="memory_clear_sure">Точно очистить?</string>
-    <string name="memory_clear_body">Вся память, выученные навыки и черновики будут удалены.</string>
+    <string name="memory_clear_body">Всё из разделов «О вас» и «Предпочтения», способы и прошлые задачи будут удалены. Навыки останутся.</string>
     <string name="memory_clear_final">Это нельзя отменить.</string>
     <string name="memory_pinned_prefix">"Закреплено · "</string>
     <string name="memory_was">Было: %1$s</string>
     <string name="memory_content">Содержимое</string>
     <string name="memory_keywords">Ключевые слова (через пробел)</string>
-    <string name="memory_sensitive">Такую информацию я не запоминаю</string>
     <string name="memory_too_long">Запись в памяти должна содержать от 1 до 200 символов</string>
+    <string name="memory_length">%1$d / %2$d символов</string>
     <string name="memory_full">Память заполнена; сначала удалите несколько записей</string>
     <string name="memory_unavailable">Сейчас память прочитать не удаётся; попробуйте позже</string>
     <string name="memory_not_changed">Не удалось изменить</string>
@@ -95,7 +92,9 @@
     <string name="skill_draft_pending">Черновик с таким названием уже ждёт проверки. Сначала разберитесь с ним.</string>
     <string name="market_title">Каталог навыков</string>
     <string name="market_source">Источник навыков</string>
-    <string name="market_add">Добавить на проверку</string>
-    <string name="market_network_error">Не удалось загрузить. Проверьте репозиторий и подключение.</string>
-    <string name="market_invalid">Содержимое недопустимо или изменилось. Откройте каталог заново.</string>
+    <string name="memory_from_notices">Узнано из уведомлений</string>
+    <string name="memory_from_notices_row">Темы и контакты</string>
+    <string name="memory_your_accounts">Ваши аккаунты</string>
+    <string name="skills_routes_group">Маршруты</string>
+    <string name="memory_clear">Очистить память</string>
 </resources>

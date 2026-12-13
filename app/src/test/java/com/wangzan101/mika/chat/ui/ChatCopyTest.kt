@@ -4,7 +4,7 @@ import org.junit.Rule
 import com.wangzan101.mika.i18n.ChineseTexts
 import com.wangzan101.mika.chat.BranchOrigin
 import com.wangzan101.mika.chat.ConversationSummary
-import com.wangzan101.mika.core.model.usage.DeepSeekCost
+import com.wangzan101.mika.core.model.usage.TaskCost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -34,9 +34,9 @@ class ChatCopyTest {
     }
 
     @Test fun taskCostShowsTwoDecimalPlaces() {
-        assertEquals("约 ¥1.20", ChatTokensCopy.cost(DeepSeekCost("1.2", "1.2")))
-        assertEquals("约 ¥0.00", ChatTokensCopy.cost(DeepSeekCost("0.001", "0.004")))
-        assertEquals("约 ¥0.01–¥0.02", ChatTokensCopy.cost(DeepSeekCost("0.005", "0.015")))
+        assertEquals("约 ¥1.20", ChatTokensCopy.cost(TaskCost("1.2", "1.2")))
+        assertEquals("约 ¥0.00", ChatTokensCopy.cost(TaskCost("0.001", "0.004")))
+        assertEquals("约 ¥0.01–¥0.02", ChatTokensCopy.cost(TaskCost("0.005", "0.015")))
     }
 
     /** 分支标题:源标题后面加后缀,总长不超过 24 字;截的是源标题,后缀留着,emoji 不截半个。 */
@@ -63,6 +63,10 @@ class ChatCopyTest {
         // 在浏览器页上对着一页问的:页面说明不当标题
         val paged = com.wangzan101.mika.core.agent.AttachedPage.compose(com.wangzan101.mika.core.agent.AttachedPage.Page("https://a.example/", "页"), "挑一个\n第二行")
         assertEquals("挑一个", ChatCopy.plainTitle(paged))
+        // 小应用页面派的活：页面填进来的值是原字，前后那对看不见的标记不带进标题、列表的那句
+        val asked = "查 " + com.wangzan101.mika.core.miniapp.PageValues.mark("牛奶") + " 的价格"
+        assertEquals("查 牛奶 的价格", ChatCopy.plainTitle(asked))
+        assertEquals("查 牛奶 的价格", ScreenCopy.plain(asked))
     }
 
     private val zone = ZoneId.of("Asia/Shanghai")
@@ -170,6 +174,28 @@ class ChatCopyTest {
         val archived = listOf(DrawerConversation("c", "三", "", running = false, current = false, enabled = true, archived = true))
         assertEquals(setOf("a", "b"), drawerSelectableIds(sections, archived, archivedView = false))
         assertEquals(setOf("c"), drawerSelectableIds(sections, archived, archivedView = true))
+    }
+
+    @Test fun searchSelectionUsesOnlyHitsAndOffersTheMatchingArchiveAction() {
+        val current = CurrentConversation("recent-1", false, "当前对话", "")
+        val recent = (1..51).map { ConversationSummary("recent-$it", "历史 $it", 100L - it) }
+        val archived = ConversationSummary("archived", "旧归档", 1L, archivedAt = 2L)
+        val sections = drawerSections(recent + archived, current, emptyList(), { null }, now = 100L)
+        val archivedRow = drawerEntry(archived, current.id, running = false, time = "")
+        val oldest = drawerEntry(recent.last(), current.id, running = false, time = "")
+        val results = DrawerSearch(listOf(archivedRow, oldest), searching = false)
+
+        val normalIds = drawerSelectableIds(sections, listOf(archivedRow), archivedView = false)
+        assertTrue(current.id in normalIds)
+        assertFalse(archived.id in normalIds)
+        assertFalse(recent.last().id in normalIds)
+        assertEquals(setOf(archived.id), drawerSelectableIds(sections, listOf(archivedRow), archivedView = true))
+        val searchIds = drawerSelectableIds(sections, listOf(archivedRow), archivedView = false, search = results)
+        assertEquals(setOf(archived.id, recent.last().id), searchIds)
+        assertEquals(true, results.selectedArchiveState(setOf(archived.id), SearchArchiveFilter.All))
+        assertEquals(false, results.selectedArchiveState(setOf(recent.last().id), SearchArchiveFilter.All))
+        assertNull(results.selectedArchiveState(searchIds, SearchArchiveFilter.All))
+        assertTrue(drawerSelectableIds(sections, listOf(archivedRow), false, results.copy(hits = emptyList())).isEmpty())
     }
 
     /** 搜索筛选:全部含归档,未归档/已归档各取一边;删掉的不搜。 */

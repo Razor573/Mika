@@ -30,6 +30,13 @@ class RemoteTaskLogTest {
         assertTrue(s.length <= RemoteTaskLog.SUMMARY_CHARS + 1)
     }
 
+    @Test fun summaryDoesNotSplitAnEmojiAtTheCut() {
+        // 199 个字 + 一个 emoji(两个 UTF-16 单元):第 200 个单元正好是代理对的前一半
+        val s = RemoteTaskLog.summary("a".repeat(RemoteTaskLog.SUMMARY_CHARS - 1) + "😀 more")
+        assertEquals("a".repeat(RemoteTaskLog.SUMMARY_CHARS - 1) + "…", s)
+        assertTrue(s.none { it.isSurrogate() })
+    }
+
     @Test fun startingATaskOverTheProtocolRecordsTransportAndSource() {
         val log = log()
         val endpoints = RemoteEndpoints(FakeRemoteTasks(), "test", log = log)

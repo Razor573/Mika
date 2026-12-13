@@ -250,7 +250,7 @@ private fun providerTranscribe(model: ResolvedVoiceModel, tag: String): Utteranc
     val spec = model.speechSpec<SpeechEngineSpec.Provider>()
     val headers = (model.account as? ResolvedAccount.ExistingProvider)?.headers.orEmpty()
     val key = model.account.credentials.apiKey.ifBlank { null }
-    val transcriber = Transcriber(ProviderStore.transcribeHttp, headers)
+    val transcriber = Transcriber(ProviderStore.modelHttp, headers)
     return { wav ->
         transcriber.transcribe(
             spec.provider,

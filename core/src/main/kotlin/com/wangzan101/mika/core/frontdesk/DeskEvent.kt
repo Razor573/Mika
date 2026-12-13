@@ -18,8 +18,10 @@ sealed interface DeskEvent {
     data class NeedsAction(override val taskId: String, val kind: ActionKind) : DeskEvent
     /** 后台已经收尾并给出回答,[answer] 是完整原文(交给模型、读出来时各自再截到 [DESK_RESULT_MAX_CHARS] 字内)。 */
     data class Succeeded(override val taskId: String, val answer: String) : DeskEvent
-    data class Failed(override val taskId: String, val reason: String) : DeskEvent
-    data class Cancelled(override val taskId: String) : DeskEvent
+    /** 没办成;[progress] 是收尾后补写的、失败前已确认做完的进度,没有为 null。 */
+    data class Failed(override val taskId: String, val reason: String, val progress: String? = null) : DeskEvent
+    /** 被停下了;[note] 是收尾后补写的交代(停下前做到了哪一步),原文;什么都还没做、没写成时为 null。 */
+    data class Cancelled(override val taskId: String, val note: String? = null) : DeskEvent
 }
 
 /** 要用户动手的几类:同意一次不可逆操作、接管手机、让前置条件满足。 */

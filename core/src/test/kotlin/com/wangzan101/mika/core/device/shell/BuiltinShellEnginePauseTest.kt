@@ -39,7 +39,7 @@ class BuiltinShellEnginePauseTest {
         var wireless = true
         override fun wirelessDebugging(): Boolean = wireless
         override fun wifiConnected(): Boolean = true
-        override suspend fun findPairingPort(timeoutMs: Long): Int? = null
+        override suspend fun findPairingPorts(timeoutMs: Long): List<Int> = emptyList()
         override fun pair(port: Int, code: String) { calls += "pair $code" }
         override suspend fun launchHelper() {
             calls += "launch"

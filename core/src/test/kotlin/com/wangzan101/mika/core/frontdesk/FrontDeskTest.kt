@@ -33,6 +33,10 @@ class FrontDeskTest {
         override fun steer(taskId: String, words: String) = false
         override fun answer(taskId: String, words: String) = false
         override fun cancel(taskId: String) = false
+
+        /** 收尾后补写的交代;按任务编号给。 */
+        val notes = HashMap<String, String>()
+        override suspend fun closingNote(taskId: String, end: TaskState.Terminal): String? = notes[taskId]
     }
 
     /** 记下收到的汇报;[online] 为 false 时表示不在线;[gate] 非空时每次投递都挂起等它放行(模拟正在说话)。 */
@@ -63,6 +67,31 @@ class FrontDeskTest {
     private fun TestScope.desk() = FrontDesk("c1", backgroundScope, port, ledger, ReportPolicy(clock = { now }), sink, clock = { now })
 
     private fun running(narration: String? = null) = TaskState.Running(step = 1, note = "", narration = narration)
+
+    // 子会话收尾后补写的交代都带回这条聊天:停下的带停下前做到的,没办成的带已做完的进度;停下却没有交代的不说
+    @Test
+    fun closingNotesComeBackToTheChat() = runTest {
+        val stopped = port.add("t1", running())
+        val failed = port.add("t2", running())
+        val bare = port.add("t3", running())
+        port.notes["t1"] = "搜到了 3 家,还没比价"
+        port.notes["t2"] = "已经登录"
+        val desk = desk()
+        val surface = FakeSurface()
+        desk.attach(surface)
+        desk.track("t1", "比价")
+        desk.track("t2", "订票")
+        desk.track("t3", "查天气")
+        runCurrent()
+        stopped.value = TaskState.Cancelled
+        failed.value = TaskState.Failed("没网", FailKind.Environment)
+        bare.value = TaskState.Cancelled
+        runCurrent()
+        assertEquals(
+            setOf(DeskEvent.Cancelled("t1", "搜到了 3 家,还没比价"), DeskEvent.Failed("t2", "没网", "已经登录")),
+            surface.delivered.map { it.event }.toSet(),
+        )
+    }
 
     @Test
     fun trackSubscribesAndEmitsReportsToSurface() = runTest {
@@ -266,6 +295,8 @@ class FrontDeskTest {
         )
         assertEquals(DeskNeed("要订「三楼」还是「五楼」那间?", listOf("三楼", "五楼")), view.need)
         assertEquals(15_000L, view.updatedAt)
+        // 前台看的任务板上问题照原文(引号里的、选项都在),不是剥过的那句
+        assertTrue(DeskBoard.render(desk.active.value)!!, "要订「三楼」还是「五楼」那间? (options: 三楼 | 五楼)" in DeskBoard.render(desk.active.value)!!)
 
         now = 20_000L
         state.value = TaskState.WaitingTakeover("pay", "要你本人确认付款")

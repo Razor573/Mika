@@ -7,7 +7,6 @@ import com.wangzan101.mika.core.model.oauth.AccountSession
 import com.wangzan101.mika.core.model.oauth.AccountTokens
 import com.wangzan101.mika.core.model.oauth.OauthTokenResult
 import com.wangzan101.mika.core.model.oauth.OpenRouterAuth
-import com.wangzan101.mika.core.model.oauth.AntigravityAuth
 import com.wangzan101.mika.core.model.oauth.VertexTokenProvider
 import com.wangzan101.mika.core.model.oauth.XaiAuth
 import java.security.MessageDigest
@@ -24,6 +23,28 @@ import com.wangzan101.mika.settings.ProviderStore.Companion.XAI_ACCOUNT
 import com.wangzan101.mika.settings.ProviderStore.Companion.get
 
 // 服务商存储:ChatGPT、xAI、OpenRouter 账号登录与令牌刷新
+fun ProviderStore.vertexAccountSummary(providerId: String): Pair<String, String>? {
+    val raw = providerKey(providerId) ?: return null
+    val sa = ProviderStore.vertexServiceAccountFromJson(raw) ?: return null
+    val projectId = provider(providerId)?.projectId?.ifBlank { sa.projectId } ?: sa.projectId
+    return sa.clientEmail to projectId
+}
+
+internal fun ProviderStore.invalidateVertexTokens(providerId: String) = synchronized(vertexTokens) {
+    vertexTokens.remove(providerId)
+}
+
+internal fun ProviderStore.vertexTokenProviderFor(providerId: String): VertexTokenProvider = synchronized(vertexTokens) {
+    val raw = providerKey(providerId).orEmpty()
+    val fp = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString("") { "%02x".format(it) }
+    val cached = vertexTokens[providerId]
+    if (cached != null && cached.fingerprint == fp) return cached.provider
+    requireNotNull(ProviderStore.vertexServiceAccountFromJson(raw)) { "Invalid Vertex AI service account JSON" }
+    val created = VertexTokenProvider(ProviderStore.http, { providerKey(providerId) })
+    vertexTokens[providerId] = ProviderStore.CachedVertexTokenProvider(fp, created)
+    created
+}
+
 /** ChatGPT 服务商的登录(和 API Key 存在同一处、同样加密);没有或解不开为 null。 */
 fun ProviderStore.chatGptSession(providerId: String): ChatGptSession? = ChatGptSession.fromJson(providerKey(providerId))
 
@@ -86,44 +107,18 @@ fun ProviderStore.accountSession(providerId: String): AccountSession? = AccountS
 
 fun ProviderStore.xaiProvider(): Provider? = _providers.value.firstOrNull { it.kind == ProviderConfig.Kind.Xai }
 
-fun ProviderStore.antigravityProvider(): Provider? = _providers.value.firstOrNull { it.kind == ProviderConfig.Kind.Antigravity }
-
-fun ProviderStore.vertexAccountSummary(providerId: String): Pair<String, String>? {
-    val raw = providerKey(providerId) ?: return null
-    val sa = ProviderStore.vertexServiceAccountFromJson(raw) ?: return null
-    val projectId = provider(providerId)?.projectId?.ifBlank { sa.projectId } ?: sa.projectId
-    return sa.clientEmail to projectId
-}
-
-internal fun ProviderStore.invalidateVertexTokens(providerId: String) = synchronized(vertexTokens) {
-    vertexTokens.remove(providerId)
-}
-
-internal fun ProviderStore.vertexTokenProviderFor(providerId: String): VertexTokenProvider = synchronized(vertexTokens) {
-    val raw = providerKey(providerId).orEmpty()
-    val fp = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString("") { "%02x".format(it) }
-    val cached = vertexTokens[providerId]
-    if (cached != null && cached.fingerprint == fp) return cached.provider
-    requireNotNull(ProviderStore.vertexServiceAccountFromJson(raw)) { "Invalid Vertex AI service account JSON" }
-    val created = VertexTokenProvider(ProviderStore.http, { providerKey(providerId) })
-    vertexTokens[providerId] = ProviderStore.CachedVertexTokenProvider(fp, created)
-    created
-}
-
 /**
  * 登录成功:存下登录和列出的模型。同一家账号登录只有一个服务商,再登录就更新它。
  */
 fun ProviderStore.connectAccount(session: AccountSession, models: List<ListedModel>): Provider {
     return synchronized(this) {
         val (name, kind, base) = when (session.provider) {
-            XaiAuth.PROVIDER -> Triple(XAI_NAME, ProviderConfig.Kind.Xai, session.apiBase.ifBlank { XaiAuth.API_BASE })
-            AntigravityAuth.PROVIDER -> Triple(ProviderStore.ANTIGRAVITY_NAME, ProviderConfig.Kind.Antigravity, session.apiBase.ifBlank { AntigravityAuth.API_BASE })
+            XaiAuth.PROVIDER -> Triple(XAI_NAME, ProviderConfig.Kind.Xai, XaiAuth.API_BASE)
             else -> throw IllegalArgumentException("unknown account provider")
         }
-        val normalized = if (kind == ProviderConfig.Kind.Antigravity) ProviderStore.collapseAntigravityListedModels(models) else models
         val existing = _providers.value.firstOrNull { it.kind == kind }
-        if (existing == null) return connect(name, kind, base, session.toJson(), normalized, projectId = session.projectId)
-        val p = existing.copy(name = name, baseUrl = base, models = normalized, projectId = session.projectId.ifBlank { existing.projectId })
+        if (existing == null) return connect(name, kind, base, session.toJson(), models)
+        val p = existing.copy(name = name, baseUrl = base, models = models)
         _providers.value = _providers.value.map { if (it.id == p.id) p else it }
         _configs.value = _configs.value.map { if (it.providerId == p.id) it.copy(baseUrl = base, name = name) else it }
         setKey(p.id, session.toJson())
@@ -189,7 +184,6 @@ internal fun ProviderStore.accountTokensFor(providerId: String): AccountTokens =
             refresh = { session ->
                 when (session.provider) {
                     XaiAuth.PROVIDER -> xaiAuth.refresh(session)
-                    AntigravityAuth.PROVIDER -> antigravityAuth.refresh(session)
                     else -> OauthTokenResult.Rejected("unknown", terminal = true)
                 }
             },

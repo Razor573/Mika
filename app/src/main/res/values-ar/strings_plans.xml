@@ -78,6 +78,7 @@
     <string name="plans_next">%1$s · التالي %2$s</string>
     <string name="plans_condition">يعمل فقط إذا: %1$s · %2$s</string>
     <string name="plans_last">الأخير %1$s · %2$s</string>
+    <string name="plans_failed_reason">لم ينجح: %1$s</string>
     <string name="plans_never_run">لم يُشغّل بعد</string>
     <string name="plans_source_user">يدوي</string>
     <string name="plans_source_model">النموذج</string>
@@ -112,7 +113,7 @@
     <string name="plans_screen_off_ready">يوقظ الهاتف ويفتح قفله عندما تحتاج خطة لذلك</string>
     <string name="plans_screen_off_needs_setup">احفظ أولًا رمز PIN أو كلمة مرور قفل الشاشة</string>
     <string name="plans_screen_off_blocked">توقف بعد فشل فتح القفل. انقر للتحقق من رمز PIN أو كلمة المرور المحفوظة</string>
-    <string name="plans_screen_off_disabled">متوقف. تنتظر خطوات الهاتف حتى تفتح القفل</string>
+    <string name="plans_screen_off_disabled">تنتظر خطوات الهاتف حتى تفتح القفل</string>
     <string name="plans_next_in">يعمل %1$s (خلال %2$s)</string>
     <string name="plans_time_past_hint">الوقت المحدد في الماضي</string>
     <string name="plans_use_tomorrow">استخدام الغد</string>
@@ -139,5 +140,7 @@
     <string name="plans_completed_n">منجز %1$d</string>
     <string name="plans_none_completed">لا توجد مهام فردية منجزة حتى الآن</string>
     <string name="plans_exit_after_title">الخروج من Mika بعد انتهاء المهام المجدولة</string>
-    <string name="plans_exit_after_sub">عند انتهاء مهمة مجدولة وعدم وجود مهمة أخرى قيد التشغيل، يخرج Mika ويوقف خدماته في الخلفية، بما فيها الاتصال بالكمبيوتر وWeChat. تعمل المهمة المجدولة التالية في موعدها؛ افتح Mika لاستعادة كل شيء.</string>
+    <string name="plans_exit_after_sub">يُغلق عندما لا يعمل شيء آخر. تعمل المهمة المجدولة التالية في موعدها.</string>
+    <string name="plans_screen_off_unsupported">لا يمكن لهذا الهاتف العمل وهو مقفل (أقدم من Android 13). تنتظر خطوات الهاتف حتى تفتح القفل</string>
+    <string name="plans_screen_off_unsupported_value">غير مدعوم</string>
 </resources>

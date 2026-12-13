@@ -82,10 +82,6 @@
     <string name="calls_audio_lead">Как Mika слышит и говорит во время звонка. Телефоны отличаются, поэтому выберите способ, который работает на этом.</string>
     <string name="calls_audio_direct_note">Mika напрямую воспроизводит и записывает звук звонка. Работает на большинстве телефонов.</string>
     <string name="calls_audio_redirect_note">Звук звонка идёт через динамик и микрофон. Попробуйте, если собеседник не слышит Mika.</string>
-    <string name="calls_audio_check">Сделайте пробный звонок и подтвердите, что обе стороны слышали друг друга.</string>
-    <string name="calls_audio_footer">Смена способа сбрасывает подтверждение; проверьте снова после переключения.</string>
-    <string name="calls_audio_checked">Проверено</string>
-    <string name="calls_audio_unchecked">Не проверено</string>
     <string name="voice_stt_footer">Встроенное распознавание телефона бесплатно. Онлайн-варианты берутся из ваших голосовых сервисов; скажите фразу, чтобы проверить перед выбором.</string>
     <string name="voice_audition">Прослушать %1$s</string>
     <string name="voice_fallback_footer_stt">Если голосовой ввод упёрся в лимит, сервис перегружен или не отвечает вовремя, Mika по порядку отправляет ту же запись следующей модели. Резервными могут быть только модели, которые распознают речь после того, как вы закончили говорить.</string>
@@ -93,4 +89,9 @@
     <string name="voice_fallback_pick_title">Резерв для: %1$s</string>
     <string name="voice_fallback_none">Пока нет другой модели, которая может быть резервной</string>
     <string name="voice_fallback_pick_option">%1$s · %2$s</string>
+    <string name="voice_service_delete_title">Удалить эту голосовую службу?</string>
+    <string name="voice_service_delete_message">Будут удалены служба «%1$s» и связанные с ней голосовые модели (%2$d). Это действие нельзя отменить. Учётные данные службы также будут стёрты.</string>
+    <string name="voice_service_delete_confirm">Удалить</string>
+    <string name="voice_service_delete_cancel">Отмена</string>
+    <string name="voice_service_deleted">«%1$s» удалена</string>
 </resources>

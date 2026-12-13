@@ -9,6 +9,7 @@ import com.wangzan101.mika.core.frontdesk.DispatchOutcome
 import com.wangzan101.mika.task.TaskCapacity
 import com.wangzan101.mika.task.TaskCenterState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope
@@ -33,6 +34,8 @@ class AppDeskTaskPortTest {
         val steered = mutableListOf<String>()
         val answered = mutableListOf<String>()
         var cancelled = false
+        var rid: String? = null
+        override val runId: String? get() = rid
         override fun steer(words: String): Boolean { steered += words; return true }
         override fun answer(words: String) { answered += words }
         override fun cancel() { cancelled = true }
@@ -48,6 +51,37 @@ class AppDeskTaskPortTest {
             scope.backgroundScope, { "没开始" }, { "中断了" }, timeoutMs)
     }
 
+    // 收尾后补写的交代:等写好了才从子会话里那次运行的一轮读出来;停下的取交代,没办成的取原因后面补的进度
+    @Test fun closingNoteWaitsForTheNoteOfThatRun() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val runs = MutableStateFlow<List<DeskRun>>(emptyList())
+        val closing = MutableStateFlow<Set<String>>(emptySet())
+        val port = AppDeskTaskPort(store, runs, { runs.value }, { _, _, _ -> }, { 2 }, backgroundScope, { "没开始" }, { "中断了" }, closing = closing)
+        val stopped = (port.dispatch("比价", "", "p") as DispatchOutcome.Started).taskId
+        val failed = (port.dispatch("订票", "", "p") as DispatchOutcome.Started).taskId
+        val a = FakeRun(stopped, TaskState.Running(1, "")).also { it.rid = "r1" }
+        val b = FakeRun(failed, TaskState.Running(1, "")).also { it.rid = "r2" }
+        runs.value = listOf(a, b)
+        runCurrent()
+        store.append(stopped, Turn("更早一轮", "早先的交代", "cancelled", runId = "r0"))
+        store.append(stopped, Turn("比价", com.wangzan101.mika.core.agent.Conversation.CANCELLED_OUTCOME, "cancelled", runId = "r1"))
+        store.append(failed, Turn("订票", "没网\n已经登录", "failed", runId = "r2"))
+        closing.value = setOf(stopped)
+        a.flow.value = TaskState.Cancelled
+        b.flow.value = TaskState.Failed("没网", FailKind.Environment)
+        runCurrent()
+        val note = async { port.closingNote(stopped, TaskState.Cancelled) }
+        runCurrent()
+        assertFalse(note.isCompleted)
+        store.updateTurn(stopped, "r1") { it.copy(outcome = "搜到了 3 家,还没比价") }
+        closing.value = emptySet()
+        assertEquals("搜到了 3 家,还没比价", note.await())
+        assertEquals("已经登录", port.closingNote(failed, TaskState.Failed("没网", FailKind.Environment)))
+        // 这次运行没写成交代:不拿更早那一轮的
+        store.updateTurn(stopped, "r1") { it.copy(outcome = com.wangzan101.mika.core.agent.Conversation.CANCELLED_OUTCOME) }
+        assertNull(port.closingNote(stopped, TaskState.Cancelled))
+    }
+
     @Test fun dispatchCreatesLinkedChildAndStartsWithBrief() = runTest {
         val rig = Rig(this)
         val outcome = rig.port.dispatch("帮我订明早的票", "用户偏好靠窗", "p")
@@ -58,6 +92,34 @@ class AppDeskTaskPortTest {
         val second = rig.port.dispatch("查天气", "", "p") as DispatchOutcome.Started
         assertTrue(second.taskId != child)
         assertNull(rig.starts.last().brief)
+    }
+
+    // 前台对话里早先发过的文件随任务进子会话,说明里列出路径,后台能直接打开。
+    @Test fun dispatchCarriesEarlierFilesIntoChild() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val starts = mutableListOf<Start>()
+        val carried = mutableListOf<Pair<String, String>>()
+        val port = AppDeskTaskPort(store, MutableStateFlow(emptyList()), { emptyList() }, { w, c, b -> starts += Start(w, c, b) }, { 2 },
+            backgroundScope, { "没开始" }, { "中断了" }, carryFiles = { p, c -> carried += p to c; listOf("/workspace/inbox/a.pdf" to 2048L) })
+        val child = (port.dispatch("检查这个 PDF", "用 pdf 技能", "p") as DispatchOutcome.Started).taskId
+        assertEquals(listOf("p" to child), carried)
+        val brief = starts.single().brief!!
+        assertTrue(brief.startsWith("用 pdf 技能\n\n$CARRIED_FILES"))
+        assertTrue("/workspace/inbox/a.pdf" in brief)
+    }
+
+    // 项目里的前台会话派出的子会话(两条派单路都一样)进同一个项目,任务用项目的共享工作区;不在项目里的照旧不绑。
+    @Test fun childrenJoinTheParentsProject() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val pid = java.util.UUID.randomUUID().toString()
+        val port = AppDeskTaskPort(store, MutableStateFlow(emptyList()), { emptyList() }, { _, _, _ -> }, { 4 },
+            backgroundScope, { "没开始" }, { "中断了" }, projectOf = { if (it == "p") pid else null })
+        val plain = (port.dispatch("查天气", "", "p") as DispatchOutcome.Started).taskId
+        val withFiles = (port.dispatchWithFiles("p") { "看看这个文件" } as DispatchOutcome.Started).taskId
+        val elsewhere = (port.dispatch("查天气", "", "q") as DispatchOutcome.Started).taskId
+        assertEquals(pid, store.projectId(plain))
+        assertEquals(pid, store.projectId(withFiles))
+        assertNull(store.projectId(elsewhere))
     }
 
     @Test fun noteIsCappedAtThisLayer() = runTest {

@@ -31,8 +31,11 @@ enum class RepairPhase {
     Repairing,
 }
 
-/** 上一次自动重启无障碍服务的结果(只记在内存里,给设置页说一句)。 */
-data class RepairOutcome(val restarted: Boolean, val atMillis: Long, val attempts: Int)
+/**
+ * 上一次自动重启无障碍服务的结果(只记在内存里,给设置页、自检和诊断信息说一句)。
+ * [error] 是没成功时最后一次写系统设置失败的原因;命令都成功、只是服务没连上时为 null。
+ */
+data class RepairOutcome(val restarted: Boolean, val atMillis: Long, val attempts: Int, val error: String? = null)
 
 /**
  * Mika 的无障碍服务没在运行时自动打开:内置助手在运行时,用它把 Mika 的服务写回系统列表
@@ -115,6 +118,7 @@ class AccessibilityRepair(
         helper: StateFlow<BuiltinShellStatus>,
         unlocked: StateFlow<Boolean>,
     ): Result {
+        var error: String? = null
         for (attempt in 1..MAX_ATTEMPTS) {
             if (attempt > 1) {
                 delay(BACKOFF_MS * (attempt - 1))
@@ -122,18 +126,20 @@ class AccessibilityRepair(
                 if (s.connected) return Result.Restored.also { record(true, attempt - 1) }
                 if (!eligible(s, helper.value, unlocked.value)) return Result.Interrupted
             }
-            if (restart(GAP_MS * attempt) == PermissionResult.Done &&
+            val result = restart(GAP_MS * attempt)
+            error = (result as? PermissionResult.Failed)?.detail
+            if (result == PermissionResult.Done &&
                 withTimeoutOrNull(CONNECT_TIMEOUT_MS) { service.first { it.connected } } != null
             ) {
                 return Result.Restored.also { record(true, attempt) }
             }
         }
-        record(false, MAX_ATTEMPTS)
+        record(false, MAX_ATTEMPTS, error)
         return Result.GaveUp
     }
 
-    private fun record(restarted: Boolean, attempts: Int) {
-        _last.value = RepairOutcome(restarted, now(), attempts)
+    private fun record(restarted: Boolean, attempts: Int, error: String? = null) {
+        _last.value = RepairOutcome(restarted, now(), attempts, error)
     }
 
     companion object {

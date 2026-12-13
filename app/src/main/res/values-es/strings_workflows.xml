@@ -6,6 +6,7 @@
     <string name="workflow_continue">Continuar</string>
     <string name="workflow_review_note">Revisa la conversación de este paso antes de continuar.</string>
     <string name="workflow_interrupted">La ejecución se interrumpió; es posible que ya se hayan realizado acciones.</string>
+    <string name="workflow_stopped">Detuviste este paso; es posible que ya se hayan realizado acciones.</string>
     <string name="workflow_start_failed">No se pudo iniciar este paso.</string>
     <string name="workflow_result_too_long">El resultado es demasiado largo. Edítalo para continuar.</string>
     <string name="workflow_view_chat">Ver conversación</string>
@@ -45,4 +46,11 @@
     <string name="workflow_busy">Otra tarea de varios pasos está en marcha. Páusala primero.</string>
     <string name="workflow_read_failed">No se pudieron leer las tareas guardadas. Reintenta.</string>
     <string name="workflow_result_save_failed">No se pudo guardar el progreso. Los pasos siguientes no han comenzado. Reintenta el guardado.</string>
+    <string name="workflow_empty_title">Aún no hay tareas de varios pasos</string>
+    <string name="workflow_empty_body">Combina entre %1$d y %2$d pasos en una tarea reutilizable. Mika los ejecuta en orden y pasa cada resultado al paso siguiente.</string>
+    <string name="workflow_saved_section">Tareas guardadas</string>
+    <string name="workflow_no_templates_note">No hay plantillas guardadas. Las ejecuciones anteriores permanecen abajo.</string>
+    <string name="workflow_delete_record_action">Eliminar registro</string>
+    <string name="workflow_delete_template_body">Esto elimina la plantilla guardada. Los registros de ejecuciones anteriores no se verán afectados.</string>
+    <string name="workflow_delete_record_body">Esto elimina de forma permanente el registro guardado y los resultados de sus pasos.</string>
 </resources>

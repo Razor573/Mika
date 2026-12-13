@@ -17,7 +17,7 @@
     <string name="chat_example_replace_action">초안 바꾸기</string>
     <string name="recommendations_title">저장한 작업</string>
     <string name="recommendations_drag">드래그하여 순서 변경</string>
-    <string name="recommendations_drag_hint">손잡이를 드래그하여 표시 순서를 바꾸세요.</string>
+    <string name="recommendations_drag_hint">오른쪽 손잡이를 끌어 순서를 바꾸고, 왼쪽 빼기 버튼으로 삭제합니다.</string>
     <string name="recommendations_move_up">위로 이동</string>
     <string name="recommendations_move_down">아래로 이동</string>
     <string name="recommendations_add">작업 추가</string>
@@ -57,7 +57,7 @@
     <string name="chat_missing">부족한 것: %1$s</string>
     <string name="chat_go_settings">설정 열기</string>
     <string name="chat_menu">메뉴</string>
-    <string name="drawer_personal">개인 비서</string>
+    <string name="personal_history_title">개인 비서</string>
     <string name="chat_new">새 채팅</string>
     <string name="chat_expand_steps">단계 보기</string>
     <string name="chat_view_process">진행 과정 보기</string>
@@ -82,14 +82,23 @@
     <string name="drawer_phone_not_ready">휴대전화 제어가 준비되지 않았어요</string>
     <string name="all_ready">모두 준비됨</string>
     <string name="drawer_plans">예약 작업</string>
-    <string name="memory_and_skills">메모리 및 스킬</string>
     <string name="drawer_browser">브라우저</string>
+    <string name="drawer_all_features">더보기</string>
+    <string name="drawer_nav_pinned_hint">사이드바에 표시</string>
+    <string name="drawer_nav_more_hint">더보기에 보관</string>
+    <string name="drawer_nav_move_up">위로 이동</string>
+    <string name="drawer_nav_move_down">아래로 이동</string>
+    <string name="drawer_nav_pin">사이드바에 표시</string>
+    <string name="drawer_nav_unpin">사이드바에서 제거</string>
     <string name="drawer_recent">최근</string>
     <string name="drawer_delete_title">이 채팅을 삭제할까요?</string>
     <string name="drawer_delete_body">“%1$s”과(와) 그 안의 파일이 삭제돼요.</string>
     <string name="drawer_delete_running">실행 중인 작업도 중지돼요.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="other">이 채팅의 예약 작업 %1$d개는 유지돼요.</item>
+    </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="other">이 채팅이 작업을 위해 연 채팅 %1$d개는 유지되며 삭제 후 사이드바에 표시됩니다.</item>
     </plurals>
     <string name="drawer_select">선택</string>
     <string name="drawer_selected_count">%1$d개 선택됨</string>
@@ -104,6 +113,9 @@
     </plurals>
     <plurals name="drawer_delete_many_schedules">
         <item quantity="other">그 안의 예약 작업 %1$d개는 유지돼요.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="other">이 채팅들이 작업을 위해 연 채팅 %1$d개는 유지되며 삭제 후 사이드바에 표시됩니다.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="other">채팅 %1$d개를 삭제하는 중…</item>
@@ -181,6 +193,7 @@
     <string name="attach_grant_hint">위의 “사진”을 눌러 시스템 사진 선택기를 쓸 수도 있어요</string>
     <string name="attach_full">한 번에 첨부는 최대 %1$d개예요</string>
     <string name="attach_no_camera">사용할 수 있는 카메라 앱이 없어요</string>
+    <string name="attach_camera_denied">카메라가 허용되지 않아 사진을 찍을 수 없어요</string>
     <string name="attach_gone">이 첨부 파일이 더 이상 없어요</string>
     <string name="attach_importing">첨부 파일을 추가하는 중…</string>
     <string name="attach_remove">%1$s 삭제</string>
@@ -309,4 +322,19 @@
     <string name="chat_example_share">Mika 프로젝트 링크 https://github.com/wangzan101/mika를 친구에게 공유하고, 휴대폰을 대신 조작해 준다고 알려 줘</string>
     <string name="chat_video">동영상</string>
     <string name="chat_video_play">재생</string>
+    <string name="chat_editing_message">메시지 수정 중</string>
+    <string name="chat_edit_cancel">수정 취소</string>
+    <string name="chat_edit_save_title">수정한 메시지 저장</string>
+    <string name="chat_edit_resend_warning_later">다시 보내면 이 답변과 이후의 모든 메시지가 삭제됩니다.</string>
+    <string name="chat_edit_resend_warning_reply">다시 보내면 현재 답변이 바뀝니다.</string>
+    <string name="chat_edit_save_and_resend">저장하고 다시 보내기</string>
+    <string name="chat_edit_save_only">저장만 하기</string>
+    <string name="chat_edited_badge">수정됨</string>
+    <string name="chat_edited_resend">다시 보내기</string>
+    <string name="chat_resend_edited_title">수정한 메시지 다시 보내기</string>
+    <string name="chat_hide_edits">수정 내역 숨기기</string>
+    <string name="recommendations_home_group">새 대화 첫 화면</string>
+    <string name="recommendations_edit_list">편집</string>
+    <string name="drawer_nav_drag_hint">길게 눌러 순서 변경</string>
+    <string name="drawer_update">업데이트</string>
 </resources>

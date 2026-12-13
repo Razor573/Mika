@@ -27,7 +27,8 @@
     <string name="notif_attention_when">직접 처리, 승인, 답변이 필요할 때</string>
     <string name="notif_result_when">작업이 끝났을 때</string>
     <string name="notif_progress_when">작업이 실행되는 동안 항상 알림 창에 표시</string>
-    <string name="notif_footer">Android에서는 알림 종류별로 팝업 표시나 소리 여부를 시스템 설정에서 직접 바꿀 수 있어요. 위 항목을 누르면 해당 설정 페이지가 열려요. 경로: 설정 › 앱 › Mika › 알림</string>
+    <string name="notif_footer">항목을 누르면 시스템 설정이 열리고, 팝업과 소리를 바꿀 수 있습니다.</string>
+    <string name="notif_not_popping">팝업되지 않아 놓치기 쉬워요. 눌러서 켜기</string>
     <string name="channel_result">작업 결과</string>
     <string name="heads_up_action">켜기</string>
     <string name="heads_up_title">“%1$s” 알림이 팝업으로 표시되지 않아요</string>

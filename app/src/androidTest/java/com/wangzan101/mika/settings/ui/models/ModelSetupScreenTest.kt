@@ -1,5 +1,6 @@
 package com.wangzan101.mika.settings.ui.models
 
+import com.wangzan101.mika.core.agent.ContextLimits
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,7 +17,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -34,6 +34,7 @@ import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.OpenAiServiceTier
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.AesGcmKeyCipher
+import com.wangzan101.mika.settings.BaseUrlUpdate
 import com.wangzan101.mika.settings.ModelContextSettings
 import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderConfig
@@ -75,12 +76,13 @@ class ModelSetupScreenTest {
         saveUntested = { calls += "save untested" },
         openProvider = { calls += "provider $it" }, pickRole = { calls += "role $it" }, next = { calls += "next" },
         openUsage = { calls += "usage" }, openDecision = { calls += "decision" }, openSignIn = { calls += "signin $it" },
+        openAdvanced = { calls += "advanced" }, openWebSearch = { calls += "web search" },
     )
 
     private val form = AddForm.of(ProviderPresets.all.first()).copy(apiKey = "sk")
     private val deepseek = Provider("p1", "DeepSeek", ProviderConfig.Kind.OpenAiCompat, "https://api.deepseek.com",
         listOf(ListedModel("deepseek-chat"), ListedModel("deepseek-coder", toolCalls = false)))
-    private val qwen = Provider("p2", "Qwen", ProviderConfig.Kind.OpenAiCompat, "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    private val qwen = Provider("p2", "通义千问", ProviderConfig.Kind.OpenAiCompat, "https://dashscope.aliyuncs.com/compatible-mode/v1",
         listOf("qwen-max", "qwen-plus", "qwen-turbo", "qwen-vl-max", "qwen-long").map { ListedModel(it) })
     private val main = ProviderConfig("c1", deepseek.kind, deepseek.baseUrl, "deepseek-chat", caps, deepseek.name, deepseek.id)
     private val vision = ProviderConfig("c2", qwen.kind, qwen.baseUrl, "qwen-vl-max", caps, qwen.name, qwen.id)
@@ -134,24 +136,37 @@ class ModelSetupScreenTest {
         // 表单收起,留一个入口
         compose.onNodeWithTag("setup-test").assertDoesNotExist()
         compose.onNodeWithText(ModelsCopy.ADD_PROVIDER).performScrollTo().performClick()
-        compose.onNodeWithTag("provider-Qwen").performScrollTo().performClick()
+        compose.onNodeWithTag("provider-通义千问").performScrollTo().performClick()
         compose.onNodeWithTag("role-vision").performScrollTo().performClick()
         compose.onNodeWithTag("setup-next").assertIsEnabled().performClick()
         assertEquals(listOf("open form", "provider p2", "role Vision", "next"), calls)
     }
 
-    @Test fun settingsPageShowsAllThreeRolesWithoutBottomButton() {
+    /** 模型页只列主模型和看图模型,网页搜索和「高级设置」各一行;轻量模型在高级设置里。 */
+    @Test fun settingsPageShowsMainAndVisionWithoutBottomButton() {
         show(connected(RoleChoices(main = "c1", vision = RoleChoice.Off, light = RoleChoice.SameAsMain)), onboarding = false)
         compose.onNodeWithText(ModelsCopy.TITLE).assertIsDisplayed()
         compose.onNodeWithText(ModelsCopy.LEAD).assertDoesNotExist()
         // 改动当场生效,左上角返回就行
         compose.onNodeWithTag("setup-next").assertDoesNotExist()
-        ModelRole.entries.forEach { compose.onNodeWithText(ModelsCopy.roleLabel(it)).assertIsDisplayed() }
+        PAGE_ROLES.forEach { compose.onNodeWithText(ModelsCopy.roleLabel(it)).assertIsDisplayed() }
         compose.onNodeWithText(ModelsCopy.OFF).assertIsDisplayed()
         compose.onNodeWithText(ModelsCopy.OFF_NOTE).assertIsDisplayed()
+        compose.onNodeWithTag("role-light").assertDoesNotExist()
+        compose.onNodeWithTag("models-decision").assertDoesNotExist()
+        compose.onNodeWithTag("models-web-search").performScrollTo().performClick()
+        compose.onNodeWithTag("models-advanced").performScrollTo().performClick()
+        assertEquals(listOf("web search", "advanced"), calls)
+    }
+
+    /** 高级设置页:轻量模型、决策模型的入口都在。 */
+    @Test fun advancedPageHoldsLightModelAndDecision() {
+        val ui = connected(RoleChoices(main = "c1", vision = RoleChoice.Off, light = RoleChoice.SameAsMain))
+        compose.setContent { MikaTheme { androidx.compose.foundation.layout.Column { AdvancedModelsContent(ui, actions) } } }
         compose.onNodeWithText(ModelsCopy.SAME_AS_MAIN).assertIsDisplayed()
         compose.onNodeWithTag("role-light").performClick()
-        assertEquals(listOf("role Light"), calls)
+        compose.onNodeWithTag("models-decision").performClick()
+        assertEquals(listOf("role Light", "decision"), calls)
     }
 
     @Test fun settingsShowsSelectedTtsModelInTheSameRoleCardStyle() {
@@ -165,8 +180,9 @@ class ModelSetupScreenTest {
                 )
             }
         }
+        // 模型名和服务商在同一行副标题里(「tts-a · DeepSeek」)
         compose.onNodeWithTag("role-voice").performScrollTo()
-            .assertTextContains("tts-a").assertTextContains("DeepSeek").performClick()
+            .assertTextContains("tts-a", substring = true).assertTextContains("DeepSeek", substring = true).performClick()
         assertEquals(listOf("voice"), calls)
     }
 
@@ -253,15 +269,9 @@ class ModelSetupScreenTest {
         compose.onNodeWithText(UsageCopy.TITLE).assertDoesNotExist()
     }
 
-    @Test fun decisionModelHasAnIndependentSettingsEntry() {
-        show(connected(), onboarding = false)
-        compose.onNodeWithText("决策模型 · Jev").performScrollTo().performClick()
-        assertEquals(listOf("decision"), calls)
-    }
-
     @Test fun decisionModelIsNotAnOnboardingRequirement() {
         show(connected(), onboarding = true)
-        compose.onNodeWithText("决策模型 · Jev").assertDoesNotExist()
+        compose.onNodeWithTag("models-decision").assertDoesNotExist()
         compose.onNodeWithTag("setup-next").assertIsEnabled()
     }
 
@@ -285,9 +295,13 @@ class ModelSetupScreenTest {
         assertTrue(store.use(ModelRole.Main, p.id, id, caps))
         compose.setContent { MikaTheme { ModelSetupScreen(store, onboarding = false, onBack = {}, onDone = {}) } }
         for (role in ModelRole.entries) {
+            // 轻量模型在「高级设置」里选
+            val viaAdvanced = role !in PAGE_ROLES
+            if (viaAdvanced) compose.onNodeWithTag("models-advanced").performScrollTo().performClick()
             compose.onNodeWithTag("role-${role.name.lowercase()}").performScrollTo().performClick()
             openFormAndGoBack(ModelsCopy.roleName(role))
             compose.onNodeWithContentDescription("返回").performClick()
+            if (viaAdvanced) compose.onNodeWithContentDescription("返回").performClick()
         }
     }
 
@@ -297,10 +311,15 @@ class ModelSetupScreenTest {
         val p = store.connect("Local", deepseek.kind, "https://local.test/v1", null, listOf(ListedModel(id)))
         for (role in ModelRole.entries) assertTrue(store.use(role, p.id, id, caps))
         compose.setContent { MikaTheme { ModelSetupScreen(store, onboarding = false, onBack = {}, onDone = {}) } }
+        compose.onNodeWithTag("models-advanced").performScrollTo().performClick()
         for (role in ModelRole.entries) {
+            // 故障转移链在「高级设置」里的「备用模型」子页
+            compose.onNodeWithTag("models-fallbacks").performScrollTo().performClick()
             compose.onNodeWithText("${ModelsCopy.roleName(role)} 故障转移链").performScrollTo().performClick()
             compose.onNodeWithTag("role-fallback-${role.name.lowercase()}-0").performScrollTo().performClick()
             openFormAndGoBack(ModelsCopy.fallbackLabel(role, 0))
+            compose.onNodeWithContentDescription("返回").performClick()
+            compose.awaitOne("备用模型").assertIsDisplayed()
             compose.onNodeWithContentDescription("返回").performClick()
         }
     }
@@ -310,6 +329,7 @@ class ModelSetupScreenTest {
         val provider = store.connect("Test", deepseek.kind, "https://example.test/v1", null, listOf(ListedModel("m")))
         store.use(ModelRole.Main, provider.id, "m", caps.copy(contextTokens = 32_000))
         compose.setContent { MikaTheme { ModelSetupScreen(store, onboarding = false, onBack = {}, onDone = {}) } }
+        compose.onNodeWithTag("models-advanced").performScrollTo().performClick()
         val open = compose.onNodeWithTag("context-main")
         val window = compose.onNodeWithTag("context-window")
         val trigger = compose.onNodeWithTag("context-trigger")
@@ -324,13 +344,14 @@ class ModelSetupScreenTest {
             save.assertIsNotEnabled()
         }
         window.performTextReplacement("1000000")
-        preview.assertTextContains("87000", substring = true)
-        preview.assertTextContains("100000", substring = true)
-        for (invalid in listOf("49999", "100001", "+80000")) {
+        // 触发点、可填范围按和页面同一条规则算(窗口扣掉回复上限的预留,见 ContextLimits),预留改了测试不用跟着改数
+        val limits = ContextLimits.of(1_000_000)
+        preview.assertTextContains(limits.trigger.toString(), substring = true)
+        for (invalid in listOf((limits.minTrigger - 1).toString(), (limits.usable + 1).toString(), "+600000")) {
             trigger.performTextReplacement(invalid)
             save.assertIsNotEnabled()
         }
-        trigger.performTextReplacement("80000")
+        trigger.performTextReplacement("600000")
         for (invalid in listOf("0", "-1", "1e6", "2147484", "2147483648")) {
             readTimeout.performTextReplacement(invalid)
             save.assertIsNotEnabled()
@@ -339,15 +360,15 @@ class ModelSetupScreenTest {
         save.assertIsEnabled().performClick()
         compose.runOnIdle {
             assertEquals(1_000_000, store.modelFor(ModelRole.Main)!!.capabilities.contextTokens)
-            assertEquals(80_000, store.modelFor(ModelRole.Light)!!.capabilities.compactionTriggerTokens)
+            assertEquals(600_000, store.modelFor(ModelRole.Light)!!.capabilities.compactionTriggerTokens)
         }
         open.performScrollTo().performClick()
-        trigger.assertTextContains("80000")
+        trigger.assertTextContains("600000")
         readTimeout.assertTextContains("600")
         compose.onNodeWithText("重置").performScrollTo().performClick()
         preview.assertTextContains("18000", substring = true)
         compose.onNodeWithText("取消").performClick()
-        assertEquals(ModelContextSettings(1_000_000, 80_000, 600), store.provider(provider.id)!!.contextSettings["m"])
+        assertEquals(ModelContextSettings(1_000_000, 600_000, 600), store.provider(provider.id)!!.contextSettings["m"])
         open.performScrollTo().performClick()
         compose.onNodeWithText("重置").performScrollTo().performClick()
         save.performClick()
@@ -520,6 +541,24 @@ class ModelSetupScreenTest {
         compose.onNodeWithTag("model-response-speed").assertTextContains("Ultrafast")
     }
 
+    @Test fun allModelsSearchesAndRefreshes() {
+        val got = mutableListOf<String>()
+        compose.setContent {
+            MikaTheme {
+                AllModelsContent(
+                    connected(RoleChoices(main = "c1", vision = RoleChoice.Model("c2"))), qwen,
+                    ProviderDetailActions(refresh = { got += "refresh" }), onBack = {},
+                )
+            }
+        }
+        compose.onNodeWithText(ModelsCopy.allModelsTitle("通义千问")).assertIsDisplayed()
+        compose.onNodeWithTag("model-qwen-long").assertIsDisplayed()
+        compose.onNodeWithTag("all-models-filter").performTextInput("plus")
+        compose.onNodeWithTag("model-qwen-plus").assertIsDisplayed()
+        compose.onNodeWithTag("model-qwen-long").assertDoesNotExist()
+        compose.onNodeWithContentDescription(ModelsCopy.REFRESH).performClick()
+        assertEquals(listOf("refresh"), got)
+    }
 
     @Test fun allModelsShowsRefreshInProgress() {
         val running = connected().copy(listing = mapOf(qwen.id to ListState.Running))
@@ -596,4 +635,49 @@ class ModelSetupScreenTest {
         assertEquals(listOf("main", "out"), got)
     }
 
+    @Test fun providerDetailEditsBaseUrlInPlaceAndShowsErrors() {
+        var provider by mutableStateOf(
+            Provider("p-lan", "Ollama", ProviderConfig.Kind.OpenAiCompat, "http://192.168.1.10:11434/v1"),
+        )
+        var outcome = BaseUrlUpdate.Updated
+        val submitted = mutableListOf<String>()
+        val ui = ModelSetupUi(form, providers = listOf(provider))
+        compose.setContent {
+            MikaTheme {
+                ProviderDetailContent(
+                    ui.copy(providers = listOf(provider)),
+                    provider,
+                    ProviderDetailActions(
+                        updateBaseUrl = { raw ->
+                            submitted += raw
+                            if (outcome == BaseUrlUpdate.Updated) {
+                                provider = provider.copy(baseUrl = Provider.cleanBaseUrl(raw) ?: raw)
+                            }
+                            outcome
+                        },
+                    ),
+                    onBack = {},
+                )
+            }
+        }
+        compose.onNodeWithTag("provider-base-url").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("provider-url-input").assertIsDisplayed()
+
+        compose.onNodeWithTag("provider-url-input").performTextReplacement("http://")
+        compose.onNodeWithTag("provider-url-save").assertIsNotEnabled()
+        compose.onNode(hasText(appString(R.string.provider_url_invalid)) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+
+        outcome = BaseUrlUpdate.Duplicate
+        compose.onNodeWithTag("provider-url-input").performTextReplacement("http://192.168.1.20:11434/v1")
+        compose.onNodeWithTag("provider-url-save").assertIsEnabled().performClick()
+        compose.onNode(hasText(appString(R.string.provider_url_duplicate)) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        compose.onNodeWithTag("provider-url-input").assertIsDisplayed()
+
+        outcome = BaseUrlUpdate.Updated
+        compose.onNodeWithTag("provider-url-input").performTextReplacement("http://machine.local:11434/v1")
+        compose.onNodeWithTag("provider-url-save").assertIsEnabled().performClick()
+        compose.onNodeWithTag("provider-url-input").assertDoesNotExist()
+        assertEquals(listOf("http://192.168.1.20:11434/v1", "http://machine.local:11434/v1"), submitted)
+        compose.onNodeWithText(ModelsCopy.shortUrl("http://machine.local:11434/v1")).assertIsDisplayed()
+    }
 }

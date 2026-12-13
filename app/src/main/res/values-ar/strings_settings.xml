@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_personal_start">فتح المساعد الشخصي عند التشغيل</string>
     <string name="language_title">اللغة</string>
     <string name="language_prompt_title">اللغة</string>
     <string name="language_prompt_hint">اختر اللغة التي يستخدمها Mika للتفكير وشرح الخطوات والردود.</string>
@@ -13,7 +12,6 @@
     <string name="settings_not_set">غير مُعدّ</string>
     <string name="settings_phone_ops">التحكم بالهاتف</string>
     <string name="settings_during_work">تشغيل المهام</string>
-    <string name="settings_memory_data">الذاكرة والبيانات</string>
     <string name="settings_saved_data">البيانات المحفوظة</string>
     <string name="settings_web_logins">تسجيلات الدخول إلى المواقع</string>
     <plurals name="settings_count_sites">
@@ -25,7 +23,6 @@
         <item quantity="other">%1$d موقع</item>
     </plurals>
     <string name="settings_advanced">متقدم</string>
-    <string name="settings_maintenance">الصيانة</string>
     <string name="settings_sandbox">الملفات وبيئة الحوسبة</string>
     <string name="settings_routes">المسارات المحفوظة</string>
     <plurals name="settings_count_routes">
@@ -36,8 +33,6 @@
         <item quantity="many">%1$d مسارًا</item>
         <item quantity="other">%1$d مسار</item>
     </plurals>
-    <string name="settings_recovery">الاسترداد والإصلاح</string>
-    <string name="settings_developer_group">المطوّر</string>
     <string name="settings_developer">خيارات المطوّر</string>
     <string name="settings_about">حول Mika</string>
     <string name="pill_unsupported">غير مدعوم</string>
@@ -48,28 +43,24 @@
     <string name="sandbox_not_prepared">غير مُعدّ</string>
     <string name="settings_status">الحالة</string>
     <string name="settings_a11y">خدمة تسهيل الاستخدام</string>
-    <string name="settings_system_version">إصدار النظام</string>
-    <string name="settings_android_focus">Android %1$s · في Android 12–13 قد تسرق المهام في الخلفية التركيز من شاشتك؛ يُوصى بـ Android 14 أو أحدث</string>
-    <string name="settings_android">Android %1$s</string>
-    <string name="settings_notif_master">كل الإشعارات</string>
-    <string name="settings_allowed">مسموح</string>
+    <string name="settings_notif_master">السماح بالإشعارات</string>
+    <string name="settings_notif_off_note">شغّله ليُعلمك Mika عندما يحتاج إلى تأكيدك أو إجابتك، وعند انتهاء المهمة.</string>
     <string name="settings_task_notifs">إشعارات المهام</string>
     <string name="settings_live_task_updates">إشعارات المهام المباشرة</string>
     <string name="settings_live_task_updates_detail">اختر ما إذا كنت تريد عرض المهام الجارية في شريط الحالة</string>
     <string name="settings_keep_on">إبقاء الشاشة قيد التشغيل</string>
     <string name="settings_mute">كتم التطبيق المستخدم</string>
-    <string name="settings_animations_off">إيقاف الرسوم المتحركة أثناء العمل</string>
-    <string name="settings_animations_off_summary">تتبدّل الشاشات أسرع، لكن الرسوم المتحركة تتوقف في الهاتف كله أثناء المهام، حتى في التطبيقات التي تستخدمها؛ وتُستعاد إعداداتك عند انتهاء المهام</string>
+    <string name="settings_animations_off">إيقاف حركات النظام</string>
+    <string name="settings_animations_off_summary">بلا حركات في الهاتف كله، وتعود بعد انتهاء المهمة</string>
     <string name="settings_pace">سرعة التشغيل</string>
     <string name="settings_pace_fast">سريع (افتراضي)</string>
-    <string name="settings_pace_fast_detail">دون توقف بين الخطوات؛ يُملأ النص دفعة واحدة</string>
+    <string name="settings_pace_fast_detail">بلا توقف بين الخطوات</string>
     <string name="settings_pace_standard">عادي</string>
-    <string name="settings_pace_standard_detail">يكتب كالشخص ويتوقف قليلًا بين الخطوات؛ ويبطؤ في التطبيقات التي تمنع الاستخدام السريع</string>
+    <string name="settings_pace_standard_detail">يكتب كالإنسان مع توقفات قصيرة</string>
     <string name="settings_pace_human">أقرب إلى تصرف البشر</string>
-    <string name="settings_pace_human_detail">بطيء في كل التطبيقات، إذ يقرأ كل شاشة قبل المتابعة</string>
-    <string name="settings_pace_foot">قد تسجّل بعض التطبيقات خروجك أو تطلب التحقق عند استخدامها بسرعة كبيرة. وكلما انخفضت السرعة طال تنفيذ المهمة.</string>
+    <string name="settings_pace_human_detail">ينظر إلى كل شاشة لحظة قبل اللمس</string>
     <string name="settings_pace_per_app">سرعة لكل تطبيق</string>
-    <string name="settings_pace_per_app_sub">أبطئ التطبيقات التي تتحقق من الروبوتات، أو أسرع التي لا تمانع؛ البقية تتبع السرعة العامة</string>
+    <string name="settings_pace_per_app_sub">إبطاء التطبيقات التي تطلب التحقق عند السرعة</string>
     <string name="settings_pace_per_app_intro">التطبيقات في هذه القائمة تستخدم سرعتها الخاصة؛ وكل ما عداها يتبع السرعة العامة (حاليًا %1$s).</string>
     <string name="settings_pace_per_app_empty">لا توجد تطبيقات مضبوطة بعد.</string>
     <string name="settings_pace_per_app_add">إضافة تطبيق</string>
@@ -78,7 +69,6 @@
     <string name="settings_pace_per_app_pick">اختيار</string>
     <string name="settings_pace_per_app_remove">إزالة (يتبع السرعة العامة)</string>
     <string name="settings_parallel">المهام التي تشغّل الهاتف معاً</string>
-    <string name="settings_parallel_sub">كل مهمة تشغّل التطبيقات تستخدم شاشة افتراضية؛ مهام المحادثة والويب فقط لا تُحتسب</string>
     <plurals name="settings_count_tasks">
         <item quantity="zero">%1$d</item>
         <item quantity="one">%1$d</item>
@@ -89,7 +79,6 @@
     </plurals>
     <string name="capsule_settings_title">الكبسولة العائمة</string>
     <string name="capsule_settings_sub">اعرض تقدم المهمة على الشاشة أثناء استخدام تطبيقات أخرى</string>
-    <string name="capsule_settings_foot">تُعرض الكبسولة باستخدام خدمة تسهيل الاستخدام المفعّلة في Mika، لذا لا تحتاج إلى إذن إضافي. ستظل تتلقى الإشعارات إذا كانت الخدمة متوقفة أو تعذّر عليها الرسم.</string>
     <string name="capsule_settings_background">تغلق بعض الهواتف التطبيقات في الخلفية. إذا اختفت الكبسولة، اسمح لـ Mika بالعمل في الخلفية والبدء تلقائيًا من إعدادات النظام في هاتفك.</string>
     <string name="capsule_mode_off">إيقاف</string>
     <string name="capsule_mode_tasks">أثناء المهام</string>
@@ -118,9 +107,13 @@
     <string name="routes_clear_all">مسح الكل</string>
     <string name="routes_clear_title">هل تريد مسح كل المسارات المحفوظة؟</string>
     <string name="routes_clear_body">بعد المسح، ستعود Mika في المرة القادمة إلى حل الأمور خطوة بخطوة. لن تتأثر الإعدادات الأخرى.</string>
+    <string name="routes_disabled_note">أُوقف تلقائيًا بعد تكرار عدم التطابق. لن يُنفَّذ من تلقاء نفسه حتى تعيد تفعيله.</string>
+    <string name="route_disabled">لم يتطابق هذا المسار عدة مرات، لذا أُوقف مؤقتًا: %1$s</string>
+    <string name="routes_enable">إعادة التفعيل</string>
+    <string name="routes_delete_title">حذف هذا المسار؟</string>
+    <string name="routes_delete_body">سيُحذف «%1$s». تبقى المسارات الأخرى، وستحل Mika هذا الأمر خطوة بخطوة في المرة القادمة.</string>
     <string name="clear">مسح</string>
     <string name="net_proxy">وكيل الشبكة</string>
-    <string name="net_proxy_row_sub">لطلبات النماذج والتحديثات ومتصفح التطبيق والأوامر</string>
     <string name="net_proxy_hint">يُستخدم لطلبات نماذج Mika (المحادثة وقوائم النماذج وتسجيل الدخول إلى الحساب)، وتنزيل تحديثات التطبيق، ومتصفحه، والأوامر في «الملفات وبيئة الحوسبة» عند تفعيل الوصول إلى الشبكة هناك. تتصل العناوين على هذا الهاتف أو شبكتك المحلية (localhost و192.168.x.x و10.x.x.x والأسماء المنتهية بـ .local) مباشرةً دائمًا، لذلك تظل النماذج المحلية تعمل. يمكن أن يتضمن العنوان user:password@، ويُخزّن مشفرًا على هذا الهاتف. اتركه فارغًا للاتصال المباشر.</string>
     <string name="net_proxy_summary">طلبات النموذج والتحديثات والمتصفح المدمج وأوامر بيئة الملفات تمر عبر هذا الوكيل.</string>
     <string name="details">التفاصيل</string>
@@ -128,22 +121,20 @@
     <string name="net_proxy_container_only">لا تُستخدم وكلاء https إلا لأوامر «الملفات وبيئة الحوسبة»؛ أما اتصالات Mika نفسها فتبقى مباشرة. استخدم http:// أو socks5:// لتغطية كل شيء.</string>
     <string name="net_proxy_browser_unsupported">لا يستطيع WebView في هذا الهاتف استخدام وكيل منفصل، لذا يتصل متصفح التطبيق مباشرةً.</string>
     <string name="net_proxy_browser_socks_auth">لا يستطيع متصفح التطبيق استخدام وكيل SOCKS يتطلب اسم مستخدم وكلمة مرور، لذا يتصل مباشرةً.</string>
-    <string name="net_proxy_unreachable">تعذر الوصول إلى وكيل الشبكة أو لم يُمرّر الطلب. تحقق من أن الوكيل يعمل ومن صحة العنوان في «الإعدادات › وكيل الشبكة».</string>
-    <string name="net_proxy_auth_failed">رفض وكيل الشبكة اسم المستخدم أو كلمة المرور. تحقق منهما في «الإعدادات › وكيل الشبكة».</string>
+    <string name="net_proxy_unreachable">تعذر الوصول إلى وكيل الشبكة أو لم يُمرّر الطلب. تحقق من أن الوكيل يعمل ومن صحة العنوان في «الإعدادات › متقدم › وكيل الشبكة».</string>
+    <string name="net_proxy_auth_failed">رفض وكيل الشبكة اسم المستخدم أو كلمة المرور. تحقق منهما في «الإعدادات › متقدم › وكيل الشبكة».</string>
     <string name="sandbox_usage">المساحة المستخدمة</string>
-    <string name="sandbox_usage_total">الإجمالي</string>
+    <string name="sandbox_usage_total_value">الإجمالي %1$s</string>
     <string name="sandbox_usage_runtime">بيئة التشغيل</string>
     <string name="sandbox_usage_skills">المهارات</string>
     <string name="sandbox_usage_workspaces">مساحات عمل المحادثات</string>
     <string name="sandbox_usage_deleted_chat">محادثة محذوفة</string>
     <string name="sandbox_usage_busy">تجري مهمة في هذه المحادثة؛ لا يمكن مسحها الآن</string>
     <string name="sandbox_usage_clear">مسح</string>
-    <string name="sandbox_usage_clear_title">هل تريد مسح مساحة عمل هذه المحادثة؟</string>
     <string name="sandbox_usage_clear_body">ستُحذف الملفات في مساحة عمل «%1$s»: المرفقات التي أرسلتها، والشاشات التي شاركتها، والملفات التي أنشأتها المهام. ستبقى المحادثة نفسها، لكن لن يعود بالإمكان فتح تلك الملفات فيها.</string>
     <string name="sandbox_usage_clear_all">مسح كل مساحات العمل</string>
     <string name="sandbox_usage_clear_all_title">هل تريد مسح مساحات عمل كل المحادثات؟</string>
     <string name="sandbox_usage_clear_all_body">ستُحذف الملفات في مساحات عمل كل المحادثات: المرفقات والشاشات المشتركة والملفات التي أنشأتها المهام. ستبقى المحادثات. وتُتخطى المحادثات التي تجري فيها مهمة.</string>
-    <string name="sandbox_usage_note">تأتي بيئة التشغيل والمهارات مع التطبيق ولا تُمسح هنا؛ للبدء من جديد، استخدم «إعادة ضبط البيئة» أعلاه.</string>
     <string name="appearance_title">اللغة والمظهر</string>
     <string name="appearance_group">المظهر</string>
     <string name="appearance_system">اتباع إعدادات النظام</string>
@@ -163,6 +154,9 @@
     <string name="skin_clear">استخدام الخلفية العادية</string>
     <string name="skin_failed">تعذّرت قراءة هذه الصورة</string>
     <string name="skin_change">اختيار صورة أخرى</string>
+    <string name="logo_group">الشعار</string>
+    <string name="logo_reset">استخدام الشعار الافتراضي</string>
+    <string name="logo_about">ستستخدم الكبسولة العائمة والشعار داخل التطبيق هذه الصورة. أيقونة الشاشة الرئيسية لا تتغير.</string>
     <string name="skin_scrim">تعتيم الصورة</string>
     <string name="skin_position">موضع الصورة</string>
     <string name="skin_blur">التمويه</string>
@@ -171,8 +165,11 @@
     <string name="skin_blur_strong">قوي</string>
     <string name="skin_accent_follow">لون التمييز من الصورة</string>
     <string name="skin_accent_follow_sub">يستخدم اللون الرئيسي في الصورة بدل لون التمييز أعلاه، إن وُجد</string>
-    <string name="settings_self_config">السماح لـ Mika بتغيير إعداداتها</string>
-    <string name="settings_self_config_sub">يغيّر التفضيلات المدرجة فقط؛ لا يمس النماذج أو المفاتيح أو الشبكة أو حذف البيانات.</string>
+    <string name="settings_work_group_operating">أثناء العمل</string>
+    <string name="settings_work_group_more">المزيد</string>
+    <string name="settings_work_advanced_sub">الشاشة والصوت أثناء التشغيل، وتيرة التشغيل وغيرها</string>
+    <string name="settings_usage_limits">الاستخدام والحدود</string>
+    <string name="settings_usage_limits_sub">الخطوات والوقت والرموز وحجم الملفات</string>
     <string name="settings_step_limit">حد الخطوات لكل مهمة</string>
     <string name="settings_step_limit_sub">يعني الإيقاف عدم وجود حد. عند بلوغ الحد، تتوقف المهمة وتوضح أين توقفت.</string>
     <string name="settings_step_limit_off">بلا حد</string>
@@ -182,7 +179,6 @@
     <string name="mcp_servers_title">خوادم MCP</string>
     <string name="mcp_servers_empty">لم يُضف أي خادم MCP</string>
     <string name="mcp_servers_empty_sub">أضف خادم MCP خارجيًا لإتاحة أدواته لـ Mika.</string>
-    <string name="mcp_servers_add">إضافة خادم</string>
     <string name="mcp_servers_name">الاسم</string>
     <string name="mcp_servers_url">عنوان URL للخادم</string>
     <string name="mcp_servers_token">رمز الوصول (اختياري)</string>
@@ -192,8 +188,6 @@
     <string name="mcp_servers_save_test">حفظ واختبار</string>
     <string name="mcp_servers_testing">جارٍ الاختبار…</string>
     <string name="mcp_servers_count">%1$d خوادم</string>
-    <string name="mcp_servers_help">حول</string>
-    <string name="mcp_servers_help_text">خوادم MCP الخارجية منفصلة عن «توصيل كمبيوتر». تظهر أدواتها بمصدر MCP في المهام. يُسمح بـ HTTPS فقط افتراضيًا؛ ويتطلب HTTP المحلي تحديد خانة الاختيار. تبقى الرموز على هذا الهاتف.</string>
     <string name="mcp_servers_delete">حذف</string>
     <string name="mcp_servers_transport_http">HTTP</string>
     <string name="mcp_servers_transport_sse">SSE</string>
@@ -254,6 +248,10 @@
     <string name="mcp_manage_reauthorize">تسجيل الدخول مجددًا</string>
     <string name="mcp_manage_replace">استبدال بيانات الاعتماد</string>
     <string name="mcp_manage_replace_hint">اترك الحقل فارغًا للاحتفاظ بالقيمة الحالية.</string>
+    <string name="mcp_manage_replace_single_hint">أدخل بيانات اعتماد جديدة لاستبدال القيمة الحالية.</string>
+    <string name="mcp_manage_clear_token">مسح الرمز المحفوظ</string>
+    <string name="mcp_clear_token_title">مسح رمز الوصول المحفوظ؟</string>
+    <string name="mcp_clear_token_body">يزيل رمز الوصول المحفوظ لهذا الخادم من هذا الهاتف. ستتصل الطلبات القادمة دون رمز.</string>
     <string name="mcp_manage_edit">تعديل التفاصيل</string>
     <string name="mcp_manage_delete_note">الحذف يزيل هذا الخادم وبيانات الاعتماد المحفوظة من Mika، لكنه لا يلغي الوصول الذي منحته في الموقع الرسمي للخدمة.</string>
     <string name="mcp_custom_headers">ترويسات الطلب</string>
@@ -266,7 +264,8 @@
     <string name="mcp_custom_budget">ميزانية التكلفة لكل مهمة</string>
     <string name="settings_show_task_cost">عرض تكلفة المهمة</string>
     <string name="quit_title">إنهاء Mika تمامًا</string>
-    <string name="quit_row_sub">إيقاف مهام الخلفية وإخفاء الكبسولة العائمة</string>
+    <string name="quit_row_sub">يوقف المهام ويخفي الكبسولة؛ تعود عند فتح Mika</string>
+    <string name="pause_quit_label">الخروج الآن فقط</string>
     <string name="quit_confirm_body">ستتوقف المهام الجارية، وستختفي الكبسولة العائمة والإشعارات. افتح Mika مرة أخرى ليعود كل شيء.</string>
     <string name="quit_confirm_action">إنهاء</string>
     <string name="settings_task_token_budget">ميزانية Token لكل مهمة</string>
@@ -289,14 +288,15 @@
     <string name="settings_scheduled_quiet_start">وقت البدء</string>
     <string name="settings_scheduled_quiet_end">وقت الانتهاء</string>
     <string name="settings_scheduled_quiet_equal">اختر وقتَي بدء وانتهاء مختلفين لكتم الإشعارات.</string>
-    <string name="settings_capabilities">القدرات</string>
     <string name="settings_preferences">التفضيلات</string>
-    <string name="settings_data">البيانات</string>
-    <string name="settings_keep_run_screens">الاحتفاظ بلقطات شاشة التشغيل</string>
-    <string name="settings_keep_run_screens_sub">تحتفظ سجلات التشغيل بالشاشات التي قرأها Mika لتتمكن من مراجعة المهمة لاحقًا. أوقفه لإيقاف حفظها وحذف ما حُفظ منها.</string>
-    <string name="settings_extensions">الإضافات والاتصالات</string>
-    <string name="settings_network">الشبكة</string>
-    <string name="settings_runtime">بيئة التشغيل</string>
+    <string name="settings_capabilities">القدرات</string>
+    <string name="settings_remote">عن بُعد</string>
+    <string name="settings_data_privacy">البيانات والخصوصية</string>
+    <string name="settings_system">النظام</string>
+    <string name="settings_path_sidebar">الشريط الجانبي</string>
+    <string name="settings_keep_run_screens">حفظ لقطات شاشة الخطوات</string>
+    <string name="settings_extensions">الإضافات</string>
+    <string name="settings_advanced_other">أخرى</string>
     <string name="settings_trigger_run_limit">الحد الزمني للمهام المجدولة</string>
     <string name="settings_trigger_run_limit_sub">تعمل المهام المجدولة في غيابك. الإيقاف يعني بلا حد؛ وعند انتهاء الوقت تتوقف المهمة وتوضح أن الوقت نفد.</string>
     <plurals name="settings_trigger_run_minutes_n">
@@ -329,7 +329,7 @@
         <item quantity="other">%1$d MB</item>
     </plurals>
     <string name="settings_workspace_size_limit">حد مساحة العمل الواحدة</string>
-    <string name="settings_workspace_size_limit_sub">مساحة التخزين لمرفقات المحادثة والملفات المستوردة من الجهاز. الافتراضي 4 GB.</string>
+    <string name="settings_workspace_size_limit_sub">مساحة لكل مساحة عمل، ويُحتسب كل ما يُحفظ فيها: الملفات التي تُنشأ في وضع الحماية، ومرفقات المحادثة، والملفات المستوردة من الجهاز، والصور الواردة من تطبيقات الدردشة، والملفات المرسلة من الحاسوب. الافتراضي 4 GB.</string>
     <plurals name="settings_workspace_size_limit_gb_n">
         <item quantity="zero">%1$d GB</item>
         <item quantity="one">%1$d GB</item>
@@ -341,5 +341,32 @@
     <string name="settings_search_hint">ابحث في الإعدادات</string>
     <string name="settings_search_empty">لا توجد إعدادات مطابقة</string>
     <string name="settings_splash_skip">تخطي إعلانات البدء</string>
-    <string name="settings_splash_skip_sub">النقر على \"تخطي\" عندما يعرض تطبيق تفتحه إعلان بدء</string>
+    <string name="settings_splash_skip_sub">عندما تفتح تطبيقًا بنفسك، يضغط Mika «تخطٍّ»</string>
+    <string name="settings_pip_operate_sub">المس واسحب في النافذة الصغيرة داخل المحادثة</string>
+    <string name="settings_work_group_pocket">في الجيب</string>
+    <plurals name="settings_memory_count">
+        <item quantity="zero">لا عناصر (%1$d)</item>
+        <item quantity="one">عنصر واحد (%1$d)</item>
+        <item quantity="two">عنصران (%1$d)</item>
+        <item quantity="few">%1$d عناصر</item>
+        <item quantity="many">%1$d عنصرًا</item>
+        <item quantity="other">%1$d عنصر</item>
+    </plurals>
+    <plurals name="settings_skills_count">
+        <item quantity="zero">لا مهارات (%1$d)</item>
+        <item quantity="one">مهارة واحدة (%1$d)</item>
+        <item quantity="two">مهارتان (%1$d)</item>
+        <item quantity="few">%1$d مهارات</item>
+        <item quantity="many">%1$d مهارة</item>
+        <item quantity="other">%1$d مهارة</item>
+    </plurals>
+    <plurals name="settings_skills_pending">
+        <item quantity="zero">لا شيء للمراجعة (%1$d)</item>
+        <item quantity="one">عنصر واحد للمراجعة (%1$d)</item>
+        <item quantity="two">عنصران للمراجعة (%1$d)</item>
+        <item quantity="few">%1$d للمراجعة</item>
+        <item quantity="many">%1$d للمراجعة</item>
+        <item quantity="other">%1$d للمراجعة</item>
+    </plurals>
+    <string name="appearance_images_group">الصور</string>
 </resources>

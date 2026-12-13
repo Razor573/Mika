@@ -11,14 +11,11 @@
     <string name="memory_fact">事実</string>
     <string name="search">検索</string>
     <string name="memory_unreadable">以前のメモリを読み取れなかったため、脇に置いて、Mika は新しく始めます。</string>
-    <string name="memory_pending_n">確認待ち %1$d</string>
-    <string name="memory_pending">確認待ち</string>
     <string name="memory_memory">メモリ</string>
     <string name="memory_skills">スキル</string>
     <string name="memory_empty">まだ何も覚えていません</string>
     <string name="not_found">見つかりませんでした</string>
     <string name="memory_add">自分で書く</string>
-    <string name="memory_nothing_pending">確認待ちはありません</string>
     <string name="memory_pending_title">あなたの確認待ちのメモリ</string>
     <string name="memory_switches">スイッチ</string>
     <string name="memory_use">メモリを使う</string>
@@ -35,16 +32,16 @@
     <string name="edit_it">編集</string>
     <string name="unpin">ピン留めを解除</string>
     <string name="pin">ピン留め</string>
-    <string name="memory_clear_q">すべて消去しますか？</string>
+    <string name="memory_clear_q">記憶を消去しますか?</string>
     <string name="memory_clear_sure">本当に消去しますか？</string>
-    <string name="memory_clear_body">すべてのメモリ、学習したスキル、下書きが削除されます。</string>
+    <string name="memory_clear_body">「あなたについて」「好み」の内容、やり方、これまでのタスクが削除されます。スキルは残ります。</string>
     <string name="memory_clear_final">この操作は元に戻せません。</string>
     <string name="memory_pinned_prefix">"ピン留め · "</string>
     <string name="memory_was">以前: %1$s</string>
     <string name="memory_content">内容</string>
     <string name="memory_keywords">キーワード(スペースで区切る)</string>
-    <string name="memory_sensitive">この種類の情報は覚えません</string>
     <string name="memory_too_long">メモリは 1～200 文字にしてください</string>
+    <string name="memory_length">%1$d / %2$d 文字</string>
     <string name="memory_full">メモリがいっぱいです。先にいくつか削除してください</string>
     <string name="memory_unavailable">今はメモリを読み取れません。しばらくしてからもう一度お試しください</string>
     <string name="memory_not_changed">変更できませんでした</string>
@@ -95,7 +92,9 @@
     <string name="skill_draft_pending">同じ名前の下書きが確認待ちです。先にそちらを処理してください。</string>
     <string name="market_title">スキルマーケット</string>
     <string name="market_source">スキルの提供元</string>
-    <string name="market_add">確認待ちに追加</string>
-    <string name="market_network_error">ダウンロードできません。リポジトリと接続を確認してください。</string>
-    <string name="market_invalid">内容が無効または更新されています。マーケットを開き直してください。</string>
+    <string name="memory_from_notices">通知から知ったこと</string>
+    <string name="memory_from_notices_row">話題と連絡先</string>
+    <string name="memory_your_accounts">あなたのアカウント</string>
+    <string name="skills_routes_group">道順</string>
+    <string name="memory_clear">記憶を消去</string>
 </resources>

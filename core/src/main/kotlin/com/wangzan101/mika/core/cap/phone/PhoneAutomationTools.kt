@@ -168,7 +168,7 @@ internal object PhoneCollect : PhoneTool {
         }.map(Line::text)
     }
 
-    /** 由元素列表的 center+size 重建 bounds=[l,t,r,b](0–999),供回退路径复用统一的位置归并逻辑；旧格式 bounds 仍在时一并回退。 */
+    /** 由元素列表的 center+size 重建 bounds=[l,t,r,b](0–999),供回退路径复用统一的位置归并逻辑。 */
     private fun boundsFromCenter(obj: JsonObject): JsonArray? {
         val c = obj["center"] as? JsonObject
         val s = obj["size"] as? JsonArray
@@ -176,7 +176,7 @@ internal object PhoneCollect : PhoneTool {
         val cy = (c?.get("y") as? JsonPrimitive)?.intOrNull
         val w = (s?.getOrNull(0) as? JsonPrimitive)?.intOrNull
         val h = (s?.getOrNull(1) as? JsonPrimitive)?.intOrNull
-        if (cx == null || cy == null || w == null || h == null) return obj["bounds"] as? JsonArray
+        if (cx == null || cy == null || w == null || h == null) return null
         return JsonArray(listOf(JsonPrimitive(cx - w / 2), JsonPrimitive(cy - h / 2), JsonPrimitive(cx + w / 2), JsonPrimitive(cy + h / 2)))
     }
 

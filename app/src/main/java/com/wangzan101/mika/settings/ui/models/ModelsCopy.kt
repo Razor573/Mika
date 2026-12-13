@@ -84,6 +84,7 @@ object ModelsCopy {
     val GROUP_STICKY_NOTE: String get() = tr(R.string.models_group_sticky_note)
     val GROUP_MEMBERS: String get() = tr(R.string.models_group_members)
     val GROUP_NO_MEMBERS: String get() = tr(R.string.models_group_no_members)
+    val GROUP_ALL_MEMBERS_ADDED: String get() = tr(R.string.models_group_all_members_added)
     val GROUP_UP: String get() = tr(R.string.models_group_up)
     val GROUP_DOWN: String get() = tr(R.string.models_group_down)
     val GROUP_REMOVE: String get() = tr(R.string.models_group_remove)
@@ -144,7 +145,6 @@ object ModelsCopy {
     val CHATGPT_CONTINUE: String get() = tr(R.string.chatgpt_continue)
     val CHATGPT_WAITING: String get() = tr(R.string.chatgpt_waiting)
     val CHATGPT_WELCOME_TITLE: String get() = tr(R.string.chatgpt_welcome_title)
-    val CHATGPT_WELCOME_BODY: String get() = tr(R.string.chatgpt_welcome_body)
     val CHATGPT_GOT_IT: String get() = tr(R.string.chatgpt_got_it)
     val CHATGPT_ACCOUNT: String get() = tr(R.string.chatgpt_account)
     val CHATGPT_SIGNED_IN: String get() = tr(R.string.chatgpt_signed_in)
@@ -152,7 +152,6 @@ object ModelsCopy {
     val CHATGPT_SIGN_OUT: String get() = tr(R.string.chatgpt_sign_out)
     val CHATGPT_MANAGE_USAGE: String get() = tr(R.string.chatgpt_manage_usage)
     val CHATGPT_PLAN_NOTE: String get() = tr(R.string.chatgpt_plan_note)
-    val CHATGPT_SIGNED_OUT_NOTE: String get() = tr(R.string.chatgpt_signed_out_note)
     val CHATGPT_REVOKE_UNCONFIRMED: String get() = tr(R.string.chatgpt_revoke_unconfirmed)
 
     /**
@@ -225,6 +224,7 @@ object ModelsCopy {
     val XAI_CODE_COPY_REOPEN: String get() = tr(R.string.signin_xai_code_copy_reopen)
     val XAI_CODE_WAITING: String get() = tr(R.string.signin_xai_code_waiting)
     val XAI_403_NOTE: String get() = tr(R.string.signin_xai_403_note)
+    val XAI_403_LINK: String get() = tr(R.string.signin_xai_403_link)
     val SET_MAIN: String get() = tr(R.string.signin_set_main)
     val SET_MAIN_NOTE: String get() = tr(R.string.signin_set_main_note)
     val SIGN_OUT_NOTE: String get() = tr(R.string.signin_sign_out_note)
@@ -365,12 +365,11 @@ object ModelsCopy {
     val IMAGE_LABEL: String get() = "${tr(R.string.role_image)} · ${tr(R.string.role_image_what)}"
     val IMAGE_ICON: ImageVector get() = MikaIcons.Photo
 
-    fun imageLine(ui: ModelSetupUi): RoleLine = RoleLine(tr(R.string.role_image), tr(R.string.role_image_what), unset = true)
+    /** 图片、视频模型一行右边的值:用的模型名;没选「未设置」。 */
+    fun mediaModelValue(model: String?): String = if (model.isNullOrBlank()) UNSET else model
 
     /** 「视频模型」:生成短视频,同样不在 [ModelRole] 里。 */
     val VIDEO_ICON: ImageVector get() = MikaIcons.Camera
-
-    fun videoLine(): RoleLine = RoleLine(tr(R.string.role_video), tr(R.string.role_video_what), unset = true)
 
     fun roleIcon(role: ModelRole): ImageVector = when (role) {
         ModelRole.Main -> MikaIcons.Spark
@@ -380,11 +379,7 @@ object ModelsCopy {
 
     /** 用途卡上写什么:选了模型写模型名和服务商;「用主模型」写主模型是谁;「不用」写只靠文字读屏。 */
     fun roleLine(ui: ModelSetupUi, role: ModelRole): RoleLine {
-        fun modelLine(cfg: ProviderConfig): RoleLine {
-            val p = ui.providerOf(cfg)
-            val label = p?.models?.firstOrNull { it.id == cfg.model }?.displayName?.ifBlank { null } ?: cfg.model
-            return RoleLine(label, p?.let(::providerName) ?: cfg.name, isModel = true)
-        }
+        fun modelLine(cfg: ProviderConfig) = RoleLine(cfg.model, ui.providerOf(cfg)?.let(::providerName) ?: cfg.name, isModel = true)
         val main = ui.configFor(ModelRole.Main)
         return when (val choice = ui.roles[role]) {
             null -> RoleLine(UNSET, if (ui.providers.isEmpty()) MAIN_ADD_FIRST else MAIN_PICK, unset = true)
@@ -437,7 +432,6 @@ object ModelsCopy {
         ProviderConfig.Kind.ChatGpt -> "ChatGPT"
         ProviderConfig.Kind.Xai -> "xAI Responses"
         ProviderConfig.Kind.Vertex -> "Vertex AI"
-        ProviderConfig.Kind.Antigravity -> "Antigravity"
     }
 
     fun shortUrl(url: String) = url.removePrefix("https://").removePrefix("http://")
@@ -453,19 +447,4 @@ object ModelsCopy {
     fun providerLine(p: Provider, state: ListState?, roles: List<ModelRole>): String =
         if (state is ListState.Failed) LIST_FAILED
         else listOfNotNull(CONNECTED, modelCount(p), roles.takeIf { it.isNotEmpty() }?.let { tr(R.string.models_used_by, roleNames(it)) }).joinToString(" · ")
-}
-
-
-private val REFRESH_TIME_FORMAT = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-
-internal fun formatLastRefreshed(
-    epochMs: Long,
-    nowMs: Long = System.currentTimeMillis(),
-    zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
-): String {
-    val at = java.time.Instant.ofEpochMilli(epochMs).atZone(zone)
-    val today = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
-    if (at.toLocalDate() == today) return REFRESH_TIME_FORMAT.format(at)
-    val locale = if (com.wangzan101.mika.i18n.UiText.source != null) com.wangzan101.mika.i18n.uiLocale() else java.util.Locale.getDefault()
-    return java.time.format.DateTimeFormatter.ofPattern("MMM d, HH:mm", locale).format(at)
 }

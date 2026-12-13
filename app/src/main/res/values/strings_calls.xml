@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="calls_title">AI phone calls</string>
+    <string name="calls_title">AI calls</string>
     <string name="calls_action_failed">The call action failed. Check readiness and retry.</string>
     <string name="calls_ai_active">AI is handling the call</string>
     <string name="calls_answer_pending">Automatic answer is pending</string>
@@ -17,7 +17,7 @@
     <string name="calls_all_incoming">Include all incoming numbers</string>
     <string name="calls_all_note">Includes numbers outside the list and unknown callers</string>
     <string name="calls_allowlist">Allowed incoming numbers</string>
-    <string name="calls_privacy_note">Call audio is sent to the selected voice service only during AI handling. Audio is not recorded unless you turn on call recording in Call settings. Transcripts stay encrypted on this phone; use Take over at any time.</string>
+    <string name="calls_privacy_note">Call audio goes to the voice service only while the AI is handling the call. Nothing is recorded by default.</string>
     <string name="calls_history_empty">No AI call records yet</string>
     <string name="calls_collapse">Collapse</string>
     <string name="calls_transcript">Show transcript</string>
@@ -37,8 +37,6 @@
     <string name="calls_duration">Maximum AI seconds (0 = unlimited, 15–600)</string>
     <string name="calls_speaker">Voice ID</string>
     <string name="calls_audio_route">Call audio route</string>
-    <string name="calls_audio_verified">I confirmed both parties can hear AI calls on this phone</string>
-    <string name="calls_verify_note">First place or answer a manual test call and confirm both directions, then enable automatic answering.</string>
     <string name="calls_tool_state">Call state</string>
     <string name="calls_tool_dial">Place call</string>
     <string name="calls_tool_hangup">Hang up call</string>
@@ -63,7 +61,6 @@
     <string name="calls_no_transcript">No transcript was saved for this call.</string>
     <string name="calls_only_list">Only numbers on the list</string>
     <string name="calls_original_transcript">Call transcript</string>
-    <string name="calls_rules">Answering rules</string>
     <string name="calls_setup_shell">Connect the built-in Mika assistant first.</string>
     <string name="calls_sim_preferred">Preferred SIM: %1$s</string>
     <string name="calls_sim_unavailable">Preferred SIM unavailable. Choose another SIM.</string>
@@ -111,7 +108,6 @@
     <string name="calls_notification_connecting_audio">Connecting call audio</string>
     <string name="calls_notification_connected_waiting">AI connected. Waiting for the other party to speak. You can take over anytime.</string>
     <string name="calls_notification_connected">AI connected. You can take over anytime.</string>
-    <string name="calls_summary_updated">Summary updated</string>
     <string name="calls_only_types">Only selected call types</string>
     <string name="calls_pick_types">Select at least one call type</string>
     <string name="calls_type_note">Mika uses Accessibility to match the phone app’s label and number to the ringing call. Unrecognized calls are left for you.</string>
@@ -137,7 +133,7 @@
     <string name="calls_default_greeting">Hello, I\'m Mika, an AI phone assistant. Is there anything you\'d like me to pass along?</string>
     <string name="calls_task_greeting">Hello, I\'m Mika, an AI phone assistant. Is now a good time to talk?</string>
     <string name="calls_closing_line">Our time is almost up, let\'s wrap up here. Goodbye.</string>
-    <string name="calls_audio_probe_ready">Audio path is ready, but two-way audio still needs a live test call</string>
+    <string name="calls_audio_probe_ready">Audio path is ready</string>
     <string name="calls_audio_probe_unavailable">Built-in helper could not detect phone audio</string>
     <string name="calls_history_summary_updated">Summary updated</string>
     <string name="calls_voice_briefing_left_foreground">Left foreground, call not placed</string>
@@ -153,6 +149,15 @@
     <string name="calls_result_handed_off_to_dialer">Handed off to dialer</string>
     <string name="calls_result_answer_canceled">AI answering canceled</string>
     <string name="calls_label_value">%1$s: %2$s</string>
-    <string name="calls_prepare_done">Call companion mode is set up; call audio on this phone model still needs to be verified separately</string>
+    <string name="calls_prepare_done">Call companion mode is set up</string>
     <string name="calls_turned_off_dialer_works">AI phone calls are off; the system dialer works as usual</string>
+    <string name="calls_audio_conflict_hint">If only one side can be heard on calls, another feature on this phone may be using the call audio, such as automatic call recording or an AI call assistant. Turn it off and try again.</string>
+    <string name="calls_audio_conflict_hint_xiaomi">On Xiaomi, Redmi and POCO phones: in the Phone app settings, turn off automatic call recording and the AI call assistant (Xiao Ai calls).</string>
+    <string name="calls_voice_openai_key">OpenAI API Key</string>
+    <string name="calls_audio_check_title">Could both sides hear each other?</string>
+    <string name="calls_audio_check_text">On that AI call, could Mika and the other person hear each other? The call record shows what was heard.</string>
+    <string name="calls_audio_check_ok">Yes</string>
+    <string name="calls_audio_check_bad">No</string>
+    <string name="calls_audio_check_off">Auto-answer is off. Try another route in “%1$s”, then turn it back on.</string>
+    <string name="calls_audio_check_note">After the first AI call, Mika asks once whether both sides could hear each other. If not, auto-answer turns off.</string>
 </resources>

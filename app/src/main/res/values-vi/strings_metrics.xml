@@ -59,5 +59,4 @@
     <plurals name="chat_steps_n">
         <item quantity="other">%1$d bước</item>
     </plurals>
-    <string name="metrics_light_rejected">Light rejected</string>
 </resources>

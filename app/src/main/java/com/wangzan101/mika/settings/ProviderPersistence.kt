@@ -51,12 +51,8 @@ internal fun ProviderStore.prune() {
 internal fun ProviderStore.load() {
     if (configFile.isFile) runCatching {
         val root = json.parseToJsonElement(configFile.readText()).jsonObject
-        _providers.value = root["services"]?.jsonArray?.mapNotNull { runCatching { providerOf(it.jsonObject) }.getOrNull() }.orEmpty().map { p ->
-            if (p.kind == ProviderConfig.Kind.Antigravity && p.models != null) p.copy(models = ProviderStore.collapseAntigravityListedModels(p.models)) else p
-        }
-        _configs.value = root["providers"]?.jsonArray?.mapNotNull { runCatching { configOf(it.jsonObject) }.getOrNull() }.orEmpty().map { c ->
-            if (c.kind == ProviderConfig.Kind.Antigravity) c.copy(model = ModelOptions.collapseAntigravityId(c.model)) else c
-        }
+        _providers.value = root["services"]?.jsonArray?.mapNotNull { runCatching { providerOf(it.jsonObject) }.getOrNull() }.orEmpty()
+        _configs.value = root["providers"]?.jsonArray?.mapNotNull { runCatching { configOf(it.jsonObject) }.getOrNull() }.orEmpty()
         _groups.value = root["groups"]?.jsonArray?.mapNotNull { runCatching { groupOf(it.jsonObject) }.getOrNull() }.orEmpty()
         val uses = root["uses"]?.jsonObject
         _roles.value = if (uses != null) choicesOf(uses) else migrateRoles(root["roles"]?.jsonObject)
@@ -178,9 +174,6 @@ internal fun ProviderStore.providerOf(o: JsonObject) = Provider(
     // 旧版本存下的没有这一项:按地址对得上的预设补上(读入后写回文件时记进去)
     sessionHeader = o["sessionHeader"]?.jsonPrimitive?.content ?: ProviderPresets.forBaseUrl(o.str("baseUrl"))?.sessionHeader,
     signIn = o["signIn"]?.jsonPrimitive?.content,
-    projectId = o["projectId"]?.jsonPrimitive?.content.orEmpty(),
-    location = o["location"]?.jsonPrimitive?.content.orEmpty(),
-    modelsRefreshedAtMs = o.positiveLong("modelsRefreshedAtMs"),
     dailyTokenBudget = o.positiveLong("dailyTokenBudget")?.takeIf(TokenBudgetLimits::valid),
     serviceTiers = (o["serviceTiers"] as? JsonObject).orEmpty().mapNotNull { (model, raw) ->
         val value = (raw as? JsonPrimitive)?.contentOrNull
@@ -202,6 +195,8 @@ internal fun ProviderStore.providerOf(o: JsonObject) = Provider(
     }.toSet(),
     // 旧版本存下的没有这一项:没起备注
     nickname = Provider.cleanNickname((o["nickname"] as? JsonPrimitive)?.takeIf { it.isString }?.content),
+    projectId = o["projectId"]?.jsonPrimitive?.content.orEmpty(),
+    location = o["location"]?.jsonPrimitive?.content.orEmpty(),
     // 旧版本存下的没有这一项:那时每一家都走过「测试并保存」,按测过算
     savedUntested = o["untested"]?.jsonPrimitive?.booleanOrNull ?: false,
     models = o["models"]?.jsonArray?.map { e ->
@@ -322,9 +317,6 @@ internal fun ProviderStore.configJson(
                     put("id", p.id); put("name", p.name); put("kind", p.kind.name); put("baseUrl", p.baseUrl)
                     p.sessionHeader?.let { put("sessionHeader", it) }
                     p.signIn?.let { put("signIn", it) }
-                    if (p.projectId.isNotBlank()) put("projectId", p.projectId)
-                    if (p.location.isNotBlank()) put("location", p.location)
-                    p.modelsRefreshedAtMs?.let { put("modelsRefreshedAtMs", it) }
                     p.nickname?.let { put("nickname", it) }
                     p.dailyTokenBudget?.let { put("dailyTokenBudget", it) }
                     if (p.serviceTiers.isNotEmpty()) putJsonObject("serviceTiers") {
@@ -344,6 +336,8 @@ internal fun ProviderStore.configJson(
                     }
                     if (p.typedModels.isNotEmpty()) putJsonArray("typedModels") { p.typedModels.forEach { add(it) } }
                     if (p.ttsModels.isNotEmpty()) putJsonArray("ttsModels") { p.ttsModels.forEach { add(it) } }
+                    if (p.projectId.isNotEmpty()) put("projectId", p.projectId)
+                    if (p.location.isNotEmpty()) put("location", p.location)
                     p.models?.let { models ->
                         putJsonArray("models") {
                             models.forEach { m ->
@@ -376,13 +370,13 @@ internal fun ProviderStore.configJson(
             configs.forEach { c ->
                 addJsonObject {
                     put("id", c.id); put("providerId", c.providerId); put("name", c.name); put("kind", c.kind.name)
-                    if (c.projectId.isNotBlank()) put("projectId", c.projectId)
-                    if (c.location.isNotBlank()) put("location", c.location)
                     put("baseUrl", c.baseUrl); put("model", c.model)
                     put("toolCalls", c.capabilities.toolCalls); put("vision", c.capabilities.vision)
                     put("contextTokens", c.capabilities.contextTokens); put("reasoning", c.capabilities.reasoning)
                     put("groundingVerified", c.capabilities.groundingVerified)
                     put("promptCaching", c.capabilities.promptCaching.wire)
+                    if (c.projectId.isNotEmpty()) put("projectId", c.projectId)
+                    if (c.location.isNotEmpty()) put("location", c.location)
                 }
             }
         }

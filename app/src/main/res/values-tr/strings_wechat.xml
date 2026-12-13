@@ -20,8 +20,6 @@
     <string name="wechat_state_rebind_detail">Bu oturum artık geçerli değil. Yeniden bağlanmak için yeni bir QR kodu tarayın</string>
     <string name="wechat_state_waiting_detail">WeChat\'te yetkilendirmeyi onaylayın</string>
     <string name="wechat_state_preparing_detail">QR kodu isteniyor…</string>
-    <string name="wechat_how">Nasıl çalışır</string>
-    <string name="wechat_how_body">WeChat\'te metin veya görüntü gönderin, Mika bu telefonda işi halleder, sonra metin ve görüntü sonuçlarını geri gönderir. Bilgisayar veya ayrı sunucu gerekmez.</string>
     <string name="wechat_bind">Bağlanmak için QR kodu tarayın</string>
     <string name="wechat_bind_retry">Yeni QR kodu al</string>
     <string name="wechat_login_failed">WeChat bağlaması başlatılamadı. Ağınızı kontrol edip tekrar deneyin.</string>
@@ -34,7 +32,6 @@
     <string name="wechat_allow_unlock">WeChat görevlerinin uyandırmasına ve kilidi açmasına izin ver</string>
     <string name="wechat_allow_unlock_sub">Yalnızca kendi bağlı WeChat özel sohbetinizden gelen görevler bu telefonu uyandırmayı ve kilidini açmayı deneyebilir.</string>
     <string name="wechat_allow_unlock_foot">Varsayılan olarak kapalı; yeniden bağlamak onu kapatır. Önce \“%1$s › %2$s\”de \“%3$s\”i etkinleştirin ve kullanıyorsanız kilit ekranı PIN\'inizi veya parolanızı oraya kaydedin. Bu anahtar o izni değiştirmez veya WeChat üzerinden gönderilen kimlikleri kullanmaz.</string>
-    <string name="wechat_unlock_failed">WeChat görevi telefonu uyandıramadı veya kilidini açamadı. Manuel açın ya da Mika\'nın WeChat ayarlarında uyandırma ve kilit açma iznini, ayrıca Ayarlar › Bilgisayara bağlan\'da uzaktan kilit açma iznini ve kayıtlı kimliği kontrol edin.</string>
     <string name="wechat_bound_account">Bağlı hesap</string>
     <string name="wechat_current_account">Mevcut WeChat kullanıcısı</string>
     <string name="wechat_message_scope">Mesaj kapsamı</string>

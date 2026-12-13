@@ -73,6 +73,7 @@
     <string name="plans_next">%1$s · berikutnya %2$s</string>
     <string name="plans_condition">Hanya berjalan jika: %1$s · %2$s</string>
     <string name="plans_last">Terakhir %1$s · %2$s</string>
+    <string name="plans_failed_reason">Gagal: %1$s</string>
     <string name="plans_never_run">Belum pernah berjalan</string>
     <string name="plans_source_user">Manual</string>
     <string name="plans_source_model">Model</string>
@@ -107,7 +108,7 @@
     <string name="plans_screen_off_ready">Membangunkan dan membuka kunci ponsel saat rencana membutuhkannya</string>
     <string name="plans_screen_off_needs_setup">Simpan dulu PIN atau sandi kunci layar</string>
     <string name="plans_screen_off_blocked">Dihentikan setelah gagal membuka kunci. Ketuk untuk memeriksa PIN atau sandi yang disimpan</string>
-    <string name="plans_screen_off_disabled">Nonaktif. Langkah di ponsel menunggu Anda membuka kunci</string>
+    <string name="plans_screen_off_disabled">Langkah di ponsel menunggu sampai kamu membuka kunci</string>
     <string name="plans_next_in">Berjalan %1$s (dalam %2$s)</string>
     <string name="plans_time_past_hint">Waktu yang dipilih sudah lewat</string>
     <string name="plans_use_tomorrow">Gunakan besok</string>
@@ -134,5 +135,7 @@
     <string name="plans_completed_n">Selesai %1$d</string>
     <string name="plans_none_completed">Belum ada tugas sekali yang selesai</string>
     <string name="plans_exit_after_title">Keluar dari Mika setelah tugas terjadwal selesai</string>
-    <string name="plans_exit_after_sub">Saat tugas terjadwal selesai dan tidak ada tugas lain yang berjalan, Mika keluar dan menghentikan layanan latar belakang, termasuk koneksi komputer dan WeChat. Tugas terjadwal berikutnya tetap berjalan tepat waktu; buka Mika untuk memulihkan semuanya.</string>
+    <string name="plans_exit_after_sub">Keluar jika tidak ada yang berjalan. Tugas terjadwal berikutnya tetap berjalan tepat waktu.</string>
+    <string name="plans_screen_off_unsupported">Ponsel ini tidak bisa berjalan saat terkunci (di bawah Android 13). Langkah ponsel menunggu hingga Anda membuka kunci</string>
+    <string name="plans_screen_off_unsupported_value">Tidak didukung</string>
 </resources>

@@ -44,7 +44,7 @@ class RemoteTaskRecoveryDeviceTest {
             RemoteTaskReceipts(app, name).use { store ->
                 store.insert(RemoteTask("usb-task", "mcp-usb", "usb", now, null, owner = previousOwner), true)
                 store.insert(RemoteTask("network-task", "mcp-network", "network", now, null, owner = networkOwner), true)
-                val restarted = McpUsbSettings(settings, { "2" }, { null }, migrateTaskOwner = store::migrateUsbOwner)
+                val restarted = McpUsbSettings(settings, { "2" }, { null }, migrateTaskOwner = { store.migrateOwner(it, RemoteOwnership.USB) })
                 assertNull(restarted.token())
                 assertNotNull(store.find("usb-task", owner = RemoteOwnership.USB))
                 assertNull(store.find("usb-task", owner = networkOwner))

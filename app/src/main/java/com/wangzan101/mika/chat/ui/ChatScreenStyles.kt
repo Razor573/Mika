@@ -34,8 +34,8 @@ internal val StepText = MikaType.Caption
 internal val StepCurrentText = MikaType.Caption.copy(fontWeight = FontWeight.Medium)
 /** 插话收成的小字:14sp,比正文淡一点点。 */
 internal val SupplementText = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal)
-/** 干活中插话的右侧胶囊:比用户气泡小一圈,右下尾角。 */
-internal val SteerPillShape = RoundedCornerShape(14.dp, 14.dp, 5.dp, 14.dp)
+/** 干活中插话的右侧胶囊:比用户气泡小一圈,四角一样。 */
+internal val SteerPillShape = RoundedCornerShape(14.dp)
 internal val NoteText = MikaType.Hint
 internal val DoneText = MikaType.Caption
 internal val NeedTitle = MikaType.Value.copy(fontWeight = FontWeight.SemiBold)

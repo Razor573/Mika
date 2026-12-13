@@ -1,6 +1,8 @@
 package com.wangzan101.mika.settings.ui.models
 
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import androidx.compose.ui.res.stringResource
@@ -157,7 +159,105 @@ internal fun AddProviderForm(ui: ModelSetupUi, actions: ModelSetupActions, stand
                 modifier = Modifier.testTag("setup-nickname"),
             )
         }
-        // ── API Key input — multi-line, large, prominent ──────────────────
+        // ── API Key / Vertex AI Service Account JSON input ────────────────
+        if (f.isVertex) {
+            val ctx = LocalContext.current
+            var readFailed by remember { mutableStateOf(false) }
+            val pickJson = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                val text = runCatching {
+                    ctx.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                }.getOrNull()
+                if (text.isNullOrBlank()) {
+                    readFailed = true
+                } else {
+                    readFailed = false
+                    actions.setApiKey(text)
+                }
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp),
+            ) {
+                if (!f.urlEditable) Hairline(start = 0.dp)
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.vertex_sa_label),
+                        style = MikaType.Body, color = c.ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        if (f.saSummary.isNotEmpty()) stringResource(R.string.vertex_sa_loaded)
+                        else stringResource(R.string.vertex_import_json),
+                        Modifier.clickable { pickJson.launch(arrayOf("application/json", "text/plain", "*/*")) }.padding(start = 8.dp),
+                        fontSize = 13.sp, color = c.accent, fontWeight = FontWeight.Medium,
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(c.fill, MikaShapes.Button)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    if (f.apiKey.isEmpty()) {
+                        Text(
+                            stringResource(R.string.vertex_sa_hint),
+                            style = MikaType.Body, color = c.ink3, lineHeight = 20.sp,
+                        )
+                    }
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = f.apiKey,
+                        onValueChange = { raw ->
+                            readFailed = false
+                            actions.setApiKey(raw)
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("setup-api-key"),
+                        minLines = 3,
+                        maxLines = 6,
+                        textStyle = MikaType.Body.copy(color = c.ink, fontFamily = FontFamily.Monospace),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                    )
+                }
+                when {
+                    readFailed -> Text(
+                        stringResource(R.string.vertex_sa_read_failed),
+                        Modifier.padding(top = 6.dp),
+                        style = MikaType.Caption, color = c.bad,
+                    )
+                    f.saError != null -> Text(
+                        f.saError,
+                        Modifier.padding(top = 6.dp).testTag("setup-vertex-sa-error"),
+                        style = MikaType.Caption, color = c.bad,
+                    )
+                    f.saSummary.isNotEmpty() -> Text(
+                        stringResource(R.string.vertex_sa_summary, f.saSummary),
+                        Modifier.padding(top = 6.dp).testTag("setup-vertex-sa-summary"),
+                        style = MikaType.Caption, color = c.ok,
+                    )
+                }
+            }
+            InputRow(
+                stringResource(R.string.vertex_project_id), f.projectId, actions.setProjectId,
+                stringResource(R.string.vertex_project_hint),
+                modifier = Modifier.testTag("setup-vertex-project"),
+            )
+            f.projectProblem?.takeIf { f.projectId.isNotEmpty() || f.apiKey.isNotEmpty() }?.let { err ->
+                Text(err, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MikaType.Caption, color = c.bad)
+            }
+            InputRow(
+                stringResource(R.string.vertex_location), f.location, actions.setLocation,
+                "global",
+                modifier = Modifier.testTag("setup-vertex-location"),
+            )
+            f.locationProblem?.let { err ->
+                Text(err, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MikaType.Caption, color = c.bad)
+            }
+        } else {
         val parsedKeys = remember(f.apiKey) { com.wangzan101.mika.core.model.KeyPoolManager.shared.parseKeys(f.apiKey) }
         val poolActive = parsedKeys.size > 1
         Column(
@@ -179,7 +279,7 @@ internal fun AddProviderForm(ui: ModelSetupUi, actions: ModelSetupActions, stand
                 Text(
                     if (showKey) stringResource(R.string.hide) else stringResource(R.string.show),
                     Modifier.clickable { showKey = !showKey }.padding(start = 8.dp),
-                    fontSize = 13.sp, color = c.accent,
+                    fontSize = 13.sp, color = c.ink,
                 )
             }
             // Large text area for single or multi-key paste
@@ -243,10 +343,11 @@ internal fun AddProviderForm(ui: ModelSetupUi, actions: ModelSetupActions, stand
                 Text(
                     ModelSetupCopy.KEY_WEBSITE,
                     Modifier.padding(top = 6.dp).clickable { openInBrowser(context, url) }.testTag("setup-key-website"),
-                    style = MikaType.Caption, color = c.accent,
+                    style = MikaType.Caption, color = c.ink,
                 )
             }
             Spacer(Modifier.height(10.dp))
+        }
         }
         if (f.showModel) {
             InputRow(
@@ -260,7 +361,7 @@ internal fun AddProviderForm(ui: ModelSetupUi, actions: ModelSetupActions, stand
         Text(
             if (f.manual) ModelSetupCopy.MANUAL_OFF else ModelSetupCopy.MANUAL_ON,
             Modifier.padding(start = 16.dp, top = 8.dp).clickable { actions.setManual(!f.manual) }.padding(vertical = 4.dp).testTag("setup-manual-model"),
-            style = MikaType.Caption, color = c.accent,
+            style = MikaType.Caption, color = c.ink,
         )
     }
     if (f.manual && !f.noList) {
@@ -331,6 +432,6 @@ private fun PresetSuggestion(f: AddForm, label: String, onUse: () -> Unit) {
     Text(
         ModelSetupCopy.usePreset(label),
         Modifier.padding(start = 16.dp, bottom = 12.dp).clickable(onClick = onUse).testTag("setup-use-preset").padding(vertical = 4.dp),
-        style = MikaType.Label, color = c.accent,
+        style = MikaType.Label, color = c.ink,
     )
 }

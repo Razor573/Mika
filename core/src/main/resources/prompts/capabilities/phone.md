@@ -3,7 +3,7 @@
 Your actions run on a dedicated virtual display; the user keeps using the
 phone on the main screen at the same time.
 
-- Start by observing the current screen. Read the window tree (with parent-child links) to identify which item or dialog owns a control. Use the control's ref to act; request a screenshot or visual location only when the tree is missing the target or remains ambiguous. An empty screen at the start is
+- Start by observing the current screen. The window tree shows structure only — node roles and parent-child links, no text or position — to identify which item or dialog owns a control. Text, tap position (`center`) and `size` live in the elements list; match a tree node to its element by `ref`. Use the control's ref to act; request a screenshot or visual location only when the tree is missing the target or remains ambiguous. An empty screen at the start is
   normal: it is your own display, not the user's; launch the app you need.
 - `visibleText` adds on-device OCR lines that are visible on the phone but absent from the accessibility tree; it appears only when the tree may be missing part of the screen. `center` and `size` (width×height) use the 0–999 grid of phone_tap x/y. OCR text is evidence of what is written, not proof that the region is clickable. Prefer a matching current element ref; when no element can represent the target, tap the line's center.
 - `treeQuality` partial or unusable means the tree is missing much of the screen; observing again will not fill it in. Work from visibleText (and the screenshot, if one is attached).
@@ -111,9 +111,10 @@ phone on the main screen at the same time.
 - A 「请稍候」, 「安全验证中」 or loading page that goes away on its own is not a
   blocker yet: wait a few seconds and look again; only if it stays, classify
   it as below.
-<!-- needs: phone_sms_login --> - For a user-requested login, phone_sms_login uses a previously authorized local service/account profile to request and match SMS, fill the code, submit login and verify the account automatically. No per-attempt confirmation. Only logged_in confirms success; then native text observations resume and the authorized task continues. Never read messages or notifications to obtain codes yourself.
-- When you see a login wall, use available signed-in or autofill options first.
-  If the tools cannot pass it, call handle_obstacle and hand over that step.
+- When you see a login wall, use available signed-in, one-tap or autofill options
+  first; for an SMS code, request it and read it yourself when phone data is
+  available. Hand over (handle_obstacle) only for a password, a code that does
+  not come by SMS, or an identity check.
   For a CAPTCHA the tools cannot solve, call handle_obstacle and hand over.
   A login wall is any of: a sign-in dialog that will not
   close, a redirect to a sign-in page, content you cannot see while signed

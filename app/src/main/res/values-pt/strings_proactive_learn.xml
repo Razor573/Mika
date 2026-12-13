@@ -28,7 +28,7 @@
     <string name="proactive_learn_clear_app">Limpar o que veio de %1$s</string>
     <string name="proactive_learn_clear_app_body">Remover tudo o que foi reunido de %1$s? São apagados os temas que só ele sustentava, os contatos dele, o texto das notificações dele e as linhas de resumo feitas a partir dele.</string>
     <string name="proactive_learn_sensitive">Inferências sensíveis</string>
-    <string name="proactive_learn_sensitive_sub">Saúde, finanças (dívidas, renda), religião, política, sexualidade e se um contato é seu parceiro ou parceira. Desativado por padrão: nada dessas áreas é guardado. Isso vale para temas e relações; as frases escritas pelo resumo do dia não dependem dele.</string>
+    <string name="proactive_learn_sensitive_sub">Saúde, finanças (dívidas, renda), religião, política, sexualidade e se um contato é seu parceiro ou parceira. Desativado por padrão: nada dessas áreas é guardado.</string>
     <string name="proactive_learn_sensitive_on_body">São inferências sensíveis feitas a partir das suas notificações. Como todo tema, vêm do envio do texto das notificações ao modelo que você confirmou e ficam criptografadas neste telefone. Senhas, códigos, números de cartão ou de documento e endereços exatos nunca são guardados. Isso vale para temas, contatos e frases de resumo; com o resumo do dia ativado, o texto das notificações fica guardado como está por até 2 dias.</string>
     <string name="proactive_learn_sensitive_on_confirm">Permitir</string>
     <string name="proactive_learn_sensitive_off_title">Desativar as inferências sensíveis?</string>
@@ -57,10 +57,7 @@
     <string name="proactive_learn_contacts_allow_again">Permitir de novo os contatos excluídos</string>
     <string name="proactive_learn_contacts_blocked">%1$d conversas excluídas não são registradas</string>
     <string name="proactive_learn_contacts_feed">Contatos %1$d · nomes %2$d · classificações de contato aceitas %3$d, rejeitadas %4$d</string>
-    <string name="proactive_learn_digest_switch">Resumo do dia</string>
-    <string name="proactive_learn_digest_sub">Guarda as notificações do dia para o Mika poder resumi-las. Desativado por padrão.</string>
-    <string name="proactive_learn_digest_on">Ativado · %1$d textos de notificações guardados neste telefone</string>
-    <string name="proactive_learn_digest_body">Para resumir o seu dia, o Mika precisa guardar o que as notificações diziam. Com isto ativado, o título e o texto das notificações dos apps que são resumidos ficam guardados neste telefone, criptografados, por até dois dias, e depois são apagados. Eles são enviados ao modelo que você confirmou para serem resumidos. As notas feitas a partir deles ficam 8 dias e o resumo de cada dia, 35 dias. Os resumos semanais são feitos a partir dos diários e ficam 26 semanas; os mensais, a partir dos semanais, 2 anos.\n\nAo desativar, os textos guardados são apagados; as notas e os resumos já feitos ficam e você pode apagá-los em “O que o Mika reuniu”. Se você colocar um app em “Não ler” ou “Baixo”, os textos dele são apagados, assim como as notas e as linhas dos resumos feitas a partir dele.</string>
+    <string name="proactive_learn_digest_body">Para resumir o seu dia, o Mika precisa guardar o que as notificações diziam. Com isto ativado, o título e o texto das notificações dos apps que são resumidos ficam guardados neste telefone, criptografados, por até dois dias, e depois são apagados. Eles são enviados ao modelo que você confirmou para serem resumidos. As notas feitas a partir deles ficam 8 dias e o resumo de cada dia, 35 dias. Os resumos semanais são feitos a partir dos diários e ficam 26 semanas; os mensais, a partir dos semanais, 2 anos.\n\nAo desativar, os textos guardados são apagados; as notas e os resumos já feitos ficam e você pode apagá-los em “O que o Mika reuniu”. Se você desmarcar um app, os textos dele são apagados, assim como as notas e as linhas dos resumos feitas a partir dele.</string>
     <string name="proactive_learn_digest_today">Mensagens de hoje</string>
     <string name="proactive_learn_digest_empty">Ainda não há nada resumido hoje. As notas aparecem depois que chega um lote de notificações.</string>
     <string name="proactive_learn_day_today">Resumo de hoje</string>
@@ -71,22 +68,6 @@
     <string name="proactive_learn_day_made">Até %1$s</string>
     <string name="proactive_learn_day_make">Resumir o dia até agora</string>
     <string name="proactive_learn_day_make_action">Resumir</string>
-    <string name="proactive_learn_level">Até onde o Mika vai</string>
-    <string name="proactive_learn_level_conservative">Cauteloso</string>
-    <string name="proactive_learn_level_balanced">Equilibrado</string>
-    <string name="proactive_learn_level_aggressive">Ousado</string>
-    <string name="proactive_learn_level_conservative_sub">Um tema conta depois de 2 dias. Até 10 conversas por dia por app são sinalizadas. Nada do que foi reunido entra nas tarefas.</string>
-    <string name="proactive_learn_level_balanced_sub">Um tema conta depois de 2 dias. Até 20 conversas por dia por app são sinalizadas. O que foi reunido dos apps em nível Alto entra nas tarefas.</string>
-    <string name="proactive_learn_level_aggressive_sub">Um tema conta depois de 1 dia. Sem limite de conversas sinalizadas. O que foi reunido dos apps em nível Médio ou Alto entra nas tarefas.</string>
-    <string name="proactive_learn_level_note">“Entra nas tarefas” significa que cada tarefa que você inicia neste telefone recebe o resumo de hoje e de ontem e o que o Mika notou sobre você, marcado como vindo das notificações e não de você. Em nenhum nível o Mika fala sem ser chamado nem responde por você. O que é levado vai para o modelo que executa a tarefa, que pode não ser o que você confirmou para a triagem das notificações. Uma tarefa também pode ler o texto das notificações de hoje e de ontem desses apps quando precisar. Quando há espaço, os resumos da semana passada e do mês passado também são anexados, e uma tarefa que precise de mais pode ler os resumos diários, semanais e mensais guardados. Depois de uma tarefa que recebeu isso, nenhuma memória é extraída automaticamente do que você disse; o que você mesmo disser para lembrar continua sendo salvo.</string>
-    <string name="proactive_learn_level_summary">Vai para as tarefas = cada tarefa recebe o resumo de hoje e ontem, marcado como vindo de notificações.</string>
-    <string name="proactive_learn_tier_title">Nível de fonte de %1$s</string>
-    <string name="proactive_learn_tier_low">Baixo</string>
-    <string name="proactive_learn_tier_mid">Médio</string>
-    <string name="proactive_learn_tier_high">Alto</string>
-    <string name="proactive_learn_tier_low_sub">Só classificado e sinalizado; não é mais reunido. As notificações dele ainda não resumidas, os textos guardados e as linhas do resumo feitas a partir dele são apagados. Temas e contatos já reunidos ficam até você limpá-los em “O que o Mika reuniu”.</string>
-    <string name="proactive_learn_tier_mid_sub">Reunido; levado para as tarefas só em Ousado.</string>
-    <string name="proactive_learn_tier_high_sub">Reunido, e levado para as tarefas em Equilibrado ou Ousado.</string>
     <string name="proactive_learn_week_this">Resumo desta semana</string>
     <string name="proactive_learn_month_this">Resumo deste mês</string>
     <string name="proactive_learn_day_of">Resumo diário · %1$s</string>

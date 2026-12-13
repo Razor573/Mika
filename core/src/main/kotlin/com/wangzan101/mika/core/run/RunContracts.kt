@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.run
 
 import com.wangzan101.mika.core.action.ConfirmChoice
 import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.core.tool.Verb
 
 @JvmInline value class RunId(val value: String) {
     init { require(value.isNotBlank()) }
@@ -25,14 +26,29 @@ data class RunSpec(
     val tokenBudget: Long? = null,
     /** 由同一批次并行派发的子任务，宿主为它单独分配有状态的资源。 */
     val parallelChild: Boolean = false,
-    val parentStep: Int? = null,
     val preauthorizedCallNumber: String? = null,
+    /** 数据来源的 Run 只管这一个小应用：miniapp 工具只认这个 id，不给 miniapp_save；null 不限。 */
+    val miniappScope: String? = null,
+    /** 数据来源的 Run 是为 [miniappScope] 里哪条数据来源跑的：写进去的行来源记成 `feed:<id>`（设计稿 §6），和通知类数据来源直接写的一样。 */
+    val miniappFeed: String? = null,
+    /**
+     * 说话的人不是主人(群里别人 @Mika,主人没让别人用手机):这一轮只聊天。不装任何能力(手机、浏览器、沙箱、
+     * 外部服务……),通用工具只留 [GUEST_VERBS] 里那几样;碰主人数据的(记忆、资料卡、技能、知识、之前的记录、
+     * 通知、设置、定时)一样都不给。宿主同时不往提示词里放主人的记忆和资料,也不从这一轮学东西。
+     */
+    val guest: Boolean = false,
 ) {
     init {
         require(goal.isNotBlank() && threadId.isNotBlank())
         require(tokenBudget == null || tokenBudget > 0)
     }
 }
+
+/** [RunSpec.guest] 那一轮还给的通用工具:等一等、没办成就结束、搜网页、读网页。都不碰主人的数据。 */
+val GUEST_VERBS: Set<Verb> = setOf(
+    Verb.Wait, Verb.EndNotDone,
+    Verb.WebSearch, Verb.WebFetch,
+)
 
 /** 从本次对话送给运行的输入。取消走控制通道,不会等在插话队列里。 */
 sealed interface RunInput {

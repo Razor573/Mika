@@ -17,7 +17,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 
 /**
@@ -44,9 +46,11 @@ internal object PairingCodeReader {
                 return@collectLatest
             }
             Log.i(TAG, "reading the pairing window of $settings")
-            service.eventsFor(Display.DEFAULT_DISPLAY)
-                .filter { it.packageName?.toString() == settings }
-                .map { }
+            merge(
+                service.eventsFor(Display.DEFAULT_DISPLAY).filter { it.packageName?.toString() == settings }.map { },
+                // 没在窗口上读到端口时,端口找到后再读一次,不用等新的无障碍事件。
+                control.pairingDiscovery.filterIsInstance<PairingDiscovery.Found>().map { },
+            )
                 .onStart { emit(Unit) }
                 .conflate()
                 .collect {

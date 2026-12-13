@@ -13,10 +13,9 @@ import java.util.Locale
 class ImageModelPageTranslationTest {
     /** 图片模型页要翻的条目;通用缩写 `image_protocol`(API)和产品名 `image_protocol_openai` 不在其中。 */
     private val names = setOf(
-        "role_image", "role_image_what", "image_hint", "image_enable", "image_enable_note", "image_provider",
-        "image_no_providers", "image_model_name", "image_protocol_gemini", "image_supports_edit", "image_limits",
-        "image_max_per_task", "image_save_enabled", "image_save_enabled_note", "image_ask_before_save",
-        "image_ask_before_generate", "image_test", "image_testing", "image_test_ok", "image_test_failed", "image_footer",
+        "role_image", "role_image_what", "image_hint", "image_service", "image_none", "image_none_sub",
+        "image_add_service", "image_add_service_sub", "image_service_delete",
+        "image_model_name", "image_protocol_gemini", "image_test", "image_testing", "image_test_ok", "image_test_failed",
         "tool_image_generate", "tool_image_edit", "tool_image_save", "tool_share_image",
     )
 

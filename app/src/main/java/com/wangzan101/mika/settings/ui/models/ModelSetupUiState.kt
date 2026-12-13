@@ -3,9 +3,9 @@ package com.wangzan101.mika.settings.ui.models
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.model.chatgpt.signInWithChatGpt
 import com.wangzan101.mika.core.model.ApiKeyText
-import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.model.ModelGroup
 import com.wangzan101.mika.core.model.ModelRole
+import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.net.LocalHosts
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.ModelOption
@@ -76,6 +76,19 @@ interface SignInBrowser {
     fun page(failure: String?): String
 }
 
+/** 校验服务商接口地址：空、协议非 http/https、未填 Cloudflare 账号、或格式非法时返回提示。 */
+internal fun baseUrlProblem(raw: String): String? {
+    val trimmed = raw.trim()
+    return when {
+        trimmed.isEmpty() -> tr(R.string.model_need_url)
+        !trimmed.startsWith("http://", ignoreCase = true) && !trimmed.startsWith("https://", ignoreCase = true) ->
+            tr(R.string.model_url_scheme)
+        trimmed.contains("{account_id}") -> tr(R.string.model_url_account_id)
+        Provider.cleanBaseUrl(trimmed) == null -> tr(R.string.provider_url_invalid)
+        else -> null
+    }
+}
+
 /**
  * 「添加服务商」表单。[noList] 为真时上次测试没列出模型，可填 [model] 继续配置。
  * [manual] 为真时也显示手填模型名。[name] 是自定义服务商的名字(只有自定义才填,可不填,见 [providerName])。
@@ -95,12 +108,12 @@ data class AddForm(
     val noList: Boolean = false,
     val name: String = "",
     val manual: Boolean = false,
+    val nickname: String = "",
     val projectId: String = "",
     val location: String = VertexEndpoints.DEFAULT_LOCATION,
     val saSummary: String = "",
     val saError: String? = null,
-    internal val autoProjectId: String = "",
-    val nickname: String = "",
+    val autoProjectId: String = "",
 ) {
     /** 显示「模型名」一栏:没列出模型,或用户要手填。 */
     val showModel: Boolean get() = noList || manual
@@ -109,6 +122,7 @@ data class AddForm(
     val typedModel: String get() = if (showModel) model.trim() else ""
 
     val isCloudflare: Boolean get() = preset == "Cloudflare Workers AI"
+    val isVertex: Boolean get() = kind == ProviderConfig.Kind.Vertex
 
     val accountId: String
         get() = if (baseUrl.contains("/accounts/") && !baseUrl.contains("{account_id}")) {
@@ -117,8 +131,6 @@ data class AddForm(
 
     val isCustom: Boolean get() = preset == ProviderPresets.custom.label
 
-    val isVertex: Boolean get() = kind == ProviderConfig.Kind.Vertex
-
     /** 跑在用户自己机器上的服务(见 [ProviderPreset.selfHosted]):地址预填了本机的默认端口,要能改成那台机器的。 */
     val isSelfHosted: Boolean get() = presetFor(preset).selfHosted
 
@@ -126,12 +138,14 @@ data class AddForm(
     val urlEditable: Boolean get() = (isCustom || isSelfHosted || presetFor(preset).urlEditable) && !isCloudflare
 
     val urlProblem: String?
-        get() = when {
-            baseUrl.isBlank() -> tr(R.string.model_need_url)
-            !baseUrl.trim().startsWith("http://") && !baseUrl.trim().startsWith("https://") -> tr(R.string.model_url_scheme)
-            baseUrl.contains("{account_id}") -> tr(R.string.model_url_account_id)
-            else -> null
-        }
+        get() = baseUrlProblem(baseUrl)
+
+    /** 明文 http 又不在本机、局域网的地址:提醒一句,不拦着(见 [LocalHosts])。 */
+    val unencryptedWarning: String?
+        get() = if (urlProblem == null && LocalHosts.unencryptedRemote(baseUrl)) tr(R.string.model_url_unencrypted) else null
+
+    /** 自己跑的服务和自定义的 OpenAI 兼容接口(多半是本地服务)可以不填 Key,其余都要。 */
+    val keyRequired: Boolean get() = !isSelfHosted && !(isCustom && kind == ProviderConfig.Kind.OpenAiCompat)
 
     val projectProblem: String?
         get() = when {
@@ -145,13 +159,6 @@ data class AddForm(
         get() = if (isVertex && location.isNotBlank() && runCatching { VertexEndpoints.normalizeLocation(location) }.isFailure) {
             tr(R.string.vertex_location_invalid)
         } else null
-
-    /** 明文 http 又不在本机、局域网的地址:提醒一句,不拦着(见 [LocalHosts])。 */
-    val unencryptedWarning: String?
-        get() = if (urlProblem == null && LocalHosts.unencryptedRemote(baseUrl)) tr(R.string.model_url_unencrypted) else null
-
-    /** 自己跑的服务和自定义的 OpenAI 兼容接口(多半是本地服务)可以不填 Key,其余都要。 */
-    val keyRequired: Boolean get() = !isSelfHosted && !(isCustom && kind == ProviderConfig.Kind.OpenAiCompat)
 
     /** Key 里还有放不进请求头的字符:两个保存动作都不能发请求、也不能把 Key 存下来。 */
     val keyRejected: Boolean get() = !isVertex && keyNotice == ApiKeyText.Notice.IllegalCharacters
@@ -223,6 +230,8 @@ data class ModelSetupUi(
     val groups: List<ModelGroup> = emptyList(),
     val keyed: Set<String> = emptySet(),
     val providerKeyMap: Map<String, List<String>> = emptyMap(),
+    /** 各服务商池里被上游拒绝过(401/403)、这次运行里不再参与轮换的 Key,按服务商 id。 */
+    val rejectedProviderKeys: Map<String, Set<String>> = emptyMap(),
     val listing: Map<String, ListState> = emptyMap(),
     /** ChatGPT 服务商的账号;没有这家时为 null。 */
     val chatGptAccount: ChatGptAccount? = null,
@@ -238,7 +247,6 @@ data class ModelSetupUi(
     val openRouterAccount: SubscriptionAccount? = null,
     /** xAI、OpenRouter 的登录进度。 */
     val accountSignIn: AccountSignInUi = AccountSignInUi(),
-    val vertexSummaries: Map<String, String> = emptyMap(),
     /** 刚用账号登录成功的服务商 id:界面打开它的详情页(看账号和模型、设主模型),打开后清掉。 */
     val signedInProvider: String? = null,
     /**
@@ -262,6 +270,7 @@ data class ModelSetupUi(
     val sttCatalog: VoiceCatalogSnapshot? = null,
     /** 正在拿一小段录音试转的服务商 id;没有时为 null。 */
     val speechTesting: String? = null,
+    val vertexSummaries: Map<String, String> = emptyMap(),
 ) {
     /** 还没有服务商时表单总是展开。 */
     val showForm: Boolean get() = formOpen || providers.isEmpty()

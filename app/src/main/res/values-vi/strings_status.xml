@@ -27,7 +27,8 @@
     <string name="notif_attention_when">Khi bạn cần tiếp quản, phê duyệt hoặc trả lời</string>
     <string name="notif_result_when">Khi một tác vụ hoàn thành</string>
     <string name="notif_progress_when">Trong khi tác vụ chạy, luôn ở trong khay thông báo</string>
-    <string name="notif_footer">Trên Android, chỉ bạn mới thay đổi được việc mỗi loại thông báo có bật lên hay phát âm thanh hay không, trong cài đặt hệ thống. Nhấn vào mục bất kỳ ở trên để mở trang cài đặt của nó. Đường dẫn: Cài đặt › Ứng dụng › Mika › Thông báo</string>
+    <string name="notif_footer">Chạm vào một mục để mở cài đặt hệ thống, đổi cửa sổ bật lên và âm thanh ở đó.</string>
+    <string name="notif_not_popping">Không hiện lên màn hình, dễ bỏ lỡ. Chạm để bật</string>
     <string name="channel_result">Kết quả tác vụ</string>
     <string name="heads_up_action">Bật</string>
     <string name="heads_up_title">Thông báo “%1$s” sẽ không bật lên</string>

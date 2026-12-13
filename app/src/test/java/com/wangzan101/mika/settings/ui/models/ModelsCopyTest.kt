@@ -7,7 +7,6 @@ import com.wangzan101.mika.core.model.GroupMember
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelGroup
 import com.wangzan101.mika.core.model.ModelRole
-import com.wangzan101.mika.core.model.oauth.AntigravityAuth
 import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderPresets
@@ -25,7 +24,7 @@ class ModelsCopyTest {
     private val caps = Capabilities(toolCalls = true, vision = false, contextTokens = 64_000, reasoning = false)
     private val ds = Provider("p1", "DeepSeek", ProviderConfig.Kind.OpenAiCompat, "https://api.deepseek.com",
         listOf(ListedModel("deepseek-chat"), ListedModel("deepseek-reasoner"), ListedModel("deepseek-coder")))
-    private val qw = Provider("p2", "Qwen", ProviderConfig.Kind.OpenAiCompat, "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    private val qw = Provider("p2", "通义千问", ProviderConfig.Kind.OpenAiCompat, "https://dashscope.aliyuncs.com/compatible-mode/v1",
         listOf(ListedModel("qwen-vl", vision = true)))
     private val main = ProviderConfig("c1", ds.kind, ds.baseUrl, "deepseek-reasoner", caps, ds.name, ds.id)
     private val vl = ProviderConfig("c2", qw.kind, qw.baseUrl, "qwen-vl", caps, qw.name, qw.id)
@@ -46,21 +45,6 @@ class ModelsCopyTest {
         assertEquals(emptyList<RoleChoice>(), fixedChoices(ModelRole.Main))
         assertEquals(listOf(RoleChoice.SameAsMain, RoleChoice.Off), fixedChoices(ModelRole.Vision))
         assertEquals(listOf(RoleChoice.SameAsMain), fixedChoices(ModelRole.Light))
-    }
-
-    @Test fun antigravityShowsBareFamilyNamesAndKindLabelsMatch() {
-        val ag = Provider(
-            id = "ag",
-            name = "Antigravity",
-            kind = ProviderConfig.Kind.Antigravity,
-            baseUrl = AntigravityAuth.API_BASE,
-            models = listOf(ListedModel("gemini-4-hydrogen", displayName = "Gemini 4 Hydrogen")),
-        )
-        val agMain = ProviderConfig("c-ag", ag.kind, ag.baseUrl, "gemini-4-hydrogen", caps, ag.name, ag.id)
-        val u = ui(RoleChoices(main = agMain.id), providers = listOf(ag), configs = listOf(agMain))
-        assertEquals("Gemini 4 Hydrogen", ModelsCopy.roleLine(u, ModelRole.Main).title)
-        assertEquals("Vertex AI", ModelsCopy.kindLabel(ProviderConfig.Kind.Vertex))
-        assertEquals("Antigravity", ModelsCopy.kindLabel(ProviderConfig.Kind.Antigravity))
     }
 
     @Test fun groupRoleLineShowsMemberCount() {

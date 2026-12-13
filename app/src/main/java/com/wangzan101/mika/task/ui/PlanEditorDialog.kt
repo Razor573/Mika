@@ -1,5 +1,7 @@
 package com.wangzan101.mika.task.ui
 
+import com.wangzan101.mika.i18n.ClockFormat
+import com.wangzan101.mika.ui.components.MikaTextField
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +34,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -241,7 +242,7 @@ fun PlanEditorDialog(
                         Spacer(Modifier.height(MikaSpace.S12))
                         GroupCard {
                             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                                OutlinedTextField(
+                                MikaTextField(
                                     value = draft.content,
                                     onValueChange = { draft = draft.copy(content = it) },
                                     modifier = Modifier.fillMaxWidth().testTag("plan-editor-content").keepsKeyboard(),
@@ -298,7 +299,7 @@ fun PlanEditorDialog(
                                         PickerTapTile(
                                             icon = MikaIcons.Clock,
                                             label = tr(R.string.plans_time),
-                                            value = PlanTimeFormat.formatTime(parsedFirst.toLocalTime(), use24Hour, locale),
+                                            value = ClockFormat.formatTime(parsedFirst.toLocalTime(), use24Hour, locale),
                                             tag = "plan-editor-first-time-pick",
                                             modifier = Modifier.weight(1f),
                                             onClick = { pickingTime = TimeTarget.FirstRun(parsedFirst.toLocalDate()) },
@@ -353,7 +354,7 @@ fun PlanEditorDialog(
                                         }
                                     }
                                     Spacer(Modifier.height(10.dp))
-                                    OutlinedTextField(
+                                    MikaTextField(
                                         value = draft.intervalMinutes,
                                         onValueChange = { draft = draft.copy(intervalMinutes = it) },
                                         modifier = Modifier.fillMaxWidth().testTag("plan-editor-interval-minutes").keepsKeyboard(),
@@ -451,6 +452,10 @@ fun PlanEditorDialog(
                         }
 
                         if (!draft.reminder) {
+                            val onConditionChange: (Boolean) -> Unit = { on ->
+                                conditionExpanded = on
+                                if (!on) draft = draft.copy(condition = "", cooldownMinutes = "")
+                            }
                             GroupLabel(tr(R.string.plans_smart_condition))
                             GroupCard {
                                 ListRow(
@@ -458,20 +463,17 @@ fun PlanEditorDialog(
                                     title = tr(R.string.plans_smart_condition),
                                     subtitle = tr(R.string.plans_smart_condition_sub),
                                     first = true,
-                                    onClick = { conditionExpanded = !conditionExpanded },
+                                    onClick = { onConditionChange(!conditionExpanded) },
                                 ) {
                                     MikaSwitch(
                                         checked = conditionExpanded,
-                                        onCheckedChange = { on ->
-                                            conditionExpanded = on
-                                            if (!on) draft = draft.copy(condition = "", cooldownMinutes = "")
-                                        },
+                                        onCheckedChange = onConditionChange,
                                         modifier = Modifier.testTag("plan-editor-condition-toggle"),
                                     )
                                 }
                                 AnimatedVisibility(conditionExpanded) {
                                     Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
-                                        OutlinedTextField(
+                                        MikaTextField(
                                             value = draft.condition,
                                             onValueChange = { draft = draft.copy(condition = it) },
                                             modifier = Modifier.fillMaxWidth().testTag("plan-editor-condition").keepsKeyboard(),
@@ -493,7 +495,7 @@ fun PlanEditorDialog(
                                                 tags = listOf("plan-editor-notify-change", "plan-editor-notify-each"),
                                             )
                                             Spacer(Modifier.height(10.dp))
-                                            OutlinedTextField(
+                                            MikaTextField(
                                                 value = draft.cooldownMinutes,
                                                 onValueChange = { draft = draft.copy(cooldownMinutes = it) },
                                                 modifier = Modifier.fillMaxWidth().testTag("plan-editor-cooldown").keepsKeyboard(),
@@ -532,7 +534,7 @@ fun PlanEditorDialog(
                                         }
                                         PlanExecutionWindow.Custom -> {
                                             Spacer(Modifier.height(10.dp))
-                                            OutlinedTextField(
+                                            MikaTextField(
                                                 value = draft.executionZone,
                                                 onValueChange = { draft = draft.copy(executionZone = it) },
                                                 modifier = Modifier.fillMaxWidth().testTag("plan-editor-window-zone").keepsKeyboard(),
@@ -540,7 +542,7 @@ fun PlanEditorDialog(
                                                 singleLine = true,
                                             )
                                             Spacer(Modifier.height(10.dp))
-                                            OutlinedTextField(
+                                            MikaTextField(
                                                 value = draft.windowStart,
                                                 onValueChange = { draft = draft.copy(windowStart = it) },
                                                 modifier = Modifier.fillMaxWidth().testTag("plan-editor-window-start").keepsKeyboard(),
@@ -558,7 +560,7 @@ fun PlanEditorDialog(
                                                 },
                                             )
                                             Spacer(Modifier.height(10.dp))
-                                            OutlinedTextField(
+                                            MikaTextField(
                                                 value = draft.windowEnd,
                                                 onValueChange = { draft = draft.copy(windowEnd = it) },
                                                 modifier = Modifier.fillMaxWidth().testTag("plan-editor-window-end").keepsKeyboard(),
@@ -629,7 +631,7 @@ fun PlanEditorDialog(
                                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                                     upcomingRuns.firstOrNull()?.let { firstAtMs ->
                                         val firstZdt = Instant.ofEpochMilli(firstAtMs).atZone(pickerZone)
-                                        val friendly = "${PlanTimeFormat.formatFriendlyDate(firstZdt.toLocalDate(), todayInZone, tr(R.string.plans_today), tr(R.string.plans_tomorrow), locale)} · ${PlanTimeFormat.formatTime(firstZdt.toLocalTime(), use24Hour, locale)}"
+                                        val friendly = "${PlanTimeFormat.formatFriendlyDate(firstZdt.toLocalDate(), todayInZone, tr(R.string.plans_today), tr(R.string.plans_tomorrow), locale)} · ${ClockFormat.formatTime(firstZdt.toLocalTime(), use24Hour, locale)}"
                                         val rel = formatDuration(firstAtMs - nowMs, locale)
                                         Text(
                                             tr(R.string.plans_next_in, friendly, rel),
@@ -642,7 +644,7 @@ fun PlanEditorDialog(
                                     Text(tr(R.string.plans_preview), style = MikaType.Caption, color = MikaTheme.colors.ink3)
                                     upcomingRuns.forEachIndexed { index, at ->
                                         val zdt = Instant.ofEpochMilli(at).atZone(pickerZone)
-                                        val formatted = "${PlanTimeFormat.formatFriendlyDate(zdt.toLocalDate(), todayInZone, tr(R.string.plans_today), tr(R.string.plans_tomorrow), locale)} ${PlanTimeFormat.formatTime(zdt.toLocalTime(), use24Hour, locale)}"
+                                        val formatted = "${PlanTimeFormat.formatFriendlyDate(zdt.toLocalDate(), todayInZone, tr(R.string.plans_today), tr(R.string.plans_tomorrow), locale)} ${ClockFormat.formatTime(zdt.toLocalTime(), use24Hour, locale)}"
                                         Text(
                                             "${index + 1}  $formatted (${pickerZone.id})",
                                             Modifier.testTag("plan-editor-preview-$index"),

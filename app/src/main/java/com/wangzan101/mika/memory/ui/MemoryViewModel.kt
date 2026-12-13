@@ -14,6 +14,8 @@ import com.wangzan101.mika.core.learn.memory.TaskMemoryStore
 import com.wangzan101.mika.core.learn.knowledge.FrontMatter
 import com.wangzan101.mika.core.learn.skills.SkillDrafter
 import com.wangzan101.mika.core.learn.skills.SkillImport
+import com.wangzan101.mika.core.learn.skills.SkillMeta
+import com.wangzan101.mika.skills.SkillImportFlow
 import com.wangzan101.mika.core.assembly.knownToolNames
 import com.wangzan101.mika.core.learn.skills.PersonalSkill
 import com.wangzan101.mika.core.learn.skills.PersonalSkills
@@ -41,9 +43,6 @@ import com.wangzan101.mika.core.tool.Verb
 import com.wangzan101.mika.settings.ui.models.edit
 import com.wangzan101.mika.voice.ui.nameOf
 
-/** 页面三段:已记下的、个人技能、等你确认的(待批准的做法 + 技能与 App 知识草稿)。 */
-enum class Segment { Memories, Skills, Pending }
-
 /** 列表里的一条记忆;[source] 是「你在 10 月 23 日说:『…』」或「你手写的」。 */
 data class Row(
     val id: String, val kind: MemoryKind, val content: String, val keywords: List<String>, val source: String,
@@ -52,7 +51,6 @@ data class Row(
 
 /** [clearStage]:0 没在清除,1 第一次确认,2 第二次确认。[message] 是一次性的提示(比如「这类信息我不会记」)。 */
 data class MemoryUi(
-    val segment: Segment = Segment.Memories,
     val query: String = "",
     val pending: List<Row> = emptyList(),
     val rows: List<Row> = emptyList(),
@@ -62,7 +60,7 @@ data class MemoryUi(
     val clearStage: Int = 0,
     val skills: SkillsUi = SkillsUi(),
 ) {
-    /** 「待确认」段的条数:待批准的记忆 + 技能草稿 + 还没收下的 App 知识草稿。 */
+    /** 技能页「待确认」的条数:待批准的做法 + 技能草稿 + 还没收下的 App 知识草稿。设置首页技能那一行也显示它。 */
     val pendingCount: Int get() = pending.size + skills.drafts.size + skills.appKnowledge.count { it.stage == AppKnowledgeStage.Draft }
 }
 
@@ -111,22 +109,34 @@ class MemoryViewModel(
         )
     }.stateIn(scope, SharingStarted.Eagerly, MemoryUi())
 
-    fun select(s: Segment) = local.update { it.copy(segment = s) }
     fun search(q: String) = local.update { it.copy(query = q) }
     fun dismissMessage() = local.update { it.copy(message = null) }
 
-    fun edit(id: String, content: String, keywords: List<String>) =
-        report(store.update(id, content, keywords, MemorySource("manual", atMs = clock())).exceptionOrNull())
+    /** 手写新增([id] 为 null)或改一条([id] 给出):过了返回 null,没过返回原因给输入框自己显示(框还开着,打的字不丢)。 */
+    fun save(id: String?, kind: MemoryKind, content: String, keywords: List<String>): String? {
+        val source = MemorySource("manual", atMs = clock())
+        // 用户自己手写的:他写什么存什么
+        val result = if (id == null) store.add(kind, content, keywords, source, userAsked = true) else store.update(id, content, keywords, source, userAsked = true)
+        return when ((result.exceptionOrNull() as? MemoryRejected)?.code) {
+            null -> null
+            "too_long" -> tr(R.string.memory_too_long)
+            "memory_full" -> tr(R.string.memory_full)
+            "unavailable" -> tr(R.string.memory_unavailable)
+            else -> tr(R.string.memory_not_changed)
+        }
+    }
+
     fun setPinned(id: String, pinned: Boolean) = store.setPinned(id, pinned)
     fun delete(id: String) {
         if (store.forget(id).isSuccess) onForgotten(id)
     }
     fun approve(id: String) { store.approve(id) }
-    /** 待批准的做法点「不要」= 删除。 */
-    fun reject(id: String) = delete(id)
-
-    fun add(kind: MemoryKind, content: String, keywords: List<String>) =
-        report(store.add(kind, content, keywords, MemorySource("manual", atMs = clock())).exceptionOrNull())
+    /**
+     * 待批准的做法点「不要」:改已有条目的,恢复原来那份并保持生效;新条目没有旧内容,才删除(和结果卡片同一套,见 [MemoryStore.rejectPending])。
+     */
+    fun reject(id: String) {
+        if (store.rejectPending(id, token = null) && store.items.value.none { it.id == id }) onForgotten(id)
+    }
 
     fun requestClear() = local.update { it.copy(clearStage = 1) }
     fun cancelClear() = local.update { it.copy(clearStage = 0) }
@@ -142,21 +152,10 @@ class MemoryViewModel(
     /** 删掉一条任务摘要(跨会话检索用的经验缓存)。 */
     fun deleteTask(id: String) { taskMemory?.forget(id) }
 
-    private fun report(e: Throwable?) {
-        val msg = when ((e as? MemoryRejected)?.code) {
-            null -> null
-            "sensitive" -> tr(R.string.memory_sensitive)
-            "too_long" -> tr(R.string.memory_too_long)
-            "memory_full" -> tr(R.string.memory_full)
-            "unavailable" -> tr(R.string.memory_unavailable)
-            else -> tr(R.string.memory_not_changed)
-        }
-        if (msg != null) local.update { it.copy(message = msg) }
-    }
-
     private fun filtered(items: List<MemoryItem>, query: String): List<MemoryItem> =
         if (query.isBlank()) items.sortedByDescending { it.updatedAt }
-        else MemoryIndex(items).search(query, items.size.coerceAtLeast(1), includePending = true).map { it.first }
+        // 用户主动查找:内容或检索词里包含所搜词语的都列出来
+        else MemoryIndex(items).lookup(query, items.size.coerceAtLeast(1), includePending = true).map { it.first }
 
     private fun row(m: MemoryItem) = Row(m.id, m.kind, m.content, m.keywords, sourceLine(m.source), m.pinned, m.status == MemoryStatus.pending, m.replaces)
 
@@ -170,8 +169,11 @@ class MemoryViewModel(
      */
     fun approveSkill(draftId: String, edited: String? = null) {
         val p = skills ?: return
-        val checked = edited ?: p.drafts()[draftId]?.takeIf { it.imported }?.markdown
-        val problem = checked?.let { SkillDrafter.validate(it, toolNames, scriptTool, runnableScripts) }
+        // 别家标准格式的导入技能原样保存,不按 Mika 的五小节校验(敏感内容导入时只提示)
+        val checked = if (p.drafts()[draftId]?.standardImport == true) null
+            else edited ?: p.drafts()[draftId]?.takeIf { it.imported }?.markdown
+        // 用户收下(改过)的就是他要的:不再按密码、号码拦
+        val problem = checked?.let { SkillDrafter.validate(it, toolNames, scriptTool, runnableScripts, userAsked = true) }
         if (problem != null) {
             local.update { it.copy(message = SKILL_PROBLEMS[problem] ?: tr(R.string.skill_bad_format)) }
             return
@@ -191,7 +193,7 @@ class MemoryViewModel(
     }
 
     /**
-     * 导入别人分享的技能全文:过了校验放进「待确认」并切过去,返回 null;不过就返回原因,由导入框自己显示(框还开着,粘的字不丢)。
+     * 导入别人分享的技能全文:过了校验放进技能页的「待确认」,返回 null;不过就返回原因,由导入框自己显示(框还开着,粘的字不丢)。
      */
     fun importSkill(text: String): String? {
         val p = skills ?: return tr(R.string.skill_bad_format)
@@ -199,12 +201,27 @@ class MemoryViewModel(
             is SkillImport.Result.Ready -> {
                 p.putPending(r.id, r.skill)
                 skillsChanged()
-                local.update { it.copy(segment = Segment.Pending, message = tr(R.string.skill_imported)) }
+                local.update { it.copy(message = tr(R.string.skill_imported)) }
                 null
             }
             is SkillImport.Result.Rejected -> SKILL_PROBLEMS[r.problem] ?: tr(R.string.skill_bad_format)
         }
     }
+
+    /** 「导入技能」页、技能市场用的流程(找技能、加入试用、查更新、导出 zip)。 */
+    val importFlow: SkillImportFlow? by lazy {
+        skills?.let { SkillImportFlow(it, builtinSkillNames, toolNames, scriptTool, runnableScripts, clock = clock) }
+    }
+
+    /** 导入页加入了 [count] 份:刷新列表并说一声。 */
+    fun importedSkills(count: Int) {
+        skillsChanged()
+        if (count > 0) local.update { it.copy(message = tr(R.string.skill_import_added, count)) }
+    }
+
+    fun skill(name: String): PersonalSkill? = skills?.get(name)
+
+    fun say(message: String) = local.update { it.copy(message = message) }
 
     fun approveAppDraft(id: String) { appDrafts?.approve(id); skillsChanged() }
     fun rejectAppDraft(id: String) { appDrafts?.reject(id); skillsChanged() }
@@ -229,7 +246,13 @@ class MemoryViewModel(
      */
     fun editSkill(name: String, text: String): String? {
         val p = skills ?: return tr(R.string.skill_bad_format)
-        SkillDrafter.validate(text, toolNames, scriptTool, runnableScripts)?.let { return SKILL_PROBLEMS[it] ?: tr(R.string.skill_bad_format) }
+        // 导入的标准技能:原文怎么改都照存,标「本机改过」(查上游更新时提醒会被换掉)
+        if (p.get(name)?.standardImport == true) {
+            p.update(name) { it.copy(markdown = text, origin = it.origin?.copy(edited = true)) } ?: return tr(R.string.skill_changed)
+            skillsChanged()
+            return null
+        }
+        SkillDrafter.validate(text, toolNames, scriptTool, runnableScripts, userAsked = true)?.let { return SKILL_PROBLEMS[it] ?: tr(R.string.skill_bad_format) }
         p.update(name) { it.copy(markdown = PersonalSkills.withName(text, name)) } ?: return tr(R.string.skill_changed)
         skillsChanged()
         return null
@@ -250,7 +273,6 @@ class MemoryViewModel(
 
     companion object {
         private val SKILL_PROBLEMS get() = mapOf(
-            "sensitive" to tr(R.string.memory_sensitive),
             "invalid_name" to tr(R.string.skill_invalid_name),
             "missing_description" to tr(R.string.skill_missing_description),
             "missing_section" to tr(R.string.skill_missing_section),
@@ -302,6 +324,18 @@ data class SkillsUi(val drafts: List<SkillRow> = emptyList(), val installed: Lis
         }
 
         private fun row(id: String, s: PersonalSkill, skills: PersonalSkills? = null): SkillRow {
+            val origin = s.origin
+            if (s.standardImport && origin != null) {
+                val meta = SkillMeta.of(s.markdown)
+                return SkillRow(
+                    id, s.name, origin.display ?: meta.display ?: meta.name?.takeIf { it != s.name } ?: s.name, meta.description,
+                    s.markdown, suspended = s.status == SkillStatus.suspended, trial = s.status == SkillStatus.trial,
+                    canRestore = skills?.revisions(s.name)?.isNotEmpty() == true,
+                    recent = s.outcomes.takeLast(3).map(::outcomeLabel), imported = true,
+                    standard = true, origin = origin.label().takeIf { origin.url != null }, fixes = origin.adapters, edited = origin.edited,
+                    files = skills?.files(s.name).orEmpty(), canUpdate = origin.url?.startsWith("http") == true,
+                )
+            }
             val meta = FrontMatter.parse(s.markdown).first
             return SkillRow(
                 id, s.name, (meta["display"] as? String)?.takeIf { it.isNotBlank() } ?: s.name, meta["description"] as? String ?: "",
@@ -310,6 +344,8 @@ data class SkillsUi(val drafts: List<SkillRow> = emptyList(), val installed: Lis
                 recent = s.outcomes.takeLast(3).map(::outcomeLabel),
                 userCreated = s.createdByUser,
                 imported = s.imported,
+                origin = origin?.label()?.takeIf { origin.url != null },
+                canUpdate = origin?.url?.startsWith("http") == true,
             )
         }
 
@@ -338,4 +374,16 @@ data class SkillRow(
     val userCreated: Boolean = false,
     /** 从别人分享的全文导入的。 */
     val imported: Boolean = false,
+    /** 别家标准格式、原样保存的导入技能。 */
+    val standard: Boolean = false,
+    /** 来源(如 `github.com/anthropics/skills · skills/pdf`)。 */
+    val origin: String? = null,
+    /** 导入时做过的修正码。 */
+    val fixes: List<String> = emptyList(),
+    /** 导入后在本机改过。 */
+    val edited: Boolean = false,
+    /** SKILL.md 之外的附件。 */
+    val files: List<String> = emptyList(),
+    /** 从链接导入,能查上游更新。 */
+    val canUpdate: Boolean = false,
 )

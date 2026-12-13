@@ -37,8 +37,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putString(SCHEDULED_QUIET_HOURS, "${hours.enabled},${hours.start},${hours.end}").apply()
     }
 
-    fun personalStart(): Boolean = prefs.getBoolean(PERSONAL_START, false)
-
     /** 用户自己打开 App 时自动点掉开屏广告(Mika 任务里打开的 App 一直会点)。默认开。 */
     fun splashSkip(): Boolean = prefs.getBoolean(SPLASH_SKIP, true)
 
@@ -46,22 +44,9 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putBoolean(SPLASH_SKIP, on).apply()
     }
 
-    fun setPersonalStart(on: Boolean) {
-        prefs.edit().putBoolean(PERSONAL_START, on).apply()
-    }
-
     /** 还没做过的默认值升级(见 [SPEED_UPGRADES])各做一次;升级之后用户手动关掉就保持关闭。 */
     fun speedFlags(): SpeedFlags {
-        var flags = prefs.getString(SPEED_FLAGS, null)?.let { runCatching { SpeedFlags.parse(it) }.getOrNull() } ?: SpeedFlags.OFF
-        // Revert v57 devices that had speed_defaults_applied_v5 applied back to tablesAtBirth = false.
-        if (prefs.contains(SPEED_V5_KEY)) {
-            if (flags.tablesAtBirth) {
-                flags = flags.copy(tablesAtBirth = false)
-                prefs.edit().putString(SPEED_FLAGS, flags.describe()).remove(SPEED_V5_KEY).commit()
-            } else {
-                prefs.edit().remove(SPEED_V5_KEY).commit()
-            }
-        }
+        val flags = prefs.getString(SPEED_FLAGS, null)?.let { runCatching { SpeedFlags.parse(it) }.getOrNull() } ?: SpeedFlags.OFF
         val pending = SPEED_UPGRADES.filter { (key, _) -> !prefs.getBoolean(key, false) }
         if (pending.isEmpty()) return flags
         val upgraded = pending.fold(flags) { f, (_, upgrade) -> upgrade(f) }
@@ -125,7 +110,7 @@ class FeatureFlags(private val prefs: SharedPreferences) {
 
     /**
      * 一个工作区(对话沙箱目录)最多占多少 GB;只认 [WORKSPACE_LIMIT_GB] 里的几档,
-     * 没设或存了别的值按默认(与 Attachments.WORKSPACE_MAX 一致)算。
+     * 没设或存了别的值按默认([DEFAULT_WORKSPACE_LIMIT_GB])算。沙箱命令、文件工具、聊天附件、渠道图片、电脑传来的文件都按它判断工作区余量。
      */
     fun workspaceMaxGb(): Int =
         prefs.getInt(WORKSPACE_LIMIT, 0).takeIf { it in WORKSPACE_LIMIT_GB } ?: DEFAULT_WORKSPACE_LIMIT_GB
@@ -161,11 +146,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     fun setKeepScreenOn(on: Boolean) {
         prefs.edit().putBoolean(KEEP_SCREEN_ON, on).commit()
     }
-
-    /** Hide this activity in Recents; changing it is synchronized with the system by RecentsExclusion. */
-    fun excludeFromRecents(): Boolean = prefs.getBoolean(EXCLUDE_FROM_RECENTS, false)
-
-    fun setExcludeFromRecents(on: Boolean): Boolean = prefs.edit().putBoolean(EXCLUDE_FROM_RECENTS, on).commit()
 
     /** 运行记录里是否保留读屏画面(screens 目录里的 JPG,明文存在 App 私有目录);关掉后新运行不再存,已有的删掉(#241)。 */
     fun keepRunScreens(): Boolean = prefs.getBoolean(KEEP_RUN_SCREENS, true)
@@ -301,31 +281,27 @@ class FeatureFlags(private val prefs: SharedPreferences) {
             .commit()
     }
 
-    /**
-     * 允许 Mika 改自己的设置(见 core 的 SelfConfig):模型与 Key、删数据不在允许之列。
-     * 默认关;开着的时候任务里才有 settings_list、settings_set 这两件工具。
-     */
-    fun selfConfig(): Boolean = prefs.getBoolean(SELF_CONFIG, false)
+    /** 自定义 logo 的版本号(图在 `files/logo/`,见 `ui/theme/LogoImage.kt`);0 是默认 logo。 */
+    fun logoVersion(): Long = prefs.getLong(LOGO_VERSION, 0L)
 
-    fun setSelfConfig(on: Boolean) {
-        prefs.edit().putBoolean(SELF_CONFIG, on).commit()
-    }
+    fun logoVersionChanges(): Flow<Long> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == LOGO_VERSION) trySend(logoVersion())
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send(logoVersion())
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
 
-    /**
-     * 允许 Mika 操作自己的界面(见 core 的 SelfPort):打开 Mika 的页、把工作区文件用 App 内查看器打开、
-     * 发通知、写剪贴板。默认关;模型改不了这个开关。
-     */
-    fun selfOperate(): Boolean = prefs.getBoolean(SELF_OPERATE, false)
-
-    fun setSelfOperate(on: Boolean) {
-        prefs.edit().putBoolean(SELF_OPERATE, on).commit()
+    fun setLogoVersion(version: Long) {
+        prefs.edit().putLong(LOGO_VERSION, version).commit()
     }
 
     /**
      * 允许用户在对话里的虚拟屏小窗直接操作(点 / 滑 / 返回),不用把 App 整个挪到主屏。
-     * 默认关:开着时小窗展开后点画面会真实注入到虚拟屏,手滑一下可能点歪 AI 正在跑的任务。
+     * 默认开:小窗展开后点画面会真实注入到虚拟屏。
      */
-    fun pipOperate(): Boolean = prefs.getBoolean(PIP_OPERATE, false)
+    fun pipOperate(): Boolean = prefs.getBoolean(PIP_OPERATE, true)
 
     fun setPipOperate(on: Boolean) {
         prefs.edit().putBoolean(PIP_OPERATE, on).commit()
@@ -339,13 +315,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
 
     fun setExternalSchedule(on: Boolean) {
         prefs.edit().putBoolean(EXTERNAL_SCHEDULE, on).commit()
-    }
-
-    /** 设备文件导入是实验功能,默认关闭,下次任务生效。 */
-    fun deviceFiles(): Boolean = prefs.getBoolean(DEVICE_FILES, false)
-
-    fun setDeviceFiles(on: Boolean) {
-        prefs.edit().putBoolean(DEVICE_FILES, on).commit()
     }
 
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭(默认)。 */
@@ -544,18 +513,19 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         val DEFAULT_ATTACHMENT_FILE_LIMIT_MB = (com.wangzan101.mika.cap.sandbox.Attachments.MAX_BYTES shr 20).toInt()
         /** 单个工作区空间可选的几档(GB)。 */
         val WORKSPACE_LIMIT_GB = listOf(4, 8, 16, 32)
-        /** 工作区上限没设(或存了档位外的值)时按这个算,与 Attachments.WORKSPACE_MAX 一致。 */
-        val DEFAULT_WORKSPACE_LIMIT_GB = (com.wangzan101.mika.cap.sandbox.Attachments.WORKSPACE_MAX shr 30).toInt()
+        /** 工作区上限没设(或存了档位外的值)时按这个算,取自 core 的 [SANDBOX_WORKSPACE_MAX_BYTES]。 */
+        val DEFAULT_WORKSPACE_LIMIT_GB = (com.wangzan101.mika.core.cap.sandbox.SANDBOX_WORKSPACE_MAX_BYTES shr 30).toInt()
         private const val SPEED_FLAGS = "speed_flags"
-        private const val SPEED_V5_KEY = "speed_defaults_applied_v5"
         /**
          * 提速开关默认值的升级,按先后各做一次(键记下做过没有):v2 打开分级读屏、连续操作、按需看图;
-         * v3 打开经验回放(学习改看结局判定之后路线才记得下来);v4 打开大小模型分工(没配轻量模型时空转,配了就省钱)。
+         * v3 打开经验回放(学习改看结局判定之后路线才记得下来);v4 打开大小模型分工(没配轻量模型时空转,配了就省钱);
+         * v5 打开界面元素压成表(重复字段首屏压成列,省 token)。
          */
         private val SPEED_UPGRADES: List<Pair<String, (SpeedFlags) -> SpeedFlags>> = listOf(
             "speed_defaults_applied_v2" to { f -> f.copy(inlineScreen = true, batchSteps = true, adaptiveVision = true) },
             "speed_defaults_applied_v3" to { f -> f.copy(replay = true) },
             "speed_defaults_applied_v4" to { f -> f.copy(lightSteps = true) },
+            "speed_defaults_applied_v5" to { f -> f.copy(tablesAtBirth = true) },
         )
         private const val PARALLEL_MAX = "parallel_max"
         private const val TASK_STEP_LIMIT = "task_step_limit"
@@ -566,7 +536,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val TASK_TOKEN_BUDGET = "task_token_budget"
         private const val PROACTIVE_DAILY_TOKEN_BUDGET = "proactive_daily_token_budget"
         private const val KEEP_SCREEN_ON = "keep_screen_on"
-        private const val EXCLUDE_FROM_RECENTS = "exclude_from_recents"
         private const val KEEP_RUN_SCREENS = "keep_run_screens"
         private const val SHOW_TASK_COST = "show_task_cost"
         private const val MUTE_TARGET = "mute_target"
@@ -574,15 +543,11 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val OPERATING_PACE = "operating_pace"
         private const val APP_PACE_OVERRIDES = "app_pace_overrides"
         private const val AUTO_ARCHIVE_DAYS = "auto_archive_days"
-        private const val SELF_CONFIG = "self_config"
-        private const val SELF_OPERATE = "self_operate"
-        private const val DEVICE_FILES = "device_files"
         private const val PIP_OPERATE = "pip_operate"
         private const val EXTERNAL_SCHEDULE = "external_schedule"
         private const val PROACTIVE = "proactive"
         private const val PERSONA = "persona"
         private const val THEME_MODE = "theme_mode"
-        private const val PERSONAL_START = "personal_start"
         private const val SPLASH_SKIP = "splash_skip"
         private const val THEME_ACCENT = "theme_accent"
         private const val SKIN_VERSION = "skin_version"
@@ -591,6 +556,7 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val SKIN_FOCUS = "skin_focus"
         private const val SKIN_ACCENT_FOLLOW = "skin_accent_follow"
         private const val SKIN_HUE = "skin_hue"
+        private const val LOGO_VERSION = "logo_version"
         private val SKIN_KEYS = setOf(SKIN_VERSION, SKIN_SCRIM, SKIN_BLUR, SKIN_FOCUS, SKIN_ACCENT_FOLLOW, SKIN_HUE)
         private const val CAPSULE_MODE = "capsule_mode"
         private const val CAPSULE_RESUME_MODE = "capsule_resume_mode"

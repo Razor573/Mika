@@ -61,8 +61,8 @@ class ModelRouterTest {
         val r = ModelRouter(main, light)
         assertSame(main, r.pick(clean(5).copy(lastWasRecovery = true)))
         assertSame(main, r.pick(clean(5).copy(sameAppAsLast = false)))
-        // 带截图的步骤同样可以走轻量模型(不看图时由 ModelCaller.viewFor 剥离图片、按 UI 树文本执行)
-        assertSame(light, r.pick(clean(5).copy(hasImages = true)))
+        // 不看图的轻量模型收不了截图
+        assertSame(main, r.pick(clean(5).copy(hasImages = true)))
         val seeing = NamedModel("seeing", vision = true)
         assertSame(seeing, ModelRouter(main, seeing).pick(clean(5).copy(hasImages = true)))
     }
@@ -88,13 +88,11 @@ class ModelRouterTest {
         assertSame(light, r.pick(clean(8)))
     }
 
-    @Test fun disabledRouterCoolsDownForTwoStepsThenResumes() {
+    @Test fun disabledRouterAlwaysMain() {
         val r = ModelRouter(main, light)
         r.disable()
-        assertTrue(r.active)
         assertSame(main, r.pick(clean(5)))
-        assertSame(main, r.pick(clean(6)))
-        assertSame(light, r.pick(clean(7)))
+        org.junit.Assert.assertFalse(r.active)
     }
 
     @Test fun markRecoveryMakesNextStepRecovery() {
@@ -121,132 +119,6 @@ class ModelRouterTest {
     @Test fun sandboxToolsAreMainOnlyAndNotBatchable() {
         assertTrue(SANDBOX_TOOLS.all { ModelRouter.mainOnly(it, verb(it)) })
         assertTrue(SANDBOX_TOOLS.none { it in BATCHABLE })
-    }
-
-    @Test fun allTwelveLightAppropriateToolsAreEligibleForLight() {
-        val lightTools = listOf(
-            "phone_tap",
-            "phone_scroll",
-            "phone_swipe",
-            "phone_screenshot",
-            "phone_type_text",
-            "phone_launch_app",
-            "phone_observe",
-            "phone_describe",
-            "view_past_screens",
-            "history_read",
-            "task_memory_step",
-            "web_read_page",
-        )
-        for (name in lightTools) {
-            org.junit.Assert.assertFalse("Expected $name to be Light-eligible", ModelRouter.mainOnly(name, verb(name)))
-        }
-    }
-
-    @Test fun upfrontRoutingKeepsMainForAskUserSystemCommandRunCommandAndFinalSummary() {
-        val r = ModelRouter(main, light)
-        assertSame(main, r.pick(clean(3).copy(needsMainUpfront = true)))
-        assertSame(main, r.pick(clean(3).copy(finalSummary = true)))
-        assertSame(main, r.pick(clean(3).copy(lastVerb = com.wangzan101.mika.core.tool.Verb.AskUser)))
-        assertSame(main, r.pick(clean(3).copy(lastVerb = com.wangzan101.mika.core.tool.Verb.PhoneCommand)))
-        assertSame(main, r.pick(clean(3).copy(lastVerb = com.wangzan101.mika.core.tool.Verb.RunCommand)))
-        assertSame(main, r.pick(clean(3).copy(requestedTool = "ask_user")))
-        assertSame(main, r.pick(clean(3).copy(requestedTool = "phone_system_command")))
-        assertSame(main, r.pick(clean(3).copy(requestedTool = "system_command")))
-        assertSame(main, r.pick(clean(3).copy(requestedTool = "run_command")))
-        assertSame(main, r.pick(clean(3).copy(requestedTool = "root_run_command")))
-        assertTrue(ModelRouter.mainOnly("root_run_command", null))
-
-        val observeSpec = ToolSpec("phone_observe", "obs", "{}")
-        val endSpec = ToolSpec("end_not_done", "end", "{}")
-        val userMsg = Message(
-            com.wangzan101.mika.core.model.Role.User,
-            listOf(com.wangzan101.mika.core.model.Part.Text("go")),
-            com.wangzan101.mika.core.model.Author.User,
-        )
-        assertTrue(r.shouldRouteToMainUpfront(listOf(userMsg), listOf(observeSpec), ::verb, finalSummary = true))
-        assertTrue(r.shouldRouteToMainUpfront(listOf(userMsg), emptyList(), ::verb))
-        assertTrue(r.shouldRouteToMainUpfront(listOf(userMsg), listOf(endSpec), ::verb))
-
-        for (privileged in listOf("ask_user", "phone_system_command", "system_command", "run_command")) {
-            val historyAfterPrivileged = listOf(
-                userMsg,
-                Message(
-                    com.wangzan101.mika.core.model.Role.Assistant,
-                    listOf(com.wangzan101.mika.core.model.Part.ToolCall("c1", privileged, "{}")),
-                    com.wangzan101.mika.core.model.Author.Mika,
-                ),
-                Message(
-                    com.wangzan101.mika.core.model.Role.Tool,
-                    listOf(com.wangzan101.mika.core.model.Part.ToolResult("c1", """{"ok":true}""", isError = false)),
-                    com.wangzan101.mika.core.model.Author.Mika,
-                ),
-            )
-            assertTrue("Expected upfront Main after $privileged", r.shouldRouteToMainUpfront(historyAfterPrivileged, listOf(observeSpec), ::verb))
-        }
-    }
-
-    @Test fun upfrontMainStepsDoNotConsumeForcedMainBudget() {
-        val r = ModelRouter(main, light)
-        r.noteUnsafeEscalation()
-
-        val dUpfront = r.pickWithReason(clean(3).copy(needsMainUpfront = true))
-        assertSame(main, dUpfront.model)
-        assertTrue(dUpfront.reason.contains("reason=upfront_main"))
-
-        val dLastVerb = r.pickWithReason(clean(4).copy(lastVerb = com.wangzan101.mika.core.tool.Verb.PhoneCommand))
-        assertSame(main, dLastVerb.model)
-        assertTrue(dLastVerb.reason.contains("reason=main_only_last_verb"))
-
-        val dFinal = r.pickWithReason(clean(5).copy(finalSummary = true))
-        assertSame(main, dFinal.model)
-        assertTrue(dFinal.reason.contains("reason=final_summary"))
-
-        val dReqTool = r.pickWithReason(clean(6).copy(requestedTool = "phone_gesture"))
-        assertSame(main, dReqTool.model)
-        assertTrue(dReqTool.reason.contains("reason=main_only_tool"))
-
-        // None of the upfront Main steps above consumed the 2-step forcedMain budget.
-        val dForced1 = r.pickWithReason(clean(7))
-        assertSame(main, dForced1.model)
-        assertTrue(dForced1.reason.contains("reason=forced_main"))
-
-        val dForced2 = r.pickWithReason(clean(8))
-        assertSame(main, dForced2.model)
-        assertTrue(dForced2.reason.contains("reason=forced_main"))
-
-        assertSame(light, r.pick(clean(9)))
-    }
-
-    @Test fun repeatedUnsafeEscalationsIncreaseCooldownAndResetOnLightAccepted() {
-        val r = ModelRouter(main, light)
-
-        // 1st unsafe escalation locks Main for TROUBLE_STEPS (2) steps.
-        r.noteUnsafeEscalation()
-        assertSame(main, r.pick(clean(3)))
-        assertSame(main, r.pick(clean(4)))
-        assertSame(light, r.pick(clean(5)))
-
-        // 2nd consecutive unsafe escalation (without accepted Light call) escalates to ESCALATED_TROUBLE_STEPS (4).
-        r.noteUnsafeEscalation()
-        for (step in 6..9) {
-            assertSame("Expected Main at step $step", main, r.pick(clean(step)))
-        }
-        assertSame(light, r.pick(clean(10)))
-
-        // 3rd consecutive unsafe escalation escalates to MAX_ESCALATED_TROUBLE_STEPS (6).
-        r.noteUnsafeEscalation()
-        for (step in 11..16) {
-            assertSame("Expected Main at step $step", main, r.pick(clean(step)))
-        }
-        assertSame(light, r.pick(clean(17)))
-
-        // Accepted Light call resets consecutive unsafe escalation counter back to TROUBLE_STEPS (2).
-        r.noteLightAccepted()
-        r.noteUnsafeEscalation()
-        assertSame(main, r.pick(clean(18)))
-        assertSame(main, r.pick(clean(19)))
-        assertSame(light, r.pick(clean(20)))
     }
 }
 

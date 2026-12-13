@@ -14,6 +14,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import com.wangzan101.mika.capsule.region.pressOrHold
+import com.wangzan101.mika.capsule.region.RegionCopy
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,8 +80,8 @@ internal fun CapsuleController.ArcOverlay() {
     val view = LocalView.current
     MikaTheme(reduceMotion = animationsOff(context)) {
         ArcContent(
-            arcItems, frame, closing = arcClosing, onItem = ::onArcItem, onClose = { closeArc() }, onClosed = ::arcClosed,
-            onShown = { focusFirstArcEntry(view) },
+            arcItems, frame, closing = arcClosing, onItem = ::onArcItem, onItemLong = ::onArcItemLong,
+            onClose = { closeArc() }, onClosed = ::arcClosed, onShown = { focusFirstArcEntry(view) },
         )
     }
 }
@@ -97,12 +100,14 @@ internal fun CapsuleController.ArcOverlay() {
 internal fun ArcContent(
     items: List<ArcItem>, frame: ArcFrame, onItem: (ArcItem) -> Unit, onClose: () -> Unit,
     closing: Boolean = false, onClosed: () -> Unit = {}, onShown: () -> Unit = {},
+    onItemLong: ((ArcItem) -> Unit)? = null,
 ) {
     if (items.isEmpty() || items.size != frame.spots.size) return
     val still = MikaTheme.reduceMotion
     val shown = remember { Animatable(if (still) 1f else 0f) }
     val total = ARC_IN_MS + ARC_STAGGER_MS * (items.size - 1).coerceAtLeast(0)
     val pick by rememberUpdatedState(onItem)
+    val longPick by rememberUpdatedState(onItemLong)
     val done by rememberUpdatedState(onClosed)
     val shut by rememberUpdatedState(closing)
     val dismiss by rememberUpdatedState(onClose)
@@ -143,6 +148,9 @@ internal fun ArcContent(
                     val spot = frame.spots[i]
                     ArcEntry(
                         item, labelFirst = right, order = i, close = close, onClick = { tap(item) },
+                        onRegion = longPick?.takeIf { item.isAskScreen() }?.let { handler ->
+                            { if (!shut) handler(item) }
+                        },
                         modifier = Modifier.graphicsLayer {
                             val p = MikaMotion.Decelerate.transform(((shown.value * total - i * ARC_STAGGER_MS) / ARC_IN_MS).coerceIn(0f, 1f))
                             // 从胶囊中心挪到自己的位置,同时放大、淡入;缩放以按钮为中心
@@ -181,21 +189,32 @@ internal fun ArcContent(
     }
 }
 
-/** 一个入口:按钮和它的标签一起是一个按钮(点哪儿都算),读屏读标签全文。 */
+/** 一个入口:按钮和它的标签一起是一个按钮(点哪儿都算),读屏读标签全文。
+ * 「问这一屏」另有长按:整行都能长按,到点立刻开框选(和相机按钮一样),之后松手不再算短按,也不把这一下交给外面收起扇形。 */
 @Composable
-private fun ArcEntry(item: ArcItem, labelFirst: Boolean, order: Int, close: CustomAccessibilityAction, onClick: () -> Unit, modifier: Modifier) {
+private fun ArcEntry(
+    item: ArcItem, labelFirst: Boolean, order: Int, close: CustomAccessibilityAction,
+    onClick: () -> Unit, onRegion: (() -> Unit)?, modifier: Modifier,
+) {
     val text = arcLabel(item)
     val tone = ArcTone.of(item)
+    val click = rememberUpdatedState(onClick)
+    val longClick = rememberUpdatedState(onRegion)
+    val view = LocalView.current
     Row(
         modifier
             .clearAndSetSemantics {
                 contentDescription = text
                 role = Role.Button
-                onClick { onClick(); true }
+                onClick { click.value(); true }
+                if (onRegion != null) onLongClick(label = RegionCopy.action) { longClick.value?.invoke(); true }
                 customActions = listOf(close)
                 traversalIndex = order.toFloat()
             }
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            .then(
+                if (onRegion != null) Modifier.pressOrHold(view, onClick = { click.value() }, onLongPress = { longClick.value?.invoke() })
+                else Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = { click.value() })
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LABEL_GAP),
     ) {
@@ -238,6 +257,7 @@ private enum class ArcTone {
     companion object {
         fun of(item: ArcItem): ArcTone = when (item) {
             is ArcItem.Status -> if (item.kind == CapsuleKind.Done) Done else Status
+            is ArcItem.Result -> of(item.status)
             is ArcItem.Slot -> if (item.slot.entry == LaunchEntry.AskScreen) Primary else Plain
             ArcItem.Hide -> Quiet
         }
@@ -247,6 +267,7 @@ private enum class ArcTone {
 /** 入口旁的字(读屏也读它)。 */
 internal fun arcLabel(item: ArcItem): String = when (item) {
     is ArcItem.Status -> CapsuleLauncher.statusLabel(item)
+    is ArcItem.Result -> CapsuleLauncher.statusLabel(item.status)
     is ArcItem.Slot -> item.label
     ArcItem.Hide -> tr(R.string.capsule_arc_hide)
 }
@@ -260,6 +281,7 @@ private fun arcIcon(item: ArcItem): ImageVector = when (item) {
         CapsuleKind.Notice -> MikaIcons.Bell
         else -> MikaIcons.Spark
     }
+    is ArcItem.Result -> arcIcon(item.status)
     is ArcItem.Slot -> launchIcon(item.slot.entry)
     ArcItem.Hide -> MikaIcons.EyeOff
 }
@@ -271,10 +293,11 @@ internal fun launchIcon(entry: LaunchEntry): ImageVector = when (entry) {
     LaunchEntry.Type -> MikaIcons.Keyboard
     LaunchEntry.Favorites -> MikaIcons.Star
     LaunchEntry.NewChat -> MikaIcons.New
-    LaunchEntry.VoiceCall -> MikaIcons.Handset
+    LaunchEntry.VoiceCall -> MikaIcons.Wave
     LaunchEntry.Teach -> MikaIcons.Hand
     LaunchEntry.OpenMika -> MikaIcons.External
     LaunchEntry.Saved -> MikaIcons.Bookmark
+    LaunchEntry.MiniApp -> MikaIcons.Apps
 }
 
 private val ArcText = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)

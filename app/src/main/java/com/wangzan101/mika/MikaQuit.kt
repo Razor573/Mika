@@ -1,6 +1,7 @@
 package com.wangzan101.mika
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -11,12 +12,12 @@ import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.calls.CallStandbyRecoveryJob
 import com.wangzan101.mika.cap.sandbox.RuntimePreparer
 import com.wangzan101.mika.mcp.McpService
+import com.wangzan101.mika.miniapp.NoticeFeedListener
 import com.wangzan101.mika.sandbox.SandboxService
 import com.wangzan101.mika.settings.ChatGptSignInService
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.task.TaskService
 import com.wangzan101.mika.task.TriggerRuntime
-import com.wangzan101.mika.wechat.WechatService
 
 /**
  * 完全退出 Mika:用户滑掉界面、或进程被系统回收时,无障碍服务还开着,悬浮胶囊和后台任务会一直在。
@@ -41,6 +42,8 @@ object MikaQuit {
         runCatching { TriggerRuntime.suspendAlarms(app) }
         stopAll(app)
         (context as? Activity)?.finishAndRemoveTask()
+        // 小应用各占一格任务:留在最近任务里的话,进程结束后它顶到最前,系统会为它把 Mika 又拉起来
+        runCatching { closeAllTasks(app.getSystemService(ActivityManager::class.java).appTasks) { it.finishAndRemoveTask() } }
         runCatching { app.getSystemService(NotificationManager::class.java)?.cancelAll() }
         scheduleExit(app, EXIT_DELAY_MS, clearNotifications = true)
     }
@@ -50,10 +53,24 @@ object MikaQuit {
      * 但定时任务的闹钟照排,下一个到点时由 [resumeForSchedule] 自己恢复;任务结果的通知也留着。
      */
     fun exitAfterSchedule(app: MikaApp) {
-        FeatureFlags.get(app).setQuitRequested(true, keepSchedules = true)
-        stopAll(app)
-        scheduleExit(app, SCHEDULE_EXIT_DELAY_MS, clearNotifications = false)
+        // 任务收尾在后台线程，电话的 work 和锁屏拨号状态由主线程管理。
+        handler.post {
+            val flags = FeatureFlags.get(app)
+            if (!flags.exitAfterScheduled() || flags.quitRequested() || hasWorkAfterSchedule(app)) return@post
+            flags.setQuitRequested(true, keepSchedules = true)
+            stopAll(app)
+            scheduleExit(app, SCHEDULE_EXIT_DELAY_MS, clearNotifications = false) {
+                if (!flags.quitRequested() || !flags.quitKeepsSchedules()) return@scheduleExit false
+                if (!hasWorkAfterSchedule(app)) return@scheduleExit true
+                resume(app)
+                false
+            }
+        }
     }
+
+    private fun hasWorkAfterSchedule(app: MikaApp): Boolean =
+        app.foreground.visible.value || app.taskState.busy.value || app.taskState.runs.value.isNotEmpty() ||
+            app.runningCalls?.let { it.work != null || it.lockedDial != null } == true
 
     /** 自动退出后定时任务到点:清掉退出标记,补上退出时略过的事,接着开跑。 */
     fun resumeForSchedule(context: Context) {
@@ -75,14 +92,16 @@ object MikaQuit {
         // 来电待命的周期检查一并撤掉;重新打开 Mika 时按原授权再排上
         CallStandbyRecoveryJob.reconcile(app, authorized = false)
         runCatching { RuntimePreparer.stop(app) }
-        runCatching { app.wechat.stop() }
+        // 每个远程渠道停下监听、停掉保活服务
+        runCatching { app.channels.stopAll { app.stopService(Intent(app, it)) } }
         // 主动能力开着时不再读通知:请系统解绑监听,免得系统为了它把进程又拉起来
         runCatching { if (FeatureFlags.get(app).proactive()) app.proactive.pause() }
+        // 主动能力关着、监听只为小应用的通知数据来源连着时,也一样请系统解绑
+        runCatching { NoticeFeedListener.release(app) }
         runCatching { app.mcp.stopServer() }
         runCatching { app.chatGptSignIn.cancel() }
         runCatching { app.stopService(Intent(app, TaskService::class.java)) }
         runCatching { app.stopService(Intent(app, McpService::class.java)) }
-        runCatching { app.stopService(Intent(app, WechatService::class.java)) }
         runCatching { app.stopService(Intent(app, SandboxService::class.java)) }
         runCatching { app.stopService(Intent(app, ChatGptSignInService::class.java)) }
     }
@@ -102,10 +121,11 @@ object MikaQuit {
         app.resumeAfterQuit()
     }
 
-    private fun scheduleExit(app: MikaApp, delayMs: Long, clearNotifications: Boolean) {
+    private fun scheduleExit(app: MikaApp, delayMs: Long, clearNotifications: Boolean, shouldExit: () -> Boolean = { true }) {
         exit?.let(handler::removeCallbacks)
         val r = Runnable {
             exit = null
+            if (!shouldExit()) return@Runnable
             // 服务停下来时可能又发了一条「任务已中断」;收干净再走
             if (clearNotifications) app.getSystemService(NotificationManager::class.java)?.cancelAll()
             Process.killProcess(Process.myPid())
@@ -119,4 +139,9 @@ object MikaQuit {
 
     /** 自动退出没人等着:多留几秒让任务的善后(对话、结果、定时账本)写完。 */
     private const val SCHEDULE_EXIT_DELAY_MS = 5_000L
+}
+
+/** 退出时把 Mika 的每一格任务([tasks])都用 [close] 收掉;某一格收不掉(已经没了)也接着收后面的。 */
+internal fun <T> closeAllTasks(tasks: List<T>, close: (T) -> Unit) {
+    tasks.forEach { runCatching { close(it) } }
 }

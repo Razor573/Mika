@@ -8,7 +8,17 @@ object DeskBoard {
             DeskTaskPhase.Queued -> view.position?.let { "queued (position $it)" } ?: "queued"
             else -> word(view.state)
         }
-        listOfNotNull("- task_id ${view.taskId}", view.title, state, progress(view)).joinToString(" · ")
+        listOfNotNull("- task_id ${view.taskId}", view.title, state, progress(view), need(view.need)).joinToString(" · ")
+    }
+
+    /**
+     * 等用户的那件事原文照列(问题、要接手做的、要先办的前提;带选项时连选项):进展行剥了引号、截到 40 字,
+     * 问题里「开启」这类引起来的按钮名、名字正好是用户要照着做的,剥掉前台就只能猜着转述(真机 27e:说成了去系统设置开)。
+     */
+    private fun need(need: DeskNeed?): String? {
+        val prompt = need?.prompt?.take(DESK_RESULT_MAX_CHARS) ?: return null
+        val options = need.options?.takeIf { it.isNotEmpty() }?.joinToString(" | ", " (options: ", ")").orEmpty()
+        return "waiting on the user for: $prompt$options"
     }
 
     /** 在做、要你处理的列出最近几条进展(旧的在前);其余状态只列当前一句。 */

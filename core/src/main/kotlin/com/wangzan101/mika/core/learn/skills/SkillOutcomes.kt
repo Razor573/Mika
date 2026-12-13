@@ -14,9 +14,11 @@ enum class SkillResult { verified, unverified, failed, verifier_rejected, unrevi
 
 /**
  * 结果卡片下的技能提示:「Mika 学会了一项技能:… · 看看」([draftId])、
- * 「这项技能最近不灵,先停用了 · 恢复 · 删除」([suspended] 是技能名)。
+ * 「这项技能最近不灵,先停用了 · 恢复 · 删除」([suspended] 是技能名);
+ * 「一条记住的操作路线停用了 · 恢复 · 删除」([route] 是路线的编号)。
  */
-data class SkillNote(val text: String, val draftId: String? = null, val suspended: String? = null)
+@kotlinx.serialization.Serializable
+data class SkillNote(val text: String, val draftId: String? = null, val suspended: String? = null, val route: String? = null)
 
 /** 个人技能的最近使用结果与自动停用(运行中不灵就停用)。 */
 object SkillOutcomes {
@@ -24,8 +26,7 @@ object SkillOutcomes {
     private const val WINDOW = 3
     private const val BAD_IN_WINDOW = 2
     /** 结果卡片与核查退回:照着技能做却被核查退回,判为 verifier_rejected。 */
-    const val VERIFIER_REJECTED_MARK = "Verification failed"
-    private const val LEGACY_VERIFIER_REJECTED_MARK = "核查未通过"
+    const val VERIFIER_REJECTED_MARK = "核查未通过"
 
     /**
      * 追加一次结果并只留最近 [KEEP] 次;按规则可能转为停用。
@@ -68,7 +69,7 @@ object SkillOutcomes {
             else -> SkillResult.unverified
         }
         is TaskState.Failed -> when {
-            VERIFIER_REJECTED_MARK in end.reason || LEGACY_VERIFIER_REJECTED_MARK in end.reason -> SkillResult.verifier_rejected
+            VERIFIER_REJECTED_MARK in end.reason -> SkillResult.verifier_rejected
             end.kind == FailKind.GaveUp || end.kind == FailKind.StepLimit -> SkillResult.failed
             // 模型出错、运行环境出问题、操作保护停下、进程中断、Token 预算或定时任务运行时间用完:和照着做灵不灵无关(#569)
             else -> SkillResult.unreviewed

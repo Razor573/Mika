@@ -14,3 +14,11 @@ internal fun McpRoute.up(customFrom: McpRoute): McpRoute? = when (this) {
     McpRoute.Manage -> McpRoute.List
     McpRoute.Custom -> customFrom
 }
+
+/** 供 [com.wangzan101.mika.ui.NavSlide] 判断进栈还是退栈的层级深度。 */
+internal fun McpRoute.depth(customFrom: McpRoute): Int = when (this) {
+    McpRoute.List -> 0
+    McpRoute.Catalog, McpRoute.Manage -> 1
+    McpRoute.Connect -> 2
+    McpRoute.Custom -> if (customFrom == McpRoute.List) 1 else 2
+}

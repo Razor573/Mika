@@ -25,6 +25,7 @@ class RelaySectionTest {
     @get:Rule val compose = createComposeRule()
     private val config = mutableStateOf(RelayConfig())
     private val state = mutableStateOf(RelayState.Off)
+    private val failure = mutableStateOf<RelayFailure?>(null)
     private val changes = mutableListOf<Boolean>()
     private val deviceChanges = mutableListOf<Boolean>()
     private var paired: Pair<String, String>? = null
@@ -34,7 +35,7 @@ class RelaySectionTest {
     private fun page() {
         compose.setContent { MikaTheme {
             PageScaffold("远程", {}) {
-                RelayControls(config.value, state.value, false, false,
+                RelayControls(config.value, state.value, false, failure.value,
                     { url, code -> paired = url to code }, changes::add, { unpaired++ }, { copied++ }, { copied++ },
                     onDeviceAccess = deviceChanges::add)
             }
@@ -79,5 +80,24 @@ class RelaySectionTest {
         compose.onNodeWithText("配对已失效或被撤销，请重新配对网关").assertIsDisplayed()
         compose.runOnIdle { state.value = RelayState.Incompatible }
         compose.onNodeWithText("请将 Mika 与网关更新到匹配的版本").assertIsDisplayed()
+    }
+
+    @Test fun rejectedPairingCodeAndOtherFailuresAreToldApart() {
+        page()
+        compose.runOnIdle { failure.value = RelayFailure.PairingRejected }
+        compose.onNodeWithText("网关拒绝了该配对码：可能填错、已过期或已被使用。请在网关重新生成配对码后再试。").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("未能完成，请检查网关地址、网络和配对码。解除配对失败时，远程访问已关闭；请重试或在网关撤销这台手机。").assertDoesNotExist()
+        compose.runOnIdle { failure.value = RelayFailure.Generic }
+        compose.onNodeWithText("未能完成，请检查网关地址、网络和配对码。解除配对失败时，远程访问已关闭；请重试或在网关撤销这台手机。").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("网关拒绝了该配对码：可能填错、已过期或已被使用。请在网关重新生成配对码后再试。").assertDoesNotExist()
+    }
+
+    /** 网关限流:只提示等一分钟,不说配对码被拒,也不让人去查地址、网络和配对码。 */
+    @Test fun rateLimitedPairingAsksToWaitInstead() {
+        page()
+        compose.runOnIdle { failure.value = RelayFailure.PairingRateLimited }
+        compose.onNodeWithText("网关收到的配对请求太多，拒绝了这一次。请等一分钟后再试。").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("网关拒绝了该配对码：可能填错、已过期或已被使用。请在网关重新生成配对码后再试。").assertDoesNotExist()
+        compose.onNodeWithText("未能完成，请检查网关地址、网络和配对码。解除配对失败时，远程访问已关闭；请重试或在网关撤销这台手机。").assertDoesNotExist()
     }
 }

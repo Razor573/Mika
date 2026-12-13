@@ -66,7 +66,7 @@ internal fun SavedChecklistsScreen(
         } else if (!loaded) {
             CircularProgressIndicator(Modifier.padding(16.dp))
         } else if (selected == null) {
-            GroupCard {
+            GroupCard(note = if (items.isEmpty()) stringResource(R.string.checklist_empty) else null) {
                 ListRow(MikaIcons.Plus, stringResource(R.string.checklist_new), first = true, onClick = {
                     val source = incoming.takeIf { choosingUpdate }
                     editing = ChecklistEdit(UUID.randomUUID().toString(), 0,
@@ -79,15 +79,13 @@ internal fun SavedChecklistsScreen(
                     })
                 }
             }
-            if (items.isEmpty()) FooterNote(stringResource(R.string.checklist_empty))
         } else if (history) {
-            GroupCard {
+            GroupCard(note = stringResource(R.string.checklist_history_limit, SavedChecklistStore.MAX_REVISIONS)) {
                 selected.revisions.forEachIndexed { index, item ->
                     ListRow(null, stringResource(R.string.checklist_version, item.version), savedTime(item.savedAt), first = index == 0,
                         onClick = { revision = item to selected.revisions.getOrNull(index + 1) })
                 }
             }
-            FooterNote(stringResource(R.string.checklist_history_limit, SavedChecklistStore.MAX_REVISIONS))
         } else {
             val current = selected.current
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

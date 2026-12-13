@@ -108,6 +108,25 @@ class AndroidBranchWorkspace(
 
     override suspend fun checkInboxAttachments(targetId: String, paths: List<String>): List<RetryAttachmentResult> =
         dirs.tree.shared { withContext(Dispatchers.IO) { checkRetryAttachments(dirs.workspace(resolveWorkspace(targetId)), paths, dirs.gate) } }
+
+    /**
+     * 复制源工作区 inbox/ 里的全部文件,规则和上限同 [copyInboxForRetry];返回每个文件的结果(同一目录里按名字排序)。
+     * 源和目标是同一个工作区时不复制,只检查这些文件现在读不读得到。
+     */
+    suspend fun copyWholeInbox(
+        sourceId: String,
+        targetId: String,
+        maxBytes: Long = BranchWorkspace.DEFAULT_MAX_BYTES,
+    ): List<RetryAttachmentResult> = dirs.tree.shared {
+        withContext(Dispatchers.IO) {
+            val src = resolveWorkspace(sourceId)
+            val dst = resolveWorkspace(targetId)
+            val context = currentCoroutineContext()
+            val paths = inboxPaths(dirs.workspace(src)) { context.ensureActive() }
+            if (src == dst) return@withContext checkRetryAttachments(dirs.workspace(dst), paths, dirs.gate)
+            copyRetryAttachments(dirs.workspace(src), dirs.workspace(dst), paths, maxBytes, dirs.gate) { context.ensureActive() }
+        }
+    }
 }
 
 private const val INBOX = "inbox"
@@ -135,14 +154,9 @@ internal fun checkRetryAttachments(workspace: File, paths: List<String>, gate: W
         }
     }
 
-/** 优先复制请求项，再复制其余历史附件；每个目标文件独立提交，失败仅删除本次创建的文件。 */
-internal fun copyRetryAttachments(
-    source: File, target: File, paths: List<String>, maxBytes: Long, gate: WorkspaceFileGate,
-    ensureActive: () -> Unit = {},
-): List<RetryAttachmentResult> {
-    val requested = paths.distinct()
-    val all = LinkedHashSet(requested)
-    val inbox = File(source, INBOX)
+/** [workspace]/inbox 下全部普通文件的沙箱路径,同一目录里按名字排序;不跟随符号链接。 */
+private fun inboxPaths(workspace: File, ensureActive: () -> Unit): List<String> {
+    val all = mutableListOf<String>()
     fun collect(dir: File, prefix: String) {
         ensureActive()
         if (Files.isSymbolicLink(dir.toPath())) return
@@ -153,7 +167,18 @@ internal fun copyRetryAttachments(
             else if (child.isFile && retryRelative(path) != null) all.add(path)
         }
     }
-    collect(inbox, INBOX_PREFIX)
+    collect(File(workspace, INBOX), INBOX_PREFIX)
+    return all
+}
+
+/** 优先复制请求项，再复制其余历史附件；每个目标文件独立提交，失败仅删除本次创建的文件。 */
+internal fun copyRetryAttachments(
+    source: File, target: File, paths: List<String>, maxBytes: Long, gate: WorkspaceFileGate,
+    ensureActive: () -> Unit = {},
+): List<RetryAttachmentResult> {
+    val requested = paths.distinct()
+    val all = LinkedHashSet(requested)
+    all.addAll(inboxPaths(source, ensureActive))
     var remaining = maxBytes.coerceAtLeast(0)
     val results = mutableMapOf<String, RetryAttachmentResult>()
     for (path in all) {

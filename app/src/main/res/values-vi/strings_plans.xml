@@ -73,6 +73,7 @@
     <string name="plans_next">%1$s · tiếp theo %2$s</string>
     <string name="plans_condition">Chỉ chạy nếu: %1$s · %2$s</string>
     <string name="plans_last">Lần cuối %1$s · %2$s</string>
+    <string name="plans_failed_reason">Không thành công: %1$s</string>
     <string name="plans_never_run">Chưa chạy lần nào</string>
     <string name="plans_source_user">Thủ công</string>
     <string name="plans_source_model">Mô hình</string>
@@ -100,7 +101,7 @@
     <string name="plans_screen_off_title">Chạy khi tắt màn hình</string>
     <string name="plans_screen_off_ready">Đánh thức và mở khóa điện thoại khi kế hoạch cần</string>
     <string name="plans_screen_off_needs_setup">Hãy lưu mã PIN hoặc mật khẩu khóa màn hình trước</string>
-    <string name="plans_screen_off_disabled">Đang tắt. Các bước trên điện thoại sẽ đợi bạn mở khóa</string>
+    <string name="plans_screen_off_disabled">Các bước trên điện thoại sẽ chờ bạn mở khóa</string>
     <string name="plans_screen_off_blocked">Đã dừng sau một lần mở khóa thất bại. Nhấn để kiểm tra mã PIN hoặc mật khẩu đã lưu</string>
     <string name="plans_smart_condition">Điều kiện thông minh</string>
     <string name="plans_smart_condition_sub">Chỉ chạy khi kiểm tra chỉ đọc đạt điều kiện</string>
@@ -134,5 +135,7 @@
     <string name="plans_completed_n">Xong %1$d</string>
     <string name="plans_none_completed">Chưa có nhiệm vụ một lần nào hoàn thành</string>
     <string name="plans_exit_after_title">Thoát Mika sau khi tác vụ hẹn giờ xong</string>
-    <string name="plans_exit_after_sub">Khi một tác vụ hẹn giờ xong và không còn tác vụ nào khác đang chạy, Mika sẽ thoát và dừng các dịch vụ nền, kể cả kết nối máy tính và WeChat. Tác vụ hẹn giờ tiếp theo vẫn chạy đúng giờ; mở Mika để khôi phục tất cả.</string>
+    <string name="plans_exit_after_sub">Tự thoát khi không còn việc gì chạy. Tác vụ hẹn giờ tiếp theo vẫn chạy đúng giờ.</string>
+    <string name="plans_screen_off_unsupported">Điện thoại này không thể tự chạy khi đang khóa (dưới Android 13). Các bước trên điện thoại sẽ chờ bạn mở khóa</string>
+    <string name="plans_screen_off_unsupported_value">Không hỗ trợ</string>
 </resources>

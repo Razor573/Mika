@@ -17,7 +17,7 @@
     <string name="chat_example_replace_action">Replace draft</string>
     <string name="recommendations_title">Saved tasks</string>
     <string name="recommendations_drag">Drag to reorder</string>
-    <string name="recommendations_drag_hint">Drag the handle to change the order.</string>
+    <string name="recommendations_drag_hint">Drag the handle on the right to reorder; tap the minus on the left to delete.</string>
     <string name="recommendations_move_up">Move up</string>
     <string name="recommendations_move_down">Move down</string>
     <string name="recommendations_add">Add task</string>
@@ -58,7 +58,7 @@
     <string name="chat_missing">Missing: %1$s</string>
     <string name="chat_go_settings">Open Settings</string>
     <string name="chat_menu">Menu</string>
-    <string name="drawer_personal">Personal Assistant</string>
+    <string name="personal_history_title">Personal Assistant</string>
     <string name="chat_new">New chat</string>
     <string name="chat_expand_steps">Show steps</string>
     <string name="chat_view_process">See how it went</string>
@@ -83,8 +83,14 @@
     <string name="drawer_phone_not_ready">Phone control isn’t ready</string>
     <string name="all_ready">All set</string>
     <string name="drawer_plans">Scheduled tasks</string>
-    <string name="memory_and_skills">Memory &amp; skills</string>
     <string name="drawer_browser">Browser</string>
+    <string name="drawer_all_features">More</string>
+    <string name="drawer_nav_pinned_hint">Show in sidebar</string>
+    <string name="drawer_nav_more_hint">Kept in More</string>
+    <string name="drawer_nav_move_up">Move up</string>
+    <string name="drawer_nav_move_down">Move down</string>
+    <string name="drawer_nav_pin">Show in sidebar</string>
+    <string name="drawer_nav_unpin">Remove from sidebar</string>
     <string name="drawer_recent">Recent</string>
     <string name="drawer_delete_title">Delete this chat?</string>
     <string name="drawer_delete_body">“%1$s” and the files in it will be deleted.</string>
@@ -92,6 +98,10 @@
     <plurals name="drawer_delete_schedules">
         <item quantity="one">%1$d scheduled task in this chat will be kept.</item>
         <item quantity="other">%1$d scheduled tasks in this chat will be kept.</item>
+    </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="one">%1$d chat it opened to work on tasks will be kept and will show up in the sidebar.</item>
+        <item quantity="other">%1$d chats it opened to work on tasks will be kept and will show up in the sidebar.</item>
     </plurals>
     <string name="drawer_select">Select</string>
     <string name="drawer_selected_count">%1$d selected</string>
@@ -109,6 +119,10 @@
     <plurals name="drawer_delete_many_schedules">
         <item quantity="one">%1$d scheduled task in them will be kept.</item>
         <item quantity="other">%1$d scheduled tasks in them will be kept.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="one">%1$d chat they opened to work on tasks will be kept and will show up in the sidebar.</item>
+        <item quantity="other">%1$d chats they opened to work on tasks will be kept and will show up in the sidebar.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="one">Deleting %1$d chat…</item>
@@ -191,6 +205,7 @@
     <string name="attach_grant_hint">You can also tap “Photos” above to use the system photo picker</string>
     <string name="attach_full">Up to %1$d attachments at a time</string>
     <string name="attach_no_camera">No camera app available</string>
+    <string name="attach_camera_denied">Camera access was denied, so Mika can’t take a photo</string>
     <string name="attach_gone">This attachment is no longer there</string>
     <string name="attach_importing">Adding attachments…</string>
     <string name="attach_remove">Remove %1$s</string>
@@ -322,4 +337,19 @@
     <string name="chat_example_share">Share the Mika project link https://github.com/wangzan101/mika with a friend, and tell them it can operate the phone for them.</string>
     <string name="chat_video">Video</string>
     <string name="chat_video_play">Play</string>
+    <string name="chat_editing_message">Editing message</string>
+    <string name="chat_edit_cancel">Cancel editing</string>
+    <string name="chat_edit_save_title">Save edited message</string>
+    <string name="chat_edit_resend_warning_later">Resending will remove this reply and all later messages in the conversation.</string>
+    <string name="chat_edit_resend_warning_reply">Resending will replace the current reply.</string>
+    <string name="chat_edit_save_and_resend">Save &amp; resend</string>
+    <string name="chat_edit_save_only">Save only</string>
+    <string name="chat_edited_badge">Edited</string>
+    <string name="chat_edited_resend">Resend</string>
+    <string name="chat_resend_edited_title">Resend edited message</string>
+    <string name="chat_hide_edits">Hide edits</string>
+    <string name="recommendations_home_group">New chat home</string>
+    <string name="recommendations_edit_list">Edit</string>
+    <string name="drawer_nav_drag_hint">Long-press to reorder</string>
+    <string name="drawer_update">Update</string>
 </resources>

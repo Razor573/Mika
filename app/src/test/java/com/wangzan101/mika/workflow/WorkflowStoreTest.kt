@@ -132,6 +132,38 @@ class WorkflowStoreTest {
         assertEquals(WorkflowPhase.Review, store.data.value.runs.single().phase)
         assertEquals("result_too_long", store.data.value.runs.single().current!!.problem)
     }
+
+    @Test fun reviewProblemFollowsAttemptPhaseAfterManualResolutionAndReload() {
+        val store = store(); val t = template(store)
+        val launched = mutableListOf<WorkflowDispatch>()
+        val runtime = WorkflowRuntime(store) { launched += it }
+        val id = runtime.start(t, "")
+        val failed = launched.single(); store.claim(failed.attemptId)
+        runtime.complete(failed.attemptId, false, "", "offline")
+        runtime.resolve(id, failed.attemptId, null)
+        val oversized = launched.last(); store.claim(oversized.attemptId)
+        runtime.complete(oversized.attemptId, true, "x".repeat(WorkflowStore.MAX_RESULT + 1))
+        val pending = store.data.value.runs.single()
+        assertEquals(WorkflowPhase.Review, pending.phase)
+        assertEquals("result_too_long", pending.current!!.reviewProblem)
+
+        runtime.resolve(id, oversized.attemptId, " Short result ")
+        val next = launched.last(); store.claim(next.attemptId)
+        assertEquals("Short result", next.previous)
+        runtime.complete(next.attemptId, true, "Seven-day plan")
+
+        val reopened = store().also { it.load() }.data.value.runs.single()
+        val (previous, manual) = reopened.attempts.first()
+        assertEquals("offline", previous.reviewProblem)
+        assertEquals(AttemptPhase.Done, manual.phase)
+        assertTrue(manual.manual)
+        assertEquals("Short result", manual.result)
+        assertEquals("result_too_long", manual.problem) // Same stored shape as records from before the fix.
+        assertEquals("", manual.reviewProblem)
+        assertEquals("", reopened.attempts.last().single().reviewProblem)
+        assertEquals("Seven-day plan", reopened.result)
+    }
+
     @Test fun validationStaleEditsAndUnreadableStoragePreserveOriginal() {
         val store = store(); val t = template(store)
         fails(WorkflowProblem.Invalid) { store.saveTemplate("bad", 0, "", steps) }

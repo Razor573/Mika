@@ -11,14 +11,11 @@
     <string name="memory_fact">Fatos</string>
     <string name="search">Pesquisar</string>
     <string name="memory_unreadable">Não foi possível ler a memória anterior; ela foi separada e o Mika começa do zero.</string>
-    <string name="memory_pending_n">Para revisar %1$d</string>
-    <string name="memory_pending">Para revisar</string>
     <string name="memory_memory">Memória</string>
     <string name="memory_skills">Habilidades</string>
     <string name="memory_empty">Nada guardado ainda</string>
     <string name="not_found">Nada encontrado</string>
     <string name="memory_add">Escreva uma você mesmo</string>
-    <string name="memory_nothing_pending">Nada para revisar</string>
     <string name="memory_pending_title">Memória aguardando sua aprovação</string>
     <string name="memory_switches">Opções</string>
     <string name="memory_use">Usar memória</string>
@@ -35,16 +32,16 @@
     <string name="edit_it">Editar</string>
     <string name="unpin">Desafixar</string>
     <string name="pin">Fixar</string>
-    <string name="memory_clear_q">Limpar tudo?</string>
+    <string name="memory_clear_q">Limpar a memória?</string>
     <string name="memory_clear_sure">Limpar mesmo?</string>
-    <string name="memory_clear_body">Toda a memória, as habilidades aprendidas e os rascunhos serão excluídos.</string>
+    <string name="memory_clear_body">Tudo em “Sobre você” e “Preferências”, os procedimentos e as tarefas anteriores serão excluídos. As habilidades ficam.</string>
     <string name="memory_clear_final">Esta ação não pode ser desfeita.</string>
     <string name="memory_pinned_prefix">"Fixada · "</string>
     <string name="memory_was">Era: %1$s</string>
     <string name="memory_content">Conteúdo</string>
     <string name="memory_keywords">Palavras-chave (separadas por espaços)</string>
-    <string name="memory_sensitive">Eu não guardo este tipo de informação</string>
     <string name="memory_too_long">Uma memória deve ter de 1 a 200 caracteres</string>
+    <string name="memory_length">%1$d / %2$d caracteres</string>
     <string name="memory_full">A memória está cheia; exclua algumas primeiro</string>
     <string name="memory_unavailable">Não foi possível ler a memória agora; tente de novo mais tarde</string>
     <string name="memory_not_changed">Não foi possível alterar</string>
@@ -95,7 +92,9 @@
     <string name="skill_draft_pending">Já há um rascunho com esse nome esperando revisão. Resolva esse primeiro.</string>
     <string name="market_title">Mercado de habilidades</string>
     <string name="market_source">Fonte das habilidades</string>
-    <string name="market_add">Adicionar para revisão</string>
-    <string name="market_network_error">Não foi possível baixar. Verifique o repositório e a conexão.</string>
-    <string name="market_invalid">O conteúdo é inválido ou mudou. Reabra o mercado para atualizar a lista.</string>
+    <string name="memory_from_notices">Aprendido com as notificações</string>
+    <string name="memory_from_notices_row">Assuntos e contatos</string>
+    <string name="memory_your_accounts">Suas contas</string>
+    <string name="skills_routes_group">Caminhos</string>
+    <string name="memory_clear">Limpar memória</string>
 </resources>

@@ -2,14 +2,14 @@
 <resources>
     <string name="persona_title">شخصیت</string>
     <string name="persona_default">پیش‌فرض</string>
-    <string name="persona_default_sub">لحن معمول میکا</string>
-    <string name="persona_empty">هنوز شخصیتی وجود ندارد</string>
-    <string name="persona_empty_sub">شخصیت نحوهٔ صحبت میکا را تغییر می‌دهد، نه کارهایی را که اجازه دارد انجام دهد.</string>
+    <string name="persona_default_sub">شیوهٔ همیشگی صحبت کردن میکا</string>
+    <string name="persona_empty">هنوز شخصیتی نساخته‌اید</string>
+    <string name="persona_empty_sub">شخصیت فقط شیوهٔ صحبت کردن میکا را تغییر می‌دهد. اختیارات میکا همان می‌ماند.</string>
     <string name="persona_new">شخصیت جدید</string>
     <string name="persona_name">نام</string>
     <string name="persona_prompt">دستورها</string>
     <string name="persona_prompt_hint">لحن، طول پاسخ، واژه‌گزینی، قالب‌بندی…</string>
-    <string name="persona_counter">%1$d نویسه · حدود %2$d توکن</string>
+    <string name="persona_counter">%1$d نویسه</string>
     <string name="persona_preview">پیش‌نمایش متن کامل دستورها</string>
     <string name="persona_preview_note">قواعدی که به رنگ خاکستری نوشته شده‌اند ثابت‌اند. شخصیت می‌تواند لحن و واژه‌گزینی را تغییر دهد. قواعد ایمنی، مجوزها و آنچه میکا گزارش می‌کند تغییر نمی‌کنند.</string>
     <string name="persona_manage">مدیریت شخصیت‌ها</string>

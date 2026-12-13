@@ -11,14 +11,11 @@
     <string name="memory_fact">اطلاعات</string>
     <string name="search">جست‌وجو</string>
     <string name="memory_unreadable">خواندن حافظهٔ قبلی ممکن نشد؛ کنار گذاشته شد و میکا از نو شروع می‌کند.</string>
-    <string name="memory_pending_n">در انتظار بررسی %1$d</string>
-    <string name="memory_pending">در انتظار بررسی</string>
     <string name="memory_memory">حافظه</string>
     <string name="memory_skills">مهارت‌ها</string>
     <string name="memory_empty">هنوز چیزی به خاطر سپرده نشده است</string>
     <string name="not_found">چیزی پیدا نشد</string>
     <string name="memory_add">خودتان بنویسید</string>
-    <string name="memory_nothing_pending">موردی برای بررسی وجود ندارد</string>
     <string name="memory_pending_title">حافظه در انتظار تأیید شماست</string>
     <string name="memory_switches">گزینه‌ها</string>
     <string name="memory_use">استفاده از حافظه</string>
@@ -35,16 +32,16 @@
     <string name="edit_it">ویرایش</string>
     <string name="unpin">برداشتن سنجاق</string>
     <string name="pin">سنجاق</string>
-    <string name="memory_clear_q">همه‌چیز پاک شود؟</string>
+    <string name="memory_clear_q">حافظه پاک شود؟</string>
     <string name="memory_clear_sure">واقعاً پاک شود؟</string>
-    <string name="memory_clear_body">همهٔ حافظه، مهارت‌های آموخته‌شده و پیش‌نویس‌ها حذف می‌شوند.</string>
+    <string name="memory_clear_body">همه‌ی موارد «درباره‌ی شما» و «ترجیح‌ها»، روش‌ها و کارهای قبلی پاک می‌شوند. مهارت‌ها می‌مانند.</string>
     <string name="memory_clear_final">این کار قابل بازگردانی نیست.</string>
     <string name="memory_pinned_prefix">"سنجاق‌شده · "</string>
     <string name="memory_was">قبلاً: %1$s</string>
     <string name="memory_content">محتوا</string>
     <string name="memory_keywords">واژه‌های کلیدی (با فاصله جدا کنید)</string>
-    <string name="memory_sensitive">این نوع اطلاعات را به خاطر نمی‌سپارم</string>
     <string name="memory_too_long">هر مورد حافظه باید ۱ تا ۲۰۰ نویسه باشد</string>
+    <string name="memory_length">%1$d / %2$d نویسه</string>
     <string name="memory_full">حافظه پر است؛ ابتدا چند مورد را حذف کنید</string>
     <string name="memory_unavailable">اکنون خواندن حافظه ممکن نیست؛ بعداً دوباره تلاش کنید</string>
     <string name="memory_not_changed">تغییر ممکن نشد</string>
@@ -95,7 +92,9 @@
     <string name="skill_draft_pending">پیش‌نویسی با این نام از قبل در انتظار بررسی است. ابتدا به آن رسیدگی کنید.</string>
     <string name="market_title">بازار مهارت‌ها</string>
     <string name="market_source">منبع مهارت‌ها</string>
-    <string name="market_add">افزودن برای بررسی</string>
-    <string name="market_network_error">بارگیری نشد. مخزن و اتصال را بررسی و دوباره تلاش کنید.</string>
-    <string name="market_invalid">محتوا نامعتبر است یا تغییر کرده است. بازار را دوباره باز کنید.</string>
+    <string name="memory_from_notices">آنچه از اعلان‌ها فهمیده</string>
+    <string name="memory_from_notices_row">موضوع‌ها و مخاطبان</string>
+    <string name="memory_your_accounts">حساب‌های شما</string>
+    <string name="skills_routes_group">مسیرها</string>
+    <string name="memory_clear">پاک کردن حافظه</string>
 </resources>

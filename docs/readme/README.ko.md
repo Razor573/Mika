@@ -1,20 +1,21 @@
-<!-- translated-from: README.md @ fea7c52c1ced -->
+<!-- translated-from: README.md @ eb7eb50f49c5 -->
 
 <div align="center">
 
-<img src="../media/logo.png" alt="Mika 2" width="88" />
+<img src="../media/logo.png" alt="Mika" width="88" />
 
-# Mika 2
+# Mika
 
 **휴대폰 속에 사는 AI 비서: 한마디만 하면 백그라운드에서 일을 끝내 줍니다.**
 
 앱 조작, 웹 검색, 코드 실행, 이미지와 동영상 생성, 전화 받기와 걸기, 휴대폰 데이터 읽고 쓰기까지 해냅니다. 보이지 않는 백그라운드 화면에서 일하기 때문에, 그동안에도 휴대폰은 평소처럼 쓰면 됩니다.
 
-<a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/badge/APK%20%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="APK 다운로드" /></a> <a href="#3단계로-시작하기"><img src="https://img.shields.io/badge/%EC%8B%9C%EC%9E%91%ED%95%98%EA%B8%B0-↓-555?style=for-the-badge" alt="시작하기" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/%EB%AC%B8%EC%84%9C-%EA%B0%80%EC%9D%B4%EB%93%9C-555?style=for-the-badge" alt="문서" /></a>
+<a href="https://github.com/wangzan101/Mika/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/download.ko.dark.svg" /><img src="../media/readme/download.ko.light.svg" height="102" alt="APK 다운로드" /></picture></a>&nbsp;<a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star.ko.dark.svg" /><img src="../media/readme/star.ko.light.svg" height="102" alt="Star" /></picture></a>
 
-<a href="https://github.com/Razor573/Mika"><img src="https://img.shields.io/github/stars/Razor573/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/Razor573/Mika/releases"><img src="https://img.shields.io/github/downloads/Razor573/Mika/total?label=%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C&color=2ea043" alt="다운로드" /></a> <a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/Razor573/Mika?include_prereleases&label=%EB%B2%84%EC%A0%84" alt="버전" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-Kotlin%20%EC%9D%BC%EA%B0%84%C2%B7%EC%A3%BC%EA%B0%84%201%EC%9C%84-555" alt="Trendshift" /></a>
+<sub>Android 10+ · 오픈 소스, 무료 · 서버 없음 · 루팅 불필요</sub><br/>
+<sub><a href="#3단계로-시작하기">시작하기 ↓</a> · <a href="../README.en.md">문서</a></sub>
 
-<sub>오픈 소스, 무료 · 서버 없음 · 루팅 불필요</sub>
+<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C&color=2ea043" alt="다운로드" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=%EB%B2%84%EC%A0%84" alt="버전" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-Kotlin%20%EC%9D%BC%EA%B0%84%C2%B7%EC%A3%BC%EA%B0%84%201%EC%9C%84-555" alt="Trendshift" /></a>
 
 <img src="../media/readme/hero.webp" width="100%" alt="Mika 소개 애니메이션: 먼저 Mika 아이콘과 &quot;휴대폰 속 AI 비서&quot;가 나오고, 이어서 &quot;근처 밀크티 가게 세 곳 비교해서 표로 만들어 줘&quot;라고 말하면, 내가 휴대폰을 계속 보는 동안 Mika가 백그라운드 화면에서 배달 앱을 열어 가게를 하나씩 비교하고 표를 돌려줍니다. 이어서 실제 화면 녹화 세 편: 웹에서 휴대폰 두 대를 비교해 표로 만들기, 샤오훙수에서 본 카페 세 곳을 다중뎬핑에 저장하기, 청구서로 차트 그리기. 마지막으로 할 수 있는 여덟 가지 일" />
 
@@ -76,10 +77,11 @@
 - **앱**: "단톡방에서 오늘 무슨 얘기 했는지 정리해 줘", 기본 디지털 어시스턴트로 설정하면 전원 버튼을 길게 눌러 지금 화면과 함께 호출 <sub>(어떤 앱이든 동작, 루팅도 앱별 연동도 필요 없음. 로그인, 인증 코드, 결제는 사용자에게 넘깁니다)</sub>
 - **웹**: "이 이어폰 평이 어떤지 찾아보고 장단점을 정리해 줘", "이 논문 PDF를 내려받아서 한국어로 번역해 줘" <sub>(PC급 브라우저 내장, 로그인 상태 유지, 다운로드와 업로드 지원)</sub>
 - **파일**: "이 녹음을 받아 적어서 회의록으로 정리해 줘", "이 스크린샷들에 있는 표를 엑셀 하나로 합쳐 줘" <sub>(대화마다 Python, Node, 셸을 실행하는 Linux 샌드박스)</sub>
-- **만들기**: 사진을 보내며 "배경을 해변으로 바꿔 줘", "이 사진으로 5초짜리 동영상 만들어 줘" <sub>(이미지는 OpenAI 또는 Gemini, 동영상은 Volcengine Ark Seedance, 모두 내 키로)</sub>
-- **전화**: "수리 기사님께 전화해서 내일 몇 시에 에어컨 고치러 올 수 있는지 물어봐 줘", 통화가 끝나면 후속 메시지 초안 작성 <sub>(실시간 음성은 OpenAI Realtime 또는 Volcengine Ark Doubao)</sub>
-- **휴대폰 데이터**: "내일 회의를 4시로 옮기고 참석자 모두에게 문자 보내 줘", "방금 온 인증 코드 뭐였지?", "방해 금지 모드 켜고 내일 7시에 꺼 줘" <sub>(삭제하거나 문자를 보내기 전에 먼저 물어봅니다)</sub>
+- **만들기**: 사진을 보내며 "배경을 해변으로 바꿔 줘", "이 사진으로 5초짜리 동영상 만들어 줘" <sub>(이미지는 OpenAI 또는 Gemini, 동영상은 Volcengine Ark Seedance 또는 OpenAI, 모두 내 키로)</sub>
+- **전화**: "수리 기사님께 전화해서 내일 몇 시에 에어컨 고치러 올 수 있는지 물어봐 줘", 통화가 끝나면 후속 메시지 초안 작성 <sub>(표준 모드는 음성 인식 → 채팅 모델 → 음성 합성으로 어떤 모델이든 쓸 수 있고, 실시간 모드는 OpenAI Realtime 또는 Volcengine Ark Doubao)</sub>
+- **휴대폰 데이터**: "내일 회의를 4시로 옮기고 참석자 모두에게 문자 보내 줘", "방금 온 인증 코드 뭐였지?", "방해 금지 모드 켜고 내일 7시에 꺼 줘"
 - **자동화**: "이 쇼핑 앱들 출석 체크 해 주고, 앞으로 매일 8시에도 해 줘", "이거 50달러 넘게 떨어지면 알려 줘"
+- **미니 앱**: "물 마신 양 기록하는 앱 만들어 줘", "이번 주에 물 얼마나 마셨어?" <sub>(Mika가 채팅에서 만드는 작은 도구로, 각자 데이터와 화면이 있고 예약 작업이나 알림도 여기에 기록할 수 있습니다)</sub>
 
 ## 어디서든 부르기
 
@@ -98,16 +100,14 @@
 
 ## 3단계로 시작하기
 
-> **Mika 2 포크 (`com.wangzan101.mika2`, `0.1.60` / v65):** 업스트림 Mika와 함께 설치할 수 있으며 **Vertex AI**(서비스 계정 JSON)와 **Antigravity**(Google 로그인)를 지원합니다. 설치 출처를 Google Play로 기록하려면 `./tools/install-mika2.sh path/to/mika2-release.apk`(macOS / Linux) 또는 `.\tools\install-mika2.ps1 -ApkPath .\mika2-release.apk`(Windows PowerShell)로 설치 및 업데이트하세요.
-
-1. **설치**: [Releases](https://github.com/Razor573/Mika/releases/latest)에서 APK를 내려받습니다.
+1. **설치**: [Releases](https://github.com/wangzan101/Mika/releases/latest)에서 APK를 내려받습니다.
 2. **모델 연결**: 설정 › 모델에서 API 키를 입력하거나, ChatGPT, xAI, OpenRouter 계정으로 바로 로그인합니다([모델과 로그인](../models.en.md)). 모델 요금은 제공업체 가격대로 청구되며, Mika 자체는 무료입니다.
 3. **휴대폰 앱을 조작하게 하려면**: 설정의 "Set up phone control" 마법사를 따라 휴대폰에서 무선 디버깅을 한 번 페어링합니다([설정 가이드](../setup-guide.en.md)). 채팅, 웹, 파일 작업만 할 거라면 이 단계는 건너뛰어도 됩니다.
 
 이제 말을 걸어 보세요: "내일 아침 9시 40분이랑 10시에 알람 맞춰 줘".
 
 > 💡 컴퓨터가 옆에 있나요? 이 문장을 컴퓨터의 AI 에이전트에게 보내면 대신 설치해 줍니다:<br/>
-> `https://github.com/Razor573/Mika/blob/main/docs/install-with-agent.en.md 의 단계에 따라, USB로 연결된 Android 휴대폰에 Mika를 설치해 줘.`
+> `https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.en.md 의 단계에 따라, USB로 연결된 Android 휴대폰에 Mika를 설치해 줘.`
 
 ## 그 밖에
 
@@ -146,7 +146,7 @@ API 키 없이 ChatGPT(Plus / Pro), xAI / Grok, OpenRouter 계정으로 로그�
 
 ## 지원하는 휴대폰
 
-채팅, 웹, 파일은 Android 10부터, 앱 조작은 Android 12부터 되며 **Android 14 이상을 권장**합니다. 내 휴대폰에서 될지 모르겠다면 설정 › 복구 및 수리 › **호환성 자가 점검**을 실행해 보세요. 1분 정도 걸리고, 결과를 한 번에 [저희에게 보낼 수 있습니다](https://github.com/Razor573/Mika/issues/new?template=device-report.yml).
+채팅, 웹, 파일은 Android 10부터, 앱 조작은 Android 12부터 되며 **Android 14 이상을 권장**합니다. 내 휴대폰에서 될지 모르겠다면 설정 › 고급 › **호환성 자가 점검**을 실행해 보세요. 1분 정도 걸리고, 결과를 한 번에 [저희에게 보낼 수 있습니다](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml).
 
 <details>
 <summary>자세한 요구 사항</summary>
@@ -162,9 +162,9 @@ API 키 없이 ChatGPT(Plus / Pro), xAI / Grok, OpenRouter 계정으로 로그�
 
 ## 개인정보와 안전
 
-- **Mika 서버는 없습니다**: 내가 한 말과 화면 내용은 직접 설정한 모델 제공업체에만 전송됩니다. API 키와 기억은 암호화되어 휴대폰에 저장되고, 대화와 실행 기록은 기기에만 남으며, 업데이트 확인은 GitHub에만 접속합니다.
-- 기억에는 내가 분명히 말한 취향과 방식만 남고, 언제든 보고 고치고 지울 수 있습니다. 비밀번호, 인증 코드, 카드 번호는 절대 저장하지 않습니다.
-- 다른 회사의 앱이나 사이트를 자동으로 조작하면 이용 약관에 어긋날 수 있으니 스스로 판단하세요. 중요한 일은 확인 모드로 하고 결과를 확인하세요([면책 조항](../disclaimer.en.md)).
+- **Mika 서버는 없습니다**: 내가 한 말과 화면 내용은 직접 설정한 모델 제공업체에만 전송됩니다. API 키는 암호화되어 휴대폰에 저장되고, 기억·대화·실행 기록은 기기에만 남으며(휴대폰을 바꿀 때 Android 백업과 기기 이전으로 옮겨집니다. 키는 제외), 업데이트 확인은 GitHub와 「정보」에 있는 업데이트 미러에만 접속합니다(미러는 기본으로 켜져 있으며 수정하거나 끌 수 있습니다).
+- 기억에는 내가 분명히 말한 취향과 방식만 남고, 언제든 보고 고치고 지울 수 있습니다. 비밀번호, 인증 코드, 카드 번호는 기억해 달라고 할 때만 저장합니다.
+- 다른 회사의 앱이나 사이트를 자동으로 조작하면 이용 약관에 어긋날 수 있으니 스스로 판단하세요. 중요한 일은 확인 모드로 하고 결과를 확인하세요([면책 조항](../disclaimer.en.md)). WeChat 같은 앱은 자체 위험 관리가 있어서 자동으로 조작하면 보안 경고를 띄우거나 로그인을 제한할 수 있어요. 빈도를 조절하고 중요한 계정은 신중하게 사용하세요.
 
 <details>
 <summary><b>자주 묻는 질문</b></summary>
@@ -177,9 +177,9 @@ API 키 없이 ChatGPT(Plus / Pro), xAI / Grok, OpenRouter 계정으로 로그�
 
 **내 컴퓨터에서 돌리는 모델도 쓸 수 있나요?** 네. 제공업체로 "Custom"을 고르고 로컬 네트워크 주소를 입력하면 됩니다.
 
-**앱이 한국어를 지원하나요?** 네. 앱 화면은 한국어와 영어, 아랍어, 페르시아어, 중국어 간체, 중국어 번체, 일본어, 스페인어, 포르투갈어, 러시아어, 인도네시아어, 터키어, 베트남어로 제공되며 시스템 언어를 따라갑니다(설정 › 언어에서도 바꿀 수 있습니다). 내장된 앱·사이트 지식은 중국어로 쓰여 있지만 문제 될 것은 없습니다. 모델이 잘 읽고, Mika에게는 한국어로 말하면 됩니다.
+**앱이 한국어를 지원하나요?** 네. 앱 화면은 한국어와 영어, 아랍어, 페르시아어, 중국어 간체, 중국어 번체, 일본어, 스페인어, 포르투갈어, 러시아어, 인도네시아어, 터키어, 베트남어로 제공되며 시스템 언어를 따라갑니다(설정 › 언어 및 화면에서도 바꿀 수 있습니다). 내장된 앱·사이트 지식은 중국어로 쓰여 있지만 문제 될 것은 없습니다. 모델이 잘 읽고, Mika에게는 한국어로 말하면 됩니다.
 
-**업데이트는 어디서 받나요?** 이 저장소의 [Releases](https://github.com/Razor573/Mika/releases)에서만 배포합니다. 앱의 Mika 정보 › 업데이트 확인에서도 바로 업데이트할 수 있습니다.
+**업데이트는 어디서 받나요?** 이 저장소의 [Releases](https://github.com/wangzan101/Mika/releases)에서만 배포합니다. 앱의 Mika 정보 › 업데이트 확인에서도 바로 업데이트할 수 있습니다.
 
 더 많은 질문과 답은 [FAQ](../faq.en.md)에 있습니다.
 
@@ -210,17 +210,17 @@ flowchart LR
 - **문서**: 모든 문서와 추천 읽기 순서는 [문서 목록](../README.en.md)에 있습니다
 - **커뮤니티**: [X 그룹 채팅](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL)에 참여하세요. WeChat으로 작성자에게 연락하려면 앱의 Mika 정보 › 개발자에게 연락에 있는 QR 코드를 스캔하세요(친구 신청에 "Mika"라고 적어 주세요)
 - **작성자 팔로우**: X [@wangzan101](https://x.com/wangzan101)
-- **문제 신고**: [Issue 열기](https://github.com/Razor573/Mika/issues/new/choose). 앱의 Mika 정보 › 의견 보내기에서 진단 정보를 첨부할 수 있습니다
+- **문제 신고**: [Issue 열기](https://github.com/wangzan101/Mika/issues/new/choose). 앱의 Mika 정보 › 의견 보내기에서 진단 정보를 첨부할 수 있습니다
 - **기여하기**: 가장 쉬운 시작은 앱이나 사이트의 사용 지식을 보태는 것입니다(일반 텍스트라 코드를 몰라도 됩니다). 코드 기여도 환영합니다. [기여 가이드](../../.github/CONTRIBUTING.md)를 보세요
 
-<p align="center">⭐ Mika가 시간을 아껴 줬다면 Star를 눌러 주세요. 더 많은 사람이 Mika를 찾는 데 도움이 됩니다.</p>
+<p align="center"><a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star-card.ko.dark.svg" /><img src="../media/readme/star-card.ko.light.svg" width="640" alt="Mika가 시간을 아껴 줬다면 Star를 눌러 주세요. 더 많은 사람이 Mika를 찾는 데 도움이 됩니다." /></picture></a></p>
 
 ## Star History
 
-<a href="https://star-history.com/#Razor573/Mika&Date">
+<a href="https://star-history.com/#wangzan101/Mika&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&v=20261125-2135" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
   </picture>
 </a>
 
@@ -228,8 +228,8 @@ flowchart LR
 
 Mika에 함께해 주신 모든 분께 감사드립니다:
 
-<a href="https://github.com/Razor573/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Razor573/Mika&max=100&columns=12" alt="Contributors" />
+<a href="https://github.com/wangzan101/Mika/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Contributors" />
 </a>
 
 ## 라이선스

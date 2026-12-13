@@ -1,25 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pause_title">Mika を一時停止</string>
-    <string name="pause_row_sub_active">再開するまで Mika の作業をすべて止めます</string>
-    <string name="pause_row_sub_paused">一時停止中：タスクもプランも実行しません</string>
     <string name="pause_state_active">オン</string>
-    <string name="pause_explain">一時停止すると、実行中と待機中のタスクはすべて止まり、時刻が来たプランはスキップされ、チャット・パソコン・メッセージチャネルからの新しいタスクは再開するまで受け付けません。あわせて Mika のユーザー補助と無線デバッグをオフにし、スマホのヘルパーを止めます。アンインストールや削除は一切せず、無線デバッグのペア設定もそのまま残ります。</string>
     <string name="pause_paused_title">Mika は一時停止中です</string>
     <string name="pause_paused_body">再開するまで、タスクは実行されず、プランはスキップされ、スマホのヘルパーは止まったままです。</string>
     <string name="pause_active_title">Mika はオンです</string>
-    <string name="pause_active_body">Mika をしばらく完全に止めたいときは一時停止してください。</string>
-    <string name="pause_status_label">一時停止でオフになるもの</string>
-    <string name="pause_action">Mika を一時停止</string>
-    <string name="pause_action_sub">タスクを止め、ユーザー補助と無線デバッグをオフにし、ヘルパーを止めます</string>
-    <string name="pause_resume">Mika を再開</string>
-    <string name="pause_resume_sub">保存済みのペア設定でヘルパーに再接続します</string>
     <string name="pause_resumed">Mika を再開しました。</string>
-    <string name="pause_resume_note">Mika が自分でオンに戻せなかった項目があります。下の手順を完了してください。</string>
     <string name="pause_a11y_restoring">Mika のユーザー補助をオンに戻しています…</string>
-    <string name="pause_a11y_label">ユーザー補助</string>
     <string name="pause_wireless_label">無線デバッグ</string>
-    <string name="pause_helper_label">スマホのヘルパー</string>
     <string name="pause_helper_running">実行中</string>
     <string name="pause_helper_paused">一時停止中</string>
     <string name="pause_helper_not_running">停止中</string>
@@ -41,4 +29,11 @@
     <string name="workflow_stopped_paused">Mika の一時停止により停止</string>
     <string name="channel_stop_reply">このチャットのタスクを %1$d 件停止しました。</string>
     <string name="channel_stop_none">このチャットで実行中または待機中のタスクはありません。</string>
+    <string name="pause_card_active">一時停止すると、再開するまで新しいタスクを受けず、プランも実行しません。</string>
+    <string name="pause_card_paused">タスクは受けず、プランはスキップされます。</string>
+    <string name="pause_button">一時停止</string>
+    <string name="pause_resume_button">再開</string>
+    <string name="pause_safe_hint">アンインストールも削除もせず、ペアリングも残ります。</string>
+    <string name="pause_steps_label">残りの手順</string>
+    <string name="pause_used_label">Mika が使うもの</string>
 </resources>

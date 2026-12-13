@@ -2,7 +2,8 @@ package com.wangzan101.mika.core.run.record
 
 import com.wangzan101.mika.core.learn.replay.Anchors
 import com.wangzan101.mika.core.learn.replay.Selector
-import com.wangzan101.mika.core.model.usage.DeepSeekCost
+import com.wangzan101.mika.core.model.takeWhole
+import com.wangzan101.mika.core.model.usage.TaskCost
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -28,20 +29,8 @@ sealed interface RunEvent {
     /** [origin] 是谁发起的这次运行(`RunOrigin` 的小写名);手机上发起的不写。两个预算不限制时都为 null。 */
     @Serializable @SerialName("task_started")
     data class TaskStarted(
-        override val atMs: Long,
-        val goal: String,
-        val model: String,
-        val origin: String? = null,
-        val stepLimit: Int? = null,
-        val tokenBudget: Long? = null,
-        val versionCode: Int? = null,
-        val versionName: String? = null,
-        val mainProvider: String? = null,
-        val lightModel: String? = null,
-        val lightProvider: String? = null,
-        val parentRunId: String? = null,
-        val childId: String? = null,
-        val parentStep: Int? = null,
+        override val atMs: Long, val goal: String, val model: String,
+        val origin: String? = null, val stepLimit: Int? = null, val tokenBudget: Long? = null,
     ) : RunEvent
 
     /** 本任务发给模型的系统提示词与工具定义的摘要([com.wangzan101.mika.core.prompt.PromptVersion])。 */
@@ -94,66 +83,9 @@ sealed interface RunEvent {
          * 改派掉的轻量模型回复和旧记录里没有。
          */
         val repliedAtMs: Long? = null,
-        /** 轻量模型回复被拒绝时的原因类别(no_tool / invalid_tool / unsafe_tool / missing_target / light_error)。 */
-        val reason: String? = null,
-        /** 路由或判定得分(无评分时为 null)。 */
-        val decisionScore: Double? = null,
-        /** 校验器拒绝该轻量模型回复的具体原因。 */
-        val validatorReason: String? = null,
-        /** 轻量模型尝试调用的工具名(无工具时为 "None")。 */
-        val lightTool: String? = null,
-        /** 轻量模型本次被拒回复的输出 token 数。 */
-        val lightOutputTokens: Int? = null,
-        /** 轻量模型是否经过了一次 no-tool 提醒重试。 */
-        val lightRetried: Boolean? = null,
-        val provider: String? = null,
-        val accepted: Boolean? = null,
-        val attempt: Int? = null,
-        val retryCount: Int? = null,
-        val httpStatus: Int? = null,
-        val errorCode: String? = null,
-        val errorBody: String? = null,
-        val errorField: String? = null,
-        val usageReported: Boolean? = null,
-        val hasImages: Boolean? = null,
-        val vision: Boolean? = null,
-        val sameApp: Boolean? = null,
-        val lastChanged: Boolean? = null,
-        val forcedMain: Boolean? = null,
-        val cacheMissReason: String? = null,
-        val systemPromptHash: String? = null,
-        val promptVersion: String? = null,
-        val toolListHash: String? = null,
-        val promptTransformEffect: String? = null,
-        val compactionTrigger: String? = null,
-        val compactionReason: String? = null,
-        val foldedSteps: Int? = null,
-        val capCheckResult: String? = null,
-        val estimatedInputTokens: Int? = null,
-        val costUsd: Double? = null,
-        val priceInputPerM: Double? = null,
-        val priceOutputPerM: Double? = null,
-        val priceCachedPerM: Double? = null,
-        val priceSource: String? = null,
-        val priceFetchedAt: String? = null,
-        val priceTier: String? = null,
-        val priceFallback: Boolean? = null,
-        val screenHash: String? = null,
-        val extractedHash: String? = null,
-        val screenChanged: Boolean? = null,
-        val extractedItemsNew: Boolean? = null,
-        val historyReadReason: String? = null,
-        val toolSequence: List<String>? = null,
-        val breakerTrigger: String? = null,
-        val escalatedFromLight: Boolean? = null,
-        val lightRejectionReason: String? = null,
-        val timedOut: Boolean? = null,
-        val timeoutRetries: Int? = null,
-        val timeoutMs: Long? = null,
-        val retryReason: String? = null,
     ) : RunEvent {
         /** 这次回复真的驱动了这一步(改派掉的轻量模型回复不算)。 */
-        val acted: Boolean get() = role != "light_rejected" && accepted != false
+        val acted: Boolean get() = role != "light_rejected"
     }
 
     /** [resultJson] 含守卫结论,整条记下;只有超过 [MAX_RESULT] 字才截短并留标记。 */
@@ -295,7 +227,7 @@ sealed interface RunEvent {
     @Serializable @SerialName("answer_check")
     data class AnswerCheck(override val atMs: Long, val step: Int, val claims: Int, val unmatched: List<String>, val outward: Boolean = false) : RunEvent
 
-    /** 交出的回答里退回一次后还没对上、标成未确认的几处。 */
+    /** 交出的回答里退回一次后仍没对上、标成未确认的几处。 */
     @Serializable @SerialName("unconfirmed")
     data class Unconfirmed(override val atMs: Long, val step: Int, val items: List<String>) : RunEvent
 
@@ -320,13 +252,7 @@ sealed interface RunEvent {
     data class SkillUsed(override val atMs: Long, val name: String, val how: String) : RunEvent
 
     @Serializable @SerialName("compressed")
-    data class Compressed(
-        override val atMs: Long,
-        val foldedSteps: Int,
-        val role: String? = null,
-        val trigger: String? = null,
-        val reason: String? = null,
-    ) : RunEvent
+    data class Compressed(override val atMs: Long, val foldedSteps: Int) : RunEvent
 
     /** [outcome]:succeeded / unverified / failed / cancelled / error;[kind] 是失败的类别(FailKind 的小写名),其余为 null,旧记录没有。 */
     @Serializable @SerialName("task_ended")
@@ -339,55 +265,13 @@ sealed interface RunEvent {
      * [unreported] / [httpUnreported] 分别是没报用量的逻辑调用数、没有对应最终用量的实际请求数,不估算失败请求的 token。
      * 收尾时记一条,在 [TaskEnded] 之后;交出回答后的结局判定、记忆提取不在其中(Token 用量页都算)。
      */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @Serializable @SerialName("model_calls")
     data class ModelCalls(
-        override val atMs: Long,
-        val calls: Int,
-        val unreported: Int,
-        val inputTokens: Long,
-        val outputTokens: Long,
-        val cachedTokens: Long,
-        val httpCalls: Int? = null,
-        val httpUnreported: Int? = null,
-        val deepSeekCost: DeepSeekCost? = null,
-        val unreportedReasons: Map<String, Int>? = null,
-        val sideCalls: Int? = null,
-        val sideInputTokens: Long? = null,
-        val sideOutputTokens: Long? = null,
-        val sideCachedTokens: Long? = null,
-        val byPurpose: Map<String, Int>? = null,
-    ) : RunEvent
-
-    @Serializable @SerialName("sub_agent_summary")
-    data class SubAgentSummary(
-        override val atMs: Long,
-        val childId: String,
-        val parentStep: Int,
-        val goal: String,
-        val goalHash: String,
-        val steps: Int,
-        val calls: Int,
-        val inputTokens: Long,
-        val outputTokens: Long,
-        val cachedTokens: Long,
-        val costUsd: Double,
-        val mainCalls: Int,
-        val lightCalls: Int,
-        val lightAcceptedCalls: Int,
-        val lightRejectedCalls: Int,
-        val mainInputTokens: Long,
-        val mainOutputTokens: Long,
-        val mainCachedTokens: Long,
-        val mainCostUsd: Double,
-        val lightInputTokens: Long,
-        val lightOutputTokens: Long,
-        val lightCachedTokens: Long,
-        val lightCostUsd: Double,
-        val durationMs: Long,
-        val outcome: String,
-        val logFile: String,
-        val unreportedCalls: Int = 0,
-        val unreportedReasons: Map<String, Int> = emptyMap(),
+        override val atMs: Long, val calls: Int, val unreported: Int, val inputTokens: Long, val outputTokens: Long, val cachedTokens: Long,
+        val httpCalls: Int? = null, val httpUnreported: Int? = null,
+        /** 费用估算(见 [com.wangzan101.mika.core.model.usage.RunCost]);旧记录里叫 deepSeekCost,照旧读出。 */
+        @kotlinx.serialization.json.JsonNames("deepSeekCost") val cost: TaskCost? = null,
     ) : RunEvent
 
     /**
@@ -413,10 +297,10 @@ sealed interface RunEvent {
         /** 运行记录里写的地方:App 是包名,站点是「网站 域名」(和以往的记录同一写法)。 */
         fun placeLabel(p: Place?): String? = p?.let { if (it.kind == com.wangzan101.mika.core.screen.observation.PlaceKind.Site) "网站 ${it.name}" else it.name }
 
-        fun clip(s: String): String = if (s.length <= MAX_FIELD) s else s.take(MAX_FIELD) + "…(已截短)"
+        fun clip(s: String): String = if (s.length <= MAX_FIELD) s else s.takeWhole(MAX_FIELD) + "…(已截短)"
 
         fun clipResult(s: String): String =
-            if (s.length <= MAX_RESULT) s else s.take(MAX_RESULT) + "…(已截短,原长 ${s.length} 字)"
+            if (s.length <= MAX_RESULT) s else s.takeWhole(MAX_RESULT) + "…(已截短,原长 ${s.length} 字)"
     }
 }
 

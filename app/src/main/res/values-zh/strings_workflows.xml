@@ -6,6 +6,7 @@
     <string name="workflow_continue">继续</string>
     <string name="workflow_review_note">这一步需要处理，请先查看执行对话，再决定如何继续。</string>
     <string name="workflow_interrupted">执行中断，这一步可能已经进行了操作。</string>
+    <string name="workflow_stopped">你停止了这一步，它可能已经进行了一部分操作。</string>
     <string name="workflow_start_failed">没能开始这一步。</string>
     <string name="workflow_result_too_long">结果太长，请编辑后再继续。</string>
     <string name="workflow_view_chat">查看执行对话</string>
@@ -45,4 +46,11 @@
     <string name="workflow_busy">另一个流程正在执行，请先暂停它。</string>
     <string name="workflow_read_failed">没能读取已存任务，请重试。</string>
     <string name="workflow_result_save_failed">进度没能保存，后续步骤尚未开始。请重试保存后继续。</string>
+    <string name="workflow_empty_title">还没有流程</string>
+    <string name="workflow_empty_body">把 %1$d–%2$d 个步骤组合成可重复执行的流程，Mika 会按顺序完成，并将每一步结果交给下一步。</string>
+    <string name="workflow_saved_section">已保存的流程</string>
+    <string name="workflow_no_templates_note">暂无已保存的任务模板，之前的执行记录仍保留在下方。</string>
+    <string name="workflow_delete_record_action">删除执行记录</string>
+    <string name="workflow_delete_template_body">将删除这个已保存的任务模板，已有的执行记录不受影响。</string>
+    <string name="workflow_delete_record_body">将永久删除这条执行记录及其各步骤结果。</string>
 </resources>

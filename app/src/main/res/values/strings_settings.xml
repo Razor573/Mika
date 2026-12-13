@@ -21,12 +21,10 @@
     <string name="language_turkish" translatable="false">Türkçe</string>
     <string name="language_vietnamese" translatable="false">Tiếng Việt</string>
     <string name="settings_language_appearance">Language &amp; appearance</string>
-    <string name="settings_personal_start">Open Personal Assistant on launch</string>
     <string name="settings_model">Model</string>
     <string name="settings_not_set">Not set</string>
     <string name="settings_phone_ops">Phone control</string>
     <string name="settings_during_work">Task running</string>
-    <string name="settings_memory_data">Memory &amp; data</string>
     <string name="settings_saved_data">Saved data</string>
     <string name="settings_web_logins">Website sign-ins</string>
     <plurals name="settings_count_sites">
@@ -34,15 +32,12 @@
         <item quantity="other">%1$d sites</item>
     </plurals>
     <string name="settings_advanced">Advanced</string>
-    <string name="settings_maintenance">Maintenance</string>
     <string name="settings_sandbox">Files &amp; computing environment</string>
     <string name="settings_routes">Saved routes</string>
     <plurals name="settings_count_routes">
         <item quantity="one">%1$d route</item>
         <item quantity="other">%1$d routes</item>
     </plurals>
-    <string name="settings_recovery">Recovery &amp; repair</string>
-    <string name="settings_developer_group">Developer</string>
     <string name="settings_developer">Developer options</string>
     <string name="settings_about">About Mika</string>
     <string name="pill_unsupported">Not supported</string>
@@ -53,28 +48,24 @@
     <string name="sandbox_not_prepared">Not set up</string>
     <string name="settings_status">Status</string>
     <string name="settings_a11y">Accessibility service</string>
-    <string name="settings_system_version">System version</string>
-    <string name="settings_android_focus">Android %1$s · On Android 12–13 background work may steal focus from your screen; Android 14+ recommended</string>
-    <string name="settings_android">Android %1$s</string>
-    <string name="settings_notif_master">All notifications</string>
-    <string name="settings_allowed">Allowed</string>
+    <string name="settings_notif_master">Allow notifications</string>
+    <string name="settings_notif_off_note">Turn on to be told when Mika needs you to confirm or answer, and when a task is done.</string>
     <string name="settings_task_notifs">Task notifications</string>
     <string name="settings_live_task_updates">Live task updates</string>
     <string name="settings_live_task_updates_detail">Choose whether to show your running tasks in the status bar</string>
     <string name="settings_keep_on">Keep screen on</string>
     <string name="settings_mute">Mute the app being used</string>
-    <string name="settings_animations_off">Turn off animations while working</string>
-    <string name="settings_animations_off_summary">Faster page switching, but animations stop on the whole phone while tasks run, including the apps you are using; restored when tasks end</string>
+    <string name="settings_animations_off">Turn off system animations</string>
+    <string name="settings_animations_off_summary">No animations on the whole phone; restored when the task ends</string>
     <string name="settings_pace">Operating pace</string>
     <string name="settings_pace_fast">Fast (default)</string>
-    <string name="settings_pace_fast_detail">No pauses between steps; text is filled in at once</string>
+    <string name="settings_pace_fast_detail">No pause between steps</string>
     <string name="settings_pace_standard">Standard</string>
-    <string name="settings_pace_standard_detail">Types like a person and pauses briefly between steps; slower in apps that block fast use</string>
+    <string name="settings_pace_standard_detail">Types like a person, short pauses</string>
     <string name="settings_pace_human">Human-like</string>
-    <string name="settings_pace_human_detail">Slow in every app, reading each screen before going on</string>
-    <string name="settings_pace_foot">Some apps log you out or ask for verification when they are used too fast. The slower the pace, the longer a task takes.</string>
+    <string name="settings_pace_human_detail">Looks at each screen a moment before tapping</string>
     <string name="settings_pace_per_app">Per-app pace</string>
-    <string name="settings_pace_per_app_sub">Slow down apps with strict bot checks, or speed up the patient ones; the rest follow the global pace</string>
+    <string name="settings_pace_per_app_sub">Slow down apps that ask to verify when it\'s too fast</string>
     <string name="settings_pace_per_app_intro">Apps in this list use their own pace; everything else follows the global pace (now %1$s).</string>
     <string name="settings_pace_per_app_empty">No apps are set per-app yet.</string>
     <string name="settings_pace_per_app_add">Add an app</string>
@@ -83,14 +74,12 @@
     <string name="settings_pace_per_app_pick">Pick</string>
     <string name="settings_pace_per_app_remove">Remove (follow the global pace)</string>
     <string name="settings_parallel">Phone tasks at once</string>
-    <string name="settings_parallel_sub">Tasks that operate apps each use a virtual screen; chat and web-only tasks don\'t count</string>
     <plurals name="settings_count_tasks">
         <item quantity="one">%1$d</item>
         <item quantity="other">%1$d</item>
     </plurals>
     <string name="capsule_settings_title">Floating capsule</string>
     <string name="capsule_settings_sub">See task progress on screen while using other apps</string>
-    <string name="capsule_settings_foot">The capsule is drawn using Mika’s accessibility service that’s already on, so no extra permission is needed. If that service is off or can’t draw, you’ll still get notifications.</string>
     <string name="capsule_settings_background">Some phones close apps in the background. If the capsule disappears, allow Mika to run in the background and to start automatically in your phone’s system settings.</string>
     <string name="capsule_mode_off">Off</string>
     <string name="capsule_mode_tasks">During tasks</string>
@@ -115,9 +104,13 @@
     <string name="routes_clear_all">Clear all</string>
     <string name="routes_clear_title">Clear all saved routes?</string>
     <string name="routes_clear_body">After clearing, Mika works things out step by step again next time. Other settings aren’t affected.</string>
+    <string name="routes_disabled_note">Paused after repeated misses. It won’t run on its own until you enable it again.</string>
+    <string name="route_disabled">This route hasn’t matched lately, so it’s paused: %1$s</string>
+    <string name="routes_enable">Enable again</string>
+    <string name="routes_delete_title">Delete this route?</string>
+    <string name="routes_delete_body">“%1$s” will be removed. Other routes stay; Mika works this one out step by step next time.</string>
     <string name="clear">Clear</string>
     <string name="net_proxy">Network proxy</string>
-    <string name="net_proxy_row_sub">For model requests, updates, the in-app browser and commands</string>
     <string name="net_proxy_hint">Used for Mika’s model requests (chat, model lists, account sign-in), in-app update downloads, the in-app browser, and commands in Files &amp; computing environment while network access is on there. Addresses on this phone or your local network (localhost, 192.168.x.x, 10.x.x.x, names ending in .local) always connect directly, so local models keep working. It may include user:password@, stored encrypted on this phone. Leave empty for a direct connection.</string>
     <string name="net_proxy_summary">Model requests, updates, the in-app browser and file-environment commands go through this proxy.</string>
     <string name="details">Details</string>
@@ -125,22 +118,20 @@
     <string name="net_proxy_container_only">https:// proxies are only used by commands in Files &amp; computing environment; Mika’s own connections stay direct. Use http:// or socks5:// to cover everything.</string>
     <string name="net_proxy_browser_unsupported">This phone’s WebView can’t use a separate proxy, so the in-app browser connects directly.</string>
     <string name="net_proxy_browser_socks_auth">The in-app browser can’t use a SOCKS proxy that needs a user name and password, so it connects directly.</string>
-    <string name="net_proxy_unreachable">Couldn’t reach the network proxy, or it didn’t pass the request on. Check that the proxy is running and that the address in Settings › Network proxy is right.</string>
-    <string name="net_proxy_auth_failed">The network proxy rejected the user name or password. Check them in Settings › Network proxy.</string>
+    <string name="net_proxy_unreachable">Couldn’t reach the network proxy, or it didn’t pass the request on. Check that the proxy is running and that the address in Settings › Advanced › Network proxy is right.</string>
+    <string name="net_proxy_auth_failed">The network proxy rejected the user name or password. Check them in Settings › Advanced › Network proxy.</string>
     <string name="sandbox_usage">Space used</string>
-    <string name="sandbox_usage_total">Total</string>
+    <string name="sandbox_usage_total_value">Total %1$s</string>
     <string name="sandbox_usage_runtime">Runtime</string>
     <string name="sandbox_usage_skills">Skills</string>
     <string name="sandbox_usage_workspaces">Chat workspaces</string>
     <string name="sandbox_usage_deleted_chat">Deleted chat</string>
     <string name="sandbox_usage_busy">A task is running in this chat; it can’t be cleared now</string>
     <string name="sandbox_usage_clear">Clear</string>
-    <string name="sandbox_usage_clear_title">Clear this chat’s workspace?</string>
     <string name="sandbox_usage_clear_body">Files in the workspace of “%1$s” will be deleted: attachments you sent, screens you shared and files tasks wrote. The chat itself stays, but those files in it won’t open any more.</string>
     <string name="sandbox_usage_clear_all">Clear all workspaces</string>
     <string name="sandbox_usage_clear_all_title">Clear every chat’s workspace?</string>
     <string name="sandbox_usage_clear_all_body">Files in every chat’s workspace will be deleted: attachments, shared screens and files tasks wrote. Chats stay. Chats with a running task are skipped.</string>
-    <string name="sandbox_usage_note">The runtime and skills come with the app and aren’t cleared here; to start over, use “Reset environment” above.</string>
     <string name="appearance_title">Language and appearance</string>
     <string name="appearance_group">Appearance</string>
     <string name="appearance_system">Follow the system</string>
@@ -160,6 +151,9 @@
     <string name="skin_clear">Use the plain background</string>
     <string name="skin_failed">Couldn\'t read that image</string>
     <string name="skin_change">Choose another image</string>
+    <string name="logo_group">Logo</string>
+    <string name="logo_reset">Use the default logo</string>
+    <string name="logo_about">The floating capsule and the logo inside the app use this image. The home screen icon stays the same.</string>
     <string name="skin_scrim">Dim the image</string>
     <string name="skin_position">Image position</string>
     <string name="skin_blur">Blur</string>
@@ -168,8 +162,11 @@
     <string name="skin_blur_strong">Strong</string>
     <string name="skin_accent_follow">Accent color from the image</string>
     <string name="skin_accent_follow_sub">Uses the main color in the image instead of the accent color above, when it has one</string>
-    <string name="settings_self_config">Let Mika change its own settings</string>
-    <string name="settings_self_config_sub">Can only change the listed preferences; never models, keys, network access or deleting data.</string>
+    <string name="settings_work_group_operating">While working</string>
+    <string name="settings_work_group_more">More</string>
+    <string name="settings_work_advanced_sub">Screen and sound while operating, pace, and more</string>
+    <string name="settings_usage_limits">Usage and limits</string>
+    <string name="settings_usage_limits_sub">Steps, time, tokens, file size</string>
     <string name="settings_step_limit">Step limit per task</string>
     <string name="settings_step_limit_sub">Off means no limit. When the limit is reached, the task stops and says where it stopped.</string>
     <string name="settings_step_limit_off">No limit</string>
@@ -179,7 +176,6 @@
     <string name="mcp_servers_title">MCP servers</string>
     <string name="mcp_servers_empty">No MCP server added</string>
     <string name="mcp_servers_empty_sub">Add an external MCP server to expose its tools to Mika.</string>
-    <string name="mcp_servers_add">Add server</string>
     <string name="mcp_servers_name">Name</string>
     <string name="mcp_servers_url">Server URL</string>
     <string name="mcp_servers_token">Access token (optional)</string>
@@ -189,8 +185,6 @@
     <string name="mcp_servers_save_test">Save &amp; test</string>
     <string name="mcp_servers_testing">Testing…</string>
     <string name="mcp_servers_count">%1$d servers</string>
-    <string name="mcp_servers_help">About</string>
-    <string name="mcp_servers_help_text">External MCP servers are separate from Connect a computer. Their tools appear with an MCP source in tasks. HTTPS only by default; local HTTP needs the checkbox. Tokens stay on this phone.</string>
     <string name="mcp_servers_delete">Delete</string>
     <string name="mcp_servers_transport_http">HTTP</string>
     <string name="mcp_servers_transport_sse">SSE</string>
@@ -251,6 +245,10 @@
     <string name="mcp_manage_reauthorize">Sign in again</string>
     <string name="mcp_manage_replace">Replace credentials</string>
     <string name="mcp_manage_replace_hint">Leave a field blank to keep the current value.</string>
+    <string name="mcp_manage_replace_single_hint">Enter a new credential to replace the current value.</string>
+    <string name="mcp_manage_clear_token">Clear saved token</string>
+    <string name="mcp_clear_token_title">Clear saved access token?</string>
+    <string name="mcp_clear_token_body">Removes the saved access token for this server from this phone. Future requests will connect without a token.</string>
     <string name="mcp_manage_edit">Edit details</string>
     <string name="mcp_manage_delete_note">Deleting removes this server and its saved credentials from Mika. It does not revoke access you granted on the service\'s own site.</string>
     <string name="mcp_custom_headers">Request headers</string>
@@ -263,7 +261,8 @@
     <string name="mcp_custom_budget">Per-task cost budget</string>
     <string name="settings_show_task_cost">Show task cost</string>
     <string name="quit_title">Quit Mika completely</string>
-    <string name="quit_row_sub">Stops background tasks and hides the floating capsule</string>
+    <string name="quit_row_sub">Stops tasks and hides the floating capsule; opening Mika brings it back</string>
+    <string name="pause_quit_label">Just quit for now</string>
     <string name="quit_confirm_body">Tasks that are running will stop, and the floating capsule and notifications will go away. Open Mika again and everything comes back.</string>
     <string name="quit_confirm_action">Quit</string>
     <string name="settings_task_token_budget">Token budget per task</string>
@@ -282,14 +281,15 @@
     <string name="settings_scheduled_quiet_start">Start time</string>
     <string name="settings_scheduled_quiet_end">End time</string>
     <string name="settings_scheduled_quiet_equal">Choose different start and end times to silence notifications.</string>
-    <string name="settings_capabilities">Capabilities</string>
     <string name="settings_preferences">Preferences</string>
-    <string name="settings_data">Data</string>
-    <string name="settings_keep_run_screens">Keep run screenshots</string>
-    <string name="settings_keep_run_screens_sub">Run records keep the screens Mika read so you can review a task later. Turn off to stop saving them and delete the ones already saved.</string>
-    <string name="settings_extensions">Extensions &amp; connections</string>
-    <string name="settings_network">Network</string>
-    <string name="settings_runtime">Runtime</string>
+    <string name="settings_capabilities">Capabilities</string>
+    <string name="settings_remote">Remote</string>
+    <string name="settings_data_privacy">Data &amp; privacy</string>
+    <string name="settings_system">System</string>
+    <string name="settings_path_sidebar">Sidebar</string>
+    <string name="settings_keep_run_screens">Save step screenshots</string>
+    <string name="settings_extensions">Extensions</string>
+    <string name="settings_advanced_other">Other</string>
     <string name="settings_trigger_run_limit">Time limit for scheduled tasks</string>
     <string name="settings_trigger_run_limit_sub">Scheduled tasks run while you’re away. Off means no limit; when time is up, the task stops and says it ran out of time.</string>
     <plurals name="settings_trigger_run_minutes_n">
@@ -310,7 +310,7 @@
         <item quantity="other">%1$d MB</item>
     </plurals>
     <string name="settings_workspace_size_limit">Per-workspace storage limit</string>
-    <string name="settings_workspace_size_limit_sub">Storage room for chat attachments and device file imports. Default is 4 GB.</string>
+    <string name="settings_workspace_size_limit_sub">Room for each workspace, counting everything saved there: files made in the sandbox, chat attachments, device file imports, images from chat apps and files sent from a computer. Default is 4 GB.</string>
     <plurals name="settings_workspace_size_limit_gb_n">
         <item quantity="one">%1$d GB</item>
         <item quantity="other">%1$d GB</item>
@@ -318,5 +318,20 @@
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No matching settings</string>
     <string name="settings_splash_skip">Skip splash ads</string>
-    <string name="settings_splash_skip_sub">Tap \"Skip\" when an app you open shows a launch ad</string>
+    <string name="settings_splash_skip_sub">When you open an app yourself, Mika taps Skip</string>
+    <string name="settings_pip_operate_sub">Tap and swipe in the small window in chat</string>
+    <string name="settings_work_group_pocket">In your pocket</string>
+    <plurals name="settings_memory_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="settings_skills_count">
+        <item quantity="one">%1$d skill</item>
+        <item quantity="other">%1$d skills</item>
+    </plurals>
+    <plurals name="settings_skills_pending">
+        <item quantity="one">%1$d to review</item>
+        <item quantity="other">%1$d to review</item>
+    </plurals>
+    <string name="appearance_images_group">Images</string>
 </resources>

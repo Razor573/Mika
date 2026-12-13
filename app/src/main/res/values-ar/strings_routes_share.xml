@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routes_import">استيراد مسار</string>
+    <string name="routes_list">المسارات</string>
+    <string name="routes_share">مشاركة المسار</string>
+    <string name="routes_share_failed">تعذرت المشاركة</string>
+    <string name="routes_step_count">الخطوات: %1$d</string>
+    <string name="routes_step_target">%1$s «%2$s»</string>
+    <string name="routes_import_hint">الصق مسارًا شاركه أحدهم معك، أو اختر الملف المُشارَك.</string>
+    <string name="routes_import_read">قراءة</string>
+    <string name="routes_import_paste">لصق من الحافظة</string>
+    <string name="routes_import_pick_file">اختيار ملف</string>
+    <string name="routes_import_read_failed">تعذرت قراءة هذا الملف</string>
+    <string name="routes_import_clipboard_empty">لا يوجد نص في الحافظة</string>
+    <string name="routes_import_not_route">هذا ليس مسارًا تمت مشاركته من Mika. الصق النص المُشارَك كاملًا، أو اختر الملف المُشارَك.</string>
+    <string name="routes_import_unsupported">هذا المسار من إصدار مختلف من Mika لا يستطيع هذا الإصدار قراءته. حدّث Mika ثم حاول مجددًا.</string>
+    <string name="routes_import_invalid">هذا المسار غير مكتمل أو تم تعديله، لذا لا يمكن استيراده:\n%1$s</string>
+    <string name="routes_import_add">إضافة هذا المسار</string>
+    <string name="routes_import_phrase">متى يُستخدم</string>
+    <string name="routes_import_apps">التطبيقات المعنية</string>
+    <string name="routes_import_privacy">يسجّل المسار فقط التطبيق ومكان النقر. بعد إضافته، يتبعه Mika عندما تطلب الشيء نفسه، مع التحقق من الشاشة في كل خطوة.</string>
+    <string name="routes_import_duplicate_title">لديك هذا المسار بالفعل</string>
+    <string name="routes_import_duplicate_body">«%1$s» موجود بالفعل في مساراتك. هل تريد استبداله أم حفظ نسخة؟</string>
+    <string name="routes_import_overwrite">استبدال</string>
+    <string name="routes_import_save_copy">حفظ نسخة</string>
+    <string name="routes_imported">تمت إضافة المسار «%1$s»</string>
+</resources>

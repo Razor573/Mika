@@ -30,7 +30,7 @@ object UserScreenSend {
     ) {
         val app = context.applicationContext as MikaApp
         val access = app.appAccess.current()
-        if (shot.sourcePackages.isEmpty() || shot.sourcePackages.any { !access.canShare(it) }) {
+        if (shot.sourcePackages.any { !access.canShare(it) }) {
             expired(context, onExpired)
             return
         }

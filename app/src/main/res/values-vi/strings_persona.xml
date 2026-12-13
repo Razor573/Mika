@@ -9,7 +9,7 @@
     <string name="persona_name">Tên</string>
     <string name="persona_prompt">Hướng dẫn</string>
     <string name="persona_prompt_hint">Giọng điệu, độ dài, cách diễn đạt, định dạng…</string>
-    <string name="persona_counter">%1$d ký tự · khoảng %2$d token</string>
+    <string name="persona_counter">%1$d ký tự</string>
     <string name="persona_preview">Xem trước prompt đầy đủ</string>
     <string name="persona_preview_note">Các quy tắc màu xám là cố định. Một nhân cách có thể thay đổi giọng điệu và cách diễn đạt, không bao giờ thay đổi an toàn, quyền, hay những gì Mika báo cáo.</string>
     <string name="persona_manage">Quản lý nhân cách</string>

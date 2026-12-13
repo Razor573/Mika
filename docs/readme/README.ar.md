@@ -1,22 +1,23 @@
-<!-- translated-from: README.md @ fea7c52c1ced -->
+<!-- translated-from: README.md @ eb7eb50f49c5 -->
 
 <div dir="rtl">
 
 <div align="center">
 
-<img src="../media/logo.png" alt="Mika 2" width="88" />
+<img src="../media/logo.png" alt="Mika" width="88" />
 
-# Mika 2
+# Mika
 
 **مساعد ذكاء اصطناعي يعيش في هاتفك: قل جملة واحدة، وسينجز المهمة في الخلفية.**
 
 يتحكم في التطبيقات، ويتصفح الويب، وينفّذ الشيفرات البرمجية، وينشئ الصور والفيديوهات، ويرد على المكالمات ويجريها، ويقرأ بيانات هاتفك ويكتبها. يعمل على شاشة خلفية مخفية، فتواصل استخدام هاتفك كالمعتاد.
 
-<a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="تنزيل APK" /></a> <a href="#ابدأ-في-ثلاث-خطوات"><img src="https://img.shields.io/badge/Get%20started-↓-555?style=for-the-badge" alt="ابدأ" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Docs-Guide-555?style=for-the-badge" alt="التوثيق" /></a>
+<a href="https://github.com/wangzan101/Mika/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/download.ar.dark.svg" /><img src="../media/readme/download.ar.light.svg" height="102" alt="تنزيل APK" /></picture></a>&nbsp;<a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star.ar.dark.svg" /><img src="../media/readme/star.ar.light.svg" height="102" alt="Star" /></picture></a>
 
-<a href="https://github.com/Razor573/Mika"><img src="https://img.shields.io/github/stars/Razor573/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="النجوم" /></a> <a href="https://github.com/Razor573/Mika/releases"><img src="https://img.shields.io/github/downloads/Razor573/Mika/total?label=downloads&color=2ea043" alt="مرات التنزيل" /></a> <a href="https://github.com/Razor573/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/Razor573/Mika?include_prereleases&label=version" alt="الإصدار" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: المركز الأول بين مستودعات Kotlin يوميًا وأسبوعيًا" /></a>
+<sub>Android 10+ · مفتوح المصدر ومجاني · بلا خادم · بلا root</sub><br/>
+<sub><a href="#ابدأ-في-ثلاث-خطوات">ابدأ ↓</a> · <a href="../README.en.md">التوثيق</a></sub>
 
-<sub>مفتوح المصدر ومجاني · بلا خادم · بلا root</sub>
+<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="النجوم" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=downloads&color=2ea043" alt="مرات التنزيل" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=version" alt="الإصدار" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: المركز الأول بين مستودعات Kotlin يوميًا وأسبوعيًا" /></a>
 
 <img src="../media/readme/hero.webp" width="100%" alt="رسم متحرك تعريفي بـ Mika: يبدأ بشعار Mika وعبارة «مساعد الذكاء الاصطناعي الذي يعيش في هاتفك»؛ ثم تقول «قارن بين ثلاثة محلات شاي بالحليب قريبة وأعدّ جدولًا»، وتواصل تصفح هاتفك بينما يفتح Mika تطبيق توصيل طعام على شاشته الخلفية، ويقارن المحلات واحدًا تلو الآخر ويعيد إليك جدولًا؛ ثم ثلاثة تسجيلات شاشة حقيقية: مقارنة هاتفين على الويب في جدول، وحفظ ثلاثة مقاهٍ ظهرت على Xiaohongshu في Dianping، ورسم مخطط لفاتورة؛ وأخيرًا الأنواع الثمانية من الأشياء التي يستطيع فعلها" />
 
@@ -78,10 +79,11 @@
 - **التطبيقات**: «لخّص ما تحدثت عنه المجموعة اليوم»؛ اجعل Mika «المساعد الرقمي الافتراضي» واضغط مطولًا على زر التشغيل لاستدعائه مع الشاشة الحالية <sub>(يعمل مع أي تطبيق، بلا root ودون تكامل خاص بكل تطبيق؛ أما تسجيل الدخول ورموز التحقق والدفع فتُترك لك)</sub>
 - **الويب**: «اطّلع على آراء الناس في هذه السماعات ولخّص المزايا والعيوب»، «نزّل ملف PDF لهذه الورقة البحثية وترجمه إلى العربية» <sub>(متصفح مدمج بمستوى متصفحات الحاسوب يبقيك مسجّل الدخول، وينزّل الملفات ويرفعها)</sub>
 - **الملفات**: «حوّل هذا التسجيل الصوتي إلى نص واجعله محضر اجتماع»، «اجمع الجداول الموجودة في لقطات الشاشة هذه في جدول Excel واحد» <sub>(لكل محادثة بيئة Linux معزولة تشغّل Python و Node و shell)</sub>
-- **الإنشاء**: أرسل صورة وقل «غيّر الخلفية إلى شاطئ»؛ «اصنع فيديو مدته 5 ثوانٍ من هذه الصورة» <sub>(الصور عبر OpenAI أو Gemini، والفيديو عبر Volcengine Ark Seedance، وكلها بمفتاحك الخاص)</sub>
-- **المكالمات**: «اتصل بفني الصيانة واسأله في أي ساعة يمكنه أن يأتي غدًا لإصلاح المكيّف»؛ وبعد المكالمة، يصوغ لك رسالة متابعة <sub>(صوت في الوقت الفعلي عبر OpenAI Realtime أو Volcengine Ark Doubao)</sub>
-- **بيانات الهاتف**: «انقل اجتماع الغد إلى الساعة 4 وأرسل رسالة نصية إلى كل المدعوين»، «ما رمز التحقق الذي وصل قبل قليل؟»، «فعّل وضع عدم الإزعاج وأوقفه غدًا في السابعة» <sub>(يسألك قبل الحذف أو إرسال الرسائل)</sub>
+- **الإنشاء**: أرسل صورة وقل «غيّر الخلفية إلى شاطئ»؛ «اصنع فيديو مدته 5 ثوانٍ من هذه الصورة» <sub>(الصور عبر OpenAI أو Gemini، والفيديو عبر Volcengine Ark Seedance أو OpenAI، وكلها بمفتاحك الخاص)</sub>
+- **المكالمات**: «اتصل بفني الصيانة واسأله في أي ساعة يمكنه أن يأتي غدًا لإصلاح المكيّف»؛ وبعد المكالمة، يصوغ لك رسالة متابعة <sub>(الوضع القياسي: التعرّف على الكلام ← نموذج الدردشة لديك ← تحويل النص إلى كلام، مع أي نماذج؛ أو الوضع الفوري عبر OpenAI Realtime أو Volcengine Ark Doubao)</sub>
+- **بيانات الهاتف**: «انقل اجتماع الغد إلى الساعة 4 وأرسل رسالة نصية إلى كل المدعوين»، «ما رمز التحقق الذي وصل قبل قليل؟»، «فعّل وضع عدم الإزعاج وأوقفه غدًا في السابعة»
 - **الأتمتة**: «سجّل حضوري اليومي في تطبيقات التسوق هذه، وكرّر ذلك كل يوم في الثامنة من الآن فصاعدًا»، «أخبرني عندما ينخفض سعر هذا بأكثر من 50 دولارًا»
+- **التطبيقات المصغّرة**: «اصنع لي متتبّعًا لشرب الماء»، «كم شربت من الماء هذا الأسبوع؟» <sub>(أدوات صغيرة يبنيها Mika في الدردشة، لكل منها بياناتها وشاشتها؛ ويمكن للمهام المجدولة والتذكيرات أن تسجّل فيها أيضًا)</sub>
 
 ## استدعِه من أي مكان
 
@@ -100,16 +102,14 @@
 
 ## ابدأ في ثلاث خطوات
 
-> **نسخة Mika 2 (`com.wangzan101.mika2`، `0.1.60` / v65):** يمكن تثبيتها جنبًا إلى جنب مع Mika الأصلي وتدعم **Vertex AI** (ملف JSON لحساب الخدمة) و**Antigravity** (تسجيل الدخول بحساب Google). لتسجيل Google Play كمصدر للتثبيت، ثبّت وحدّث عبر `./tools/install-mika2.sh path/to/mika2-release.apk` (macOS / Linux) أو `.\tools\install-mika2.ps1 -ApkPath .\mika2-release.apk` (Windows PowerShell).
-
-1. **التثبيت**: نزّل ملف APK من [صفحة الإصدارات (Releases)](https://github.com/Razor573/Mika/releases/latest).
+1. **التثبيت**: نزّل ملف APK من [صفحة الإصدارات (Releases)](https://github.com/wangzan101/Mika/releases/latest).
 2. **ربط نموذج**: في الإعدادات › النموذج، أدخل مفتاح API، أو سجّل الدخول ببساطة بحساب ChatGPT أو xAI أو OpenRouter ([النماذج وتسجيل الدخول](../models.en.md)). تُحتسب تكلفة النماذج بأسعار مزوّدها؛ أما Mika نفسه فمجاني.
 3. **للتحكم في تطبيقات الهاتف**: اتبع معالج «إعداد التحكم بالهاتف» في الإعدادات، واقرن «تصحيح الأخطاء اللاسلكي» على الهاتف مرة واحدة ([دليل الإعداد](../setup-guide.en.md)). تخطَّ هذه الخطوة إن كنت تريد المحادثة والويب والملفات فقط.
 
 ثم جرّب أن تقول: «اضبط منبهين غدًا صباحًا على 9:40 و 10:00».
 
 > 💡 هل لديك حاسوب قريب؟ أرسل هذه الرسالة إلى وكيل الذكاء الاصطناعي عليه وسيُعدّ كل شيء نيابةً عنك:<br/>
-> `Follow https://github.com/Razor573/Mika/blob/main/docs/install-with-agent.en.md to install Mika on the Android phone connected over USB.`
+> `Follow https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.en.md to install Mika on the Android phone connected over USB.`
 
 ## والمزيد
 
@@ -148,7 +148,7 @@
 
 ## الهواتف المدعومة
 
-تعمل المحادثة والويب والملفات بدءًا من Android 10؛ ويتطلب التحكم في التطبيقات Android 12، و**يُنصح بـ Android 14 أو أحدث**. لست متأكدًا من أن هاتفك مناسب؟ شغّل الإعدادات › الاسترداد والإصلاح › **فحص التوافق الذاتي**: يستغرق نحو دقيقة، ويمكنك [إرسال النتائج إلينا](https://github.com/Razor573/Mika/issues/new?template=device-report.yml) بنقرة واحدة.
+تعمل المحادثة والويب والملفات بدءًا من Android 10؛ ويتطلب التحكم في التطبيقات Android 12، و**يُنصح بـ Android 14 أو أحدث**. لست متأكدًا من أن هاتفك مناسب؟ شغّل الإعدادات › متقدم › **فحص التوافق الذاتي**: يستغرق نحو دقيقة، ويمكنك [إرسال النتائج إلينا](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) بنقرة واحدة.
 
 <details>
 <summary>المتطلبات بالتفصيل</summary>
@@ -164,9 +164,9 @@
 
 ## الخصوصية والأمان
 
-- **لا يوجد خادم لـ Mika**: ما تقوله وما يظهر على شاشتك لا يذهب إلا إلى مزوّد النموذج الذي أعددته؛ وتُخزَّن مفاتيح API والذكريات مشفّرة على الهاتف، وتبقى المحادثات وسجلات التنفيذ على الجهاز، ولا يتصل التحقق من التحديثات إلا بـ GitHub.
-- لا تحتفظ الذاكرة إلا بالتفضيلات وطرق إنجاز الأمور التي أخبرته بها صراحة، ويمكنك عرضها أو تعديلها أو حذفها؛ ولا تُحفظ كلمات المرور ورموز التحقق وأرقام البطاقات أبدًا.
-- قد يخالف التحكم الآلي في تطبيقات ومواقع الجهات الخارجية شروط خدمتها، فاستخدم تقديرك. وفي الأمور المهمة، استخدم وضع السؤال وراجع النتائج ([إخلاء المسؤولية](../disclaimer.en.md)).
+- **لا يوجد خادم لـ Mika**: ما تقوله وما يظهر على شاشتك لا يذهب إلا إلى مزوّد النموذج الذي أعددته؛ وتُخزَّن مفاتيح API مشفّرة على الهاتف، وتبقى الذكريات والمحادثات وسجلات التنفيذ على الجهاز (وينقلها النسخ الاحتياطي ونقل البيانات في Android إلى هاتف جديد، من دون المفاتيح)، ولا يتصل التحقق من التحديثات إلا بـ GitHub (وبمرايا التحديث المدرجة في «حول»؛ وهي مفعّلة افتراضيًا ويمكنك تعديلها أو إيقافها).
+- لا تحتفظ الذاكرة إلا بالتفضيلات وطرق إنجاز الأمور التي أخبرته بها صراحة، ويمكنك عرضها أو تعديلها أو حذفها؛ ولا تُحفظ كلمات المرور والرموز وأرقام البطاقات إلا إذا طلبت منه تذكّرها.
+- قد يخالف التحكم الآلي في تطبيقات ومواقع الجهات الخارجية شروط خدمتها، فاستخدم تقديرك. وفي الأمور المهمة، استخدم وضع السؤال وراجع النتائج ([إخلاء المسؤولية](../disclaimer.en.md)). تطبيقات مثل WeChat لديها أنظمة خاصة لكشف المخاطر، وقد تعرض تحذيرًا أمنيًا أو تقيّد تسجيل الدخول عند تشغيلها آليًا: خفّف الوتيرة وكن حذرًا مع الحسابات المهمة.
 
 <details>
 <summary><b>الأسئلة الشائعة</b></summary>
@@ -179,9 +179,9 @@
 
 **هل يمكنني استخدام نموذج يعمل على حاسوبي الخاص؟** نعم: اختر «مخصص» كمزوّد وأدخل عنوانه على شبكتك المحلية.
 
-**هل التطبيق متوفر بالعربية؟** نعم. تتوفر واجهة التطبيق بالعربية والإنجليزية والفارسية والصينية المبسطة والصينية التقليدية واليابانية والكورية والإسبانية والبرتغالية والروسية والإندونيسية والتركية والفيتنامية، وتتبع لغة النظام، ويمكن تغييرها من الإعدادات › اللغة. المعرفة المدمجة الخاصة بالتطبيقات والمواقع مكتوبة بالصينية، لكن ذلك لا يقيّدك: فالنموذج يقرؤها جيدًا، ويمكنك التحدث إلى Mika بالعربية.
+**هل التطبيق متوفر بالعربية؟** نعم. تتوفر واجهة التطبيق بالعربية والإنجليزية والفارسية والصينية المبسطة والصينية التقليدية واليابانية والكورية والإسبانية والبرتغالية والروسية والإندونيسية والتركية والفيتنامية، وتتبع لغة النظام، ويمكن تغييرها من الإعدادات › اللغة والمظهر. المعرفة المدمجة الخاصة بالتطبيقات والمواقع مكتوبة بالصينية، لكن ذلك لا يقيّدك: فالنموذج يقرؤها جيدًا، ويمكنك التحدث إلى Mika بالعربية.
 
-**من أين تأتي التحديثات؟** من [صفحة الإصدارات (Releases)](https://github.com/Razor573/Mika/releases) في هذا المستودع فقط؛ ويمكنك أيضًا الترقية من داخل التطبيق عبر حول Mika › التحقق من وجود تحديثات.
+**من أين تأتي التحديثات؟** من [صفحة الإصدارات (Releases)](https://github.com/wangzan101/Mika/releases) في هذا المستودع فقط؛ ويمكنك أيضًا الترقية من داخل التطبيق عبر حول Mika › التحقق من وجود تحديثات.
 
 المزيد من الإجابات في [الأسئلة الشائعة](../faq.en.md).
 
@@ -211,17 +211,17 @@ flowchart LR
 - **التوثيق**: كل الوثائق وترتيب القراءة المقترح موجودة في [فهرس الوثائق](../README.en.md)
 - **المجتمع**: انضم إلى [مجموعة الدردشة على X](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL)؛ وللتواصل مع المطوّر عبر WeChat، امسح رمز QR داخل التطبيق من حول Mika › التواصل مع المطوّر (واذكر Mika في طلبك)
 - **تابع المطوّر**: X ‏[@wangzan101](https://x.com/wangzan101)
-- **الإبلاغ عن مشكلة**: [افتح issue](https://github.com/Razor573/Mika/issues/new/choose)؛ ويمكن لخيار حول Mika › إرسال ملاحظات في التطبيق إرفاق معلومات التشخيص
+- **الإبلاغ عن مشكلة**: [افتح issue](https://github.com/wangzan101/Mika/issues/new/choose)؛ ويمكن لخيار حول Mika › إرسال ملاحظات في التطبيق إرفاق معلومات التشخيص
 - **المساهمة**: أسهل بداية هي إضافة معرفة باستخدام تطبيق أو موقع (نص عادي، لا حاجة إلى كتابة شيفرة)؛ والمساهمات البرمجية مرحَّب بها أيضًا، راجع [دليل المساهمة](../../.github/CONTRIBUTING.md)
 
-<p align="center">⭐ إن وفّر عليك Mika وقتًا، فامنحه نجمة — فهذا يساعد مزيدًا من الناس على اكتشافه.</p>
+<p align="center"><a href="https://github.com/wangzan101/Mika"><picture><source media="(prefers-color-scheme: dark)" srcset="../media/readme/star-card.ar.dark.svg" /><img src="../media/readme/star-card.ar.light.svg" width="640" alt="إن وفّر عليك Mika وقتًا، فامنحه نجمة — فهذا يساعد مزيدًا من الناس على اكتشافه." /></picture></a></p>
 
 ## سجل النجوم
 
-<a href="https://star-history.com/#Razor573/Mika&Date">
+<a href="https://star-history.com/#wangzan101/Mika&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="مخطط سجل النجوم" src="https://api.star-history.com/svg?repos=Razor573/Mika&type=Date&v=20261125-2135" width="600" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
+    <img alt="مخطط سجل النجوم" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
   </picture>
 </a>
 
@@ -229,8 +229,8 @@ flowchart LR
 
 شكرًا لكل من ساعد في بناء Mika:
 
-<a href="https://github.com/Razor573/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Razor573/Mika&max=100&columns=12" alt="المساهمون" />
+<a href="https://github.com/wangzan101/Mika/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="المساهمون" />
 </a>
 
 ## الترخيص

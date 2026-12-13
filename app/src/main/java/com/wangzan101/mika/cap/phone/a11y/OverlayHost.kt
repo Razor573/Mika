@@ -243,6 +243,24 @@ class OverlayHost internal constructor(private val service: ScreenAccessibility)
      */
     suspend fun <T> passInjectedGesturesThrough(block: suspend () -> T): T = injectedGestures.passThrough(block)
 
+    /**
+     * 把此刻所有浮层临时藏起来,返回恢复动作。区域截图在截屏前调用,避免把球、卡片、键盘以外的自己的条也截进去。
+     * 临时隐藏和窗口主人自己的显隐分开叠加(见 [OverlayWindow.setVisible]):藏着期间主人照样改显隐,恢复时只撤掉临时隐藏。
+     * 之后新加的窗口(冻结帧)不在这份名单里,不会被一起藏住。
+     */
+    internal fun conceal(): OverlayConceal = OverlayConceal(windows.map { it.show })
+
+    /** 等藏起来的那一帧交给合成器。没有窗口时也空等两帧,给输入法让开的时间。 */
+    internal suspend fun awaitFrames() {
+        val anchor = windows.firstOrNull { it.isOpen }
+        if (anchor != null) anchor.awaitPresented()
+        else repeat(2) {
+            kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+                Choreographer.getInstance().postFrameCallback { if (cont.isActive) cont.resume(Unit) }
+            }
+        }
+    }
+
     /** 拆掉全部浮层(服务断开时)。 */
     fun closeAll() {
         windows.toList().forEach(OverlayWindow::close)
@@ -260,6 +278,43 @@ class OverlayHost internal constructor(private val service: ScreenAccessibility)
     }
 }
 
+/**
+ * 一个浮层窗口的显隐:窗口主人要不要显示([want])和宿主的临时隐藏([setConcealed])分开记,
+ * 实际可见 = 主人要显示 && 没在临时隐藏。临时隐藏期间主人改的显隐照样记下,撤掉临时隐藏后按主人最新的意思显示。
+ */
+internal class OverlayShow(private val apply: (visible: Boolean) -> Unit) {
+    var wanted = true
+        private set
+    var concealed = false
+        private set
+    val visible: Boolean get() = wanted && !concealed
+
+    fun want(visible: Boolean) {
+        wanted = visible
+        apply(this.visible)
+    }
+
+    fun setConcealed(concealed: Boolean) {
+        this.concealed = concealed
+        apply(visible)
+    }
+}
+
+/** 一次 [OverlayHost.conceal]:立刻临时藏起名单里的窗口;[restore] 只撤掉这层临时隐藏,重复调用只有第一次生效。 */
+internal class OverlayConceal(private val targets: List<OverlayShow>) {
+    private var restored = false
+
+    init {
+        targets.forEach { it.setConcealed(true) }
+    }
+
+    fun restore() {
+        if (restored) return
+        restored = true
+        targets.forEach { it.setConcealed(false) }
+    }
+}
+
 /** [OverlayHost.open] 加上的一个窗口。拆掉之后再调用什么都不做。 */
 class OverlayWindow internal constructor(
     private val host: OverlayHost,
@@ -270,6 +325,14 @@ class OverlayWindow internal constructor(
 ) {
     var isOpen = true
         private set
+
+    /** 主人的显隐([setVisible])和宿主的临时隐藏([OverlayHost.conceal])叠在一起决定实际可见。 */
+    internal val show = OverlayShow { visible ->
+        if (isOpen) {
+            if (!visible && frame.visibility == View.VISIBLE) hiddenAt = SystemClock.uptimeMillis()
+            frame.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+        }
+    }
 
     /** 窗口此刻的宽高(像素);还没排版时为 0。 */
     val width: Int get() = frame.width
@@ -355,8 +418,7 @@ class OverlayWindow internal constructor(
      */
     fun setVisible(visible: Boolean) {
         if (!isOpen) return
-        if (!visible && frame.visibility == View.VISIBLE) hiddenAt = SystemClock.uptimeMillis()
-        frame.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+        show.want(visible)
     }
 
     /** 窗口此刻显示着:还没拆掉,也没被 [setVisible] 藏起来。 */
@@ -371,19 +433,41 @@ class OverlayWindow internal constructor(
      */
     val settling: Boolean get() = isOpen && frame.visibility != View.VISIBLE && SystemClock.uptimeMillis() - hiddenAt < GONE_SETTLE_MS
 
+    /** 内容改成铺满窗口。全屏冻结帧要用它,包住内容的测量到不了屏幕边。 */
+    fun fillContent() {
+        if (!isOpen) return
+        val child = frame.getChildAt(0) ?: return
+        child.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        child.requestLayout()
+    }
+
     /**
      * 能不能接收键盘:要在浮层里打字时打开(输入法才会弹出来对着它),收起时立刻关上,把焦点还给下面的 App。
+     * [showIme] 为 false 时窗口能收返回键,但先不把输入法叫出来(冻结帧要保持 1:1,不能被键盘挤变形)。
      */
-    fun setFocusable(focusable: Boolean) {
+    fun setFocusable(focusable: Boolean, showIme: Boolean = focusable) {
         if (!isOpen) return
         val flags = if (focusable) params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
             else params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        if (flags == params.flags) return
+        val mode = when {
+            focusable && showIme ->
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            focusable ->
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            else -> WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+        }
+        if (flags == params.flags && params.softInputMode == mode) return
         params.flags = flags
-        params.softInputMode = if (focusable) {
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-        } else WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+        params.softInputMode = mode
         update()
+        if (focusable) {
+            frame.isFocusable = true
+            frame.isFocusableInTouchMode = true
+            frame.requestFocus()
+        }
     }
 
     /**
@@ -406,6 +490,22 @@ class OverlayWindow internal constructor(
             return block()
         } finally {
             if (isOpen) content.visibility = View.VISIBLE
+        }
+    }
+
+    /** 藏起来或刚加上的那一帧交给合成器,再等两个刷新。 */
+    internal suspend fun awaitPresented() {
+        if (!isOpen) return
+        withTimeoutOrNull(GONE_WAIT_MS) {
+            suspendCancellableCoroutine { cont ->
+                frame.viewTreeObserver.registerFrameCommitCallback { if (cont.isActive) cont.resume(Unit) }
+                frame.invalidate()
+            }
+        }
+        repeat(GONE_FRAMES) {
+            suspendCancellableCoroutine { cont ->
+                Choreographer.getInstance().postFrameCallback { if (cont.isActive) cont.resume(Unit) }
+            }
         }
     }
 

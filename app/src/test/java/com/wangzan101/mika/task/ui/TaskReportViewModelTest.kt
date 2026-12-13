@@ -29,6 +29,12 @@ class TaskReportViewModelTest {
         assertEquals("简短回答", TaskReportViewModel.excerpt("简短回答"))
     }
 
+    /** 节选按单元截到 240 个:切点落在 emoji 中间时退一格,不以半个代理结尾;emoji 整个在上限之内的照旧。 */
+    @Test fun excerptIsNotCutInsideAnEmoji() {
+        assertEquals("x".repeat(239) + "…", TaskReportViewModel.excerpt("x".repeat(239) + "🎉还有"))
+        assertEquals("x".repeat(238) + "🎉", TaskReportViewModel.excerpt("x".repeat(238) + "🎉"))
+    }
+
     @Test fun preservesBeforeAfterAndBatchActionsInTheSameStep() {
         val events = listOf(
             RunEvent.TaskPlayback(1, 4, "phone_tap", "a", 10, 11, PlaybackMark("tap", 900, 50)),

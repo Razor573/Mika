@@ -9,7 +9,7 @@
     <string name="persona_name">Nombre</string>
     <string name="persona_prompt">Instrucciones</string>
     <string name="persona_prompt_hint">Tono, longitud, redacción, formato…</string>
-    <string name="persona_counter">%1$d caracteres · unos %2$d tokens</string>
+    <string name="persona_counter">%1$d caracteres</string>
     <string name="persona_preview">Previsualizar la indicación completa</string>
     <string name="persona_preview_note">Las reglas grises son fijas. Una persona puede cambiar el tono y la redacción, nunca la seguridad, los permisos ni lo que Mika informa.</string>
     <string name="persona_manage">Gestionar personas</string>

@@ -1,6 +1,6 @@
 package com.wangzan101.mika.core.run.record
 
-import com.wangzan101.mika.core.model.usage.DeepSeekCost
+import com.wangzan101.mika.core.model.usage.TaskCost
 import kotlinx.serialization.Serializable
 
 /**
@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
  * - [steps]:主循环走到第几轮(真执行了的回复里最大的步号);[observeCalls] / [actCalls] 是读、操作各做了几次(含子步)。
  * - [outcome]:[RunEvent.TaskEnded.outcome],没结束为 unfinished;[failKind] 是失败的类别;[judged] 是交出回答后另判的结局。
  */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 data class RunMetrics(
     val runId: String = "",
@@ -64,21 +65,15 @@ data class RunMetrics(
     val outcome: String = UNFINISHED,
     val failKind: String? = null,
     val judged: String? = null,
-    val deepSeekCost: DeepSeekCost? = null,
-    val lightRejectedCalls: Int = 0,
-    val lightRetriedCalls: Int = 0,
+    @kotlinx.serialization.json.JsonNames("deepSeekCost") val cost: TaskCost? = null,
 ) {
     val otherMs: Long get() = (totalMs - modelMs - observeMs - actMs).coerceAtLeast(0)
 
     /** 输入加输出(缓存命中含在输入里)。 */
     val tokens: Long get() = inputTokens + outputTokens
 
-    /** 办成了:报了成功(含没能核查的),交出回答后也没判成只办了一部分或办不到。 */
+    /** 办成了:报了成功(含没能核实的),交出回答后也没判成只办了一部分或办不到。 */
     val succeeded: Boolean get() = outcome in SUCCESS && judged !in NOT_DONE
-
-    val lightRejected: Int get() = lightRejectedCalls
-
-    val lightRejectionRate: Double get() = if (lightCalls <= 0) 0.0 else lightRejectedCalls.toDouble() / lightCalls
 
     /**
      * 按事件顺序累计;[build] 随时可调。运行记录的写线程用它边写边算,不必在收尾时重读整份记录。
@@ -94,8 +89,6 @@ data class RunMetrics(
         private var firstFeedback: Long? = null
         private var calls = 0
         private var light = 0
-        private var lightRejected = 0
-        private var lightRetried = 0
         private var noUsage = 0
         private var input = 0L
         private var output = 0L
@@ -116,10 +109,8 @@ data class RunMetrics(
                 is RunEvent.TaskStarted -> if (started == null) { started = e.atMs; goal = e.goal.take(GOAL_MAX) }
                 is RunEvent.ModelReply -> {
                     calls++
-                    val isLightRejected = e.role == ROLE_LIGHT_REJECTED || (e.role == ROLE_LIGHT && e.accepted == false)
-                    if (e.role == ROLE_LIGHT || isLightRejected) light++
-                    if (isLightRejected) lightRejected++
-                    if (e.usageReported == false || (e.inputTokens == null && e.outputTokens == null)) noUsage++
+                    if (e.role == ROLE_LIGHT || !e.acted) light++
+                    if (e.inputTokens == null && e.outputTokens == null) noUsage++
                     input += e.inputTokens ?: 0
                     output += e.outputTokens ?: 0
                     cached += e.cachedTokens ?: 0
@@ -141,7 +132,6 @@ data class RunMetrics(
                 is RunEvent.TaskEnded -> if (ended == null) ended = e
                 is RunEvent.ModelCalls -> all = e
                 is RunEvent.OutcomeJudged -> judged = e.outcome
-                is RunEvent.State -> if (e.name == "light_retry") lightRetried++
                 else -> Unit
             }
         }
@@ -208,9 +198,7 @@ data class RunMetrics(
                 outcome = end?.outcome ?: UNFINISHED,
                 failKind = end?.kind,
                 judged = judged,
-                deepSeekCost = all?.deepSeekCost,
-                lightRejectedCalls = lightRejected,
-                lightRetriedCalls = lightRetried,
+                cost = all?.cost,
             )
         }
     }
@@ -221,7 +209,6 @@ data class RunMetrics(
         private const val OBSERVE = "observe"
         private const val ACT = "act"
         private const val ROLE_LIGHT = "light"
-        private const val ROLE_LIGHT_REJECTED = "light_rejected"
         /** 包在外层调用里的子步:一批动作里的一步、页面脚本里的一个动作。 */
         private val NESTED = setOf("batch", "script")
         private val SUCCESS = setOf("succeeded", "unverified")
@@ -248,13 +235,8 @@ data class RunStats(
     val observeMs: Long,
     val actMs: Long,
     val otherMs: Long,
-    val lightCalls: Int = 0,
-    val lightRejectedCalls: Int = 0,
-    val lightRetriedCalls: Int = 0,
 ) {
     val successRate: Double get() = if (runs == 0) 0.0 else succeeded.toDouble() / runs
-    val lightRejected: Int get() = lightRejectedCalls
-    val lightRejectionRate: Double get() = if (lightCalls <= 0) 0.0 else lightRejectedCalls.toDouble() / lightCalls
 
     companion object {
         fun of(runs: List<RunMetrics>): RunStats = RunStats(
@@ -269,9 +251,6 @@ data class RunStats(
             observeMs = runs.sumOf { it.observeMs },
             actMs = runs.sumOf { it.actMs },
             otherMs = runs.sumOf { it.otherMs },
-            lightCalls = runs.sumOf { it.lightCalls },
-            lightRejectedCalls = runs.sumOf { it.lightRejectedCalls },
-            lightRetriedCalls = runs.sumOf { it.lightRetriedCalls },
         )
 
         /** 中位数;偶数个取中间两个的平均(向下取整)。空表为 null。 */

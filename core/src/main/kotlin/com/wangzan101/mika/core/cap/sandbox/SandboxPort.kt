@@ -25,6 +25,9 @@ sealed interface SandboxStatus {
     data class Broken(val reason: String) : SandboxStatus
 }
 
+/** 单个工作区上限的默认档(4 GiB);设置里的默认档位、附件导入的默认上限都取这一个值。 */
+const val SANDBOX_WORKSPACE_MAX_BYTES = 4L shl 30
+
 /** Agent 接触 Linux 沙箱的唯一入口;路径都是沙箱里的路径([SandboxPaths])。 */
 interface SandboxPort {
     val folderFiles: FolderFiles? get() = null
@@ -74,6 +77,12 @@ interface SandboxPort {
 
     fun freeBytes(): Long
     fun workspaceBytes(workspace: String): Long
+
+    /**
+     * 一个工作区最多占多少(设置 › 任务运行 › 单个工作区上限)。沙箱命令能写的单个文件也按它算,
+     * 所以在工作区里产出一个和上限一样大的文件是允许的。默认 [SANDBOX_WORKSPACE_MAX_BYTES]。
+     */
+    fun workspaceMaxBytes(): Long = SANDBOX_WORKSPACE_MAX_BYTES
 
     /**
      * 存完整输出到 /workspace/.mika/out-<n>.txt,返回沙箱路径。经 [files] 新建(.mika 被换成链接等时抛异常,不写任何东西)。

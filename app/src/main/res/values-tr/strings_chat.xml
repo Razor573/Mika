@@ -17,7 +17,7 @@
     <string name="chat_example_replace_action">Taslağı değiştir</string>
     <string name="recommendations_title">Kayıtlı görevler</string>
     <string name="recommendations_drag">Sıralamak için sürükleyin</string>
-    <string name="recommendations_drag_hint">Sırayı değiştirmek için tutamacı sürükleyin.</string>
+    <string name="recommendations_drag_hint">Sıralamak için sağdaki tutamacı sürükleyin; silmek için soldaki eksiye dokunun.</string>
     <string name="recommendations_move_up">Yukarı taşı</string>
     <string name="recommendations_move_down">Aşağı taşı</string>
     <string name="recommendations_add">Görev ekle</string>
@@ -58,7 +58,7 @@
     <string name="chat_missing">Eksik: %1$s</string>
     <string name="chat_go_settings">Ayarları aç</string>
     <string name="chat_menu">Menü</string>
-    <string name="drawer_personal">Kişisel Asistan</string>
+    <string name="personal_history_title">Kişisel Asistan</string>
     <string name="chat_new">Yeni sohbet</string>
     <string name="chat_expand_steps">Adımları göster</string>
     <string name="chat_view_process">Nasıl gittiğini gör</string>
@@ -83,8 +83,14 @@
     <string name="drawer_phone_not_ready">Telefon kontrolü hazır değil</string>
     <string name="all_ready">Her şey hazır</string>
     <string name="drawer_plans">Zamanlanmış görevler</string>
-    <string name="memory_and_skills">Bellek ve beceriler</string>
     <string name="drawer_browser">Tarayıcı</string>
+    <string name="drawer_all_features">Daha fazla</string>
+    <string name="drawer_nav_pinned_hint">Kenar çubuğunda göster</string>
+    <string name="drawer_nav_more_hint">Daha fazla içinde</string>
+    <string name="drawer_nav_move_up">Yukarı taşı</string>
+    <string name="drawer_nav_move_down">Aşağı taşı</string>
+    <string name="drawer_nav_pin">Kenar çubuğunda göster</string>
+    <string name="drawer_nav_unpin">Kenar çubuğundan kaldır</string>
     <string name="drawer_recent">Son</string>
     <string name="drawer_delete_title">Bu sohbet silinsin mi?</string>
     <string name="drawer_delete_body">\“%1$s\” ve içindeki dosyalar silinecek.</string>
@@ -92,6 +98,10 @@
     <plurals name="drawer_delete_schedules">
         <item quantity="one">Bu sohbetteki %1$d zamanlanmış görev korunacak.</item>
         <item quantity="other">Bu sohbetteki %1$d zamanlanmış görev korunacak.</item>
+    </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="one">Bu sohbetin görevler için açtığı %1$d sohbet silinmez ve kenar çubuğunda görünür.</item>
+        <item quantity="other">Bu sohbetin görevler için açtığı %1$d sohbet silinmez ve kenar çubuğunda görünür.</item>
     </plurals>
     <string name="drawer_select">Seç</string>
     <string name="drawer_selected_count">%1$d seçildi</string>
@@ -109,6 +119,10 @@
     <plurals name="drawer_delete_many_schedules">
         <item quantity="one">İçlerindeki %1$d zamanlanmış görev korunacak.</item>
         <item quantity="other">İçlerindeki %1$d zamanlanmış görev korunacak.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="one">Bu sohbetlerin görevler için açtığı %1$d sohbet silinmez ve kenar çubuğunda görünür.</item>
+        <item quantity="other">Bu sohbetlerin görevler için açtığı %1$d sohbet silinmez ve kenar çubuğunda görünür.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="one">%1$d sohbet siliniyor…</item>
@@ -191,6 +205,7 @@
     <string name="attach_grant_hint">Sistem fotoğraf seçiciyi kullanmak için yukarıdaki \“Fotoğraflar\”a da dokunabilirsiniz</string>
     <string name="attach_full">Bir seferde en fazla %1$d ek</string>
     <string name="attach_no_camera">Kullanılabilir kamera uygulaması yok</string>
+    <string name="attach_camera_denied">Kamera erişimi reddedildi, bu yüzden fotoğraf çekilemedi</string>
     <string name="attach_gone">Bu ek artık yok</string>
     <string name="attach_importing">Ekler ekleniyor…</string>
     <string name="attach_remove">%1$s kaldır</string>
@@ -322,4 +337,19 @@
     <string name="chat_example_share">Mika proje bağlantısını https://github.com/wangzan101/mika bir arkadaşınla paylaş ve telefonu onun yerine kullanabildiğini söyle.</string>
     <string name="chat_video">Video</string>
     <string name="chat_video_play">Oynat</string>
+    <string name="chat_editing_message">Mesaj düzenleniyor</string>
+    <string name="chat_edit_cancel">Düzenlemeyi iptal et</string>
+    <string name="chat_edit_save_title">Düzenlenen mesajı kaydet</string>
+    <string name="chat_edit_resend_warning_later">Yeniden göndermek bu yanıtı ve sonraki tüm mesajları konuşmadan kaldırır.</string>
+    <string name="chat_edit_resend_warning_reply">Yeniden göndermek mevcut yanıtı değiştirir.</string>
+    <string name="chat_edit_save_and_resend">Kaydet ve yeniden gönder</string>
+    <string name="chat_edit_save_only">Yalnızca kaydet</string>
+    <string name="chat_edited_badge">Düzenlendi</string>
+    <string name="chat_edited_resend">Yeniden gönder</string>
+    <string name="chat_resend_edited_title">Düzenlenen mesajı yeniden gönder</string>
+    <string name="chat_hide_edits">Düzenlemeleri gizle</string>
+    <string name="recommendations_home_group">Yeni sohbet ana sayfası</string>
+    <string name="recommendations_edit_list">Düzenle</string>
+    <string name="drawer_nav_drag_hint">Sıralamak için basılı tut</string>
+    <string name="drawer_update">Güncelle</string>
 </resources>

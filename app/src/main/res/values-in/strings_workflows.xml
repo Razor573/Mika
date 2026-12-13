@@ -6,6 +6,7 @@
     <string name="workflow_continue">Lanjutkan</string>
     <string name="workflow_review_note">Periksa percakapan langkah ini sebelum melanjutkan.</string>
     <string name="workflow_interrupted">Eksekusi terputus; tindakan mungkin sudah dilakukan.</string>
+    <string name="workflow_stopped">Anda menghentikan langkah ini; tindakan mungkin sudah dilakukan.</string>
     <string name="workflow_start_failed">Langkah ini tidak dapat dimulai.</string>
     <string name="workflow_result_too_long">Hasil terlalu panjang. Edit sebelum melanjutkan.</string>
     <string name="workflow_view_chat">Lihat percakapan</string>
@@ -45,4 +46,11 @@
     <string name="workflow_busy">Tugas beberapa langkah lain sedang berjalan. Jeda dahulu.</string>
     <string name="workflow_read_failed">Tugas tersimpan tidak dapat dibaca. Coba lagi.</string>
     <string name="workflow_result_save_failed">Progres gagal disimpan. Langkah berikutnya belum dimulai. Coba simpan lagi.</string>
+    <string name="workflow_empty_title">Belum ada tugas beberapa langkah</string>
+    <string name="workflow_empty_body">Gabungkan %1$d–%2$d langkah menjadi tugas yang dapat digunakan ulang. Mika menjalankannya berurutan dan meneruskan setiap hasil ke langkah berikutnya.</string>
+    <string name="workflow_saved_section">Tugas tersimpan</string>
+    <string name="workflow_no_templates_note">Belum ada templat tugas tersimpan. Riwayat eksekusi sebelumnya tetap ada di bawah.</string>
+    <string name="workflow_delete_record_action">Hapus catatan</string>
+    <string name="workflow_delete_template_body">Tindakan ini menghapus templat tugas tersimpan. Catatan eksekusi yang ada tidak akan terpengaruh.</string>
+    <string name="workflow_delete_record_body">Tindakan ini menghapus catatan tersimpan beserta hasil setiap langkahnya secara permanen.</string>
 </resources>

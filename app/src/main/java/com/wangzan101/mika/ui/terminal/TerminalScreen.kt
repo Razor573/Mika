@@ -261,7 +261,7 @@ private fun ErrorBox(error: SandboxError, onRetry: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp)) {
         Text(errorText(error), style = MikaType.Body, color = ConsoleFg)
         Spacer(Modifier.height(16.dp))
-        TextButton(onClick = onRetry) { Text(tr(R.string.terminal_retry), color = MikaTheme.colors.accent) }
+        TextButton(onClick = onRetry) { Text(tr(R.string.terminal_retry), color = MikaTheme.colors.ink) }
     }
 }
 
@@ -273,7 +273,7 @@ private fun ResultBanner(phase: TerminalSession.Phase, exitCode: Int?, onRetry: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(resultText(phase, exitCode), Modifier.weight(1f), style = MikaType.Body, color = c.ink)
-        TextButton(onClick = onRetry) { Text(tr(R.string.terminal_retry), color = c.accent) }
+        TextButton(onClick = onRetry) { Text(tr(R.string.terminal_retry), color = c.ink) }
     }
 }
 

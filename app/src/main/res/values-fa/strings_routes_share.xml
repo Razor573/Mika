@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routes_import">وارد کردن مسیر</string>
+    <string name="routes_list">مسیرها</string>
+    <string name="routes_share">اشتراک‌گذاری مسیر</string>
+    <string name="routes_share_failed">اشتراک‌گذاری ممکن نشد</string>
+    <string name="routes_step_count">گام‌ها: %1$d</string>
+    <string name="routes_step_target">%1$s «%2$s»</string>
+    <string name="routes_import_hint">مسیری را که کسی با شما به اشتراک گذاشته جای‌گذاری کنید، یا فایل اشتراکی را انتخاب کنید.</string>
+    <string name="routes_import_read">خواندن</string>
+    <string name="routes_import_paste">جای‌گذاری از کلیپ‌بورد</string>
+    <string name="routes_import_pick_file">انتخاب فایل</string>
+    <string name="routes_import_read_failed">این فایل خوانده نشد</string>
+    <string name="routes_import_clipboard_empty">کلیپ‌بورد متنی ندارد</string>
+    <string name="routes_import_not_route">این مسیری نیست که از Mika به اشتراک گذاشته شده باشد. کل متن اشتراکی را جای‌گذاری کنید، یا فایل اشتراکی را انتخاب کنید.</string>
+    <string name="routes_import_unsupported">این مسیر از نسخه دیگری از Mika است که این نسخه نمی‌تواند آن را بخواند. Mika را به‌روز کنید و دوباره امتحان کنید.</string>
+    <string name="routes_import_invalid">این مسیر ناقص است یا تغییر کرده، بنابراین وارد نمی‌شود:\n%1$s</string>
+    <string name="routes_import_add">افزودن این مسیر</string>
+    <string name="routes_import_phrase">چه زمانی استفاده می‌شود</string>
+    <string name="routes_import_apps">برنامه‌های مرتبط</string>
+    <string name="routes_import_privacy">مسیر فقط ثبت می‌کند در کدام برنامه و کجا ضربه بزند. پس از افزودن، وقتی همان کار را بخواهید Mika آن را دنبال می‌کند و در هر گام صفحه را بررسی می‌کند.</string>
+    <string name="routes_import_duplicate_title">این مسیر را از قبل دارید</string>
+    <string name="routes_import_duplicate_body">«%1$s» از قبل در مسیرهای شماست. جایگزین شود یا یک نسخه ذخیره شود؟</string>
+    <string name="routes_import_overwrite">جایگزینی</string>
+    <string name="routes_import_save_copy">ذخیره نسخه</string>
+    <string name="routes_imported">مسیر «%1$s» افزوده شد</string>
+</resources>

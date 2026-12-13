@@ -175,7 +175,7 @@ class RunTimelineViewModelTest {
         assertEquals(1, look.screenshotId)
         assertTrue(store.screen(id, 1)!!.isFile)
         assertEquals("没变化", tap.result)
-        assertEquals("出错:界面已经变了,要重新看屏幕", stale.result)
+        assertEquals("出错：界面已经变了，要重新看屏幕", stale.result)
         assertNull(launch.screenshotId)
 
         val h = ui.header
@@ -185,6 +185,23 @@ class RunTimelineViewModelTest {
         assertEquals("1 分 5 秒", h.duration)
         assertEquals(4, h.modelCalls)
         assertEquals("没有核查", h.verdict)
+    }
+
+    /** 这一步的详情按单元截到 80 个:切点落在 emoji 中间时退一格,不以半个代理结尾。 */
+    @Test fun aStepDetailIsNotCutInsideAnEmoji() {
+        val id = run("发消息") {
+            event(RunEvent.TaskStarted(clock, "发消息", "m1"))
+            event(RunEvent.ModelReply(clock, 1, "", "phone_type_text", """{"text":"${"字".repeat(79)}🎉还有"}""", 10, 1, null))
+            event(RunEvent.ToolResult(clock, 1, "phone_type_text", """{"ok":true}""", true, null))
+            event(RunEvent.TaskEnded(clock, "succeeded", "好了"))
+        }
+        assertEquals("字".repeat(79) + "…", ready(id).steps.single().detail)
+    }
+
+    /** 这一步出错的说明按单元截到 240 个（不带省略号）:切点落在 emoji 中间时退一格,不以半个代理结尾。 */
+    @Test fun anErrorMessageIsNotCutInsideAnEmoji() {
+        val message = "字".repeat(239) + "🎉还有"
+        assertEquals("出错：" + "字".repeat(239), RunTimelineViewModel.failureLabel("""{"ok":false,"error":"odd_code","message":"$message"}"""))
     }
 
     @Test fun rejectedLightReplyCountsAsCallButNotStep() {
@@ -292,7 +309,7 @@ class RunTimelineViewModelTest {
             event(RunEvent.ModelReply(clock, 3, "好了", "finish", """{"answer":"x"}""", null, null, null))
             event(RunEvent.Verifier(clock, "fail", "{}"))
             event(RunEvent.ToolResult(clock, 3, "finish", """{"ok":false,"error":"verification_failed"}""", null, null))
-            event(RunEvent.TaskEnded(clock, "failed", "Stopped safely"))
+            event(RunEvent.TaskEnded(clock, "failed", "已安全停止"))
         }
         val ui = ready(id)
         assertEquals(listOf(Tag("守卫提醒:画面一直没变化", TagTone.Warn)), ui.steps[0].tags)
@@ -303,7 +320,7 @@ class RunTimelineViewModelTest {
         assertEquals("出错了", ui.steps.single { it.step == 5 }.result)
         // 按规矩没收的不算出错:不带「出错」(界面按这个前缀把一步标成失败),说没收和原因;工具用界面上的名字
         val declined = ui.steps.single { it.step == 6 }
-        assertEquals("不是你亲口说的,没有写入", declined.result)
+        assertEquals("不是你亲口说的，没有写入", declined.result)
         assertEquals("写入记忆", declined.tool)
         // 同一个错误码,结果里没写不计入失败的(存技能)照旧算出错
         assertEquals("出错了", ui.steps.single { it.step == 7 }.result)

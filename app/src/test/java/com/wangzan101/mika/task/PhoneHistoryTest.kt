@@ -26,7 +26,7 @@ import org.junit.rules.TemporaryFolder
 
 class PhoneHistoryTest {
     @get:Rule val tmp = TemporaryFolder()
-    private fun runs() = RunStore(tmp.root, { null }, 30, { 1_780_000_000_000L }, { it })
+    private fun runs() = RunStore(tmp.root, { null }, 30, { 1_780_000_000_000L }) { it }
     private fun conversations() = ConversationStore(tmp.root.resolve("conversations"))
     private fun traces() = TraceStore(tmp.root.resolve("traces"))
     private fun history() = PhoneHistory(conversations(), runs(), traces(), { true })
@@ -231,5 +231,12 @@ class PhoneHistoryTest {
         assertEquals(listOf("", "已回复"), turns.map { it.getValue("answer").jsonPrimitive.content })
         assertEquals(listOf("", "帮我回个好的"), turns.map { it.getValue("goal").jsonPrimitive.content })
         assertFalse(turns.toString().contains("张三"))
+    }
+
+    /** 交给电脑的历史是原字:小应用页面值的标记去掉。 */
+    @Test fun remoteHistoryGoalDropsPageValueMarks() {
+        conversations().append("mini", Turn("查 " + com.wangzan101.mika.core.miniapp.PageValues.mark("牛奶"), "好了", "succeeded"))
+        val turns = history().turns("mini", 0, 20)!!.getValue("turns").jsonArray
+        assertEquals("查 牛奶", turns.single().jsonObject.getValue("goal").jsonPrimitive.content)
     }
 }

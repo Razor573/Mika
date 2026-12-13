@@ -5,8 +5,6 @@ import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.Role
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.wangzan101.mika.core.testing.TOOLS
@@ -135,8 +133,8 @@ class HistoryPrunerTest {
         assertEquals(listOf<Int?>(2, 3, 4, 5), ids(HistoryPruner.limitImages(early, 4)))
     }
 
-    // 缩短按结果里读到的观察是什么样的东西,缩短后留着结局和观察编号
-    @Test fun shrinksByObservationFormAndKeepsOutcomeAndObsIds() {
+    // 缩短按结果里读到的观察是什么样的东西,缩短后留着结局
+    @Test fun shrinksByObservationFormAndKeepsOutcome() {
         fun round(id: String, tool: String, content: String, form: com.wangzan101.mika.core.screen.observation.ObsForm, obsId: Int) = listOf(
             Message(Role.Assistant, listOf(Part.ToolCall(id, tool, "{}")), Author.Mika),
             Message(Role.Tool, listOf(Part.ToolResult(id, content, false, listOf(com.wangzan101.mika.core.screen.observation.ReadTag(obsId, form)))), Author.Mika),
@@ -151,12 +149,12 @@ class HistoryPrunerTest {
             (1..6).flatMap { tap("t$it") }
         val rs = results(HistoryPruner.prune(h, TOOLS, cut)).associateBy { it.callId }
         // 界面状态一律缩短;页面、命令输出只在大时缩短;用户说的不缩
-        assertTrue(HistoryPruner.OMITTED in rs["i"]!!.content && "\"obsIds\":[1]" in rs["i"]!!.content && "\"currentApp\":\"com.x\"" in rs["i"]!!.content)
-        assertTrue(HistoryPruner.OMITTED_READ in rs["p"]!!.content && "\"obsIds\":[2]" in rs["p"]!!.content && "https://a.example.com/" in rs["p"]!!.content)
-        assertTrue("短的正文" in rs["s"]!!.content && "obsIds" !in rs["s"]!!.content)
+        assertTrue(HistoryPruner.OMITTED in rs["i"]!!.content && "\"currentApp\":\"com.x\"" in rs["i"]!!.content)
+        assertTrue(HistoryPruner.OMITTED_READ in rs["p"]!!.content && "https://a.example.com/" in rs["p"]!!.content)
+        assertTrue("短的正文" in rs["s"]!!.content)
         assertTrue(long in rs["m"]!!.content)
         val c = rs["c"]!!.content
-        assertTrue(c, "\"ok\":false" in c && "\"error\":\"exit_nonzero\"" in c && "命令失败" in c && "\"exitCode\":2" in c && "\"obsIds\":[5]" in c && long !in c)
+        assertTrue(c, "\"ok\":false" in c && "\"error\":\"exit_nonzero\"" in c && "命令失败" in c && "\"exitCode\":2" in c && long !in c)
     }
 
     @Test fun userMessagesNeverPruned() {
@@ -177,49 +175,5 @@ class HistoryPrunerTest {
         assertTrue(old, HistoryPruner.OMITTED in old && text !in old && "\"id\":1" in old)
         val recent = (1..6).flatMap { obs("c$it") } + recall
         assertTrue(text in results(HistoryPruner.prune(recent, TOOLS, cut)).first { it.callId == "r1" }.content)
-    }
-
-    @Test fun shrinkInterfaceDropsTreeChangesWindowsAndNodes() {
-        val call = listOf(
-            Message(Role.Assistant, listOf(Part.ToolCall("w1", "phone_observe", "{}")), Author.Mika),
-            Message(Role.Tool, listOf(Part.ToolResult("w1",
-                """{"ok":true,"snapshotId":"s1","windows":[{"id":1,"nodes":[]}],"treeChanges":{"updated":[]},"nodes":[{"role":"TextView"}]}""", false)), Author.Mika),
-        )
-        val h = listOf(task) + call + obs("c2") + (1..4).flatMap { tap("t$it") }
-        val shrunk = results(HistoryPruner.prune(h, TOOLS, cut)).first { it.callId == "w1" }.content
-        assertTrue(shrunk, "\"windows\":\"${HistoryPruner.OMITTED}\"" in shrunk)
-        assertTrue(shrunk, "\"treeChanges\":\"${HistoryPruner.OMITTED}\"" in shrunk)
-        assertTrue(shrunk, "\"nodes\":\"${HistoryPruner.OMITTED}\"" in shrunk)
-    }
-
-    @Test fun pruneOlderObservationsKeepsLastThreeWithImagesAndPrunesEarlier() {
-        val few = listOf(task) + obs("c1") + shot(1) + obs("c2") + shot(2) + obs("c3") + shot(3)
-        assertSame(few, HistoryPruner.pruneOlderObservations(few, TOOLS, 3))
-
-        val batchNote = Message(Role.User, listOf(
-            Part.Text("The screen after the steps above.\nscreen: {\"snapshotId\":\"b1\",\"elements\":[{\"ref\":\"@e9\"}]}"),
-            Part.Image("IMG_B", screenshotId = 10),
-        ), Author.Mika)
-        val many = listOf(task) +
-            obs("c1") + shot(1) +
-            listOf(batchNote) +
-            obs("c2") + shot(2) +
-            act("a3", "s3") + shot(3) +
-            obs("c4") + shot(4)
-        val pruned = HistoryPruner.pruneOlderObservations(many, TOOLS, 3)
-
-        val r1 = results(pruned).first { it.callId == "c1" }.content
-        assertTrue(r1, HistoryPruner.OMITTED in r1 && "@e1" !in r1)
-        assertTrue(pruned.any { it.parts.any { p -> p is Part.Text && p.text == HistoryPruner.olderImage(1) } })
-
-        val prunedBatch = pruned.first { it.parts.any { p -> p is Part.Text && p.text == HistoryPruner.OMITTED } }
-        assertTrue(prunedBatch.parts.any { it is Part.Text && it.text == HistoryPruner.olderImage(10) })
-        assertFalse(prunedBatch.parts.any { it is Part.Image })
-
-        assertTrue("@e1" in results(pruned).first { it.callId == "c2" }.content)
-        assertTrue("@e1" in results(pruned).first { it.callId == "a3" }.content)
-        assertTrue("@e1" in results(pruned).first { it.callId == "c4" }.content)
-        val keptIds = pruned.flatMap { it.parts }.filterIsInstance<Part.Image>().map { it.screenshotId }
-        assertEquals(listOf<Int?>(2, 3, 4), keptIds)
     }
 }

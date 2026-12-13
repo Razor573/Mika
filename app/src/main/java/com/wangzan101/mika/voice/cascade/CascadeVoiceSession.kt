@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
@@ -46,10 +48,16 @@ private sealed interface Heard {
  * - Think: finished utterances, in order, go to the [brain]. Utterances that finish while the user is already talking
  *   again are held and joined with the next one, so one thought gets one reply.
  * - Speak: reply text is cut at sentence marks and commas, each piece is synthesized and sent as 24 kHz PCM, paced
- *   so at most [aheadMs] of audio is queued ahead of real time.
+ *   so at most [aheadMs] of audio is queued ahead of real time. With [speakStream] the first piece of a reply plays
+ *   while it is still being synthesized and the later pieces are synthesized in the background meanwhile;
+ *   pieces prepared ahead ([prepareSpeech], e.g. the greeting) are taken when they are played.
  *
  * When the other side talks over the assistant ([bargeIn]) the reply stops; without barge-in, input is ignored while
  * the assistant is audible.
+ *
+ * With a [planner] (outgoing persona calls) each finished utterance first asks it whether to play a prepared line, stay
+ * quiet, or let the brain answer after a short filler. With [ignoreMarks] (the persona focus rule) a brain reply that
+ * starts with one of the marks is not spoken.
  */
 class CascadeVoiceSession internal constructor(
     private val brain: DeskBrain,
@@ -63,6 +71,21 @@ class CascadeVoiceSession internal constructor(
     private val chunkMs: Int = 100,
     private val maxFailures: Int = 3,
     meter: ConversationMeter? = null,
+    /**
+     * 线路回声晚到的量:Mika 的声音真正播完后这么久之内,听到的声音仍按「Mika 还在说」判断(不开新话、打断门槛照旧抬高)。
+     * 只用于判断输入;打断、收尾等待、开场白仍按 [audibleUntil]。
+     */
+    private val echoTailMs: Long = 0L,
+    /** 回声尾巴过后再这么久,只认更响、更长的声音(检测器的 strict 门槛),不再完全不听。 */
+    private val strictTailMs: Long = 0L,
+    /** Loudness needed to open / keep a turn; null keeps the detector's defaults (tuned for a handset mic). */
+    listenLevels: UtteranceDetector.Levels? = null,
+    /** 边合成边出声的朗读;出错且还没出声时退回 [speak]。null 为整句合成。 */
+    private val speakStream: ((String) -> Flow<PcmAudioOut>)? = null,
+    /** 每轮先问它要不要照准备好的说;它由建它的一方关。 */
+    private val planner: TurnPlanner? = null,
+    /** 模型的回复以其中一个开头时整句不说(专注规则:这句不接)。 */
+    private val ignoreMarks: List<String> = emptyList(),
 ) : CallRealtimeSession {
     /** Synthesized speech: 16-bit mono PCM at [sampleRate]. */
     class PcmAudioOut(val pcm: ByteArray, val sampleRate: Int)
@@ -75,7 +98,12 @@ class CascadeVoiceSession internal constructor(
     override val inputChunkBytes: Int get() = INPUT_RATE / 50 * 2
 
     private val lock = Any()
-    private val detector = UtteranceDetector(silenceMs, INPUT_RATE)
+    private val detector = if (listenLevels != null)
+        UtteranceDetector(silenceMs, INPUT_RATE, minStart = listenLevels.start, minKeep = listenLevels.keep,
+            relativeKeep = listenLevels.relativeKeep, minFloor = listenLevels.minFloor)
+    else UtteranceDetector(silenceMs, INPUT_RATE)
+    /** 先合成好的句子(按 [pieces] 切过),播的时候取走;合成失败的那句下次重来。 */
+    private val prepared = ConcurrentHashMap<String, Deferred<PcmAudioOut>>()
     @Volatile private var closed = false
     @Volatile private var muted = false
 
@@ -110,6 +138,7 @@ class CascadeVoiceSession internal constructor(
 
     init {
         scope.launch { thinkLoop() }
+        planner?.bind { text -> if (!closed && text.isNotBlank()) pieces(text).forEach(::prepare) }
     }
 
     override fun sendPcm16(bytes: ByteArray, byteCount: Int): Boolean {
@@ -117,17 +146,18 @@ class CascadeVoiceSession internal constructor(
         val samples = Pcm16.toSamples(bytes, byteCount)
         synchronized(lock) {
             if (muted) return true
-            val audible = isAudible()
+            val audible = echoing()
             if (audible && !bargeIn) {
                 if (detector.inSpeech) endUtterance(cancel = true)
                 return true
             }
+            val strict = audible || strictTailMs > 0L && audibleUntil > 0L && audibleUntil + echoTailMs + strictTailMs > clock()
             var at = 0
             while (at < samples.size) {
                 val end = minOf(samples.size, at + FRAME)
                 val frame = samples.copyOfRange(at, end)
                 at = end
-                when (detector.push(frame, strict = audible)) {
+                when (detector.push(frame, strict = strict)) {
                     UtteranceDetector.Signal.Start -> startUtterance(detector.takePreroll())
                     UtteranceDetector.Signal.Speech -> recorder?.feed(frame)
                     UtteranceDetector.Signal.End -> endUtterance(cancel = false)
@@ -141,6 +171,7 @@ class CascadeVoiceSession internal constructor(
     override fun sendGreeting(text: String): Boolean {
         if (closed || text.isBlank()) return false
         synchronized(lock) {
+            planner?.said(text)
             startReply {
                 brain.remember(text)
                 it.say(text)
@@ -148,6 +179,18 @@ class CascadeVoiceSession internal constructor(
             greeting = reply
         }
         return true
+    }
+
+    override fun prepareSpeech(text: String) {
+        if (closed || text.isBlank()) return
+        pieces(text).forEach(::prepare)
+    }
+
+    /** 在后台先合成 [piece];已经有一份在合成或合成好了就不再起。返回新起的那份。 */
+    private fun prepare(piece: String): Deferred<PcmAudioOut>? {
+        val old = prepared[piece]
+        if (old != null && !(old.isCompleted && (old.isCancelled || old.getCompletionExceptionOrNull() != null))) return null
+        return scope.async { speak(piece) }.also { prepared[piece] = it }
     }
 
     override fun setMuted(muted: Boolean): Boolean {
@@ -288,19 +331,88 @@ class CascadeVoiceSession internal constructor(
             }
             is Heard.Text -> {
                 failures.set(0)
-                val text = listOf(held, result.text).filter { it.isNotBlank() }.joinToString(" ")
+                // 只有标点的识别结果(「。」)不算一句话
+                val own = result.text.takeIf { t -> t.any(Char::isLetterOrDigit) }.orEmpty()
+                val text = listOf(held, own).filter { it.isNotBlank() }.joinToString(" ")
                 when {
                     text.isBlank() -> emit(VolcRealtimeEvent.UserTranscriptionEmpty)
                     !current -> held = text
                     else -> {
                         held = ""
                         emit(VolcRealtimeEvent.UserTranscript(text, isFinal = true, isCompleteFinal = true, isCurrentTurn = true))
-                        startReply { brain.reply(text, it) }
+                        val p = planner
+                        startReply { if (p != null) planned(p, text, it) else live(text, it) }
                     }
                 }
                 return false
             }
         }
+    }
+
+    /** 模型现想这一句;带 [ignoreMarks] 时回复开头是记号就整句不说。返回说出口的文字。 */
+    private suspend fun live(text: String, ctx: ReplyContext): String {
+        val gate = IgnoreGate(ignoreMarks, ctx)
+        brain.reply(text, gate)
+        gate.finish()
+        return gate.spoken.toString()
+    }
+
+    /** 计划器先定这句怎么回:不出声、直接说准备好的、或先垫一句再交给模型现想。计划器出错按现想处理。 */
+    private suspend fun planned(p: TurnPlanner, text: String, ctx: ReplyContext) {
+        val turn = try {
+            p.turn(text)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            PlannedTurn.Live("")
+        }
+        when (turn) {
+            PlannedTurn.Quiet -> brain.heard(text)
+            is PlannedTurn.Say -> {
+                brain.heard(text)
+                brain.remember(turn.text)
+                p.said(turn.text)
+                ctx.say(turn.text)
+            }
+            is PlannedTurn.Live -> {
+                if (turn.filler.isNotBlank()) ctx.say(turn.filler + "\n")
+                val reply = live(text, ctx)
+                p.said(listOf(turn.filler, reply).filter { it.isNotBlank() }.joinToString(""))
+            }
+        }
+    }
+
+    /**
+     * 把模型的回复先压住几个字,看开头是不是「不接」的记号:是就整句不说,不是就照常放出去。
+     * 记号是一整句的开头,所以只看去掉开头空白后的前几个字。
+     */
+    private class IgnoreGate(private val marks: List<String>, private val inner: ReplyContext) : ReplyContext {
+        private val head = StringBuilder()
+        private var decided = marks.isEmpty()
+        private var ignored = false
+        val spoken = StringBuilder()
+
+        override suspend fun say(delta: String) {
+            if (ignored) return
+            if (decided) return pass(delta)
+            head.append(delta)
+            val t = head.trimStart().toString()
+            if (marks.any { it.startsWith(t) && t.length < it.length }) return
+            decided = true
+            if (marks.any { t.startsWith(it) }) ignored = true else pass(head.toString())
+        }
+
+        /** 回复写完还没定(整句只有记号的前半截或空白):当作不接。 */
+        fun finish() {
+            decided = true
+        }
+
+        private suspend fun pass(delta: String) {
+            spoken.append(delta)
+            inner.say(delta)
+        }
+
+        override suspend fun callTool(name: String, arguments: JsonObject): JsonObject? = inner.callTool(name, arguments)
     }
 
     /** Records one failure; true (and the call is failed) when it cannot recover. */
@@ -324,6 +436,22 @@ class CascadeVoiceSession internal constructor(
     // ---- speak ----
 
     private fun isAudible(): Boolean = audibleUntil > clock()
+
+    /** 输入判断用:还在出声,或刚播完 [echoTailMs] 之内(线路把 Mika 自己的声音晚一点传回来)。 */
+    private fun echoing(): Boolean = audibleUntil > 0L && audibleUntil + echoTailMs > clock()
+
+    override val tracksPlayback: Boolean get() = true
+
+    /**
+     * 播放端回报还有 [ms] 毫秒的声音没真正播出去:[audibleUntil] 按送出的时长估,桥接排队、管道和电话播放轨都会让真实播放晚于它,
+     * 按回报往后推。被打断(或还没出过声)时 [audibleUntil] 为 0,这时的回报来自清空前,不采信。
+     */
+    override fun playbackPending(ms: Long) {
+        synchronized(lock) {
+            val until = audibleUntil
+            if (until > 0L && ms > 0L) audibleUntil = maxOf(until, clock() + ms)
+        }
+    }
 
     /**
      * Stops the current reply; the bridge is told so it drops audio already queued.
@@ -400,9 +528,19 @@ class CascadeVoiceSession internal constructor(
         val pieces = Channel<String>(Channel.UNLIMITED)
         val splitter = SentenceSplitter()
         val player = launch { play(pieces) }
+        // 流式朗读时:这段回复第一句没准备好的留给 play() 边合成边播,后面的句子一到就在后台整句合成,轮到时已经好了
+        var streamTaken = false
+        // 这段回复自己在后台起的合成;回复被打断时还没播的一并取消,不留在缓存里
+        val mine = mutableListOf<Pair<String, Deferred<PcmAudioOut>>>()
+        suspend fun enqueue(piece: String) {
+            if (speakStream != null && !prepared.containsKey(piece)) {
+                if (streamTaken) prepare(piece)?.let { mine += piece to it } else streamTaken = true
+            }
+            pieces.send(piece)
+        }
         val ctx = object : ReplyContext {
             override suspend fun say(delta: String) {
-                splitter.push(delta).forEach { pieces.send(it) }
+                splitter.push(delta).forEach { enqueue(it) }
             }
 
             override suspend fun callTool(name: String, arguments: JsonObject): JsonObject? {
@@ -419,33 +557,28 @@ class CascadeVoiceSession internal constructor(
             }
         }
         try {
-            block(ctx)
-            splitter.flush()?.let { pieces.send(it) }
+            try {
+                block(ctx)
+                splitter.flush()?.let { enqueue(it) }
+            } finally {
+                pieces.close()
+            }
+            player.join()
         } finally {
-            pieces.close()
+            mine.forEach { (piece, d) -> if (prepared.remove(piece, d)) d.cancel() }
         }
-        player.join()
     }
 
     private suspend fun play(pieces: Channel<String>) {
         var started = false
-        for (piece in pieces) {
-            val audio = try {
-                speak(piece)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (fatal(e)) return
-                continue
-            }
-            failures.set(0)
-            val pcm = toOutput(audio)
-            if (pcm.isEmpty()) continue
+        /** 送出一块声音;[first] 为这句的第一块,这时出这句的文字。 */
+        suspend fun send(pcm: ByteArray, piece: String, first: Boolean) {
+            if (pcm.isEmpty()) return
             if (!started) {
                 started = true
                 emit(VolcRealtimeEvent.AssistantAudioStarted)
             }
-            emit(VolcRealtimeEvent.AssistantTranscript(piece))
+            if (first) emit(VolcRealtimeEvent.AssistantTranscript(piece))
             val chunk = OUTPUT_RATE * 2 * chunkMs / 1000
             var at = 0
             while (at < pcm.size) {
@@ -458,9 +591,56 @@ class CascadeVoiceSession internal constructor(
                 emit(VolcRealtimeEvent.Audio(bytes))
             }
         }
+        for (piece in pieces) {
+            val ready = preparedSpeech(piece)
+            if (ready == null && speakStream != null && !prepared.containsKey(piece)) {
+                // 边合成边播;出错时还没出声就退回整句合成,已经出声就跳过这句剩下的
+                var any = false
+                try {
+                    speakStream.invoke(piece).collect { part ->
+                        val pcm = toOutput(part)
+                        if (pcm.isNotEmpty()) {
+                            send(pcm, piece, first = !any)
+                            any = true
+                        }
+                    }
+                    failures.set(0)
+                    if (any) continue
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (any) continue
+                }
+            }
+            val audio = try {
+                ready ?: preparedSpeech(piece) ?: speak(piece)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (fatal(e)) return
+                continue
+            }
+            failures.set(0)
+            send(toOutput(audio), piece, first = true)
+        }
         if (started) {
             emit(VolcRealtimeEvent.AssistantTextEnded)
             emit(VolcRealtimeEvent.AssistantAudioEnded)
+        }
+    }
+
+    /** 取走先合成好的这句;没有、被取消或合成失败为 null(失败的那句也从缓存里拿掉,下次重来)。 */
+    private suspend fun preparedSpeech(piece: String): PcmAudioOut? {
+        val d = prepared[piece] ?: return null
+        return try {
+            d.await().also { prepared.remove(piece, d) }
+        } catch (e: CancellationException) {
+            if (!d.isCancelled) throw e
+            prepared.remove(piece, d)
+            null
+        } catch (_: Exception) {
+            prepared.remove(piece, d)
+            null
         }
     }
 
@@ -478,5 +658,11 @@ class CascadeVoiceSession internal constructor(
         const val INPUT_RATE = 16_000
         const val OUTPUT_RATE = 24_000
         private const val FRAME = INPUT_RATE / 50
+
+        /** 一段话按朗读切成的句子;先合成好的缓存按它存取,和 [speakReply] 切出来的对得上。 */
+        internal fun pieces(text: String): List<String> {
+            val splitter = SentenceSplitter()
+            return splitter.push(text) + listOfNotNull(splitter.flush())
+        }
     }
 }

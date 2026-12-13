@@ -21,7 +21,7 @@ Read the owner-key file privately. It is the administrator credential, not an MC
 
 Open the gateway's HTTPS address in a browser, enter the owner key and choose **Create pairing code**. The code expires in five minutes and works once. An existing phone must be revoked before pairing another one.
 
-In Mika, open **Settings → Connect a computer → Remote**, enter the gateway origin and code, and tap **Pair gateway**. Pairing leaves access off. Explicitly enable **Allow remote access**. Allow appropriate background operation and keep Mika's progress notification available.
+In Mika, open **Settings → Connect a computer**, select **Remote**, enter the gateway origin and code, and tap **Pair gateway**. Pairing leaves access off. Explicitly enable **Allow remote access**. Allow appropriate background operation and keep Mika's progress notification available.
 
 ### Existing Nginx server
 
@@ -45,7 +45,7 @@ Use the same project name and -f argument for subsequent Compose commands. For r
 
 The **phone** authenticates every forwarded request using its existing LAN access token (`McpSettings`). The gateway does not generate, validate, hash, synchronize or persist that access token. It forwards the Authorization header to `RemoteAccess` on the phone. Turning LAN access off does not disable an explicitly enabled remote connection. The USB-only temporary token remains limited to loopback and is not accepted remotely. Failed-token cooldowns are kept per caller: the gateway sends the caller's address (IPv4, or the IPv6 /64) with each request, and the phone counts failures per gateway caller, separately from local addresses. A caller that keeps guessing only locks itself out, and while locked out even the right token is refused, so the cooldown never confirms a correct guess. Behind a reverse proxy every connection comes from the proxy, so run the gateway with `-trust-proxy`: it then takes the caller from the last X-Forwarded-For entry, which the proxy appends, and only when the direct peer is a loopback or private address. Both Compose files pass it; the Nginx example overwrites the header with `$remote_addr`. The gateway's own owner-key, pairing and forwarding limits use the same caller identity.
 
-For MCP, select **MCP → Remote** in Mika and copy the config into a client that supports custom Authorization headers. The endpoint is `https://mika.example.com/mcp`. For CLI, select **CLI / Skill → Remote**, copy the phone token into a private file on the computer, and use:
+For MCP, open **Settings → Connect a computer** in Mika, select **MCP → Remote** and copy the config into a client that supports custom Authorization headers. The endpoint is `https://mika.example.com/mcp`. For CLI, select **CLI / Skill → Remote**, copy the phone token into a private file on the computer, and use:
 
 ```sh
 chmod 600 /path/to/token
@@ -56,7 +56,7 @@ mika --url https://mika.example.com --token-file /path/to/token task list --limi
 
 Pass `--url` and `--token-file` on every remote invocation; `mika connect` verifies the connection and does not save a remote profile. Neither the command copied by Mika nor the gateway's Web UI embeds the phone token. MCP and CLI see the same tasks: creation, status, waiting, answering, steering and cancellation use the existing phone services. Forwarding adds no new phone permissions.
 
-Wake and unlock are **off over the gateway by default**. Over the LAN only devices on the same network can reach the phone; through the gateway the whole internet can, and the gateway itself sees the token. Requests arriving through the gateway therefore do not see the screen capabilities at all (`mika_device_state`, `mika_wake_device`, `mika_unlock_device`, `/api/v1/device`, and `device_state` in `/api/v1` capabilities). To use them remotely, turn on all three on the phone: **Allow remote access**, **Allow wake and unlock through the gateway** on the Remote page (off by default, reset to off on every pairing), and the existing **Allow remote wake and unlock**. LAN and USB behaviour is unchanged.
+Wake and unlock are **off over the gateway by default**. Over the LAN only devices on the same network can reach the phone; through the gateway the whole internet can, and the gateway itself sees the token. Requests arriving through the gateway therefore do not see the screen capabilities at all (`mika_device_state`, `mika_wake_device`, `mika_unlock_device`, `/api/v1/device`, and `device_state` in `/api/v1` capabilities), nor the phone-call MCP tools (`mika_call_state`, `mika_call_dial` and the rest). To use the screen capabilities remotely, turn on all three on the phone: **Allow remote access**, **Allow wake and unlock through the gateway** on the Remote page (off by default, reset to off on every pairing), and the existing **Allow remote wake and unlock**. The call tools appear once **Allow wake and unlock through the gateway** is on. History viewing is never offered through the gateway. LAN and USB behaviour is unchanged.
 
 The gateway does not provide OAuth registration, discovery, authorization or refresh tokens. Clients that require those flows without accepting a custom Bearer header are outside this version's supported client set. Browser-origin protocol requests are rejected by the phone, matching LAN access. The existing MCP endpoint returns JSON without SSE or session IDs.
 
@@ -88,7 +88,7 @@ Offline requests are not queued. `device_offline` means no device connection was
 
 Go templates render one management page; embedded local CSS and a small progressive-enhancement script provide the layout and confirmation dialog. There is no Node build, framework, CDN or browser storage for credentials. Pairing and confirmation also work without JavaScript. All styles follow the App's semantic colors, type scale, grouped cards, spacing and button sizes from `app/ui/theme`, with system light/dark mode, visible keyboard focus and a narrow-screen layout.
 
-The three catalogs in `web/` cover the App's UI languages: English, Simplified Chinese and Traditional Chinese. Browser language preferences select the initial language; a user choice is stored in a language-only cookie. Server errors and required-field messages are localized. The App's own language setting and this browser preference are independent.
+The language catalogs in `web/` cover only some of the App's UI languages. Browser language preferences select the initial language; a user choice is stored in a language-only cookie. Server errors and required-field messages are localized. The App's own language setting and this browser preference are independent.
 
 ## Operate and test
 

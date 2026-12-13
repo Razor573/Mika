@@ -11,14 +11,11 @@
     <string name="memory_fact">Fakta</string>
     <string name="search">Cari</string>
     <string name="memory_unreadable">Memori sebelumnya tidak bisa dibaca; disisihkan dan Mika mulai dari awal.</string>
-    <string name="memory_pending_n">Perlu ditinjau %1$d</string>
-    <string name="memory_pending">Perlu ditinjau</string>
     <string name="memory_memory">Memori</string>
     <string name="memory_skills">Keterampilan</string>
     <string name="memory_empty">Belum ada yang diingat</string>
     <string name="not_found">Tidak ditemukan</string>
     <string name="memory_add">Tulis sendiri</string>
-    <string name="memory_nothing_pending">Tidak ada yang perlu ditinjau</string>
     <string name="memory_pending_title">Memori menunggu persetujuan Anda</string>
     <string name="memory_switches">Sakelar</string>
     <string name="memory_use">Gunakan memori</string>
@@ -35,16 +32,16 @@
     <string name="edit_it">Ubah</string>
     <string name="unpin">Lepas sematan</string>
     <string name="pin">Sematkan</string>
-    <string name="memory_clear_q">Hapus semuanya?</string>
+    <string name="memory_clear_q">Hapus memori?</string>
     <string name="memory_clear_sure">Yakin ingin menghapus?</string>
-    <string name="memory_clear_body">Semua memori, keterampilan yang dipelajari, dan draf akan dihapus.</string>
+    <string name="memory_clear_body">Semua isi “Tentang Anda” dan “Preferensi”, cara kerja, dan tugas sebelumnya akan dihapus. Keterampilan tetap ada.</string>
     <string name="memory_clear_final">Tindakan ini tidak bisa dibatalkan.</string>
     <string name="memory_pinned_prefix">"Disematkan · "</string>
     <string name="memory_was">Sebelumnya: %1$s</string>
     <string name="memory_content">Isi</string>
     <string name="memory_keywords">Kata kunci (pisahkan dengan spasi)</string>
-    <string name="memory_sensitive">Saya tidak mengingat informasi semacam ini</string>
     <string name="memory_too_long">Memori harus 1 sampai 200 karakter</string>
+    <string name="memory_length">%1$d / %2$d karakter</string>
     <string name="memory_full">Memori penuh; hapus beberapa dulu</string>
     <string name="memory_unavailable">Memori tidak bisa dibaca saat ini; coba lagi nanti</string>
     <string name="memory_not_changed">Gagal mengubahnya</string>
@@ -95,7 +92,9 @@
     <string name="skill_draft_pending">Draf dengan nama ini masih menunggu ditinjau. Selesaikan yang itu dulu.</string>
     <string name="market_title">Pasar keterampilan</string>
     <string name="market_source">Sumber keterampilan</string>
-    <string name="market_add">Tambahkan untuk ditinjau</string>
-    <string name="market_network_error">Gagal mengunduh. Periksa repositori dan jaringan, lalu coba lagi.</string>
-    <string name="market_invalid">Konten tidak valid atau telah berubah. Buka kembali pasar untuk memuat ulang.</string>
+    <string name="memory_from_notices">Dipelajari dari notifikasi</string>
+    <string name="memory_from_notices_row">Topik dan kontak</string>
+    <string name="memory_your_accounts">Akun Anda</string>
+    <string name="skills_routes_group">Rute</string>
+    <string name="memory_clear">Hapus memori</string>
 </resources>

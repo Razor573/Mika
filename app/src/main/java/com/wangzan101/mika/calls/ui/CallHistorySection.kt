@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import com.wangzan101.mika.calls.CallAudioConflicts
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -39,7 +40,6 @@ import com.wangzan101.mika.ui.theme.MikaType
 import com.wangzan101.mika.R
 import com.wangzan101.mika.calls.CallActionResult
 import com.wangzan101.mika.calls.CallDirection
-import com.wangzan101.mika.calls.CallEndText
 import com.wangzan101.mika.calls.CallTaskBrief
 import com.wangzan101.mika.calls.CallRecord
 import com.wangzan101.mika.calls.CallTranscriptLine
@@ -112,7 +112,7 @@ internal fun CallHistorySection(
             val direction = if (record.direction == CallDirection.INCOMING) incoming else outgoing
             matchesFilter && (text.isEmpty() || record.number.orEmpty().contains(text, ignoreCase = true) ||
                 (digits != null && record.number.orEmpty().filter(Char::isDigit).contains(digits)) ||
-                direction.contains(text, ignoreCase = true) || record.result.contains(text, ignoreCase = true) ||
+                direction.contains(text, ignoreCase = true) || record.resultDisplay().contains(text, ignoreCase = true) ||
                 record.transcript.any { it.text.contains(text, ignoreCase = true) } ||
                 record.summary?.let { summary ->
                     listOfNotNull(summary.purpose, summary.conclusion, summary.followUpDraft).plus(summary.highlights)
@@ -149,7 +149,7 @@ internal fun CallHistorySection(
         color = MaterialTheme.colorScheme.error,
     )
     feedback?.let { result ->
-        FooterNote(result.message, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        FooterNote(result.text.display(), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             color = if (result.ok) MikaTheme.colors.ink3 else MaterialTheme.colorScheme.error)
     }
     if (history.isEmpty()) {
@@ -173,7 +173,7 @@ internal fun CallHistorySection(
                 ListRow(
                     MikaIcons.Refresh,
                     stringResource(R.string.calls_reset_history_filters),
-                    titleColor = MikaTheme.colors.accent,
+                    titleColor = MikaTheme.colors.ink,
                     tone = TileTone.Accent,
                     onClick = { query = ""; filter = HistoryFilter.ALL; showAll = false; expanded = null },
                     modifier = Modifier.testTag("call-history-reset-filters"),
@@ -226,7 +226,7 @@ internal fun CallHistorySection(
         }
     }
 
-    if (pendingClear) AlertDialog(
+    if (pendingClear) MikaDialog(
         onDismissRequest = { pendingClear = false },
         title = { Text(stringResource(R.string.calls_history_clear)) },
         text = { Text(stringResource(R.string.calls_history_clear_confirm)) },
@@ -244,7 +244,7 @@ internal fun CallHistorySection(
     )
 
     val toDelete = history.firstOrNull { it.id == pendingDelete }
-    if (toDelete != null) AlertDialog(
+    if (toDelete != null) MikaDialog(
         onDismissRequest = { pendingDelete = null },
         title = { Text(stringResource(R.string.calls_history_delete)) },
         text = {
@@ -362,7 +362,7 @@ private fun CallHistoryItem(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
-            val resultText = localizedCallResult(record.result)
+            val resultText = record.resultDisplay()
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 HorizontalDivider()
@@ -415,6 +415,14 @@ private fun CallHistoryItem(
                             style = MaterialTheme.typography.bodySmall,
                             color = c.ink3,
                         )
+                        if (CallAudioConflicts.oneWay(record)) {
+                            Text(
+                                CallAudioConflicts.hint(LocalContext.current),
+                                Modifier.testTag("call-record-audio-conflict"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.ink2,
+                            )
+                        }
                     }
                 }
                 record.summary?.let { summary ->
@@ -567,11 +575,17 @@ private fun CallHistoryItem(
 @Composable
 internal fun CallTranscriptText(line: CallTranscriptLine) {
     Column {
-        Text(stringResource(callTranscriptSpeakerLabel(line.role)),
-            style = MaterialTheme.typography.labelMedium, color = MikaTheme.colors.ink3)
+        val who = stringResource(callTranscriptSpeakerLabel(line.role))
+        // 每句带上时刻,看得出谁先谁后、隔了多久
+        val label = if (line.atMs > 0L) "$who  ${transcriptClock(line.atMs)}" else who
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MikaTheme.colors.ink3)
         Text(line.text, style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+/** 原文每句的时刻,本机时区 HH:mm:ss。 */
+internal fun transcriptClock(atMs: Long): String =
+    java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date(atMs))
 
 /** One role mapping for the full transcript and the compact latest-line preview. */
 @StringRes
@@ -646,21 +660,6 @@ private fun CallHistoryAccordionCard(
             }
         }
     }
-}
-
-/** 记录里存的是固定的中文说法([CallEndText]);认得的换成界面语言,其余照原文显示。 */
-@Composable
-private fun localizedCallResult(result: String): String = when (result) {
-    CallEndText.FAREWELL_ENDED -> stringResource(R.string.calls_result_farewell_ended)
-    CallEndText.MAX_DURATION_ENDED -> stringResource(R.string.calls_result_max_duration_ended)
-    CallEndText.USER_HANGUP -> stringResource(R.string.calls_result_user_hangup)
-    CallEndText.ANDROID_CONFIRMED, CallEndText.ENDED -> stringResource(R.string.calls_result_android_ended)
-    CallEndText.BUSY -> stringResource(R.string.calls_result_busy)
-    CallEndText.MISSED -> stringResource(R.string.calls_result_missed)
-    CallEndText.FAILED -> stringResource(R.string.calls_result_failed)
-    CallEndText.HANDED_OFF_TO_DIALER -> stringResource(R.string.calls_result_handed_off_to_dialer)
-    CallEndText.ANSWER_CANCELED -> stringResource(R.string.calls_result_answer_canceled)
-    else -> result
 }
 
 /** 记录行尾的时间:当天只写时刻,其他日子只写日期。 */

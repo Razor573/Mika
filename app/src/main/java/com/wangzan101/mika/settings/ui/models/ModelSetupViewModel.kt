@@ -2,9 +2,7 @@ package com.wangzan101.mika.settings.ui.models
 
 import com.wangzan101.mika.settings.ChatGptSignIns
 import com.wangzan101.mika.settings.ProviderPresets
-import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderStore
-import com.wangzan101.mika.settings.vertexAccountSummary
 import com.wangzan101.mika.settings.SignInTarget
 import com.wangzan101.mika.settings.accountSession
 import com.wangzan101.mika.settings.chatGptProvider
@@ -12,6 +10,8 @@ import com.wangzan101.mika.settings.chatGptSession
 import com.wangzan101.mika.settings.hasKey
 import com.wangzan101.mika.settings.openRouterAccount
 import com.wangzan101.mika.settings.providerKeys
+import com.wangzan101.mika.settings.vertexAccountSummary
+import com.wangzan101.mika.settings.rejectedProviderKeys
 import com.wangzan101.mika.settings.xaiProvider
 import com.wangzan101.mika.voice.SpeechChoice
 import com.wangzan101.mika.voice.SpeechSettings
@@ -61,7 +61,7 @@ class ModelSetupViewModel(
 
     init {
         // 别处(开发者选项等)改了存储时跟着更新
-        scope.launch { merge(store.providers, store.configs, store.roles, store.groups).collect { sync() } }
+        scope.launch { merge(store.providers, store.configs, store.roles, store.groups, store.rejectedProviderKeys).collect { sync() } }
         speech?.let { s -> scope.launch { s.choice.collect { sync() } } }
         stt?.let { controller -> scope.launch { controller.catalog.state.collect { sync() } } }
         // 登录在别处结束(通知上取消了)或界面重建前就开始了:跟着它的进度
@@ -122,6 +122,7 @@ class ModelSetupViewModel(
             providers = providers, configs = store.configs.value, roles = store.roles.value, groups = store.groups.value,
             keyed = providers.filter { store.hasKey(it.id) }.map { it.id }.toSet(),
             providerKeyMap = providers.associate { it.id to store.providerKeys(it.id) },
+            rejectedProviderKeys = store.rejectedProviderKeys.value,
             chatGptAccount = store.chatGptProvider()?.let { p ->
                 store.chatGptSession(p.id).let { ChatGptAccount(it?.email.orEmpty(), it?.signedIn == true) }
             },
@@ -129,23 +130,16 @@ class ModelSetupViewModel(
                 store.accountSession(p.id).let { SubscriptionAccount(it?.label.orEmpty(), it?.signedIn == true) }
             },
             openRouterAccount = store.openRouterAccount()?.let { p -> SubscriptionAccount("", store.hasKey(p.id)) },
+            speech = speech?.choice?.value ?: SpeechChoice.Auto,
+            systemSpeech = systemSpeech(),
+            sttCatalog = stt?.takeIf { it.migrated }?.catalog?.state?.value,
             vertexSummaries = providers.asSequence()
                 .filter { it.kind == ProviderConfig.Kind.Vertex }
                 .mapNotNull { p ->
                     store.vertexAccountSummary(p.id)?.let { (email, proj) ->
-                        val summary = when {
-                            email.isNotBlank() && proj.isNotBlank() -> "$email ($proj)"
-                            email.isNotBlank() -> email
-                            proj.isNotBlank() -> proj
-                            else -> return@mapNotNull null
-                        }
-                        p.id to summary
+                        p.id to if (proj.isNotBlank()) "$email ($proj)" else email
                     }
-                }
-                .toMap(),
-            speech = speech?.choice?.value ?: SpeechChoice.Auto,
-            systemSpeech = systemSpeech(),
-            sttCatalog = stt?.takeIf { it.migrated }?.catalog?.state?.value,
+                }.toMap(),
         )
     }
 

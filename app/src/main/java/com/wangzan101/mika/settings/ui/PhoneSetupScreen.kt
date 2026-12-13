@@ -416,7 +416,7 @@ fun PhoneSetupContent(
                                 modifier = Modifier.testTag("setup-success"),
                             )
                         } else if (at != null && at in view.order) {
-                            GroupLabel(PhoneSetupCopy.progress(view.order.indexOf(at) + 1, view.order.size), Modifier.padding(start = 16.dp))
+                            GroupLabel(PhoneSetupCopy.progress(view.order.indexOf(at) + 1, view.order.size))
                         }
                         GroupCard {
                             view.order.forEachIndexed { index, step ->
@@ -475,7 +475,7 @@ fun PhoneSetupContent(
  * 助手本来就是这样起的([HelperRestart.UsbCommand])时,标题说「再运行一次」。
  */
 @Composable
-private fun UsbStartCard(restart: HelperRestart, command: String, onCopy: () -> Unit) {
+internal fun UsbStartCard(restart: HelperRestart, command: String, onCopy: () -> Unit) {
     val c = MikaTheme.colors
     val (title, body) = PhoneSetupCopy.usbCard(restart)
     Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(c.bg, MikaShapes.Chip).padding(12.dp).testTag("setup-usb")) {
@@ -707,7 +707,7 @@ private fun StepActions(actions: List<StepAction>) {
                 MikaButton(a.text, a.onClick, Modifier.testTag(a.tag), kind = ButtonKind.Primary, size = ButtonSize.Medium)
             } else {
                 Box(Modifier.heightIn(min = 42.dp).clickable(onClick = a.onClick).testTag(a.tag), contentAlignment = Alignment.CenterStart) {
-                    Text(a.text, style = MikaType.Label, color = c.accent)
+                    Text(a.text, style = MikaType.Label, color = c.ink)
                 }
             }
         }
@@ -837,7 +837,7 @@ fun PhoneSetupLine(onOpen: () -> Unit) {
         Text(PhoneSetupCopy.DEGRADED_LINE, Modifier.weight(1f), style = MikaType.Caption, color = MikaTheme.colors.ink2)
         Text(
             PhoneSetupCopy.DEGRADED_ACTION, Modifier.clickable(onClick = onOpen).padding(4.dp).testTag("phone-setup-open"),
-            style = MikaType.Body.copy(fontWeight = FontWeight.SemiBold), color = MikaTheme.colors.accent,
+            style = MikaType.Body.copy(fontWeight = FontWeight.SemiBold), color = MikaTheme.colors.ink,
         )
     }
 }

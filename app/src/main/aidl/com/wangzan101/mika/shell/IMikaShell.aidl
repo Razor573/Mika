@@ -159,6 +159,25 @@ interface IMikaShell {
     // 录系统正在放的声音 seconds 秒,WAV 写进返回的管道;info 里放 source(playback_capture / submix)。开不起来为 null。
     @nullable ParcelFileDescriptor recordSystemAudio(int seconds, out Bundle info) = 65;
 
+    // 本服务以 root(uid 0)跑着时(Shizuku 的 root 模式):起一个内置助手,它降成 shell 身份后照无线调试起的那样经 provider 交接;
+    // nonce 经新进程的标准输入交过去,不进命令行。不是 root 或起不来返回 false
+    boolean startShellHelper(String apkPath, String packageName, int appUid, String certPin, String nonce) = 66;
+
+    // 实时流式注入单指或多指触摸事件，只发到 Mika 自有屏；抬手和取消等待处理完成。
+    boolean injectTouchEvent(int displayId, int action, long downTime, long eventTime, in int[] pointerIds, in float[] xs, in float[] ys) = 67;
+
+    // 最近一次按键注入(injectKey、injectCtrlKey、injectAsciiText 等)的结果,取值见 core 的 KeyInjection:
+    // 0=还没注入过 1=投递成功 2=被系统以缺 INJECT_EVENTS 拒绝 3=还没注入过、但助手没有 INJECT_EVENTS
+    int keyInjectState() = 68;
+
+    // keys(静音的键:本来那份为包名,另一份为 包名@用户)里的 App 和 Mika 的屏 displayId 上的 App 里,此刻真在出声的键:
+    // 在播且没被任何原因静掉(被 PLAY_AUDIO 拦下的不算)。系统不报播放器静音原因(安卓 14 以前)或读不到时为 null
+    @nullable String[] audibleApps(int displayId, in String[] keys) = 69;
+
+    // PLAY_AUDIO 拦不住时的第二条路:给这份 App(userId 那份)此刻在播的播放器套静音曲线;套上了至少一个返回 true。
+    // 恢复这份 App 的 PLAY_AUDIO 时一并撤掉
+    boolean silencePlayers(String packageName, int userId) = 70;
+
     // 沿用早先定下的销毁事务号;AIDL 要求要么全部方法编号要么都不编号
     void destroy() = 16777114;
 }

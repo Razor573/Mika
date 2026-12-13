@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routes_import">Impor rute</string>
+    <string name="routes_list">Rute</string>
+    <string name="routes_share">Bagikan rute</string>
+    <string name="routes_share_failed">Tidak bisa membagikan</string>
+    <string name="routes_step_count">Langkah: %1$d</string>
+    <string name="routes_step_target">%1$s “%2$s”</string>
+    <string name="routes_import_hint">Tempel rute yang dibagikan seseorang kepada Anda, atau pilih file yang dibagikan.</string>
+    <string name="routes_import_read">Baca</string>
+    <string name="routes_import_paste">Tempel dari papan klip</string>
+    <string name="routes_import_pick_file">Pilih file</string>
+    <string name="routes_import_read_failed">Tidak bisa membaca file ini</string>
+    <string name="routes_import_clipboard_empty">Papan klip tidak berisi teks</string>
+    <string name="routes_import_not_route">Ini bukan rute yang dibagikan dari Mika. Tempel seluruh teks yang dibagikan, atau pilih file yang dibagikan.</string>
+    <string name="routes_import_unsupported">Rute ini berasal dari versi Mika lain yang tidak bisa dibaca versi ini. Perbarui Mika lalu coba lagi.</string>
+    <string name="routes_import_invalid">Rute ini tidak lengkap atau telah diubah, jadi tidak bisa diimpor:\n%1$s</string>
+    <string name="routes_import_add">Tambahkan rute ini</string>
+    <string name="routes_import_phrase">Kapan dipakai</string>
+    <string name="routes_import_apps">Aplikasi terkait</string>
+    <string name="routes_import_privacy">Rute hanya mencatat di aplikasi mana dan apa yang diketuk. Setelah ditambahkan, Mika mengikutinya saat Anda meminta hal yang sama, tetap memeriksa layar di setiap langkah.</string>
+    <string name="routes_import_duplicate_title">Rute ini sudah ada</string>
+    <string name="routes_import_duplicate_body">“%1$s” sudah ada di rute Anda. Ganti, atau simpan salinan?</string>
+    <string name="routes_import_overwrite">Ganti</string>
+    <string name="routes_import_save_copy">Simpan salinan</string>
+    <string name="routes_imported">Rute “%1$s” ditambahkan</string>
+</resources>

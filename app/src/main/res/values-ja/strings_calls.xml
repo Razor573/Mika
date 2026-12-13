@@ -17,7 +17,7 @@
     <string name="calls_all_incoming">すべての着信に応答</string>
     <string name="calls_all_note">リストにない番号や非通知の着信も含みます</string>
     <string name="calls_allowlist">自動応答を許可する番号</string>
-    <string name="calls_privacy_note">通話音声は AI が対応している間だけ選択した音声サービスに送信されます。録音は既定では保存されず、通話設定でオンにできます。文字起こしは端末に暗号化して保存されます。いつでも自分で話すことができます。</string>
+    <string name="calls_privacy_note">通話音声は AI が対応している間だけ音声サービスに送られます。既定では録音しません。</string>
     <string name="calls_history_empty">AI 通話の履歴はまだありません</string>
     <string name="calls_collapse">折りたたむ</string>
     <string name="calls_transcript">文字起こしを表示</string>
@@ -37,8 +37,6 @@
     <string name="calls_duration">AI の対応時間の上限（0 = 無制限、15～600 秒）</string>
     <string name="calls_speaker">音声 ID</string>
     <string name="calls_audio_route">通話音声の経路</string>
-    <string name="calls_audio_verified">この端末で AI 通話の双方に音声が届くことを確認しました</string>
-    <string name="calls_verify_note">まず手動でテスト通話を発信するか、着信に応答して、双方向に音声が届くことを確認してから、自動応答を有効にしてください。</string>
     <string name="calls_tool_state">通話の状態</string>
     <string name="calls_tool_dial">電話をかける</string>
     <string name="calls_tool_hangup">電話を切る</string>
@@ -63,7 +61,6 @@
     <string name="calls_no_transcript">この通話の文字起こしは保存されていません。</string>
     <string name="calls_only_list">リスト内の番号のみ</string>
     <string name="calls_original_transcript">通話の文字起こし</string>
-    <string name="calls_rules">応答ルール</string>
     <string name="calls_setup_shell">先に Mika の内蔵アシスタントに接続してください。</string>
     <string name="calls_sim_preferred">優先 SIM：%1$s</string>
     <string name="calls_sim_unavailable">優先 SIM を使用できません。別の SIM を選択してください。</string>
@@ -111,7 +108,6 @@
     <string name="calls_notification_connecting_audio">通話音声を接続中</string>
     <string name="calls_notification_connected_waiting">AI が接続しました。相手の発話を待っています。いつでも引き継げます。</string>
     <string name="calls_notification_connected">AI が接続しました。いつでも自分で引き継げます。</string>
-    <string name="calls_summary_updated">要約を更新しました</string>
     <string name="calls_only_types">選択した種類の着信のみ</string>
     <string name="calls_pick_types">着信の種類を1つ以上選択してください</string>
     <string name="calls_type_note">Mika はユーザー補助で電話アプリのラベルと番号を着信に照合します。確認できない着信はご自身で応答できます。</string>
@@ -137,7 +133,7 @@
     <string name="calls_default_greeting">こんにちは、AI電話アシスタントのMikaです。お伝えしたいご用件はありますか？</string>
     <string name="calls_task_greeting">こんにちは、AI電話アシスタントのMikaです。今お話ししてもよろしいでしょうか？</string>
     <string name="calls_closing_line">そろそろお時間ですので、このあたりで失礼いたします。</string>
-    <string name="calls_audio_probe_ready">音声経路の準備は整っていますが、双方向通話の実機テストが必要です</string>
+    <string name="calls_audio_probe_ready">音声経路の準備は整っています</string>
     <string name="calls_audio_probe_unavailable">内蔵ヘルパーが通話音声を検出できませんでした</string>
     <string name="calls_history_summary_updated">要約を更新しました</string>
     <string name="calls_voice_briefing_left_foreground">フォアグラウンドを離れたため発信しませんでした</string>
@@ -153,6 +149,15 @@
     <string name="calls_result_handed_off_to_dialer">AI を停止し、標準の電話アプリへ引き継ぎました</string>
     <string name="calls_result_answer_canceled">AI 応答をキャンセルしました</string>
     <string name="calls_label_value">%1$s：%2$s</string>
-    <string name="calls_prepare_done">通話コンパニオンを設定しました。この機種の通話音声への対応は別途確認が必要です</string>
+    <string name="calls_prepare_done">通話コンパニオンを設定しました</string>
     <string name="calls_turned_off_dialer_works">AI 電話をオフにしました。標準の電話アプリは通常どおり使えます</string>
+    <string name="calls_audio_conflict_hint">通話で片方の声しか聞こえない場合、通話の自動録音や AI 通話アシスタントなど、この端末の別の機能が通話音声を使っている可能性があります。オフにしてからもう一度お試しください。</string>
+    <string name="calls_audio_conflict_hint_xiaomi">Xiaomi・Redmi・POCO の端末：電話アプリの設定で、通話の自動録音と AI 通話アシスタント（Xiao Ai 通話）をオフにしてください。</string>
+    <string name="calls_voice_openai_key">OpenAI API キー</string>
+    <string name="calls_audio_check_title">双方の声は聞こえましたか？</string>
+    <string name="calls_audio_check_text">さきほどの AI 通話で、Mika と相手はお互いの声が聞こえていましたか？通話記録で確認できます。</string>
+    <string name="calls_audio_check_ok">正常</string>
+    <string name="calls_audio_check_bad">異常あり</string>
+    <string name="calls_audio_check_off">自動応答をオフにしました。「%1$s」で別の方法を選んでから、もう一度オンにしてください。</string>
+    <string name="calls_audio_check_note">AI が初めて通話を終えたとき、双方の声が聞こえたかを一度だけ尋ねます。聞こえなかった場合は自動応答をオフにします。</string>
 </resources>

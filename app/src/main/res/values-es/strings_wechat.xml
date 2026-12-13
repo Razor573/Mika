@@ -20,8 +20,6 @@
     <string name="wechat_state_rebind_detail">Esta sesión ya no es válida. Escanea un código QR nuevo para reconectar</string>
     <string name="wechat_state_waiting_detail">Confirma la autorización en WeChat</string>
     <string name="wechat_state_preparing_detail">Solicitando un código QR…</string>
-    <string name="wechat_how">Cómo funciona</string>
-    <string name="wechat_how_body">Envía texto o imágenes por WeChat y Mika trabajará en este teléfono y devolverá los resultados como texto e imágenes. No necesitas una computadora ni otro servidor.</string>
     <string name="wechat_bind">Escanear código QR para vincular</string>
     <string name="wechat_bind_retry">Obtener un código QR nuevo</string>
     <string name="wechat_login_failed">No se pudo iniciar la vinculación con WeChat. Comprueba la red e inténtalo de nuevo.</string>
@@ -34,7 +32,6 @@
     <string name="wechat_allow_unlock">Permitir que las tareas de WeChat activen y desbloqueen el teléfono</string>
     <string name="wechat_allow_unlock_sub">Solo las tareas del chat privado de tu propia cuenta de WeChat vinculada pueden intentar activar y desbloquear este teléfono.</string>
     <string name="wechat_allow_unlock_foot">Desactivado de forma predeterminada; al volver a vincular la cuenta, se desactiva. Primero activa «%3$s» en «%1$s › %2$s» y guarda en este teléfono el PIN o la contraseña de bloqueo de pantalla, si utilizas alguno. Este interruptor no cambia ese permiso ni usa credenciales enviadas por WeChat.</string>
-    <string name="wechat_unlock_failed">La tarea de WeChat no pudo activar o desbloquear el teléfono. Desbloquéalo manualmente o comprueba el permiso de activación y desbloqueo en los ajustes de WeChat de Mika, además del permiso de desbloqueo remoto y las credenciales guardadas en Ajustes › Conectar un ordenador.</string>
     <string name="wechat_bound_account">Cuenta vinculada</string>
     <string name="wechat_current_account">Usuario actual de WeChat</string>
     <string name="wechat_message_scope">Alcance de los mensajes</string>

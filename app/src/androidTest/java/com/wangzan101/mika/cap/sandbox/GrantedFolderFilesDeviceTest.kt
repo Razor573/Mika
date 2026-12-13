@@ -68,9 +68,9 @@ class GrantedFolderFilesDeviceTest {
         val preferences = context.getSharedPreferences("folder-device-test", 0)
         preferences.edit().clear().commit()
         val store = DeviceDirectoryStore(preferences)
-        compose.setContent { DeviceDirectoriesScreen(store, PhoneServices.of(context).hub) {} }
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("选择可读写的文件夹") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("选择可读写的文件夹").performClick()
+        compose.setContent { DeviceDirectoriesScreen(store, PhoneServices.of(context).hub, onBack = {}) }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("添加文件夹") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("添加文件夹").performClick()
         // The system picker grants the real target application's UID; shell appops are not used.
         val deadline = System.currentTimeMillis() + 120_000
         while (folders.grants().none { it.name == testName } && System.currentTimeMillis() < deadline) android.os.SystemClock.sleep(250)
@@ -179,7 +179,8 @@ class GrantedFolderFilesDeviceTest {
             assertTrue(folders.read(path).isNotEmpty())
             expectError("folder_access_denied") { folders.write(path, "x".toByteArray(), null, false) }
             snapshot("saved")
-            compose.onNodeWithText("取消授权").performClick()
+            compose.onNodeWithText(testName).performClick()
+            compose.onNodeWithText("移除").performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText(testName).fetchSemanticsNodes().isEmpty() }
             expectError("folder_access_denied") { folders.read(path) }
             expectError("folder_access_denied") { folders.openForImport(binaryPath) }

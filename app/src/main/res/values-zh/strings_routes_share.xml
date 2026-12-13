@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routes_import">导入路线</string>
+    <string name="routes_list">路线</string>
+    <string name="routes_share">分享路线</string>
+    <string name="routes_share_failed">分享不了</string>
+    <string name="routes_step_count">%1$d 步</string>
+    <string name="routes_step_target">%1$s「%2$s」</string>
+    <string name="routes_import_hint">粘贴别人分享给你的路线，或选择分享出来的文件。</string>
+    <string name="routes_import_read">读取</string>
+    <string name="routes_import_paste">从剪贴板粘贴</string>
+    <string name="routes_import_pick_file">选文件</string>
+    <string name="routes_import_read_failed">读不了这个文件</string>
+    <string name="routes_import_clipboard_empty">剪贴板里没有文字</string>
+    <string name="routes_import_not_route">这不是 Mika 分享的操作路线。请粘贴完整的分享内容，或选择分享出来的文件。</string>
+    <string name="routes_import_unsupported">这条路线来自不同版本的 Mika，当前版本认不出。请更新 Mika 后再试。</string>
+    <string name="routes_import_invalid">这条路线不完整或被改过，不能导入：\n%1$s</string>
+    <string name="routes_import_add">收下这条路线</string>
+    <string name="routes_import_phrase">什么时候用</string>
+    <string name="routes_import_apps">涉及的 App</string>
+    <string name="routes_import_privacy">路线只记下在哪个 App、点哪里。收下后，你说同样的事时 Mika 会照着做，每一步照样核对屏幕。</string>
+    <string name="routes_import_duplicate_title">已有同一条路线</string>
+    <string name="routes_import_duplicate_body">「%1$s」已经在你的路线里。覆盖它，还是另存为副本？</string>
+    <string name="routes_import_overwrite">覆盖</string>
+    <string name="routes_import_save_copy">另存为副本</string>
+    <string name="routes_imported">已收下路线「%1$s」</string>
+</resources>

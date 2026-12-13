@@ -55,6 +55,7 @@ import com.wangzan101.mika.task.ConfirmationCopy
 import com.wangzan101.mika.task.jumpTarget
 import com.wangzan101.mika.chat.ui.ScreenCopy
 import com.wangzan101.mika.settings.RecommendedTask
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.settings.TaskTemplate
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.MikaButton
@@ -99,6 +100,9 @@ internal fun Header(title: String, sub: String, actions: CardActions, handle: Mo
     }
 }
 
+/** 标题栏里当标题用的那几个字:去掉引用、网页说明这些,超长时截到 [TITLE_MAX] 个单元,不把一个字符切成两半。 */
+internal fun cardTitle(raw: String?): String = ScreenCopy.plain(raw.orEmpty()).let { if (it.length > TITLE_MAX) it.takeWhole(TITLE_MAX) + "…" else it }
+
 /** 空闲卡片的标题栏:「接着「…」聊 · 新对话」或「新对话 · 接着上次聊」;没有任何对话时只有「新对话」。 */
 @Composable
 internal fun IdleHeader(card: CardView.Chat, actions: CardActions, handle: Modifier) {
@@ -108,7 +112,7 @@ internal fun IdleHeader(card: CardView.Chat, actions: CardActions, handle: Modif
         MikaLogo(28.dp, corner = 14.dp)
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (continuing) tr(R.string.card_continuing, card.title.orEmpty().let(ScreenCopy::plain).let { if (it.length > TITLE_MAX) it.take(TITLE_MAX) + "…" else it }) else CardCopy.NEW_CHAT,
+                if (continuing) tr(R.string.card_continuing, cardTitle(card.title)) else CardCopy.NEW_CHAT,
                 Modifier.weight(1f, fill = false), style = Title, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (card.conversationId != null) {
@@ -339,7 +343,7 @@ internal fun KeptCard(card: CardView.Kept, preview: Bitmap?, actions: CardAction
             }
             Text(p.host, style = Strong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOf(tr(R.string.kept_card_from, ScreenCopy.plain(p.goal).let { if (it.length > TITLE_MAX) it.take(TITLE_MAX) + "…" else it }), tr(R.string.kept_card_live))
+                listOf(tr(R.string.kept_card_from, cardTitle(p.goal)), tr(R.string.kept_card_live))
                     .joinToString(" · "),
                 style = Sub, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
@@ -371,6 +375,7 @@ internal fun Pinned(content: CardContent?, key: String, actions: CardActions) {
             is CardContent.Confirm -> {
                 Spacer(Modifier.height(0.dp))
                 Action(CardCopy.APPROVE_ONCE_ONLY, ButtonKind.Primary) { actions.approve(key, content.key) }
+                if (content.taskWide) Action(CardCopy.APPROVE_FOR_TASK, ButtonKind.Tonal) { actions.approveForTask(key, content.key) }
                 Action(CardCopy.DECLINE, ButtonKind.Tonal) { actions.decline(key, content.key) }
             }
             is CardContent.Question -> if (content.options.isNotEmpty()) {

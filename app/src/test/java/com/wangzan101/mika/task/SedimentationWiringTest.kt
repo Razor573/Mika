@@ -11,10 +11,9 @@ import com.wangzan101.mika.core.screen.observation.Place
 import com.wangzan101.mika.core.learn.skills.PersonalSkill
 import com.wangzan101.mika.core.learn.skills.SkillDrafter
 import com.wangzan101.mika.core.learn.skills.SkillStatus
-import com.wangzan101.mika.core.model.Part
-import com.wangzan101.mika.core.learn.skills.SkillOutcomes
-import com.wangzan101.mika.i18n.ResFileTexts
-import com.wangzan101.mika.i18n.UiText
+import com.wangzan101.mika.core.learn.replay.ROUTE_DISABLED_STATE
+import com.wangzan101.mika.core.learn.replay.Route
+import com.wangzan101.mika.core.learn.replay.RouteStore
 import com.wangzan101.mika.settings.MemorySwitches
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -33,7 +32,7 @@ class SedimentationWiringTest {
     private val catalog = GuideCatalog.loadBundled()
     private val tools = setOf("phone_launch_app", "phone_observe", "phone_tap", "phone_type_text", "hand_to_user", "finish")
     private val draftMd = "---\nname: send-wechat-message\ndisplay: 发微信消息\ndescription: 给指定联系人发一条微信消息\napps: [com.tencent.mm]\nsource: learned\n---\n" +
-        "## Entry\n用 `phone_launch_app` 打开。\n## Steps\n1. 点搜索\n## Common pitfalls\n同名群聊。\n## Done criteria\n消息出现在聊天里。\n## When to pause for the user\n要登录时。"
+        "## 入口\n用 `phone_launch_app` 打开。\n## 步骤\n1. 点搜索\n## 容易出错的地方\n同名群聊。\n## 怎样算办成(核实证据)\n消息出现在聊天里。\n## 什么时候停下交给用户\n要登录时。"
 
     /**
      * 一次发微信的运行:在微信([app])里做 6 个动作。动作从时刻 100 起,[extra] 里的事件按自己写的时刻算先后
@@ -55,8 +54,8 @@ class SedimentationWiringTest {
         return ev
     }
 
-    private fun learning(skills: MapSkills, learn: Boolean, autoApprove: Boolean = false, model: TextModel = TextModel(draftMd)) =
-        RunLearning(MemorySwitches(learnSkills = learn), null, skills, GuideCatalog.withPersonal(catalog, skills), null, SkillDrafter(model), { "draft-1" }, autoApprove)
+    private fun learning(skills: MapSkills, learn: Boolean, autoApprove: Boolean = false, model: TextModel = TextModel(draftMd), routes: RouteStore? = null) =
+        RunLearning(MemorySwitches(learnSkills = learn), null, skills, GuideCatalog.withPersonal(catalog, skills), null, SkillDrafter(model), { "draft-1" }, autoApprove, routes = routes)
 
     private fun after(ev: List<RunEvent>, end: TaskState = TaskState.Succeeded("ok"), outcome: RunOutcome = RunOutcome.Done) = RunAftermath(
         "c1", "run-1", "给老妈发微信", end, emptyList(), emptyList(), emptyList(), tools, knownTools(), events = { ev }, outcome = outcome,
@@ -92,7 +91,7 @@ class SedimentationWiringTest {
         val on = MapSkills()
         val notes = runBlocking { learning(on, learn = true).learn(after(events())) }
         assertEquals(listOf("draft-1"), on.drafts.keys.toList())
-        assertEquals("Mika 学会了一项技能:给指定联系人发一条微信消息", notes.skillNotes.single().text)
+        assertEquals("Mika 学会了一项技能：给指定联系人发一条微信消息", notes.skillNotes.single().text)
         assertEquals("draft-1", notes.skillNotes.single().draftId)
     }
 
@@ -128,7 +127,7 @@ class SedimentationWiringTest {
         val skills = MapSkills(skill)
         val used = listOf(RunEvent.SkillUsed(41, "wechat-msg", "viewed"))
         val notes = runBlocking {
-            learning(skills, learn = true).learn(after(events(verdict = "fail", extra = used), TaskState.Failed("${SkillOutcomes.VERIFIER_REJECTED_MARK}: message not sent", FailKind.GaveUp)))
+            learning(skills, learn = true).learn(after(events(verdict = "fail", extra = used), TaskState.Failed("核查未通过:消息没发出去", FailKind.GaveUp)))
         }
         assertEquals(SkillStatus.suspended, skills.get("wechat-msg")!!.status)
         assertEquals(listOf("verifier_rejected"), skills.get("wechat-msg")!!.outcomes)
@@ -237,35 +236,26 @@ class SedimentationWiringTest {
         assertEquals("wechat-msg", notes.skillNotes.single().suspended)
     }
 
-    @Test fun targetLanguageFollowsUiLocaleAndDefaultsToEnglish() {
-        val zhModel = TextModel(draftMd)
-        runBlocking { learning(MapSkills(), learn = true, model = zhModel).learn(after(events())) }
-        val zhSent = zhModel.requests.single().flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString { it.text }
-        assertTrue(zhSent, zhSent.contains("Target language: Simplified Chinese"))
+    /** 一条办成过、已停用的路线,放在内存里的仓库。 */
+    private class SavedRoutes(vararg routes: Route) : RouteStore {
+        private val saved = routes.associateBy { it.id }.toMutableMap()
+        override fun all(): List<Route> = saved.values.toList()
+        override fun put(route: Route) { saved[route.id] = route }
+        override fun remove(id: String) { saved.remove(id) }
+        override fun clear() = Unit
+        override fun count() = saved.size
+    }
 
-        val prev = UiText.source
-        try {
-            UiText.source = ResFileTexts.english
-            val enModel = TextModel(draftMd)
-            runBlocking { learning(MapSkills(), learn = true, model = enModel).learn(after(events())) }
-            val enSent = enModel.requests.single().flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString { it.text }
-            assertTrue(enSent, enSent.contains("Target language: English"))
-
-            UiText.source = null
-            val fallbackModel = TextModel(draftMd)
-            // Verify RunLearning without UiText.source drafts safely using default English targetLanguage
-            val skills = MapSkills()
-            val note = runBlocking {
-                RunLearning(
-                    MemorySwitches(learnSkills = true), null, skills, GuideCatalog.withPersonal(catalog, skills),
-                    null, SkillDrafter(fallbackModel), { "draft-en" }, autoApprove = true,
-                ).learn(after(events()))
-            }
-            assertTrue(note.skillNotes.isEmpty())
-            val fallbackSent = fallbackModel.requests.single().flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString { it.text }
-            assertTrue(fallbackSent, fallbackSent.contains("Target language: English"))
-        } finally {
-            UiText.source = prev
-        }
+    // 回放时路线被停用了:结果卡片下提示一句,带上路线的编号(「恢复」「删除」按它找到这条路线)
+    @Test fun disabledRouteIsNotedOnTheResultCard() {
+        val route = Route("r1", "在备忘录里写{1}", 1, listOf("com.notes"), emptyMap(), emptyList(), disabled = true, lastUsedMs = 0, title = "写备忘录")
+        val stated = listOf(RunEvent.State(60, ROUTE_DISABLED_STATE, "r1"))
+        val notes = runBlocking { learning(MapSkills(), learn = false, routes = SavedRoutes(route)).learn(after(events(extra = stated))) }
+        val note = notes.skillNotes.single()
+        assertEquals("这条操作路线多次对不上，已自动停用：写备忘录", note.text)
+        assertEquals("r1", note.route)
+        // 路线已经不在了(用户删掉过):不再提示
+        val gone = runBlocking { learning(MapSkills(), learn = false, routes = SavedRoutes()).learn(after(events(extra = stated))) }
+        assertTrue(gone.skillNotes.isEmpty())
     }
 }

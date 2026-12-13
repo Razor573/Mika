@@ -25,7 +25,7 @@ import com.wangzan101.mika.cap.web.cdp.WebDevtools
 sealed interface PoolEvent {
     data class NewTab(val tabId: String, val taskId: String, val fromPopup: Boolean) : PoolEvent
     /**
-     * [reason]:closed 主动关、limit 超出上限关掉最久没用的、task_end 任务结束、popup_other_site 弹出窗口要去别的网站;
+     * [reason]:closed 主动关、limit 超出上限关掉最久没用的、task_end 任务结束、page_closed 页面自己关掉了窗口(window.close());
      * 借来的标签([WebTabPool.attachExternal])还回去时是 returned,任务结束时留在后台([WebTabPool.release])是 kept(这两种标签本身没关)。
      */
     data class Closed(val tabId: String, val reason: String) : PoolEvent
@@ -38,7 +38,8 @@ sealed interface PoolEvent {
  * 网页标签池:每个任务至多 [perTask] 个标签;所有任务合起来至多 [budget] 的上限(跨任务共用一份);
  * 超出时关掉本任务最久没用的那个,本任务没有可关的才关别的任务里最久没用的。
  * 同一时间只有最近打开或切到的那个标签挂在 [host] 上绘制,其余在后台照常运行(页面看到的是后台标签)。
- * 页面弹出的新窗口只在用户点了(有手势)时才在池里开新标签,并且只能是同一网站;跳 App 的链接不跳,发 [PoolEvent.ExternalLink]。
+ * 页面弹出的新窗口只在用户点了(有手势)时才在池里开新标签并切过去,和普通标签一样能去任何网站;页面关掉自己的窗口时关掉那个标签。
+ * 跳 App 的链接不跳,发 [PoolEvent.ExternalLink]。标签为什么关的记在 [closedReason],网页动作据此告诉模型。
  * 渲染进程崩溃:销毁该标签,发 [PoolEvent.Crashed],下一次打开网址开新标签。
  * 系统内存紧张时关掉后台标签只记下地址,切回时重新加载;页面加载完、任务结束、App 进入后台时把 Cookie 写盘,登录不丢。
  * 借来的标签([attachExternal],用户在浏览器页上看着的那一个):当成任务的当前标签用,但不归池管——不挂到 [host] 上(它在用户的界面里),
@@ -77,6 +78,10 @@ class WebTabPool(
     private val locked = HashSet<String>()
     private var counter = 0
     private val main = Handler(Looper.getMainLooper())
+    /** 最近关掉的标签为什么关(Closed 的 reason,崩溃为 crashed),只留最近的若干个。 */
+    private val closedWhy = object : LinkedHashMap<String, String>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > CLOSED_REASONS
+    }
     /** 各标签等着跑的登录状态探查(主线程动)。 */
     private val loginProbes = HashMap<String, Runnable>()
 
@@ -205,6 +210,10 @@ class WebTabPool(
     /** [tabId] 是借来的标签(见 [attachExternal])。 */
     @Synchronized
     fun isExternal(tabId: String): Boolean = entries[tabId]?.external == true
+
+    /** 标签 [tabId] 最近一次为什么被关掉(见 [PoolEvent.Closed] 的 reason,崩溃为 crashed);没记录为 null。 */
+    @Synchronized
+    fun closedReason(tabId: String): String? = closedWhy[tabId]
 
     @Synchronized
     fun isLive(tabId: String): Boolean = entries[tabId]?.tab != null
@@ -408,16 +417,15 @@ class WebTabPool(
         val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
         makeRoom(tab.ownerTaskId, keep = tab.id)
         val popup = create(tab.ownerTaskId)
-        popup.popupOpener = tab.view.url ?: ""
         transport.webView = popup.view
         resultMsg.sendToTarget()
         emit(PoolEvent.NewTab(popup.id, tab.ownerTaskId, fromPopup = true))
         return true
     }
 
-    override fun onPopupRefused(tab: WebTab, url: String) {
-        Log.i(TAG, "popup ${tab.id} refused: other site ${url.take(80)}")
-        main.post { remove(tab.id, PoolEvent.Closed(tab.id, "popup_other_site")) }
+    override fun onCloseWindow(tab: WebTab) {
+        // 在回调之外关;借来的标签由它原来的主人管
+        main.post { if (synchronized(this) { entries[tab.id]?.let { it.tab === tab && !it.external } == true }) remove(tab.id, PoolEvent.Closed(tab.id, "page_closed")) }
     }
 
     // ---------- 内部 ----------
@@ -474,6 +482,11 @@ class WebTabPool(
             }
             locked -= tabId
             val e = entries.remove(tabId) ?: return
+            when (event) {
+                is PoolEvent.Closed -> closedWhy[tabId] = event.reason
+                is PoolEvent.Crashed -> closedWhy[tabId] = "crashed"
+                else -> {}
+            }
             var nextEntry: Entry? = null
             if (currentByTask[e.taskId] == tabId) {
                 nextEntry = entries.values.filter { it.taskId == e.taskId && !it.background }.maxByOrNull { it.lastUsed }
@@ -506,5 +519,6 @@ class WebTabPool(
         const val TAG = "MikaWebTabPool"
         const val LOGIN_PROBE_DELAY_MS = 1_500L
         const val LOGIN_PROBE_RETRIES = 3
+        const val CLOSED_REASONS = 32
     }
 }

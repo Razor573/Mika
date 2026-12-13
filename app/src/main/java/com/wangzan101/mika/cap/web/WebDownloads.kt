@@ -17,12 +17,10 @@ import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.net.URLDecoder
-import java.util.Base64
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -125,7 +123,7 @@ class WebDownloads(
         if (WebUrlPolicy.checkNavigable(url) != null || !(url.startsWith("http://", true) || url.startsWith("https://", true))) {
             return failed(name, mime, "not_a_web_address")
         }
-        if (addressRefusal(url) != null) return failed(name, mime, BLOCKED_ADDRESS)
+        addressRefusal(url)?.let { return failed(name, mime, "$BLOCKED_ADDRESS ($it)") }
         val entry = reserve(name, mime)
         if (entry.status == FAILED) return entry.file
         scope.launch {
@@ -213,24 +211,12 @@ class WebDownloads(
         }
     }
 
-    /**
-     * data: 网址:按 base64 或百分号编码解出来存下;解不出来记失败。
-     * 解码前先按长度判断:base64 每 4 个字是 3 个字节,百分号编码每个字节至少 1 个字,超出上限的不解。
-     */
-    fun dataUrl(url: String, contentDisposition: String?, suggested: String? = null): String {
-        val comma = url.indexOf(',')
-        val header = if (comma < 0) "" else url.substring(0, comma)
-        val mime = header.removePrefix("data:").substringBefore(';').ifBlank { null }
-        val base64 = header.endsWith(";base64", true)
-        val payloadLength = if (comma < 0) 0L else (url.length - comma - 1).toLong()
-        val limit = if (base64) maxBlobBytes * 4 / 3 + 8 else maxBlobBytes * 3
-        if (payloadLength > limit) return failed(fileName(contentDisposition, "", mime, suggested), mime, TOO_LARGE)
-        val payload = if (comma < 0) "" else url.substring(comma + 1)
-        val bytes = runCatching {
-            if (base64) Base64.getDecoder().decode(payload) else decodeDataPayload(payload)
-        }.getOrNull() ?: return failed(fileName(contentDisposition, "", mime, suggested), mime, "bad_data_url")
-        return save(url, contentDisposition, mime, bytes, suggested)
-    }
+    /** data: 网址:按 base64 或百分号编码解出来存下;解不出来记失败(见 [DataUrl])。 */
+    fun dataUrl(url: String, contentDisposition: String?, suggested: String? = null): String =
+        when (val content = DataUrl.decode(url, maxBlobBytes)) {
+            is DataUrl.Content.Ok -> save(url, contentDisposition, content.mime, content.bytes, suggested)
+            is DataUrl.Content.Failed -> failed(fileName(contentDisposition, "", content.mime, suggested), content.mime, content.error)
+        }
 
     fun list(): List<DownloadInfo> = synchronized(entries) {
         entries.map { DownloadInfo(it.file, it.bytes, it.mime, it.status, it.error) }
@@ -267,7 +253,7 @@ class WebDownloads(
                 if (resp.isRedirect) {
                     val next = resp.header("Location")?.let { resp.request.url.resolve(it) } ?: return fail(entry, "http_${resp.code}").let { null }
                     if (++hops > MAX_REDIRECTS) return fail(entry, "too_many_redirects").let { null }
-                    if (addressRefusal(next.toString()) != null) return fail(entry, BLOCKED_REDIRECT).let { null }
+                    addressRefusal(next.toString())?.let { return fail(entry, "$BLOCKED_REDIRECT ($it)").let { null } }
                     current = next
                     continue
                 }
@@ -295,10 +281,14 @@ class WebDownloads(
         }
     }
 
-    private fun failureOf(e: IOException, hops: Int, deadline: Long): String = when {
-        generateSequence<Throwable>(e) { it.cause }.any { it is DownloadAddressPolicy.BlockedAddress } -> if (hops == 0) BLOCKED_ADDRESS else BLOCKED_REDIRECT
-        System.nanoTime() >= deadline || e is java.io.InterruptedIOException -> TIMED_OUT
-        else -> networkError(e)
+    /** 被地址规则拦下时带上是哪个地址,例如 blocked_address (example.com resolves to 10.0.0.2, a local or private network address)。 */
+    private fun failureOf(e: IOException, hops: Int, deadline: Long): String {
+        val blocked = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<DownloadAddressPolicy.BlockedAddress>().firstOrNull()
+        return when {
+            blocked != null -> "${if (hops == 0) BLOCKED_ADDRESS else BLOCKED_REDIRECT} (${blocked.message})"
+            System.nanoTime() >= deadline || e is java.io.InterruptedIOException -> TIMED_OUT
+            else -> networkError(e)
+        }
     }
 
     /**
@@ -321,7 +311,6 @@ class WebDownloads(
         if (files >= maxFiles) return failedEntry(name, mime, DOWNLOAD_LIMIT)
         // 关口拒绝(downloads/ 被换成链接等)或建不了:记 unsafe_path
         val opened = try {
-            workspaceDir.mkdirs()
             gate.createNumbered(workspaceDir, DIR, name, MAX_SAME_NAME)
         } catch (e: SandboxError) {
             null
@@ -412,33 +401,6 @@ class WebDownloads(
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
             "application/vnd.ms-excel" to "xls", "application/msword" to "doc", "text/html" to "html",
         )
-
-        /** 非 Base64 data: 内容:+ 和空格原样保留,%HH 直接给出一个字节,未转义 Unicode 按 UTF-8 编码。 */
-        private fun decodeDataPayload(payload: String): ByteArray {
-            fun hex(c: Char) = when (c) {
-                in '0'..'9' -> c - '0'
-                in 'a'..'f' -> c - 'a' + 10
-                in 'A'..'F' -> c - 'A' + 10
-                else -> -1
-            }
-            val out = ByteArrayOutputStream(payload.length)
-            var start = 0
-            while (start < payload.length) {
-                if (payload[start] != '%') {
-                    val end = payload.indexOf('%', start).let { if (it < 0) payload.length else it }
-                    out.write(payload.substring(start, end).toByteArray(Charsets.UTF_8))
-                    start = end
-                } else {
-                    require(start + 2 < payload.length) { "incomplete percent escape" }
-                    val high = hex(payload[start + 1])
-                    val low = hex(payload[start + 2])
-                    require(high >= 0 && low >= 0) { "invalid percent escape" }
-                    out.write((high shl 4) or low)
-                    start += 3
-                }
-            }
-            return out.toByteArray()
-        }
 
         /** 下载的文件名:见类说明。[suggested] 是页面给的名字(`<a download>`),排在响应头之后、网址之前。 */
         fun fileName(contentDisposition: String?, url: String, mime: String?, suggested: String? = null): String {

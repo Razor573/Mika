@@ -95,6 +95,115 @@ class PlanEditorTest {
         assertFalse(draft.firstAt.contains('T'))
     }
 
+    @Test fun copyingAnExpiredIntervalWithAnExecutionWindowKeepsItsCadence() {
+        val original = editedTrigger(draft().copy(
+            repeat = PlanRepeat.Interval,
+            firstAt = "2026-11-06 08:30",
+            intervalMinutes = "60",
+            executionWindow = PlanExecutionWindow.Custom,
+            windowStart = "08:00",
+            windowEnd = "18:00",
+            enabled = false,
+        ), null, "plan", "thread", now)
+        val copiedAt = now + 40 * 60_000L
+        val draft = original.toCopyPlanDraft(copiedAt)
+        val copy = editedTrigger(draft, null, "copy", original.threadId, copiedAt)
+
+        assertEquals("2026-11-06 09:30", draft.firstAt)
+        assertEquals(original.nextAtMs + 60 * 60_000L, copy.nextAtMs)
+        assertEquals(original.intervalMs, copy.intervalMs)
+        assertEquals(original.executionWindows, copy.executionWindows)
+        assertEquals(original.executionWindowZone, copy.executionWindowZone)
+        assertFalse(copy.enabled)
+    }
+
+    @Test fun copyingAnExpiredIntervalKeepsTheLaterOccurrenceOfARepeatedClockTime() {
+        val zone = "America/New_York"
+        val original = editedTrigger(draft().copy(
+            repeat = PlanRepeat.Interval,
+            firstAt = "2026-11-01 00:30",
+            intervalMinutes = "60",
+            zone = zone,
+            executionZone = zone,
+            executionWindow = PlanExecutionWindow.Custom,
+            windowStart = "00:00",
+            windowEnd = "08:00",
+            enabled = false,
+        ), null, "plan", "thread", Instant.parse("2026-11-01T04:00:00Z").toEpochMilli())
+        val copiedAt = Instant.parse("2026-11-01T05:40:00Z").toEpochMilli()
+        val expected = Instant.parse("2026-11-01T06:30:00Z").toEpochMilli()
+        val savedAt = copiedAt + 60_000
+        val draft = original.toCopyPlanDraft(copiedAt)
+        val preview = editedTrigger(draft, null, "copy", original.threadId, copiedAt)
+        val saved = editedTrigger(draft, null, "copy", original.threadId, savedAt)
+        val previewedRuns = upcoming(preview, copiedAt, 3)
+
+        assertEquals("2026-11-01 01:30", draft.firstAt)
+        assertEquals(expected, saved.nextAtMs)
+        assertEquals(listOf(expected, expected + 3_600_000, expected + 7_200_000), previewedRuns)
+        assertEquals(previewedRuns, upcoming(saved, savedAt, 3))
+        assertEquals(original.intervalMs, saved.intervalMs)
+        assertEquals(original.executionWindows, saved.executionWindows)
+        assertEquals(original.executionWindowZone, saved.executionWindowZone)
+        assertFalse(saved.enabled)
+    }
+
+    /** 下一次还在将来的固定间隔计划：它恰好是回拨后重复的钟点时，同样按后一次的偏移保存，不早一小时，也不被判成「时间不在将来」。 */
+    @Test fun copyingAFutureIntervalKeepsTheLaterOccurrenceOfARepeatedClockTime() {
+        val zone = "America/New_York"
+        // 每小时的计划 00:30(夏令时)起跑，跑过两班后下一次是回拨后的 01:30
+        val nextAt = Instant.parse("2026-11-01T06:30:00Z").toEpochMilli()
+        val original = editedTrigger(draft().copy(
+            repeat = PlanRepeat.Interval,
+            firstAt = "2026-11-01 00:30",
+            intervalMinutes = "60",
+            zone = zone,
+            executionZone = zone,
+            executionWindow = PlanExecutionWindow.Custom,
+            windowStart = "00:00",
+            windowEnd = "08:00",
+            enabled = false,
+        ), null, "plan", "thread", Instant.parse("2026-11-01T04:00:00Z").toEpochMilli()).copy(nextAtMs = nextAt)
+        val copiedAt = Instant.parse("2026-11-01T05:40:00Z").toEpochMilli()
+        val savedAt = copiedAt + 60_000
+        val draft = original.toCopyPlanDraft(copiedAt)
+        val preview = editedTrigger(draft, null, "copy", original.threadId, copiedAt)
+        val saved = editedTrigger(draft, null, "copy", original.threadId, savedAt)
+
+        assertEquals("2026-11-01 01:30", draft.firstAt)
+        assertEquals(nextAt, saved.nextAtMs)
+        assertEquals(listOf(nextAt, nextAt + 3_600_000), upcoming(saved, savedAt, 2))
+        assertEquals(upcoming(preview, copiedAt, 2), upcoming(saved, savedAt, 2))
+    }
+
+    /** 模型用 ISO 时间建的一次性计划可以落在回拨后重复的钟点上：复制、保存都还是那一刻，不早一小时，也不被判成「时间不在将来」。 */
+    @Test fun copyingAOncePlanKeepsTheLaterOccurrenceOfARepeatedClockTime() {
+        val zone = "America/New_York"
+        // 回拨后的 01:30(EST)；早的那次 01:30(EDT) 是 05:30Z
+        val at = Instant.parse("2026-11-01T06:30:00Z").toEpochMilli()
+        val original = editedTrigger(draft().copy(
+            firstAt = "2026-11-01T06:30:00Z",
+            zone = zone,
+            executionZone = zone,
+            executionWindow = PlanExecutionWindow.Custom,
+            windowStart = "00:00",
+            windowEnd = "08:00",
+        ), null, "plan", "thread", Instant.parse("2026-11-01T04:00:00Z").toEpochMilli())
+        assertEquals(at, original.nextAtMs)
+
+        // 两个 01:30 之前复制，和两个 01:30 之间复制
+        for (copiedAt in listOf("2026-11-01T05:00:00Z", "2026-11-01T05:40:00Z").map { Instant.parse(it).toEpochMilli() }) {
+            val draft = original.toCopyPlanDraft(copiedAt)
+            val preview = editedTrigger(draft, null, "copy", original.threadId, copiedAt)
+            val saved = editedTrigger(draft, null, "copy", original.threadId, copiedAt + 60_000)
+
+            assertEquals("2026-11-01 01:30", draft.firstAt)
+            assertEquals(at, preview.nextAtMs)
+            assertEquals(at, saved.nextAtMs)
+            assertNull(saved.intervalMs)
+        }
+    }
+
     @Test fun createsOneShotWithIndependentIdentityAndMatchingPreview() {
         val input = draft().copy(firstAt = "2026-11-07 08:30")
         val plan = editedTrigger(input, null, "new-plan", "new-thread", now)
@@ -132,6 +241,28 @@ class PlanEditorTest {
         assertEquals(listOf(1, 5), weekly.calendarDays)
         assertEquals(3, upcoming(weekly, now, 3).size)
         assertNull(weekly.intervalMs)
+    }
+
+    @Test fun calendarEditsRecalculateChangedSchedulesAndElapsedStarts() {
+        val first = Instant.parse("2026-11-20T01:00:00Z").toEpochMilli()
+        val original = TriggerDefinition(
+            "plan", "thread", "goal", first,
+            calendarTime = "09:00", calendarZone = zone, calendarDays = listOf(5),
+        )
+        val draft = original.toPlanDraft()
+        val changes = listOf(
+            draft.copy(clock = "10:00") to "2026-11-06T02:00:00Z",
+            draft.copy(zone = "UTC") to "2026-11-06T09:00:00Z",
+            draft.copy(weekdays = setOf(1)) to "2026-11-09T01:00:00Z",
+            draft.copy(repeat = PlanRepeat.Daily) to "2026-11-06T01:00:00Z",
+        )
+        for ((changed, expected) in changes) {
+            val edited = editedTrigger(changed, original, "unused", "unused", now)
+            assertEquals(Instant.parse(expected).toEpochMilli(), edited.nextAtMs)
+        }
+
+        val edited = editedTrigger(draft.copy(content = "new goal"), original, "unused", "unused", first)
+        assertEquals(Instant.parse("2026-11-27T01:00:00Z").toEpochMilli(), edited.nextAtMs)
     }
 
     @Test fun editsWithoutChangingOwnershipOrUnrelatedConditionHistory() {

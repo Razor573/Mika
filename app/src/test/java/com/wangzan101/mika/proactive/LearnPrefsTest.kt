@@ -9,23 +9,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LearnPrefsTest {
-    // 没同意过;敏感类推断默认关;调成「低」的 App 默认没有
-    @Test fun defaultsAreOff() {
+    // 没同意过;敏感类推断默认关;任务里可以问通知默认开;自动带进任务默认关;名单没改过、不是自动选的
+    @Test fun defaults() {
         val p = ProactivePrefs(FeatureFlagsCapsuleTest.MemoryPrefs())
         assertNull(p.consent)
         assertFalse(p.learnSensitive)
-        assertFalse(p.learnDigest)
-        assertEquals(emptySet<String>(), p.learnOptOut)
+        assertTrue(p.learnDigest)
+        assertFalse(p.learnCarry)
+        assertFalse(p.appsEdited)
+        assertFalse(p.appsAuto)
     }
 
-    @Test fun switchesAndTiersSurvive() {
+    @Test fun switchesSurvive() {
         val raw = FeatureFlagsCapsuleTest.MemoryPrefs()
         val p = ProactivePrefs(raw)
         p.learnSensitive = true
-        p.learnOptOut = setOf("com.tencent.mm")
+        p.learnCarry = true
+        p.appsAuto = true
         val back = ProactivePrefs(raw)
         assertTrue(back.learnSensitive)
-        assertEquals(setOf("com.tencent.mm"), back.learnOptOut)
+        assertTrue(back.learnCarry)
+        assertTrue(back.appsAuto)
     }
 
     // 判定和归纳共用的那一份同意:记下、读回、清掉

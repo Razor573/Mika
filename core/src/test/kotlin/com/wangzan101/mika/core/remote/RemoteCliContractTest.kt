@@ -47,6 +47,15 @@ class RemoteCliContractTest {
             assertEquals(requestId, id)
             assertEquals(goal, tasks.get(id)!!.goal)
             assertEquals(1, cli("task", "list")["tasks"]!!.jsonArray.size)
+            // 翻页:第一页带 next_before,用它取下一页,两页合起来是全部任务、不重不漏
+            val other = cli("task", "run", "--goal", "第二个任务")["task_id"]!!.jsonPrimitive.content
+            val first = cli("task", "list", "--limit", "1")
+            val cursor = first["next_before"]!!.jsonPrimitive.content
+            val second = cli("task", "list", "--limit", "1", "--before", cursor)
+            assertNull(second["next_before"])
+            assertEquals(setOf(id, other), (first["tasks"]!!.jsonArray + second["tasks"]!!.jsonArray)
+                .map { it.jsonObject["task_id"]!!.jsonPrimitive.content }.toSet())
+            tasks.tasks.remove(other)
             tasks.set(id, TaskState.Running(1, "working"))
             val steer = cli("task", "steer", id, "--text", "只读今天\n不要发送 👋")
             assertTrue(steer["accepted"]!!.jsonPrimitive.boolean)

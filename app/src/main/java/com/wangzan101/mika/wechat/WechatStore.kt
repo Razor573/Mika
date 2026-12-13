@@ -12,17 +12,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
 
-@Serializable
-data class PendingWechatMessage(
-    val messageId: String,
-    val peer: ChannelPeer,
-    val text: String,
-    val replyToAskId: String? = null,
-    /** Rejected media is a durable notice, never a task with silently missing pictures. */
-    val imageFailure: Boolean = false,
-    /** Null identifies journal records written before image replies were marked explicitly. */
-    val requireMatchingAsk: Boolean? = null,
-)
+typealias PendingWechatMessage = com.wangzan101.mika.channel.PendingChannelMessage
 
 @Serializable
 data class SavedWechatImage(val path: String, val bytes: Long, val sha256: String) : WechatImageSource
@@ -186,14 +176,14 @@ class WechatStore(
 
     /** 同一消息只入站一次；未确认的会在下次启动由 [pending] 补交。 */
     @Synchronized fun journal(messageId: String, peer: ChannelPeer, text: String, replyToAskId: String? = null,
-        imageFailure: Boolean = false, expectedAccount: WechatAccount? = null, requireMatchingAsk: Boolean? = null,
+        noticeOnly: Boolean = false, expectedAccount: WechatAccount? = null, requireMatchingAsk: Boolean? = null,
         sourceImages: List<SavedWechatImage>? = null): Boolean {
         if (expectedAccount != null && !accepts(peer, expectedAccount)) return false
         if (hasMessage(messageId)) return false
         val sources = if (sourceImages == null) state.recentSources else
             (state.recentSources + IndexedWechatMessage(peer.threadId, messageId, sourceImages)).takeLast(MAX_ACKNOWLEDGED_MESSAGES)
         val next = state.copy(recentSources = sources, pending = state.pending +
-            PendingWechatMessage(messageId, peer, text, replyToAskId, imageFailure, requireMatchingAsk))
+            PendingWechatMessage(messageId, peer, text, replyToAskId, noticeOnly, requireMatchingAsk))
         saveState(next)
         state = next
         return true

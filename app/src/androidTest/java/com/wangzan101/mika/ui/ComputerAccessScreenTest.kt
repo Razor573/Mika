@@ -3,6 +3,7 @@ package com.wangzan101.mika.ui
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -41,64 +42,126 @@ class ComputerAccessScreenTest {
     private val portChanges = mutableListOf<Int>()
     private val copied = mutableListOf<String>()
 
+    private var logOpened = 0
+
     private fun page(initial: ComputerAccessUi = example) {
         state.value = initial
         compose.setContent {
             MikaTheme {
                 ComputerAccessPage(state.value, {}, usbChanges::add, networkChanges::add, portChanges::add, copied::add, {},
-                    deviceSettings = { Text("Device settings slot") }, relayGuide = { mcp -> Text(if (mcp) "Remote MCP guide" else "Remote CLI guide") })
+                    allowRows = { Text("Allow rows slot") },
+                    relayGuide = { mcp -> Text(if (mcp) "Remote MCP guide" else "Remote CLI guide") },
+                    onOpenLog = { logOpened++ })
             }
         }
     }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
+    /** 进「自己动手连」子页。 */
+    private fun manual() = compose.onNodeWithTag("computer-manual").performScrollTo().performClick()
+
     private fun networkGuide() {
+        manual()
         compose.onNodeWithTag("computer-mcp").performScrollTo().performClick()
         compose.onNodeWithTag("computer-network").performScrollTo().performClick()
     }
 
+    @Test fun firstVisitExplainsAndCopiesOneInstructionForTheComputerAi() {
+        page(example.copy(networkEnabled = false, usbEnabled = true, server = McpServerState.Listening(8765)))
+        compose.onNodeWithText("还没连过电脑").assertIsDisplayed()
+        compose.onNodeWithText("Claude Code", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("computer-copy-ai").performScrollTo().performClick()
+        // 一段指引同时讲 Skill、CLI 和 MCP,由电脑上的 AI 自己选
+        assertTrue(copied.single().contains("agent-quickstart"))
+        assertTrue(copied.single().contains("MCP"))
+        assertFalse(copied.single().contains(example.token!!))
+        // 开关平铺,不再藏在「高级设置」后面
+        compose.onNodeWithTag("mcp-usb").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("mcp-enabled").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Allow rows slot").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("高级设置").assertCountEquals(0)
+        // 没开过任务,就没有「电脑交来的任务」入口
+        compose.onNodeWithTag("remote-task-log-open").assertDoesNotExist()
+        assertTrue(networkChanges.isEmpty()); assertTrue(usbChanges.isEmpty())
+    }
+
+    @Test fun switchesAndMoreRowsAreFlatOnThePage() {
+        page(example.copy(networkEnabled = false))
+        compose.onNodeWithTag("mcp-usb").performScrollTo().performClick()
+        compose.onNodeWithTag("mcp-enabled").performScrollTo().performClick()
+        assertEquals(listOf(true), usbChanges)
+        assertEquals(listOf(true), networkChanges)
+        // 令牌只在经网络或网关连接时出现
+        compose.onNodeWithText("访问令牌").assertDoesNotExist()
+        compose.runOnIdle { state.value = example }
+        compose.onNodeWithText("访问令牌").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("computer-port").performScrollTo().performClick()
+        compose.onNodeWithText("应用").assertIsDisplayed()
+    }
+
+    @Test fun connectedShowsTimeTaskLogEntryAndCompactConnectRows() {
+        page(example.copy(activity = RemoteActivity(1, 1_700_000_000_000), logCount = 12))
+        compose.onNodeWithText("已连上电脑").assertIsDisplayed()
+        compose.onNodeWithText("上次请求", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Claude Code", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("再连一台电脑").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("12 条").assertIsDisplayed()
+        compose.onNodeWithTag("remote-task-log-open").performClick()
+        assertEquals(1, logOpened)
+        compose.onNodeWithTag("computer-copy-ai").performScrollTo().performClick()
+        assertTrue(copied.single().contains("agent-quickstart"))
+    }
+
     @Test fun remoteGuideSelectionDoesNotEnableOtherTransports() {
         page(example.copy(networkEnabled = false, server = McpServerState.Off))
+        manual()
         compose.onNodeWithTag("computer-mcp").performScrollTo().performClick()
         compose.onNodeWithTag("computer-remote").performScrollTo().performClick()
-        compose.onNodeWithText("Remote MCP guide").assertIsDisplayed()
+        compose.onNodeWithText("Remote MCP guide").performScrollTo().assertIsDisplayed()
         assertTrue(networkChanges.isEmpty()); assertTrue(usbChanges.isEmpty())
         compose.onNodeWithTag("computer-cli").performScrollTo().performClick()
         compose.onNodeWithText("Remote CLI guide").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("computer-remote").assertIsDisplayed()
+    }
+
+    @Test fun gatewayRowOpensTheManualPageOnTheGateway() {
+        page(example.copy(relayPaired = false))
+        compose.onNodeWithText("未配对").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("computer-relay").performScrollTo().performClick()
+        compose.onNodeWithText("Remote CLI guide").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun remoteOnlyStartupFailureIsShownUntilTheRelayStarts() {
         page(example.copy(networkEnabled = false, usbEnabled = false,
             server = McpServerState.Failed("test-start-denied"), relayEnabled = true, relayState = RelayState.Off))
-        compose.onNodeWithText("没能开启:test-start-denied").assertIsDisplayed()
+        compose.onNodeWithText("没能开启：test-start-denied").assertIsDisplayed()
+        compose.onNodeWithText("换个端口").assertIsDisplayed()
         compose.onNodeWithText("正在连接远程网关…").assertDoesNotExist()
         compose.runOnIdle { state.value = state.value.copy(relayState = RelayState.Online) }
-        compose.onNodeWithText("等待电脑连接").assertIsDisplayed()
-        compose.onNodeWithText("没能开启:test-start-denied").assertDoesNotExist()
+        compose.onNodeWithText("还没连过电脑").assertIsDisplayed()
+        compose.onNodeWithText("没能开启：test-start-denied").assertDoesNotExist()
     }
 
     @Test fun remoteConnectionWaitsForActualRequestAndShowsRevocation() {
-        page(example.copy(networkEnabled = false, server = McpServerState.Off, relayEnabled = true, relayState = RelayState.Online))
+        page(example.copy(networkEnabled = false, server = McpServerState.Off, relayEnabled = true, relayState = RelayState.Online, logCount = 3))
         compose.onNodeWithText("等待电脑连接").assertIsDisplayed()
         compose.runOnIdle { state.value = state.value.copy(activity = RemoteActivity(1, 1_700_000_000_000)) }
-        compose.onNodeWithText("已收到电脑请求").assertIsDisplayed()
+        compose.onNodeWithText("已连上电脑").assertIsDisplayed()
         compose.runOnIdle { state.value = state.value.copy(relayState = RelayState.Unauthorized) }
         compose.onNodeWithText("配对已失效或被撤销，请重新配对网关").assertIsDisplayed()
     }
 
     @Test fun cliIsDefaultAndSelectionDoesNotChangeAccessPermissions() {
         page(example.copy(networkEnabled = false, server = McpServerState.Off))
-        compose.onNodeWithText("1. 准备电脑端工具").assertIsDisplayed()
-        compose.onNodeWithTag("mcp-enabled").assertDoesNotExist()
-        compose.onNodeWithText("Device settings slot").assertDoesNotExist()
+        manual()
+        compose.onNodeWithText("1. 准备电脑端工具").performScrollTo().assertIsDisplayed()
         tap("复制安装指引")
         compose.onAllNodesWithText("复制命令")[0].performScrollTo().performClick()
         compose.onNodeWithText("mika doctor").assertDoesNotExist()
-        assertTrue(copied[0].contains("docs/cli.md"))
+        assertTrue(copied[0].contains("agent-quickstart"))
         assertEquals(listOf("mika connect"), copied.drop(1))
-        networkGuide()
+        compose.onNodeWithTag("computer-mcp").performScrollTo().performClick()
+        compose.onNodeWithTag("computer-network").performScrollTo().performClick()
         assertTrue(networkChanges.isEmpty())
         assertTrue(usbChanges.isEmpty())
         tap("开启网络访问")
@@ -107,7 +170,8 @@ class ComputerAccessScreenTest {
 
     @Test fun cliSharesNetworkSelectionAndCopiesOriginWithTokenFile() {
         page()
-        compose.onNodeWithTag("computer-network").performClick()
+        manual()
+        compose.onNodeWithTag("computer-network").performScrollTo().performClick()
         tap("http://100.64.0.2:8765")
         compose.onNodeWithTag("computer-copy-cli-network").performScrollTo().performClick()
         assertEquals("mika connect --url http://100.64.0.2:8765 --token-file /path/to/token", copied.single())
@@ -124,31 +188,18 @@ class ComputerAccessScreenTest {
         compose.onNodeWithTag("computer-copy-cli-network").assertIsNotEnabled()
     }
 
-    @Test fun advancedSettingsAreHiddenUntilOpenedAndKeepExplicitControls() {
-        page()
-        tap("高级设置")
-        compose.onNodeWithText("Device settings slot").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("mcp-usb").performScrollTo().performClick()
-        compose.onNodeWithTag("mcp-enabled").performScrollTo().performClick()
-        assertEquals(listOf(true), usbChanges)
-        assertEquals(listOf(false), networkChanges)
-        tap("收起高级设置")
-        compose.onNodeWithTag("mcp-enabled").assertDoesNotExist()
-        compose.onNodeWithText("Device settings slot").assertDoesNotExist()
-    }
-
     @Test fun listeningWaitsForARequestAndOffOrFailureOverridesOldActivity() {
         page()
-        compose.onNodeWithText("等待电脑连接").assertIsDisplayed()
-        compose.onNodeWithText("已收到电脑请求").assertDoesNotExist()
+        compose.onNodeWithText("还没连过电脑").assertIsDisplayed()
+        compose.onNodeWithText("已连上电脑").assertDoesNotExist()
         compose.runOnIdle { state.value = example.copy(activity = RemoteActivity(1, 1_700_000_000_000)) }
-        compose.onNodeWithText("已收到电脑请求").assertIsDisplayed()
+        compose.onNodeWithText("已连上电脑").assertIsDisplayed()
         compose.onNodeWithText("上次请求", substring = true).assertIsDisplayed()
         compose.runOnIdle { state.value = state.value.copy(networkEnabled = false) }
         compose.onNodeWithText("电脑访问未开启").assertIsDisplayed()
         compose.runOnIdle { state.value = state.value.copy(networkEnabled = true, server = McpServerState.Failed("port busy")) }
         compose.onNodeWithText("port busy", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("已收到电脑请求").assertDoesNotExist()
+        compose.onNodeWithText("已连上电脑").assertDoesNotExist()
     }
 
     @Test fun networkConfigMasksPreviewButCopiesTokenAndSelectedAddress() {
@@ -174,7 +225,8 @@ class ComputerAccessScreenTest {
 
     @Test fun usbGuideCopiesBootstrapAndForwardWithoutNetworkCredentials() {
         page()
-        compose.onNodeWithTag("computer-mcp").performClick()
+        manual()
+        compose.onNodeWithTag("computer-mcp").performScrollTo().performClick()
         compose.onAllNodesWithText("复制命令")[0].performScrollTo().performClick()
         compose.onAllNodesWithText("复制命令")[1].performScrollTo().performClick()
         tap("复制设置说明")

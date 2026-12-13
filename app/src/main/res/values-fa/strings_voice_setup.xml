@@ -82,10 +82,6 @@
     <string name="calls_audio_lead">Mika در تماس تلفنی چگونه می‌شنود و صحبت می‌کند. گوشی‌ها متفاوت‌اند، پس روشی را انتخاب کنید که روی این گوشی کار می‌کند.</string>
     <string name="calls_audio_direct_note">Mika صدای تماس را مستقیم پخش و ضبط می‌کند. روی بیشتر گوشی‌ها کار می‌کند.</string>
     <string name="calls_audio_redirect_note">صدای تماس را از طریق بلندگو و میکروفون عبور می‌دهد. اگر طرف مقابل صدای Mika را نمی‌شنود این را امتحان کنید.</string>
-    <string name="calls_audio_check">یک تماس آزمایشی بگیرید، سپس تأیید کنید که دو طرف صدای هم را شنیدند.</string>
-    <string name="calls_audio_footer">تغییر روش تأیید را پاک می‌کند؛ پس از تغییر دوباره بررسی کنید.</string>
-    <string name="calls_audio_checked">بررسی شد</string>
-    <string name="calls_audio_unchecked">بررسی نشده</string>
     <string name="voice_stt_footer">تشخیص داخلی گوشی رایگان است. گزینه‌های آنلاین از سرویس‌های صوتی شما می‌آیند؛ پیش از انتخاب، یک جمله بگویید تا امتحانش کنید.</string>
     <string name="voice_audition">شنیدن %1$s</string>
     <string name="voice_fallback_footer_stt">اگر ورودی صوتی محدود شود، سرویس شلوغ باشد یا به‌موقع پاسخ ندهد، Mika همان ضبط را به‌ترتیب به مدل بعدی می‌فرستد. فقط مدل‌هایی که پس از پایان صحبت شما متن را می‌نویسند می‌توانند پشتیبان باشند.</string>
@@ -93,4 +89,9 @@
     <string name="voice_fallback_pick_title">پشتیبان برای %1$s</string>
     <string name="voice_fallback_none">هنوز مدل دیگری نمی‌تواند پشتیبان باشد</string>
     <string name="voice_fallback_pick_option">%1$s · %2$s</string>
+    <string name="voice_service_delete_title">این سرویس گفتار حذف شود؟</string>
+    <string name="voice_service_delete_message">«%1$s» و %2$d مدل گفتار آن حذف می‌شوند و این عمل قابل بازگشت نیست. اطلاعات احراز هویت سرویس نیز پاک می‌شود.</string>
+    <string name="voice_service_delete_confirm">حذف</string>
+    <string name="voice_service_delete_cancel">انصراف</string>
+    <string name="voice_service_deleted">«%1$s» حذف شد</string>
 </resources>

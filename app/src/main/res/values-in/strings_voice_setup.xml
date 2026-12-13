@@ -82,10 +82,6 @@
     <string name="calls_audio_lead">Cara Mika mendengar dan berbicara saat panggilan telepon. Tiap ponsel berbeda, jadi pilih jalur yang berfungsi di ponsel ini.</string>
     <string name="calls_audio_direct_note">Mika memutar dan merekam audio panggilan secara langsung. Berfungsi di sebagian besar ponsel.</string>
     <string name="calls_audio_redirect_note">Mengalirkan audio panggilan lewat speaker dan mikrofon. Coba ini jika lawan bicara tidak mendengar Mika.</string>
-    <string name="calls_audio_check">Lakukan panggilan uji, lalu konfirmasi kedua pihak saling mendengar.</string>
-    <string name="calls_audio_footer">Mengganti jalur menghapus konfirmasi; periksa lagi setelah beralih.</string>
-    <string name="calls_audio_checked">Sudah diperiksa</string>
-    <string name="calls_audio_unchecked">Belum diperiksa</string>
     <string name="voice_stt_footer">Pengenalan bawaan ponsel gratis. Opsi online berasal dari layanan suara Anda; ucapkan satu kalimat untuk mencoba sebelum memilih.</string>
     <string name="voice_audition">Dengarkan %1$s</string>
     <string name="voice_fallback_footer_stt">Jika input suara dibatasi, layanan kelebihan beban, atau tidak menjawab tepat waktu, Mika mengirim rekaman yang sama ke model berikutnya secara berurutan. Hanya model yang mentranskripsi setelah Anda selesai bicara yang bisa menjadi cadangan.</string>
@@ -93,4 +89,9 @@
     <string name="voice_fallback_pick_title">Cadangan untuk %1$s</string>
     <string name="voice_fallback_none">Belum ada model lain yang bisa menjadi cadangan</string>
     <string name="voice_fallback_pick_option">%1$s · %2$s</string>
+    <string name="voice_service_delete_title">Hapus layanan suara ini?</string>
+    <string name="voice_service_delete_message">Tindakan ini akan menghapus “%1$s” dan %2$d model suaranya, serta tidak dapat dibatalkan. Kredensial layanan juga akan dihapus.</string>
+    <string name="voice_service_delete_confirm">Hapus</string>
+    <string name="voice_service_delete_cancel">Batal</string>
+    <string name="voice_service_deleted">“%1$s” telah dihapus</string>
 </resources>

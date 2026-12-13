@@ -70,6 +70,10 @@ class WirelessDebuggingAutoOn(
     /** 停下来的原因;没停下为 null。给设置页和状态说一句。 */
     val blocked: StateFlow<AutoOnBlock?> = _blocked.asStateFlow()
 
+    /** [AutoOnBlock.Refused] 时系统给的原因(写入抛出的异常);没有为 null。在 [blocked] 变化之前写好。 */
+    @Volatile var refusal: String? = null
+        private set
+
     /** 正在写、等系统处理:这段时间里开关的变化由这里判断,别人不要跟着动。 */
     @Volatile var writing = false
         private set
@@ -91,7 +95,9 @@ class WirelessDebuggingAutoOn(
             lastWriteAt = now()
         }
         try {
-            val accepted = runCatching(write).getOrDefault(false)
+            val written = runCatching(write)
+            val accepted = written.getOrDefault(false)
+            if (!accepted) refusal = written.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
             if (!accepted || read() == false) return false.also { block(if (accepted) AutoOnBlock.NotAllowedHere else AutoOnBlock.Refused) }
             var waited = 0L
             while (waited < settleMs) {
@@ -113,6 +119,7 @@ class WirelessDebuggingAutoOn(
     fun reset() {
         writes = 0
         lastWriteAt = 0L
+        refusal = null
         _blocked.value = null
     }
 

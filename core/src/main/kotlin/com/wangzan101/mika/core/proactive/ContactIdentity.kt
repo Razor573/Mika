@@ -87,15 +87,13 @@ object ContactIdentity {
         if (strategy == ContactIdStrategy.Title) of(packageName, "", name, strategy)?.id else null
 
     /**
-     * 显示名:按通知文字的办法清洗,截到 [LearnTuning.CONTACT_NAME_MAX]。空的为 null;和新话题名一样,像网址、有一长串数字、
-     * 过不了 [SensitiveFilter] 的也为 null(对没截短的整段查):标题就是一个电话号码的发件人、带单号的推送,不当名字存下来。
-     * 所以只显示成号码的发件人不会成为联系人(第一次见就给不出名字的不记)。
+     * 显示名:按通知文字的办法清洗,截到 [LearnTuning.CONTACT_NAME_MAX]。空的为 null;过不了 [SensitiveFilter] 的
+     * (登录凭据一类)也为 null(对没截短的整段查)。只显示成电话号码的发件人照样记,号码就是它的名字。
      */
     fun displayName(title: String): String? {
         val full = withoutUnreadCount(NoticeFilter.clean(title, 1_000))
         if (full.isEmpty()) return null
-        val normalized = LearnText.nfkc(full)
-        if (LearnText.urlLike(normalized) || LearnText.longDigits(normalized) || LearnText.sensitive(full)) return null
+        if (LearnText.sensitive(full)) return null
         return conversationName(title).ifEmpty { null }
     }
 }

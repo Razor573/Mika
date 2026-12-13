@@ -133,7 +133,8 @@ internal fun ShellService.closeOut(displayId: Int, sorting: Sorting, settled: Se
     // 取消隐藏没做成的:留在主屏但最近任务里看不见,下次打开同一份时 resumeKept 挪回来补上取消隐藏
     val hidden = moved.count { it.task.id in sorting.hidden }
     if (hidden > 0) notes += "$hidden ${AppsAfterTask.NOTE_LEFT_HIDDEN}"
-    synchronized(kept) { moved.forEach { kept[it.task.id] = it.key } }
+    val keptAt = SystemClock.elapsedRealtime()
+    synchronized(kept) { moved.forEach { kept[it.task.id] = KeptTask(it.key, keptAt) } }
     releaseDisplay(displayId)
     return Bundle().apply {
         putStringArray(AppsAfterTask.KEY_KEPT, moved.map { it.key }.toTypedArray())
@@ -299,16 +300,24 @@ internal fun ShellService.wctCall(wct: Any, method: String, token: Any, flag: Bo
     WCT.getMethod(method, Class.forName("android.window.WindowContainerToken"), Boolean::class.javaPrimitiveType).invoke(wct, token, flag)
 }
 
-/** 主屏上(没在用户眼前)的、上次任务留下的这份 App 的任务。 */
+/** 主屏上(没在用户眼前)的、上次任务留下的这份 App 的任务。用户之后自己用过的不算,也不再记着。 */
 internal fun ShellService.keptOnMain(packageName: String, userId: Int): List<Any> {
-    val ids = synchronized(kept) { kept.keys.toSet() }
-    if (ids.isEmpty()) return emptyList()
+    if (synchronized(kept) { kept.isEmpty() }) return emptyList()
     val idField = TASK_INFO.getField("taskId")
     val displayField = TASK_INFO.getField("displayId")
     val visibleField = runCatching { TASK_INFO.getField("isVisible") }.getOrNull()
+    val activeField = runCatching { TASK_INFO.getField("lastActiveTime") }.getOrNull()
     val all = allTasks()
-    // 已经不在的任务不再记着
-    synchronized(kept) { kept.keys.retainAll(all.map { idField.getInt(it) }.toSet()) }
+    val ids = synchronized(kept) {
+        // 已经不在的任务、用户自己拉到过前台的任务不再记着
+        val alive = all.associateBy { idField.getInt(it) }
+        kept.entries.removeAll { (id, k) ->
+            val t = alive[id] ?: return@removeAll true
+            k.userTookOver(runCatching { activeField?.getLong(t) }.getOrNull())
+                .also { if (it) Log.i(TAG, "kept task $id was used by the user since; leaving it alone") }
+        }
+        kept.keys.toSet()
+    }
     return all.filter { t ->
         idField.getInt(t) in ids && displayField.getInt(t) == Display.DEFAULT_DISPLAY && isCopy(t, packageName, userId) &&
             visibleField?.getBoolean(t) != true

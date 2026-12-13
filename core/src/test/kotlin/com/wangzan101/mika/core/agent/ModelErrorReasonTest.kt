@@ -11,32 +11,32 @@ class ModelErrorReasonTest {
         val failure = StopRules.modelFailed(ModelError.RateLimited(null))
         assertEquals(FailKind.Model, failure.kind)
         assertEquals(FailureCode.ModelRateLimited, failure.code)
-        assertEquals(null, StopRules.modelFailed(ModelError.Network()).code)
+        assertEquals(FailureCode.Network, StopRules.modelFailed(ModelError.Network()).code)
     }
 
     /** 找不到模型:知道模型名时说清是哪个、去哪改、模型名大概长什么样;不知道时退回一般的说法。 */
     @Test fun modelNotFoundNamesTheModel() {
         assertEquals(
-            "Model \"gemini\" does not exist on this provider. Go to Settings › Models and check the model name (enter the full model ID, e.g. gemini-flash-latest for Gemini) or choose the matching preset.",
+            "模型「gemini」在这个服务商那里不存在。去设置 › 模型,检查模型名(要填完整的模型 ID,比如 Gemini 的模型名类似 gemini-flash-latest)或改用对应的预设。",
             StopRules.modelFailed(ModelError.ModelNotFound("gemini")).reason,
         )
-        assertEquals("Model not found. Check Settings › Models to make sure the model name and Base URL are correct.", StopRules.modelFailed(ModelError.ModelNotFound()).reason)
-        assertEquals("Model \"gemini\" not found", ModelError.ModelNotFound("gemini").message)
+        assertEquals("找不到该模型,请到设置 › 模型检查模型名和 Base URL 是否正确。", StopRules.modelFailed(ModelError.ModelNotFound()).reason)
+        assertEquals("找不到模型「gemini」", ModelError.ModelNotFound("gemini").message)
     }
 
     /** 404 也可能是网关、中转服务在说别的:有原话时照原话说、不断定模型不存在,句末的点不重复;没有原话时和上面一样。 */
     @Test fun modelNotFoundCarriesWhatTheServerSaid() {
         assertEquals(
-            "While calling model \"group/rpa\", the server replied: none of group/rpa's models is ready. The model name may be wrong, or the service may be temporarily unavailable. " +
-                "Go to Settings › Models and check the model name (enter the full model ID, e.g. gemini-flash-latest for Gemini) or choose the matching preset.",
+            "调用模型「group/rpa」时服务端回复：none of group/rpa's models is ready。可能是模型名不对，或者服务那边暂时不可用。" +
+                "去设置 › 模型,检查模型名(要填完整的模型 ID,比如 Gemini 的模型名类似 gemini-flash-latest)或改用对应的预设。",
             StopRules.modelFailed(ModelError.ModelNotFound("group/rpa", "none of group/rpa's models is ready")).reason,
         )
         assertEquals(
-            "The server replied: The model `x` does not exist. The model name may be wrong, or the service may be temporarily unavailable. Check Settings › Models to make sure the model name and Base URL are correct.",
+            "服务端回复：The model `x` does not exist。可能是模型名不对，或者服务那边暂时不可用。请到设置 › 模型检查模型名和 Base URL 是否正确。",
             StopRules.modelFailed(ModelError.ModelNotFound("", "The model `x` does not exist.")).reason,
         )
         val said = StopRules.modelFailed(ModelError.ModelNotFound("m", "gone")).reason
-        assertFalse(said.contains("does not exist"))
+        assertFalse(said.contains("不存在"))
     }
 
     /** 引在句中的服务端原话,三种带原话的失败都只去掉末尾一个句号;截短的省略号不动。 */
@@ -46,21 +46,21 @@ class ModelErrorReasonTest {
             StopRules.modelFailed(ModelError.ChatGptNotEligible(detail)).reason,
             StopRules.modelFailed(ModelError.AccountPlanNotAllowed("ChatGPT", detail)).reason,
         )
-        reasons("Not allowed.").forEach { assertTrue(it, it.contains("Not allowed.") && !it.contains("Not allowed..")) }
-        reasons("不允许。").forEach { assertTrue(it, it.contains("不允许.") && !it.contains("不允许。。") && !it.contains("不允许。")) }
-        reasons("Not allowed").forEach { assertTrue(it, it.contains("Not allowed.")) }
-        reasons("Too long…").forEach { assertTrue(it, it.contains("Too long….")) }
-        reasons("Wait...").forEach { assertTrue(it, it.contains("Wait....")) }
+        reasons("Not allowed.").forEach { assertTrue(it, it.contains("Not allowed。") && !it.contains("Not allowed.")) }
+        reasons("不允许。").forEach { assertTrue(it, it.contains("不允许。") && !it.contains("不允许。。")) }
+        reasons("Not allowed").forEach { assertTrue(it, it.contains("Not allowed。")) }
+        reasons("Too long…").forEach { assertTrue(it, it.contains("Too long…。")) }
+        reasons("Wait...").forEach { assertTrue(it, it.contains("Wait...。")) }
     }
 
     /** 这个账号用不了的模型、不支持工具的模型:说清是哪个、去哪换,或到服务商后台开通。 */
     @Test fun modelNotAvailableNamesTheModel() {
         assertEquals(
-            "This account cannot use model \"qwen-max\" (not activated or lacks permission). Choose another model in Settings › Models, or enable it in your provider dashboard.",
+            "模型「qwen-max」这个账号没开通或没权限用。去设置 › 模型换一个模型，或到服务商后台开通。",
             StopRules.modelFailed(ModelError.ModelNotAvailable("qwen-max", "not activated")).reason,
         )
         assertEquals(
-            "Model \"gemma\" does not support tool calling, which Mika relies on to work. Choose a model that supports tool calling in Settings › Models.",
+            "模型「gemma」不支持调用工具,Mika 干活要靠工具。去设置 › 模型换一个会调用工具的模型。",
             StopRules.modelFailed(ModelError.ToolsUnsupported("gemma")).reason,
         )
     }
@@ -70,9 +70,9 @@ class ModelErrorReasonTest {
         val detail = "Invalid value: 'ultra'. Supported values are: 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', and 'max'."
         val reason = StopRules.modelFailed(ModelError.ReasoningEffortRejected(detail)).reason
         assertTrue(reason.contains(detail.dropLast(1)))
-        assertTrue(reason.contains("set reasoning effort to Default"))
+        assertTrue(reason.contains("思考强度改为默认"))
         assertFalse(reason.contains("Base URL"))
-        assertFalse(reason.contains("API format"))
+        assertFalse(reason.contains("接口类型"))
     }
 
     /** 整条链失败:主消息是主模型的错误,后面附每个模型的状态码与一行摘要(MK-1 第 2 批)。 */
@@ -91,9 +91,9 @@ class ModelErrorReasonTest {
         assertTrue(withDetail.contains("HTTP 400: Invalid schema: Pointer '/\$defs/Filter' does not exist"))
         assertFalse(withDetail.contains("does not exist.)"))
 
-        assertEquals("Model service error (HTTP 500). Please try again later.", userReason(ModelError.Server(500, null)))
-        assertEquals("Model service error (HTTP 502). Please try again later.", userReason(ModelError.Server(502, "   ")))
-        assertEquals("Model service error (HTTP 502). Please try again later.", userReason(ModelError.Server(502, "<html><body>502 Bad Gateway</body></html>")))
+        assertEquals("模型服务出错(HTTP 500),请稍后再试。", userReason(ModelError.Server(500, null)))
+        assertEquals("模型服务出错(HTTP 502),请稍后再试。", userReason(ModelError.Server(502, "   ")))
+        assertEquals("模型服务出错(HTTP 502),请稍后再试。", userReason(ModelError.Server(502, "<html><body>502 Bad Gateway</body></html>")))
 
         val redacted = userReason(ModelError.Server(400, "Invalid key sk-1234567890abcdef123456 or Bearer secretToken123456"))
         assertFalse(redacted.contains("sk-1234567890abcdef123456"))
@@ -103,10 +103,23 @@ class ModelErrorReasonTest {
 
     @Test fun streamCutIsNotBlamedOnConfiguration() {
         val cut = StopRules.modelFailed(ModelError.StreamCut()).reason
-        assertTrue(cut.contains("closed upstream"))
-        assertTrue(cut.contains("after retrying"))
+        assertTrue(cut.contains("连接就在上游被断开了"))
+        assertTrue(cut.contains("重试后"))
         assertFalse(cut.contains("Base URL"))
-        assertFalse(cut.contains("API format"))
-        assertTrue(StopRules.modelFailed(ModelError.BadResponse("Stream response is not valid JSON")).reason.contains("Check that the Base URL matches the API format"))
+        assertFalse(cut.contains("接口类型"))
+        assertTrue(StopRules.modelFailed(ModelError.BadResponse("流式响应不是合法 JSON")).reason.contains("请检查 Base URL 和接口类型是否匹配"))
+    }
+
+    /** 界面装了翻译后,core 产出的失败说明按失败码取界面文案;码和参数原样带着。 */
+    @Test fun installedTranslationRendersEveryStopRule() {
+        try {
+            FailureTexts.localized = { "L:$it" }
+            assertEquals("L:${FailureCode.StepLimit(5)}", StopRules.stepLimit(5).reason)
+            assertEquals(FailureCode.NoAnswer, StopRules.noAnswer().code)
+            assertTrue(StopRules.modelFailed(ModelError.Server(502)).reason.startsWith("L:Server"))
+            assertTrue(StopRules.modelFailed(IllegalStateException("x")).code is FailureCode.ModelException)
+        } finally {
+            FailureTexts.localized = null
+        }
     }
 }

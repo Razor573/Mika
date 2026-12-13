@@ -41,19 +41,19 @@ internal fun RelaySection(runtime: McpRuntime, mcp: Boolean, onCopy: (String) ->
     val state by runtime.relayState.collectAsState()
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    fun change(action: suspend () -> Unit) {
+    var failure by remember { mutableStateOf<RelayFailure?>(null) }
+    fun change(pairing: Boolean = false, action: suspend () -> Unit) {
         if (busy) return
-        busy = true; failed = false
+        busy = true; failure = null
         scope.launch {
             try { withContext(Dispatchers.IO) { action() } }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { failed = true }
+            catch (e: Exception) { failure = relayFailure(pairing, e) }
             finally { busy = false }
         }
     }
-    RelayControls(config, state, busy, failed,
-        onPair = { url, code -> change { runtime.pairRelay(url, code) } },
+    RelayControls(config, state, busy, failure,
+        onPair = { url, code -> change(pairing = true) { runtime.pairRelay(url, code) } },
         onEnabled = { on -> change { runtime.setRelayEnabled(on) } },
         onDeviceAccess = { on -> change { runtime.setRelayDeviceAccess(on) } },
         onUnpair = { change { runtime.unpairRelay() } },
@@ -70,7 +70,7 @@ internal fun RelaySection(runtime: McpRuntime, mcp: Boolean, onCopy: (String) ->
 
 /** 纯展示与用户动作回调,测试不依赖真实网关。配对码不进可恢复状态;旧令牌不显示。 */
 @Composable
-internal fun RelayControls(config: RelayConfig, state: RelayState, busy: Boolean, failed: Boolean,
+internal fun RelayControls(config: RelayConfig, state: RelayState, busy: Boolean, failure: RelayFailure?,
     onPair: (String, String) -> Unit, onEnabled: (Boolean) -> Unit, onUnpair: () -> Unit,
     onCopyAddress: () -> Unit, onCopyConfig: () -> Unit, mcp: Boolean = true, onCopyToken: () -> Unit = {},
     onDeviceAccess: (Boolean) -> Unit = {}) {
@@ -123,7 +123,11 @@ internal fun RelayControls(config: RelayConfig, state: RelayState, busy: Boolean
         FooterNote(stringResource(if (mcp) R.string.relay_client_help else R.string.relay_cli_help))
     }
     FooterNote(stringResource(R.string.relay_intro))
-    if (failed) FooterNote(stringResource(R.string.relay_failed))
+    if (failure != null) FooterNote(stringResource(when (failure) {
+        RelayFailure.PairingRejected -> R.string.relay_pair_rejected
+        RelayFailure.PairingRateLimited -> R.string.relay_pair_rate_limited
+        RelayFailure.Generic -> R.string.relay_failed
+    }))
     if (confirm) MikaDialog(onDismissRequest = { confirm = false },
         title = { Text(stringResource(R.string.relay_unpair)) }, text = { Text(stringResource(R.string.relay_unpair_body)) },
         confirmButton = { TextButton({ confirm = false; onUnpair() }) { Text(stringResource(R.string.relay_unpair)) } },

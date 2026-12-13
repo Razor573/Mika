@@ -5,6 +5,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,14 +37,24 @@ class UiTreeJsonTest {
         assertEquals("false", children[1].jsonObject["checked"]!!.jsonPrimitive.content)
     }
 
+    @Test fun longClickableIsMarkedOnTreeNode() {
+        // 只能长按的行(自己没字)带着编号,节点上标出来;不能长按的节点不带这个字段
+        val row = UiTreeNode("View", listOf(0, 0, 999, 200), ref = "@e9", longClickable = true, children = listOf(leaf("@e10", "第一行")))
+        val window = UiWindowTree(2, "application", 0, null, "com.example", true, true, listOf(row))
+        val snap = ScreenSnapshot("p", "com.example", emptyList(), 1080, 2400, windows = listOf(window))
+        val node = UiTreeJson.windows(snap).single().jsonObject["nodes"]!!.jsonArray.single().jsonObject
+        assertEquals("true", node["longClickable"]!!.jsonPrimitive.content)
+        assertNull(node["children"]!!.jsonArray.single().jsonObject["longClickable"])
+    }
+
     @Test fun changedChildDoesNotRepeatUnchangedSibling() {
         val before = screen()
         val after = screen(second = "已查看", extra = true)
         val change = UiTreeJson.changes(before, after)
         val updated = change["updated"]!!.jsonArray
-        assertEquals(listOf("w7/0/1", "w7/0/2"), updated.map { it.jsonObject["path"]!!.jsonPrimitive.content })
-        assertEquals("已查看", updated[0].jsonObject["node"]!!.jsonObject["text"]!!.jsonPrimitive.content)
-        assertEquals("新增", updated[1].jsonObject["node"]!!.jsonObject["text"]!!.jsonPrimitive.content)
+        // 树只报结构变化:新增节点 @e3 在;@e2 只改了文字(结构没变),由 elements 差异报,这里不再重复
+        assertEquals(listOf("w7/0/2"), updated.map { it.jsonObject["path"]!!.jsonPrimitive.content })
+        assertEquals("@e3", updated[0].jsonObject["node"]!!.jsonObject["ref"]!!.jsonPrimitive.content)
         assertTrue(change["removed"]!!.jsonArray.isEmpty())
     }
 

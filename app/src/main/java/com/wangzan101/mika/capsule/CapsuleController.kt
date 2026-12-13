@@ -18,6 +18,7 @@ import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.cap.web.KeptPage
 import com.wangzan101.mika.core.cap.web.KeptPageClose
 import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.chat.CurrentChat
 import kotlinx.coroutines.withContext
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.cap.phone.a11y.OverlayDrag
@@ -26,7 +27,6 @@ import com.wangzan101.mika.cap.phone.a11y.OverlayPlacement
 import com.wangzan101.mika.cap.phone.a11y.OverlayWindow
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.core.agent.TaskState
-import com.wangzan101.mika.core.assembly.knownTools
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.task.DeviceStateWatcher
@@ -94,7 +94,7 @@ class CapsuleController(
     internal val flags = FeatureFlags.get(context)
     /** 任务结束后留在后台运行的那一页(没有任务时胶囊说它,卡片里能看画面、关掉)。 */
     internal val keeper get() = (context.applicationContext as MikaApp).pageKeeper
-    internal val toolLabels by lazy { ToolLabels(knownTools()) }
+    internal val toolLabels by lazy { ToolLabels() }
     internal val appLabels = HashMap<String, String>()
     /** 各任务这一问一答此刻的样子,和对话页同一套推法(步骤、要你做的事、结果)。 */
     internal val exchanges = HashMap<String, Exchange>()
@@ -124,6 +124,8 @@ class CapsuleController(
 
     /** 正在截屏(浮层藏着):这时的点按、再截都不算。 */
     internal var capturing = false
+    /** 正在进行的框选:胶囊收起、拆掉时随 [hide] 一起关掉(见 [RegionSession])。 */
+    internal val regionSession = com.wangzan101.mika.capsule.region.RegionSession()
     /** 在卡片里发了话的那个对话:展开时跟着它的任务,好看到回答。 */
     internal var follow: String? = null
     /** 空闲卡片接着的最近那段对话(点开空闲图标时读一次)。 */
@@ -134,6 +136,8 @@ class CapsuleController(
      */
     internal var pinned: CardView.Chat? = null
     /** 卡片里此刻是常用任务的小列表(扇形里点了「常用任务」,见 [SavedCard]);和 [quitConfirm] 一样替掉卡片内容。 */
+    /** 钉在四格里的小应用(编号 → 名字),后台读([refreshMiniApps]);还没读到为 null,那格照留、用「小应用」兜底。 */
+    internal var miniAppNames: Map<String, String>? = null
     internal var savedList by mutableStateOf(false)
     /** 卡片里此刻在填一条常用任务的空(见 [FillCard]),填好发进 [pinned];和 [savedList] 一样替掉卡片内容、一起清掉。 */
     internal var savedFill by mutableStateOf<SavedFill?>(null)
@@ -266,12 +270,17 @@ class CapsuleController(
                 keeper.page,
                 // 主动能力判为值得提醒、还没看的条数(只要个数)
                 com.wangzan101.mika.proactive.NoticeHintList.unseenCount(context),
-            ) { s, _, kept, notices -> s.copy(kept = kept, notices = notices) }.collect(::render)
+            ) { s, _, kept, notices -> s.copy(kept = kept, notices = notices) }
+                // 用户在 Mika 里开着哪个对话:开着办完那件的对话就算看过结果
+                .combine(ConversationStore.shared(context).current) { s, current -> s.copy(viewing = (current as? CurrentChat.Open)?.id) }
+                .collect(::render)
         }
         // 「长按胶囊直接说话」开关变了:长按马上按新的来(见 [applyDrag])
         scope.launch { flags.capsuleHoldToTalkChanges().collect { applyDrag() } }
         // 设置里换了、排了固定四格:扇形开着时按新的四格重拼(正在收起时不动,让它缩完)
-        scope.launch { flags.capsuleSlotsChanges().collect { if (arcOpen && !arcClosing) layoutArc() } }
+        scope.launch { flags.capsuleSlotsChanges().collect { refreshMiniApps(); if (arcOpen && !arcClosing) layoutArc() } }
+        // 小应用存了新版本(可能改了名)、回退了:钉着的那格跟着换名字
+        scope.launch { com.wangzan101.mika.miniapp.MiniApps.get(context).changes.collect { refreshMiniApps() } }
         // 说话面板出来时铺满整屏(压暗背后),收起时显式收掉(见 [syncPanelWindow])
         scope.launch { snapshotFlow { talk.active to talkCancellable() }.collect { syncPanelWindow() } }
         // 排队条:卡片按自己的对话显示还有几件
@@ -341,6 +350,8 @@ class CapsuleController(
         val cardScale: CapsuleCardScale = CapsuleCardScale.DEFAULT,
         val hideAtEdge: Boolean = false,
         val fullscreen: Boolean = false,
+        /** 用户在 Mika 里此刻开着的对话(见 [CapsuleInputs.viewing])。 */
+        val viewing: String? = null,
     )
 
     /**
@@ -358,10 +369,11 @@ class CapsuleController(
             exchanges.keys.retainAll(all.map { it.key }.toSet())
             if (all.isEmpty()) flowOf(emptyList())
             else combine(all.map { r ->
-                // 此刻在操作画面:有自己的虚拟屏,或正在用内置浏览器(卡片据此选任务卡片还是对话卡片)
+                // 此刻在操作画面:有自己的虚拟屏,或正在用内置浏览器(卡片据此选任务卡片还是对话卡片)。
+                // 卡片上写的是给人看的那句([TaskRun.shownGoal]):数据来源、条件检查的 goal 是写给模型的
                 combine(r.state, r.takeoverStage, r.activities, r.displayId, r.webOpen) { s, st, acts, display, web ->
                     CapsuleRun(
-                        r.key, r.conversationId, s, st, r.goal, exchange(r, s, acts),
+                        r.key, r.conversationId, s, st, r.shownGoal, exchange(r, s, acts),
                         runId = r.runId.value, onScreen = display >= 0 || web,
                     )
                 }.combine(r.steers) { c, steers -> c.copy(steers = steers) }
@@ -377,7 +389,7 @@ class CapsuleController(
     }
 
     internal fun exchange(r: TaskRun, s: TaskState, acts: List<RunEvent.Activity>): Exchange {
-        val before = exchanges[r.key] ?: Exchange(r.goal, emptyList(), ExchangeStatus.Working, live = true)
+        val before = exchanges[r.key] ?: Exchange(r.shownGoal, emptyList(), ExchangeStatus.Working, live = true)
         return ChatViewModel.reduce(before.copy(activities = acts), s, ::appLabel, toolLabels::label).also { exchanges[r.key] = it }
     }
 
@@ -508,6 +520,7 @@ class CapsuleController(
         override fun resume(runKey: String) = TaskService.resume(context, runKey)
         override fun answer(runKey: String, text: String) = TaskService.answer(context, text, runKey)
         override fun approve(runKey: String, requestKey: Int) = TaskService.approve(context, requestKey, runKey)
+        override fun approveForTask(runKey: String, requestKey: Int) = TaskService.approveForTask(context, requestKey, runKey)
         override fun decline(runKey: String, requestKey: Int) = TaskService.decline(context, requestKey, runKey)
         override fun openMika(conversationId: String) {
             open(conversationId)
@@ -522,6 +535,7 @@ class CapsuleController(
         override fun freshChat(fresh: Boolean) = this@CapsuleController.freshChat(fresh)
         override fun loadEarlier() = this@CapsuleController.loadEarlier()
         override fun captureScreen() = captureForCard()
+        override fun captureRegion() = startRegionCapture()
         override fun dropScreen() {
             inputUi = inputUi.copy(screen = null)
         }

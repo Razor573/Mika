@@ -147,6 +147,27 @@ class RecoveryPermissionsTest {
         assertEquals(RecoveryConsent(declined = setOf(restore)), store.consent.value)
     }
 
+    /** 失败时带着哪条命令、系统怎么说(去掉退出码标记和调用栈),拨开关和自动补上两条路都一样。 */
+    @Test
+    fun failureCarriesTheCommandAndTheSystemReason() = runTest {
+        val shell = ShellCommandRunner { cmd ->
+            if (cmd.startsWith("pm grant")) {
+                "Exception occurred while executing 'grant':\njava.lang.SecurityException: grant blocked by permission monitor\n" +
+                    "\tat com.android.server.pm.Foo.bar(Foo.java:1)\n${PermissionCommands.EXIT_MARK}255\n"
+            } else "null\n${PermissionCommands.EXIT_MARK}0\n"
+        }
+        val expected = "${PermissionCommands.grantWriteSecureSettings(pkg)}: Exception occurred while executing 'grant': " +
+            "java.lang.SecurityException: grant blocked by permission monitor"
+        assertEquals(PermissionResult.Failed(expected), RecoveryPermissions({ shell }, Store(), pkg).set(restore, true))
+
+        val p = RecoveryPermissions({ shell }, Store(), pkg)
+        assertEquals(PermissionResult.Failed(expected), p.applyPending())
+        assertEquals(mapOf(restore to expected, autoOn to expected), p.autoFailed.value)
+        // 什么都没说时报退出码;连接断了报异常
+        assertEquals("exit 1", PermissionCommands.reason("${PermissionCommands.EXIT_MARK}1\n"))
+        assertEquals(PermissionResult.Failed("connection closed"), RecoveryPermissions({ ShellCommandRunner { error("connection closed") } }, Store(), pkg).set(battery, true))
+    }
+
     @Test
     fun runnerThatThrowsIsAFailureNotACrash() = runTest {
         val store = Store()
@@ -191,7 +212,7 @@ class RecoveryPermissionsTest {
         assertTrue(p.applyPending() is PermissionResult.Failed)
         // 一项失败不挡住其余几项
         assertEquals(RecoveryConsent(applied = setOf(a11y, restore, autoOn)), store.consent.value)
-        assertEquals(setOf(battery), p.autoFailed.value)
+        assertEquals(setOf(battery), p.autoFailed.value.keys)
 
         shell = FakeShell()
         assertEquals(PermissionResult.Done, p.applyPending())

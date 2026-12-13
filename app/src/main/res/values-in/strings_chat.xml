@@ -17,7 +17,7 @@
     <string name="chat_example_replace_action">Ganti draf</string>
     <string name="recommendations_title">Tugas tersimpan</string>
     <string name="recommendations_drag">Seret untuk mengubah urutan</string>
-    <string name="recommendations_drag_hint">Seret pegangan untuk mengubah urutan tampilan.</string>
+    <string name="recommendations_drag_hint">Seret pegangan di kanan untuk mengurutkan; ketuk tanda minus di kiri untuk menghapus.</string>
     <string name="recommendations_move_up">Pindahkan ke atas</string>
     <string name="recommendations_move_down">Pindahkan ke bawah</string>
     <string name="recommendations_add">Tambah tugas</string>
@@ -57,7 +57,7 @@
     <string name="chat_missing">Kurang: %1$s</string>
     <string name="chat_go_settings">Buka Pengaturan</string>
     <string name="chat_menu">Menu</string>
-    <string name="drawer_personal">Asisten pribadi</string>
+    <string name="personal_history_title">Asisten pribadi</string>
     <string name="chat_new">Obrolan baru</string>
     <string name="chat_expand_steps">Tampilkan langkah</string>
     <string name="chat_view_process">Lihat prosesnya</string>
@@ -82,14 +82,23 @@
     <string name="drawer_phone_not_ready">Kontrol ponsel belum siap</string>
     <string name="all_ready">Semua siap</string>
     <string name="drawer_plans">Tugas terjadwal</string>
-    <string name="memory_and_skills">Memori &amp; keterampilan</string>
     <string name="drawer_browser">Browser</string>
+    <string name="drawer_all_features">Lainnya</string>
+    <string name="drawer_nav_pinned_hint">Tampilkan di bilah samping</string>
+    <string name="drawer_nav_more_hint">Disimpan di Lainnya</string>
+    <string name="drawer_nav_move_up">Pindahkan ke atas</string>
+    <string name="drawer_nav_move_down">Pindahkan ke bawah</string>
+    <string name="drawer_nav_pin">Tampilkan di bilah samping</string>
+    <string name="drawer_nav_unpin">Hapus dari bilah samping</string>
     <string name="drawer_recent">Terbaru</string>
     <string name="drawer_delete_title">Hapus obrolan ini?</string>
     <string name="drawer_delete_body">“%1$s” dan berkas di dalamnya akan dihapus.</string>
     <string name="drawer_delete_running">Tugasnya yang sedang berjalan akan dihentikan.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="other">%1$d tugas terjadwal di obrolan ini akan dipertahankan.</item>
+    </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="other">%1$d chat yang dibukanya untuk mengerjakan tugas akan tetap ada dan muncul di bilah samping.</item>
     </plurals>
     <string name="drawer_select">Pilih</string>
     <string name="drawer_selected_count">%1$d dipilih</string>
@@ -104,6 +113,9 @@
     </plurals>
     <plurals name="drawer_delete_many_schedules">
         <item quantity="other">%1$d tugas terjadwal di dalamnya akan dipertahankan.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="other">%1$d chat yang dibuka chat-chat ini untuk mengerjakan tugas akan tetap ada dan muncul di bilah samping.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="other">Menghapus %1$d obrolan…</item>
@@ -181,6 +193,7 @@
     <string name="attach_grant_hint">Anda juga bisa mengetuk “Foto” di atas untuk memakai pemilih foto sistem</string>
     <string name="attach_full">Maksimal %1$d lampiran sekaligus</string>
     <string name="attach_no_camera">Tidak ada aplikasi kamera</string>
+    <string name="attach_camera_denied">Akses kamera ditolak, jadi foto tidak bisa diambil</string>
     <string name="attach_gone">Lampiran ini sudah tidak ada</string>
     <string name="attach_importing">Menambahkan lampiran…</string>
     <string name="attach_remove">Hapus %1$s</string>
@@ -309,4 +322,19 @@
     <string name="chat_example_share">Bagikan tautan proyek Mika https://github.com/wangzan101/mika ke seorang teman, dan bilang Mika bisa mengoperasikan ponsel untuknya.</string>
     <string name="chat_video">Video</string>
     <string name="chat_video_play">Putar</string>
+    <string name="chat_editing_message">Mengedit pesan</string>
+    <string name="chat_edit_cancel">Batalkan pengeditan</string>
+    <string name="chat_edit_save_title">Simpan pesan yang diedit</string>
+    <string name="chat_edit_resend_warning_later">Mengirim ulang akan menghapus balasan ini dan semua pesan berikutnya dalam percakapan.</string>
+    <string name="chat_edit_resend_warning_reply">Mengirim ulang akan mengganti balasan saat ini.</string>
+    <string name="chat_edit_save_and_resend">Simpan &amp; kirim ulang</string>
+    <string name="chat_edit_save_only">Simpan saja</string>
+    <string name="chat_edited_badge">Diedit</string>
+    <string name="chat_edited_resend">Kirim ulang</string>
+    <string name="chat_resend_edited_title">Kirim ulang pesan yang diedit</string>
+    <string name="chat_hide_edits">Sembunyikan editan</string>
+    <string name="recommendations_home_group">Beranda obrolan baru</string>
+    <string name="recommendations_edit_list">Edit</string>
+    <string name="drawer_nav_drag_hint">Tekan lama untuk mengurutkan</string>
+    <string name="drawer_update">Perbarui</string>
 </resources>

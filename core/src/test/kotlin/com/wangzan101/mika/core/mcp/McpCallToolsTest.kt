@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.mcp
 
 import com.wangzan101.mika.core.calls.PhoneCallPort
+import com.wangzan101.mika.core.calls.PhoneCallScene
 import com.wangzan101.mika.core.calls.PhoneCallTask
 import com.wangzan101.mika.core.remote.*
 import kotlinx.coroutines.test.runTest
@@ -63,6 +64,7 @@ class McpCallToolsTest {
             buildJsonObject { put("number", "13800000000"); putJsonObject("task") { put("goal", "订位"); put("api_key", "secret") } },
             buildJsonObject { put("number", "13800000000"); putJsonObject("task") { put("goal", "查营业时间"); put("questions", true) } },
             buildJsonObject { put("number", "13800000000"); putJsonObject("task") { put("goal", "查营业时间"); put("context", "字".repeat(1001)) } },
+            buildJsonObject { put("number", "13800000000"); putJsonObject("task") { put("goal", "订位"); put("scene", "emergency") } },
         )) {
             try { calls.call(McpCallTools.DIAL, arguments); fail("accepted invalid args") }
             catch (_: McpTaskTools.ToolError) { }
@@ -82,7 +84,8 @@ class McpCallToolsTest {
         assertEquals(JsonPrimitive(false), task["additionalProperties"])
         assertEquals(listOf(JsonPrimitive("goal")), task.getValue("required").jsonArray)
         val properties = task.getValue("properties").jsonObject
-        assertEquals(setOf("goal", "questions", "context", "constraints"), properties.keys)
+        assertEquals(setOf("goal", "questions", "context", "constraints", "scene"), properties.keys)
+        assertEquals(PhoneCallScene.entries.map { JsonPrimitive(it.id) }, properties.getValue("scene").jsonObject.getValue("enum").jsonArray)
         assertEquals(JsonPrimitive(8), properties.getValue("questions").jsonObject["maxItems"])
     }
 

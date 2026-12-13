@@ -13,6 +13,13 @@ class ModelFactsTest {
         assertEquals(false, filled.vision)
     }
 
+    /** 百炼 Token Plan 用自己的地址,也能按地址补上模型资料。 */
+    @Test fun tokenPlanAddressHasItsOwnFacts() {
+        val filled = ModelFacts.fill("https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1", ListedModel("qwen3.7-plus"))
+        assertEquals(1_000_000, filled.contextTokens)
+        assertEquals(true, filled.toolCalls)
+    }
+
     @Test fun vendorPrefixAndUnknownModels() {
         assertEquals(1_000_000, ModelFacts.fill("https://api.anthropic.com", ListedModel("anthropic/claude-fable-5")).contextTokens)
         val unknown = ListedModel("not-a-real-model")

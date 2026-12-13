@@ -44,7 +44,6 @@
     <string name="err_double_click">Double-tap not supported</string>
     <string name="err_app_blocked">App is disabled</string>
     <string name="err_app_unverified">Couldn’t identify the app</string>
-    <string name="err_app_unavailable">App access settings unavailable</string>
     <string name="err_app_protected">Protected app can’t be automated</string>
     <string name="verify_passed">Check passed</string>
     <string name="verify_unverified">Couldn’t verify</string>
@@ -89,6 +88,9 @@
     <string name="timeline_export_hint">Save the token usage of each model reply and context compaction events as JSONL.</string>
     <string name="timeline_exported">Usage records saved</string>
     <string name="timeline_export_failed">Couldn’t export the usage records. Check that the record is available and the destination is writable.</string>
+    <string name="timeline_export_run">Export this run record</string>
+    <string name="timeline_export_run_hint">Pack this run’s steps (sensitive data masked), Mika’s recent warnings and crash records into a zip and share it. Screenshots are not included.</string>
+    <string name="timeline_export_run_failed">Couldn’t export this run record. The record may have been cleared.</string>
     <string name="timeline_running">Running</string>
     <string name="timeline_step_limit">Steps</string>
     <string name="timeline_step_limit_value">%1$d / %2$d</string>

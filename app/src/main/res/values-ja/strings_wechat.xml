@@ -20,8 +20,6 @@
     <string name="wechat_state_rebind_detail">このログインは無効になりました。新しい QR コードをスキャンして再接続してください</string>
     <string name="wechat_state_waiting_detail">WeChat で認証を確認してください</string>
     <string name="wechat_state_preparing_detail">QR コードを取得しています…</string>
-    <string name="wechat_how">使い方</string>
-    <string name="wechat_how_body">WeChat でテキストや画像を送ると、Mika がこのスマホで作業し、テキストや画像の結果を返します。パソコンや別のサーバーは不要です。</string>
     <string name="wechat_bind">QR コードをスキャンして連携</string>
     <string name="wechat_bind_retry">新しい QR コードを取得</string>
     <string name="wechat_login_failed">WeChat との連携を開始できませんでした。ネットワークを確認して再試行してください。</string>
@@ -34,7 +32,6 @@
     <string name="wechat_allow_unlock">WeChat のタスクによるスリープ解除とロック解除を許可</string>
     <string name="wechat_allow_unlock_sub">連携した本人の WeChat アカウントからの個別チャットのタスクに限り、このスマートフォンのスリープ解除とロック解除を試みます。</string>
     <string name="wechat_allow_unlock_foot">初期状態はオフで、再連携するとオフに戻ります。先に「%1$s › %2$s」で「%3$s」をオンにし、画面ロックに PIN またはパスワードを使っている場合は、この端末に保存してください。このスイッチはその権限を変更せず、WeChat で送られた認証情報をロック解除に使用しません。</string>
-    <string name="wechat_unlock_failed">WeChat のタスクでスマートフォンのスリープ解除またはロック解除ができませんでした。手動でロックを解除するか、Mika の WeChat 設定のスリープ解除とロック解除の権限、および「設定 › パソコンと接続」のリモートロック解除の権限と保存済みの認証情報を確認してください。</string>
     <string name="wechat_bound_account">連携中のアカウント</string>
     <string name="wechat_current_account">現在の WeChat ユーザー</string>
     <string name="wechat_message_scope">メッセージの範囲</string>

@@ -6,7 +6,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,6 +22,7 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import android.util.Log
@@ -438,6 +443,75 @@ class PlanEditorDialogTest {
 
         compose.onNodeWithContentDescription("新建定时任务").performClick()
         compose.onNodeWithTag("plan-editor-content").assertIsDisplayed()
+    }
+
+    @Test fun tappingSmartConditionRowClearsConditionAndCooldownOnSave() {
+        editAndReopenSmartCondition(expectedCondition = null) {
+            compose.onNode(hasText("智能条件") and hasClickAction()).performScrollTo()
+                .performSemanticsAction(SemanticsActions.OnClick)
+        }
+    }
+
+    @Test fun switchingOffSmartConditionClearsConditionAndCooldownOnSave() {
+        editAndReopenSmartCondition(expectedCondition = null) {
+            compose.onNodeWithTag("plan-editor-condition-toggle").performScrollTo().performClick()
+        }
+    }
+
+    @Test fun savingWithSmartConditionOnKeepsEditedConditionAndCooldown() {
+        editAndReopenSmartCondition(expectedCondition = "新条件", expectedCooldownMinutes = 45) {
+            compose.onNodeWithTag("plan-editor-condition").performScrollTo().performTextReplacement("新条件")
+            compose.onNodeWithTag("plan-editor-cooldown").performScrollTo().performTextReplacement("45")
+        }
+    }
+
+    private fun editAndReopenSmartCondition(
+        expectedCondition: String?,
+        expectedCooldownMinutes: Int? = null,
+        edit: () -> Unit,
+    ) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val id = UUID.randomUUID().toString()
+        val goal = "智能条件测试 $id"
+        val original = TriggerDefinition(
+            id, "condition-$id", goal, System.currentTimeMillis() + 86_400_000,
+            conditionGoal = "旧条件", cooldownMs = 90 * 60_000L,
+        )
+        try {
+            TriggerRuntime.schedule(context, original)
+            compose.setContent {
+                MikaTheme(dark = false, reduceMotion = true) {
+                    PlansScreen(context, onBack = {}, onOpenConversation = {})
+                }
+            }
+            fun openEditor() {
+                compose.onNodeWithText(goal).performScrollTo().performClick()
+                compose.onNodeWithText("编辑").performClick()
+            }
+            val toggle = compose.onNodeWithTag("plan-editor-condition-toggle")
+            val condition = compose.onNodeWithTag("plan-editor-condition")
+            val cooldown = compose.onNodeWithTag("plan-editor-cooldown")
+            openEditor()
+            toggle.assertIsOn()
+            edit()
+            compose.onNodeWithTag("plan-editor-save").performSemanticsAction(SemanticsActions.OnClick)
+            openEditor()
+
+            if (expectedCondition == null) {
+                toggle.assertIsOff()
+                condition.assertDoesNotExist()
+                cooldown.assertDoesNotExist()
+            } else {
+                toggle.assertIsOn()
+                condition.assertTextContains(expectedCondition)
+                cooldown.assertTextContains(expectedCooldownMinutes.toString())
+            }
+            val persisted = checkNotNull(FileTriggerStore(File(context.filesDir, "triggers-v3.json")).get(id))
+            assertEquals(expectedCondition, persisted.conditionGoal)
+            assertEquals(expectedCooldownMinutes?.times(60_000L), persisted.cooldownMs)
+        } finally {
+            TriggerRuntime.remove(context, id)
+        }
     }
 
     @Test fun plansPageShowsRecordedRunsInTheSelectedPlansMenu() {

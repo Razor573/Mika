@@ -4,6 +4,7 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.run.record.RunMetrics
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.record.RunStore
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -12,7 +13,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.io.File
-import com.wangzan101.mika.core.assembly.knownTools
 import com.wangzan101.mika.ui.components.TileTone
 import com.wangzan101.mika.chat.ui.ChatCopy
 import com.wangzan101.mika.settings.ui.StatusCopy
@@ -101,7 +101,7 @@ sealed interface TimelineUi {
 /** 一次运行的只读时间线。[load] 读盘,要在后台线程调。 */
 class RunTimelineViewModel(
     private val store: RunStore, val runId: String,
-    private val toolLabels: ToolLabels = ToolLabels(knownTools()),
+    private val toolLabels: ToolLabels = ToolLabels(),
     private val resolveMemory: (List<String>) -> List<String> = { emptyList() },
     /**
      * 这次运行的任务此刻还在跑。没有结束记录、任务也不在了(进程被杀、记录写到一半)的运行算已结束,
@@ -150,6 +150,10 @@ class RunTimelineViewModel(
     fun screen(screenshotId: Int): File? = store.screen(runId, screenshotId)
 
     fun usageLog(): String = store.usageLog(runId)
+
+    /** 本次记录(脱敏)连同日志和崩溃记录打成 zip 写进 [out];见 [com.wangzan101.mika.task.RunRecordZip]。 */
+    fun exportRecord(staging: File, out: java.io.OutputStream, logs: List<File>, crashes: List<File>) =
+        com.wangzan101.mika.task.RunRecordZip.write(store, runId, staging, out, logs, crashes)
 
     companion object {
         const val SAID_MAX = 80
@@ -208,7 +212,7 @@ class RunTimelineViewModel(
                 is RunEvent.Verifier -> tag(verifierTag(e.verdict))
                 is RunEvent.Confirmation -> tag(
                     when (e.decision) {
-                        "approved" -> Tag(tr(R.string.tag_approved), TagTone.Ok)
+                        "approved", "approved_for_task" -> Tag(tr(R.string.tag_approved), TagTone.Ok)
                         "declined", "declined_before" -> Tag(tr(R.string.tag_declined), TagTone.Bad)
                         else -> Tag(tr(R.string.tag_needs_ok), TagTone.Warn)
                     },
@@ -259,7 +263,7 @@ class RunTimelineViewModel(
             else -> duration(ms)
         }
 
-        private fun clipSaid(s: String) = if (s.length <= SAID_MAX) s else s.take(SAID_MAX) + "…"
+        private fun clipSaid(s: String) = if (s.length <= SAID_MAX) s else s.takeWhole(SAID_MAX) + "…"
 
         private val DETAIL_KEYS = listOf("text", "package", "query", "key", "direction", "ref", "answer", "reason")
 
@@ -281,7 +285,7 @@ class RunTimelineViewModel(
             val code = (parsed?.get("error") as? JsonPrimitive)?.contentOrNull
                 ?: ERROR.find(json)?.groupValues?.get(1)
             val message = (parsed?.get("message") as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
-            val reason = ERROR_LABELS[code] ?: message?.let { com.wangzan101.mika.core.run.record.Redactor.text(it).take(240) }
+            val reason = ERROR_LABELS[code] ?: message?.let { com.wangzan101.mika.core.run.record.Redactor.text(it).takeWhole(240) }
                 ?: code?.takeIf { it.isNotBlank() }?.take(100)
             return reason?.let { tr(R.string.result_error_detail, it) }
         }
@@ -366,7 +370,6 @@ class RunTimelineViewModel(
             "double_click_unsupported" to tr(R.string.err_double_click),
             "app_blocked" to tr(R.string.err_app_blocked),
             "app_access_unverified" to tr(R.string.err_app_unverified),
-            "app_access_unavailable" to tr(R.string.err_app_unavailable),
             "app_access_protected" to tr(R.string.err_app_protected),
         )
 

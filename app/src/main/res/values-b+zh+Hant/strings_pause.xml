@@ -1,25 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pause_title">暫停 Mika</string>
-    <string name="pause_row_sub_active">恢復之前，Mika 什麼都不做</string>
-    <string name="pause_row_sub_paused">已暫停：不跑任務和計畫</string>
     <string name="pause_state_active">執行中</string>
-    <string name="pause_explain">暫停後，正在跑和排隊的任務都會停下，到點的計畫跳過不補，聊天、電腦和訊息管道傳來的新任務一律不接，直到你恢復。同時關掉 Mika 的無障礙和無線偵錯，停下手機助手。不解除安裝、不刪除任何東西，無線偵錯的配對也會保留。</string>
     <string name="pause_paused_title">Mika 已暫停</string>
     <string name="pause_paused_body">恢復之前，不跑任務，計畫跳過，手機助手停著。</string>
     <string name="pause_active_title">Mika 執行中</string>
-    <string name="pause_active_body">想讓 Mika 徹底停一陣子時，就暫停它。</string>
-    <string name="pause_status_label">暫停會關掉的</string>
-    <string name="pause_action">暫停 Mika</string>
-    <string name="pause_action_sub">停下任務，關掉無障礙和無線偵錯，停下手機助手</string>
-    <string name="pause_resume">恢復 Mika</string>
-    <string name="pause_resume_sub">用已儲存的配對重新連接手機助手</string>
     <string name="pause_resumed">Mika 已恢復。</string>
-    <string name="pause_resume_note">有幾項 Mika 沒能自己重新開啟，請按下面的步驟完成。</string>
     <string name="pause_a11y_restoring">正在重新開啟 Mika 的無障礙…</string>
-    <string name="pause_a11y_label">無障礙</string>
     <string name="pause_wireless_label">無線偵錯</string>
-    <string name="pause_helper_label">手機助手</string>
     <string name="pause_helper_running">執行中</string>
     <string name="pause_helper_paused">已暫停</string>
     <string name="pause_helper_not_running">未執行</string>
@@ -41,4 +29,11 @@
     <string name="workflow_stopped_paused">因 Mika 暫停而停下</string>
     <string name="channel_stop_reply">已停止這個對話裡的 %1$d 個任務。</string>
     <string name="channel_stop_none">這個對話裡沒有正在進行或排隊的任務。</string>
+    <string name="pause_card_active">暫停後不接新任務、不跑計畫，直到你恢復。</string>
+    <string name="pause_card_paused">不接任務，計畫跳過。</string>
+    <string name="pause_button">暫停</string>
+    <string name="pause_resume_button">恢復</string>
+    <string name="pause_safe_hint">不解除安裝、不刪除任何東西，配對也留著。</string>
+    <string name="pause_steps_label">還差幾步</string>
+    <string name="pause_used_label">Mika 用到的</string>
 </resources>

@@ -6,6 +6,7 @@
     <string name="workflow_continue">Devam et</string>
     <string name="workflow_review_note">Bu adımın gözden geçirilmesi gerekiyor. Devam etmeden önce konuşmasını kontrol edin.</string>
     <string name="workflow_interrupted">Yürütme kesildi; bu adım zaten eylem yapmış olabilir.</string>
+    <string name="workflow_stopped">Bu adımı durdurdunuz; adım zaten eylem yapmış olabilir.</string>
     <string name="workflow_start_failed">Bu adım başlatılamadı.</string>
     <string name="workflow_result_too_long">Sonuç çok uzun. Devam etmeden önce düzenleyin.</string>
     <string name="workflow_view_chat">Konuşmayı görüntüle</string>
@@ -45,4 +46,11 @@
     <string name="workflow_busy">Başka bir çok adımlı görev çalışıyor. Önce onu duraklatın.</string>
     <string name="workflow_read_failed">Kayıtlı görevler okunamadı. Tekrar deneyin.</string>
     <string name="workflow_result_save_failed">İlerleme kaydedilemedi. Sonraki adımlar başlamadı. Devam etmek için kaydetmeyi yeniden deneyin.</string>
+    <string name="workflow_empty_title">Henüz çok adımlı görev yok</string>
+    <string name="workflow_empty_body">%1$d–%2$d adımı yeniden kullanılabilir bir görevde birleştirin. Mika bunları sırayla çalıştırır ve her sonucu bir sonraki adıma aktarır.</string>
+    <string name="workflow_saved_section">Kayıtlı görevler</string>
+    <string name="workflow_no_templates_note">Kayıtlı görev şablonu yok. Önceki çalıştırmalar aşağıda kalır.</string>
+    <string name="workflow_delete_record_action">Kaydı sil</string>
+    <string name="workflow_delete_template_body">Bu işlem kayıtlı görev şablonunu kaldırır. Mevcut çalıştırma kayıtları etkilenmez.</string>
+    <string name="workflow_delete_record_body">Bu işlem kayıtlı çalıştırmayı ve adım sonuçlarını kalıcı olarak siler.</string>
 </resources>

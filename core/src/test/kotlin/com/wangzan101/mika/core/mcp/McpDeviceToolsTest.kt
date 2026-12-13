@@ -24,7 +24,7 @@ class McpDeviceToolsTest {
         override suspend fun state() = DeviceState(true, false, false, false, true, true)
         override suspend fun wake(): Boolean { writes++; return true }
         override suspend fun dismiss(): Boolean { writes++; return true }
-        override suspend fun credentialReady(kind: CredentialKind) = false
+        override suspend fun probeCredential(kind: CredentialKind) = CredentialProbe(false)
         override suspend fun enter(credential: DeviceCredential): Boolean { writes++; return false }
     }
     private val tools = McpTaskTools(FakeRemoteTasks(), device = DeviceAccess(port, store))

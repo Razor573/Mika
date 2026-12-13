@@ -59,6 +59,8 @@ class FailoverTest {
     @Test fun nonModelFailuresDoNotSwitch() {
         assertNull(Failover.nextIndex(ModelError.ContentRefused(), 0, tags, 3))
         assertNull(Failover.nextIndex(ModelError.BadResponse("x"), 0, tags, 3))
+        // 流里的坏帧/空流按断流处理:重试用尽后换下一个
+        assertEquals(1, Failover.nextIndex(ModelError.BadResponse("x", inStream = true), 0, tags, 3))
         assertNull(Failover.nextIndex(ModelError.ContextTooLong(), 0, tags, 3))
         assertNull(Failover.nextIndex(ModelError.ReasoningEffortRejected("x"), 0, tags, 3))
     }

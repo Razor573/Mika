@@ -7,6 +7,8 @@ import com.wangzan101.mika.cap.sandbox.Attachments
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.sandbox.SandboxState
 import com.wangzan101.mika.chat.WorkspaceResolver
+import com.wangzan101.mika.channel.ChannelImagePolicy
+import com.wangzan101.mika.channel.PreparedInboundImage
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.Delivery
 import com.wangzan101.mika.core.cap.wechat.WechatApi
@@ -37,17 +39,18 @@ interface WechatImageFiles {
     suspend fun read(image: Delivery.Image): ByteArray
 }
 
-internal data class PreparedWechatImage(val bytes: ByteArray, val extension: String)
+internal typealias PreparedWechatImage = PreparedInboundImage
 
-internal fun androidWechatImages(context: Context, api: WechatApi): WechatImageFiles {
+internal fun androidWechatImages(context: Context, api: WechatApi, maxBytes: () -> Long): WechatImageFiles {
     val dirs = SandboxDirs(context)
     val sandbox = AndroidSandbox(context, SandboxState.get(context))
     return StoredWechatImages(
         File(context.cacheDir, "wechat-images"), api::downloadImage, ::prepareWechatImage,
         { thread -> dirs.workspace(WorkspaceResolver.resolveFor(context, thread)) }, dirs.gate, dirs.tree,
-        // 微信层不在存储档位范围内:单文件仍是协议层 WechatImages.MAX_BYTES(10 MB),工作区余量仍用固定 WORKSPACE_MAX
-        { thread -> sandbox.freeBytes() >= Attachments.MIN_FREE && sandbox.workspaceBytes(WorkspaceResolver.resolveFor(context, thread)) <= Attachments.WORKSPACE_MAX },
+        // 单文件仍是协议层 WechatImages.MAX_BYTES(10 MB);工作区余量跟设置里的单个工作区上限
+        { thread -> sandbox.hasRoom(WorkspaceResolver.resolveFor(context, thread)) },
         { uri -> context.contentResolver.openInputStream(Uri.parse(uri)) },
+        maxBytes,
     )
 }
 
@@ -61,10 +64,12 @@ internal class StoredWechatImages(
     private val tree: SandboxTree,
     private val room: (String) -> Boolean,
     private val openExport: (String) -> InputStream?,
+    /** 设置里的单张附件上限,和协议的 10 MiB 取小([ChannelImagePolicy])。 */
+    private val maxBytes: () -> Long = { WechatImages.MAX_BYTES.toLong() },
 ) : WechatImageFiles {
     override suspend fun receive(peer: ChannelPeer, images: List<WechatImageSource>,
         accept: (List<SavedWechatImage>) -> Boolean): Boolean = withContext(Dispatchers.IO) {
-        if (images.isEmpty() || images.size > WechatImages.MAX_IMAGES) throw IOException("Image count limit exceeded")
+        ChannelImagePolicy.checkCount(images.size)
         val downloads = images.filterIsInstance<DownloadWechatImage>()
         if (downloads.isEmpty()) return@withContext tree.shared {
             val stored = images.filterIsInstance<SavedWechatImage>()
@@ -79,7 +84,9 @@ internal class StoredWechatImages(
             val sources = downloads.mapIndexed { index, source ->
                 currentCoroutineContext().ensureActive()
                 if (!room(peer.threadId)) throw IOException("Not enough space for images")
-                val prepared = prepare(download(source.image))
+                val downloaded = download(source.image)
+                ChannelImagePolicy.checkBytes(downloaded.bytes, ChannelImagePolicy.byteLimit(maxBytes(), WechatImages.MAX_BYTES.toLong()))
+                val prepared = prepare(downloaded)
                 currentCoroutineContext().ensureActive()
                 hashes += sha256(prepared.bytes)
                 val name = "wechat-${index + 1}.${prepared.extension}"

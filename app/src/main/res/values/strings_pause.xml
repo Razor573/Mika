@@ -2,25 +2,13 @@
 <resources>
     <!-- Pause Mika (Settings > Pause Mika), and what paused entry points say when they turn work away. -->
     <string name="pause_title">Pause Mika</string>
-    <string name="pause_row_sub_active">Stop all of Mika’s work until you resume</string>
-    <string name="pause_row_sub_paused">Paused: no tasks or plans run</string>
     <string name="pause_state_active">On</string>
-    <string name="pause_explain">Pausing stops every running and queued task, skips plans that come due, and turns away new tasks from chat, computers and message channels until you resume. It also turns off Mika’s accessibility service and wireless debugging and stops the phone helper. Nothing is uninstalled or deleted, and the wireless-debugging pairing stays saved.</string>
     <string name="pause_paused_title">Mika is paused</string>
     <string name="pause_paused_body">No tasks run, plans are skipped, and the phone helper is stopped until you resume.</string>
     <string name="pause_active_title">Mika is on</string>
-    <string name="pause_active_body">Pause Mika when you want it fully off for a while.</string>
-    <string name="pause_status_label">What pausing turns off</string>
-    <string name="pause_action">Pause Mika</string>
-    <string name="pause_action_sub">Stop tasks, turn off accessibility and wireless debugging, stop the helper</string>
-    <string name="pause_resume">Resume Mika</string>
-    <string name="pause_resume_sub">Reconnect the helper using the saved pairing</string>
     <string name="pause_resumed">Mika is back on.</string>
-    <string name="pause_resume_note">Mika could not turn everything back on by itself. Finish the steps below.</string>
     <string name="pause_a11y_restoring">Turning Mika’s accessibility service back on…</string>
-    <string name="pause_a11y_label">Accessibility service</string>
     <string name="pause_wireless_label">Wireless debugging</string>
-    <string name="pause_helper_label">Phone helper</string>
     <string name="pause_helper_running">Running</string>
     <string name="pause_helper_paused">Paused</string>
     <string name="pause_helper_not_running">Not running</string>
@@ -42,4 +30,11 @@
     <string name="workflow_stopped_paused">Stopped because Mika was paused</string>
     <string name="channel_stop_reply">Stopped %1$d task(s) in this chat.</string>
     <string name="channel_stop_none">No task is running or queued in this chat.</string>
+    <string name="pause_card_active">Paused, Mika takes no new tasks and runs no plans until you resume.</string>
+    <string name="pause_card_paused">No tasks; plans are skipped.</string>
+    <string name="pause_button">Pause</string>
+    <string name="pause_resume_button">Resume</string>
+    <string name="pause_safe_hint">Nothing is uninstalled or deleted, and pairing is kept.</string>
+    <string name="pause_steps_label">A few steps left</string>
+    <string name="pause_used_label">What Mika uses</string>
 </resources>

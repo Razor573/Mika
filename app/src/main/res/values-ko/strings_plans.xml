@@ -73,6 +73,7 @@
     <string name="plans_next">%1$s · 다음 %2$s</string>
     <string name="plans_condition">조건이 맞을 때만 실행: %1$s · %2$s</string>
     <string name="plans_last">마지막 %1$s · %2$s</string>
+    <string name="plans_failed_reason">실패: %1$s</string>
     <string name="plans_never_run">아직 실행된 적 없어요</string>
     <string name="plans_source_user">수동</string>
     <string name="plans_source_model">모델</string>
@@ -107,7 +108,7 @@
     <string name="plans_screen_off_ready">계획에 필요하면 휴대폰을 깨우고 잠금을 해제합니다</string>
     <string name="plans_screen_off_needs_setup">먼저 화면 잠금 PIN 또는 비밀번호를 저장하세요</string>
     <string name="plans_screen_off_blocked">잠금 해제에 실패해 중지되었습니다. 탭하여 저장된 PIN 또는 비밀번호를 확인하세요</string>
-    <string name="plans_screen_off_disabled">꺼짐. 휴대폰 단계는 잠금을 해제할 때까지 기다립니다</string>
+    <string name="plans_screen_off_disabled">휴대폰 단계는 잠금을 해제할 때까지 기다립니다</string>
     <string name="plans_next_in">%1$s 실행 (%2$s 후)</string>
     <string name="plans_time_past_hint">선택한 시간이 이미 지났습니다</string>
     <string name="plans_use_tomorrow">내일로 변경</string>
@@ -134,5 +135,7 @@
     <string name="plans_completed_n">완료 %1$d</string>
     <string name="plans_none_completed">완료된 일회성 작업이 없습니다</string>
     <string name="plans_exit_after_title">예약 작업이 끝나면 Mika 종료</string>
-    <string name="plans_exit_after_sub">예약 작업이 끝나고 다른 작업이 실행 중이 아니면 Mika가 종료되고 백그라운드 서비스(컴퓨터 연결, WeChat 포함)를 중지합니다. 다음 예약 작업은 제시간에 실행됩니다. Mika를 열면 모두 복원됩니다.</string>
+    <string name="plans_exit_after_sub">다른 작업이 없으면 종료합니다. 다음 예약 작업은 제시간에 실행됩니다.</string>
+    <string name="plans_screen_off_unsupported">이 휴대전화는 잠금 상태에서 자동 실행할 수 없습니다(Android 13 미만). 휴대전화 단계는 잠금을 해제할 때까지 기다립니다</string>
+    <string name="plans_screen_off_unsupported_value">지원 안 됨</string>
 </resources>

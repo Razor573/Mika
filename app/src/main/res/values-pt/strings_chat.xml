@@ -17,7 +17,7 @@
     <string name="chat_example_replace_action">Substituir rascunho</string>
     <string name="recommendations_title">Tarefas salvas</string>
     <string name="recommendations_drag">Arraste para mudar a ordem</string>
-    <string name="recommendations_drag_hint">Arraste a alça para mudar a ordem de exibição.</string>
+    <string name="recommendations_drag_hint">Arraste a alça à direita para reordenar; toque no menos à esquerda para excluir.</string>
     <string name="recommendations_move_up">Mover para cima</string>
     <string name="recommendations_move_down">Mover para baixo</string>
     <string name="recommendations_add">Adicionar tarefa</string>
@@ -59,7 +59,7 @@
     <string name="chat_missing">Falta: %1$s</string>
     <string name="chat_go_settings">Abrir Configurações</string>
     <string name="chat_menu">Menu</string>
-    <string name="drawer_personal">Assistente pessoal</string>
+    <string name="personal_history_title">Assistente pessoal</string>
     <string name="chat_new">Nova conversa</string>
     <string name="chat_expand_steps">Mostrar passos</string>
     <string name="chat_view_process">Ver como foi</string>
@@ -84,8 +84,14 @@
     <string name="drawer_phone_not_ready">O controle do celular não está pronto</string>
     <string name="all_ready">Tudo pronto</string>
     <string name="drawer_plans">Tarefas agendadas</string>
-    <string name="memory_and_skills">Memória e habilidades</string>
     <string name="drawer_browser">Navegador</string>
+    <string name="drawer_all_features">Mais</string>
+    <string name="drawer_nav_pinned_hint">Mostrar na barra lateral</string>
+    <string name="drawer_nav_more_hint">Guardado em Mais</string>
+    <string name="drawer_nav_move_up">Mover para cima</string>
+    <string name="drawer_nav_move_down">Mover para baixo</string>
+    <string name="drawer_nav_pin">Mostrar na barra lateral</string>
+    <string name="drawer_nav_unpin">Remover da barra lateral</string>
     <string name="drawer_recent">Recentes</string>
     <string name="drawer_delete_title">Excluir esta conversa?</string>
     <string name="drawer_delete_body">“%1$s” e os arquivos dela serão excluídos.</string>
@@ -94,6 +100,11 @@
         <item quantity="one">%1$d tarefa agendada desta conversa será mantida.</item>
         <item quantity="many">%1$d tarefas agendadas desta conversa serão mantidas.</item>
         <item quantity="other">%1$d tarefas agendadas desta conversa serão mantidas.</item>
+    </plurals>
+    <plurals name="drawer_delete_children">
+        <item quantity="one">%1$d conversa que ela abriu para fazer tarefas será mantida e aparecerá na barra lateral.</item>
+        <item quantity="many">%1$d conversas que ela abriu para fazer tarefas serão mantidas e aparecerão na barra lateral.</item>
+        <item quantity="other">%1$d conversas que ela abriu para fazer tarefas serão mantidas e aparecerão na barra lateral.</item>
     </plurals>
     <string name="drawer_select">Selecionar</string>
     <string name="drawer_selected_count">%1$d selecionados</string>
@@ -114,6 +125,11 @@
         <item quantity="one">%1$d tarefa agendada nelas será mantida.</item>
         <item quantity="many">%1$d tarefas agendadas nelas serão mantidas.</item>
         <item quantity="other">%1$d tarefas agendadas nelas serão mantidas.</item>
+    </plurals>
+    <plurals name="drawer_delete_many_children">
+        <item quantity="one">%1$d conversa que elas abriram para fazer tarefas será mantida e aparecerá na barra lateral.</item>
+        <item quantity="many">%1$d conversas que elas abriram para fazer tarefas serão mantidas e aparecerão na barra lateral.</item>
+        <item quantity="other">%1$d conversas que elas abriram para fazer tarefas serão mantidas e aparecerão na barra lateral.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
         <item quantity="one">Excluindo %1$d conversa…</item>
@@ -201,6 +217,7 @@
     <string name="attach_grant_hint">Você também pode tocar em “Fotos” acima para usar o seletor de fotos do sistema</string>
     <string name="attach_full">No máximo %1$d anexos por vez</string>
     <string name="attach_no_camera">Nenhum app de câmera disponível</string>
+    <string name="attach_camera_denied">O acesso à câmera foi negado, então não foi possível tirar a foto</string>
     <string name="attach_gone">Este anexo não existe mais</string>
     <string name="attach_importing">Adicionando anexos…</string>
     <string name="attach_remove">Remover %1$s</string>
@@ -335,4 +352,19 @@
     <string name="chat_example_share">Compartilhe o link do projeto Mika https://github.com/wangzan101/mika com um amigo e diga que ele opera o celular por você.</string>
     <string name="chat_video">Vídeo</string>
     <string name="chat_video_play">Reproduzir</string>
+    <string name="chat_editing_message">Editando mensagem</string>
+    <string name="chat_edit_cancel">Cancelar edição</string>
+    <string name="chat_edit_save_title">Salvar mensagem editada</string>
+    <string name="chat_edit_resend_warning_later">Reenviar removerá esta resposta e todas as mensagens posteriores da conversa.</string>
+    <string name="chat_edit_resend_warning_reply">Reenviar substituirá a resposta atual.</string>
+    <string name="chat_edit_save_and_resend">Salvar e reenviar</string>
+    <string name="chat_edit_save_only">Apenas salvar</string>
+    <string name="chat_edited_badge">Editado</string>
+    <string name="chat_edited_resend">Reenviar</string>
+    <string name="chat_resend_edited_title">Reenviar mensagem editada</string>
+    <string name="chat_hide_edits">Ocultar edições</string>
+    <string name="recommendations_home_group">Início da nova conversa</string>
+    <string name="recommendations_edit_list">Editar</string>
+    <string name="drawer_nav_drag_hint">Toque longo para reordenar</string>
+    <string name="drawer_update">Atualizar</string>
 </resources>

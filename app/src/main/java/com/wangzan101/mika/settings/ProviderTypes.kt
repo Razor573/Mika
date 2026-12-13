@@ -26,9 +26,7 @@ data class ProviderConfig(
     val name: String = "",
     /** 所属 [Provider] 的 id;为空时由 [ProviderStore.save] 按接口类型、地址和名字归到对应服务商。 */
     val providerId: String = "",
-    /** Vertex AI 所属 GCP project id（非密钥元数据）。 */
     val projectId: String = "",
-    /** Vertex AI 区域（空值回退为 `global`）。 */
     val location: String = "",
 ) {
     /**
@@ -37,7 +35,7 @@ data class ProviderConfig(
      * [Xai] 同样是账号登录(设备码),凭据是登录不是 API Key,调用 xAI 自己的 Responses 接口。
      */
     enum class Kind {
-        OpenAiCompat, Anthropic, Gemini, OpenAiResponses, ChatGpt, Xai, Vertex, Antigravity;
+        OpenAiCompat, Anthropic, Gemini, OpenAiResponses, ChatGpt, Xai, Vertex;
 
         /**
          * 这个接口类型发请求走哪种协议。用它筛掉接口写明了不支持的模型,见 [com.wangzan101.mika.settings.ui.models.ModelSetupViewModel]
@@ -48,7 +46,7 @@ data class ProviderConfig(
             get() = when (this) {
                 OpenAiCompat -> ModelProtocol.ChatCompletions
                 Anthropic -> ModelProtocol.Messages
-                Gemini, Vertex, Antigravity -> ModelProtocol.GenerateContent
+                Gemini, Vertex -> ModelProtocol.GenerateContent
                 OpenAiResponses, ChatGpt, Xai -> ModelProtocol.Responses
             }
 
@@ -62,7 +60,7 @@ data class ProviderConfig(
             }
 
             /** 添加自定义服务商时可选的接口类型(填地址和 API Key 的)。Responses 排最后,和 README 里的次序一致。 */
-            val withApiKey: List<Kind> = listOf(OpenAiCompat, Anthropic, Gemini, OpenAiResponses)
+            val withApiKey: List<Kind> = listOf(OpenAiCompat, Anthropic, Gemini, Vertex, OpenAiResponses)
         }
     }
 }
@@ -104,17 +102,13 @@ data class Provider(
     val serviceTiers: Map<String, OpenAiServiceTier> = emptyMap(),
     /** 用户标为 TTS 的模型名，独立于对话用途和服务商模型列表。 */
     val ttsModels: Set<String> = emptySet(),
-    /** Vertex AI 所属 GCP project id（非密钥元数据）。 */
-    val projectId: String = "",
-    /** Vertex AI 区域（空值回退为 `global`）。 */
-    val location: String = "",
-    /** 最近一次成功拉取实时模型列表的时间戳（毫秒）。 */
-    val modelsRefreshedAtMs: Long? = null,
     /**
      * 用户给这个账号起的备注(如「工作」「个人」),只用来显示,界面上写成「名字(备注)」(见 ModelsCopy.providerName)。
      * 不进 [key]、不进 id,也不参与找同一家服务商:改备注不会新建服务商,也碰不到 Key。没起为 null;存之前经 [cleanNickname]。
      */
     val nickname: String? = null,
+    val projectId: String = "",
+    val location: String = "",
 ) {
     val key: String get() = ProviderConnection.keyOf(kind, baseUrl, name)
 
@@ -127,6 +121,20 @@ data class Provider(
             val text = raw?.filterNot { it.isISOControl() }?.trim()?.ifEmpty { null } ?: return null
             val n = text.codePointCount(0, text.length)
             return if (n <= MAX_NICKNAME) text else text.substring(0, text.offsetByCodePoints(0, MAX_NICKNAME)).trimEnd()
+        }
+
+        /** 整理用户填的服务商接口地址:去掉首尾空白与结尾多余斜杠,校验为带主机名且不含查询参数或片段的 http/https 地址;非法返回 null。 */
+        fun cleanBaseUrl(raw: String): String? {
+            val trimmed = raw.trim().ifEmpty { return null }
+            if (trimmed.any { it.isWhitespace() || it.isISOControl() }) return null
+            if (!trimmed.startsWith("http://", ignoreCase = true) && !trimmed.startsWith("https://", ignoreCase = true)) return null
+            val afterScheme = trimmed.substringAfter("://")
+            if (afterScheme.isEmpty() || afterScheme.startsWith("/") || afterScheme.startsWith("\\")) return null
+            if (trimmed.contains("{account_id}")) return null
+            val url = trimmed.toHttpUrlOrNull() ?: return null
+            if (url.host.isBlank()) return null
+            if (url.query != null || url.fragment != null) return null
+            return url.toString().trimEnd('/')
         }
     }
 
@@ -145,11 +153,17 @@ data class Provider(
      * [verifiedModels] 里。账号登录的那几家模型名是固定的,不算。服务商页对这样在用的模型给「重新测试」。
      */
     fun untested(model: String): Boolean =
-        kind != ProviderConfig.Kind.ChatGpt && kind != ProviderConfig.Kind.Xai && kind != ProviderConfig.Kind.Antigravity && models?.isEmpty() == true && model !in verifiedModels
+        kind != ProviderConfig.Kind.ChatGpt && kind != ProviderConfig.Kind.Xai && models?.isEmpty() == true && model !in verifiedModels
 }
+
+/** 就地修改服务商接口地址的结果。 */
+enum class BaseUrlUpdate { Updated, Unchanged, Invalid, Unsupported, Duplicate, SaveFailed }
 
 /** OkHttp 把超时换算为 Int 毫秒，秒数必须在换算后仍能存下。 */
 internal val MODEL_READ_TIMEOUT_SECONDS = 1..(Int.MAX_VALUE / 1_000)
+
+/** 模型请求的全局默认读超时(秒);单个模型没配读超时时用它。 */
+internal const val DEFAULT_MODEL_READ_TIMEOUT_SECONDS = 120
 
 /** 各用途备援链最长几位。支持多达 8 层瀑布级联（Waterfall Cascade）。 */
 internal const val MAX_MAIN_FALLBACKS = 8
@@ -161,10 +175,9 @@ internal const val MAX_FALLBACKS = 8
  */
 internal const val TEMP_COMPACTION_EVERY_ROUNDS = 16
 
-/** 留空的窗口沿用所选模型配置，留空的触发点交给核心自动计算，留空的读超时用全局默认(30 秒)。 */
+/** 留空的窗口沿用所选模型配置，留空的触发点交给核心自动计算，留空的读超时用全局默认(120 秒)。 */
 data class ModelContextSettings(val windowTokens: Int? = null, val triggerTokens: Int? = null, val readTimeoutSeconds: Int? = null) {
-    fun limits(modelWindow: Int): ContextLimits =
-        ContextLimits.of(windowTokens ?: modelWindow, triggerTokens)
+    fun limits(modelWindow: Int): ContextLimits = ContextLimits.of(windowTokens ?: modelWindow, triggerTokens)
 
     fun validFor(modelWindow: Int): Boolean = (windowTokens == null || windowTokens > 0) &&
         (triggerTokens == null || (triggerTokens > 0 && triggerTokens == limits(modelWindow).trigger)) &&
@@ -309,9 +322,9 @@ data class RoleChoices(
 
 /**
  * 建一个模型客户端时额外给的:[headers] 每个请求都带(客户端标识、会话号,见 [ClientHeaders]);
- * [maxOutputTokens] 限制回复长度(连接测试用),null 按适配器默认;[reasoningEffort] 是这个用途选的思考强度;
+ * [maxOutputTokens] 限制回复长度(连接测试、主动能力的短回复用),null 按适配器默认(模型资料写明的上限或默认值,见 [com.wangzan101.mika.core.model.OutputLimit]);[reasoningEffort] 是这个用途选的思考强度;
  * [thinkingTypes] 是模型列表写明这个模型接受的思考方式(见 [ListedModel.thinkingTypes]),没说为 null;
- * [readTimeoutSeconds] 是这条配置单独的读超时,慢速本地推理(#295)可调大,null 用全局默认(30 秒)。
+ * [readTimeoutSeconds] 是这条配置单独的读超时,慢速本地推理(#295)可调大,null 用全局默认(120 秒)。
  */
 data class ClientSetup(
     val headers: Map<String, String> = emptyMap(),

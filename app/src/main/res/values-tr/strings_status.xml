@@ -29,7 +29,8 @@
     <string name="notif_attention_when">Devralmanız, onaylamanız veya yanıtlamanız gerektiğinde</string>
     <string name="notif_result_when">Bir görev bittiğinde</string>
     <string name="notif_progress_when">Bir görev çalışırken, her zaman gölgede</string>
-    <string name="notif_footer">Android\'de, her bildirim türünün üstte açılıp açılmayacağını veya ses çıkarıp çıkarmayacağını yalnızca siz sistem ayarlarından değiştirebilirsiniz. Ayar sayfasını açmak için yukarıdaki herhangi bir öğeye dokunun. Yol: Ayarlar › Uygulamalar › Mika › Bildirimler</string>
+    <string name="notif_footer">Sistem ayarlarını açmak için bir öğeye dokun; açılır bildirimleri ve sesi orada değiştirebilirsin.</string>
+    <string name="notif_not_popping">Açılır bildirim olarak gösterilmiyor, kaçırması kolay. Açmak için dokunun</string>
     <string name="channel_result">Görev sonuçları</string>
     <string name="heads_up_action">Aç</string>
     <string name="heads_up_title">\“%1$s\” bildirimleri üstte açılmayacak</string>

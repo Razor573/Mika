@@ -1,13 +1,9 @@
 package com.wangzan101.mika.task
 
-import android.content.Context
 import com.wangzan101.mika.core.general.NOTICES_READ
 import com.wangzan101.mika.core.proactive.ObservedContext
 import com.wangzan101.mika.R
-import com.wangzan101.mika.i18n.AppLanguage
-import com.wangzan101.mika.i18n.UiText
 import com.wangzan101.mika.i18n.tr
-import com.wangzan101.mika.i18n.uiLocale
 import com.wangzan101.mika.core.agent.LearnGate
 import com.wangzan101.mika.core.agent.RunOutcome
 import com.wangzan101.mika.core.agent.TaskState
@@ -18,6 +14,9 @@ import com.wangzan101.mika.core.learn.knowledge.AppKnowledgeDrafter
 import com.wangzan101.mika.core.learn.knowledge.AppKnowledgeDraftStore
 import com.wangzan101.mika.core.learn.knowledge.AppKnowledgeStage
 import com.wangzan101.mika.core.learn.knowledge.AppRunInput
+import com.wangzan101.mika.core.learn.replay.ROUTE_DISABLED_STATE
+import com.wangzan101.mika.core.learn.replay.RouteImport
+import com.wangzan101.mika.core.learn.replay.RouteStore
 import com.wangzan101.mika.core.learn.memory.Change
 import com.wangzan101.mika.core.learn.memory.MemoryExtractor
 import com.wangzan101.mika.core.learn.memory.MemorySource
@@ -99,10 +98,10 @@ class RunLearning(
     private val yieldToForeground: suspend () -> Unit = {},
     private val appDrafter: AppKnowledgeDrafter? = null,
     private val appDrafts: AppKnowledgeDraftStore? = null,
-    private val context: Context? = null,
-    private val targetLanguage: () -> String = { resolveTargetLanguage(context) },
     /** 各 App 的屏图仓库;为 null 时收尾不长图。 */
     private val screenMaps: ScreenMapStore? = null,
+    /** 记住的操作路线;为 null 时结果卡片上不提被停用的路线。 */
+    private val routes: RouteStore? = null,
 ) {
     suspend fun learn(a: RunAftermath): RunNotes {
         yieldToForeground()
@@ -142,6 +141,14 @@ class RunLearning(
         if (done) draft(a, events, followed.toList())?.let(skillNotes::add)
         // App 知识也从没办成、磕磕绊绊的运行里学(值不值得由 AppKnowledgeDrafter 按经过判)
         if (a.origin == RunOrigin.Ui) skillNotes += draftApps(a, events)
+        // 这次回放时路线被停用了:结果卡片上说一声,并给重新启用的入口(按路线编号找它此刻的名字)
+        val disabled = events.filterIsInstance<RunEvent.State>().filter { it.name == ROUTE_DISABLED_STATE }
+        if (disabled.isNotEmpty()) skillNotes += withContext(Dispatchers.IO) {
+            val saved = routes?.all().orEmpty()
+            disabled.mapNotNull { e -> saved.firstOrNull { it.id == e.detail }?.let { r ->
+                SkillNote(tr(R.string.route_disabled, RouteImport.displayName(r)), route = r.id)
+            } }
+        }
         return RunNotes(a.conversationId, a.runId.orEmpty(), MemoryExtractor.notes(changes), a.usedMemory, skillNotes)
     }
 
@@ -176,7 +183,7 @@ class RunLearning(
         if (Eligibility.check(events, followed, a.tools, done = LearnGate.done(a.end, a.outcome)) != null) return null
         val r = guarded(null) {
             yieldToForeground()
-            d.draft(DraftInput(runId, a.goal, done?.answer.orEmpty(), done?.sources.orEmpty(), events, a.toolNames, a.tools), skills, catalog, targetLanguage())
+            d.draft(DraftInput(runId, a.goal, done?.answer.orEmpty(), done?.sources.orEmpty(), events, a.toolNames, a.tools), skills, catalog)
         }
         val draft = r as? DraftResult.Draft ?: return null
         // 是对一份待确认草稿的更新:写回那份草稿,不另起一份
@@ -203,7 +210,7 @@ class RunLearning(
             val current = guarded(null) { drafts.inUse(app.name) }
             val draft = guarded(null) {
                 yieldToForeground()
-                drafter.draft(run, app, knowledge.builtIn(app.name), current, ids(), events.lastOrNull()?.atMs ?: 0L, targetLanguage())
+                drafter.draft(run, app, knowledge.builtIn(app.name), current, ids(), events.lastOrNull()?.atMs ?: 0L)
             } ?: return@mapNotNull null
             if (!guarded(false) { drafts.putPending(draft) }) return@mapNotNull null
             SkillNote(tr(if (draft.revises != null) R.string.skill_app_revised else R.string.skill_app_draft, app.display))
@@ -231,12 +238,6 @@ class RunLearning(
     }
 
     companion object {
-        private fun resolveTargetLanguage(context: Context?): String = when {
-            context != null -> AppLanguage.promptLanguageName(context)
-            UiText.source != null -> AppLanguage.fromTag(uiLocale().toLanguageTag()).promptLanguageName(uiLocale())
-            else -> AppLanguage.English.promptLanguageName()
-        }
-
         /** 先发结果通知,再在后台学:用户先看到结果,学东西慢一点没关系。 */
         suspend fun launchAfter(scope: CoroutineScope, notify: suspend () -> Unit, learn: suspend () -> Unit): Job {
             notify()

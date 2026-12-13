@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="calls_title">تماس‌های تلفنی هوش مصنوعی</string>
+    <string name="calls_title">تماس هوش مصنوعی</string>
     <string name="calls_action_failed">اقدام تماس ناموفق بود. آمادگی را بررسی و دوباره تلاش کنید.</string>
     <string name="calls_ai_active">هوش مصنوعی در حال مدیریت تماس است</string>
     <string name="calls_answer_pending">پاسخ خودکار در انتظار است</string>
@@ -17,7 +17,7 @@
     <string name="calls_all_incoming">شامل همه شماره‌های ورودی</string>
     <string name="calls_all_note">شامل شماره‌های خارج از فهرست و تماس‌گیرندگان ناشناس</string>
     <string name="calls_allowlist">شماره‌های ورودی مجاز</string>
-    <string name="calls_privacy_note">صدای تماس فقط هنگام مدیریت هوش مصنوعی به سرویس صوتی انتخاب‌شده ارسال می‌شود. ضبط صدا ذخیره نمی‌شود مگر اینکه ضبط را در تنظیمات تماس روشن کنید. متن‌های گفتگو به‌صورت رمزنگاری‌شده روی این گوشی نگهداری می‌شوند؛ هر زمان می‌توانید از صحبت شخصی استفاده کنید.</string>
+    <string name="calls_privacy_note">صدای تماس فقط وقتی هوش مصنوعی تماس را پیش می‌برد به سرویس صوتی فرستاده می‌شود. به‌طور پیش‌فرض چیزی ضبط نمی‌شود.</string>
     <string name="calls_history_empty">هنوز سابقه تماس هوش مصنوعی وجود ندارد</string>
     <string name="calls_collapse">جمع کردن</string>
     <string name="calls_transcript">نمایش متن گفتگو</string>
@@ -37,8 +37,6 @@
     <string name="calls_duration">حداکثر ثانیه‌های هوش مصنوعی (۰ = بدون محدودیت، ۱۵–۶۰۰)</string>
     <string name="calls_speaker">شناسه صدای سرویس صوتی انتخاب‌شده</string>
     <string name="calls_audio_route">مسیر صدای تماس</string>
-    <string name="calls_audio_verified">تأیید کردم هر دو طرف می‌توانند تماس‌های هوش مصنوعی را روی این گوشی بشنوند</string>
-    <string name="calls_verify_note">ابتدا یک تماس آزمایشی دستی برقرار کنید یا پاسخ دهید و هر دو جهت را تأیید کنید، سپس پاسخ خودکار را فعال کنید.</string>
     <string name="calls_tool_state">وضعیت تماس</string>
     <string name="calls_tool_dial">برقراری تماس</string>
     <string name="calls_tool_hangup">قطع کردن تماس</string>
@@ -63,7 +61,6 @@
     <string name="calls_no_transcript">برای این تماس متن گفتگویی ذخیره نشد.</string>
     <string name="calls_only_list">فقط شماره‌های موجود در فهرست</string>
     <string name="calls_original_transcript">متن گفتگوی تماس</string>
-    <string name="calls_rules">قوانین پاسخ‌دهی</string>
     <string name="calls_setup_shell">ابتدا دستیار داخلی Mika را متصل کنید.</string>
     <string name="calls_sim_preferred">سیم‌کارت ترجیحی: %1$s</string>
     <string name="calls_sim_unavailable">سیم‌کارت ترجیحی در دسترس نیست. سیم‌کارت دیگری انتخاب کنید.</string>
@@ -111,7 +108,6 @@
     <string name="calls_notification_connecting_audio">در حال اتصال صدای تماس</string>
     <string name="calls_notification_connected_waiting">هوش مصنوعی متصل شد. در انتظار صحبت طرف مقابل است؛ هر زمان می‌توانید تماس را بر عهده بگیرید.</string>
     <string name="calls_notification_connected">هوش مصنوعی متصل شد. هر زمان می‌توانید خودتان تماس را بر عهده بگیرید.</string>
-    <string name="calls_summary_updated">خلاصه به‌روزرسانی شد</string>
     <string name="calls_only_types">فقط انواع تماس انتخاب‌شده</string>
     <string name="calls_pick_types">دست‌کم یک نوع تماس انتخاب کنید</string>
     <string name="calls_type_note">Mika از دسترس‌پذیری برای تطبیق برچسب و شمارهٔ برنامهٔ تلفن با تماس ورودی استفاده می‌کند. اگر تطبیق ممکن نباشد، خودتان می‌توانید پاسخ دهید.</string>
@@ -137,7 +133,7 @@
     <string name="calls_default_greeting">سلام، من میکا، دستیار تلفنی هوش مصنوعی هستم. پیامی هست که بخواهید برسانم؟</string>
     <string name="calls_task_greeting">سلام، من میکا، دستیار تلفنی هوش مصنوعی هستم. الان وقت مناسبی برای صحبت است؟</string>
     <string name="calls_closing_line">زمان ما تقریباً به پایان رسیده، همین‌جا تمام می‌کنیم. خداحافظ.</string>
-    <string name="calls_audio_probe_ready">مسیر صدا آماده است، اما صدای دوطرفه همچنان نیاز به یک تماس آزمایشی واقعی دارد</string>
+    <string name="calls_audio_probe_ready">مسیر صدا آماده است</string>
     <string name="calls_audio_probe_unavailable">دستیار داخلی نتوانست صدای تماس را تشخیص دهد</string>
     <string name="calls_history_summary_updated">خلاصه به‌روزرسانی شد</string>
     <string name="calls_voice_briefing_left_foreground">برنامه از پیش‌زمینه خارج شد، تماس برقرار نشد</string>
@@ -153,6 +149,15 @@
     <string name="calls_result_handed_off_to_dialer">تماس به شماره‌گیر سیستم واگذار شد</string>
     <string name="calls_result_answer_canceled">پاسخ‌گویی هوش مصنوعی لغو شد</string>
     <string name="calls_label_value">%1$s: %2$s</string>
-    <string name="calls_prepare_done">حالت همراه تماس تنظیم شد؛ پشتیبانی این مدل گوشی از صدای تماس هنوز باید جداگانه بررسی شود</string>
+    <string name="calls_prepare_done">حالت همراه تماس تنظیم شد</string>
     <string name="calls_turned_off_dialer_works">تماس‌های هوش مصنوعی خاموش شد؛ شماره‌گیر سیستم مثل همیشه کار می‌کند</string>
+    <string name="calls_audio_conflict_hint">اگر هنگام تماس فقط صدای یک طرف شنیده می‌شود، ممکن است قابلیت دیگری در گوشی از صدای تماس استفاده کند، مثل ضبط خودکار تماس یا دستیار تماس هوش مصنوعی. آن را خاموش کنید و دوباره امتحان کنید.</string>
+    <string name="calls_audio_conflict_hint_xiaomi">در گوشی‌های Xiaomi، Redmi و POCO: در تنظیمات برنامه تلفن، ضبط خودکار تماس و دستیار تماس هوش مصنوعی (تماس‌های Xiao Ai) را خاموش کنید.</string>
+    <string name="calls_voice_openai_key">کلید API OpenAI</string>
+    <string name="calls_audio_check_title">آیا دو طرف صدای هم را شنیدند؟</string>
+    <string name="calls_audio_check_text">در آن تماس هوش مصنوعی، Mika و طرف مقابل صدای هم را شنیدند؟ سابقهٔ تماس نشان می‌دهد چه شنیده شد.</string>
+    <string name="calls_audio_check_ok">بله</string>
+    <string name="calls_audio_check_bad">نه</string>
+    <string name="calls_audio_check_off">پاسخ خودکار خاموش شد. در «%1$s» روش دیگری را امتحان کنید و دوباره روشنش کنید.</string>
+    <string name="calls_audio_check_note">بعد از اولین تماس هوش مصنوعی، Mika یک بار می‌پرسد آیا دو طرف صدای هم را شنیدند؛ اگر نه، پاسخ خودکار خاموش می‌شود.</string>
 </resources>

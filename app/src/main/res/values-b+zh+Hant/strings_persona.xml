@@ -9,7 +9,7 @@
     <string name="persona_name">名稱</string>
     <string name="persona_prompt">指令</string>
     <string name="persona_prompt_hint">語氣、長度、措辭、格式……</string>
-    <string name="persona_counter">%1$d 字 · 約 %2$d token</string>
+    <string name="persona_counter">%1$d 字</string>
     <string name="persona_preview">預覽完整提示詞</string>
     <string name="persona_preview_note">灰色部分是固定規則。人格可以改變語氣和措辭，但不能改變安全、權限或 Mika 報告的內容。</string>
     <string name="persona_manage">管理人格</string>

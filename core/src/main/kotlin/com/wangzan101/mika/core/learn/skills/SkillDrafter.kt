@@ -132,7 +132,7 @@ object ActionDigest {
                     }
                     val result = parse(e.resultJson)
                     val error = (result?.get("error") as? JsonPrimitive)?.contentOrNull
-                    val where = if (onWeb) site?.let { "site $it" } else app
+                    val where = if (onWeb) site?.let { "网站 $it" } else app
                     out += ActionLine(e.step, e.tool, target, where, e.changed, error, typed = verb == Verb.TypeText)
                 }
                 else -> Unit
@@ -146,13 +146,13 @@ object ActionDigest {
     fun render(lines: List<ActionLine>): String = lines.joinToString("\n") { l ->
         buildString {
             append(l.step).append(". ").append(l.tool)
-            l.target?.let { append(" \"").append(it).append("\"") }
-            if (l.typed) append(" type <typed text>")
-            l.where?.let { append(" in ").append(it) }
+            l.target?.let { append(" 「").append(it).append("」") }
+            if (l.typed) append(" 输入 <输入内容>")
+            l.where?.let { append(" 在 ").append(it) }
             when {
-                l.error != null -> append(" error:").append(l.error)
-                l.changed == true -> append(" changed")
-                l.changed == false -> append(" screen unchanged")
+                l.error != null -> append(" 出错:").append(l.error)
+                l.changed == true -> append(" 生效")
+                l.changed == false -> append(" 画面没变")
             }
         }
     }
@@ -185,19 +185,13 @@ sealed interface DraftResult {
  * 另列出已有的个人技能(连同待确认的草稿):这次的事和哪份是同一类事,由模型在头部写 `updates: <名字>` 说明,代码只核对名字确有其事。
  */
 class SkillDrafter(private val model: ChatModel) {
-    suspend fun draft(
-        input: DraftInput,
-        existing: PersonalSkills,
-        catalog: GuideCatalog,
-        targetLanguage: String = "English",
-    ): DraftResult {
+    suspend fun draft(input: DraftInput, existing: PersonalSkills, catalog: GuideCatalog): DraftResult {
         // 这一次的值(目标里引号内的、这次输入的文字、数字)换成占位,技能下次换个对象也用得上;
         // 回答和屏上的字照原样给、照原样收:里面的页面、按钮名字正是做法本身
         val literals = SkillRedactor.literals(input.goal, emptyList()) + SkillRedactor.textLiterals(typedTexts(input.events, input.tools))
         val keepDigits = catalogDigits(catalog)
         // 已有技能的名字照原样给(换了数字就对不上了);它们是用户自己的技能,不是这一次的值
-        val redactedRequest = SkillRedactor.scrubNumbers(SkillRedactor.redact(request(input), literals), keepDigits)
-        val request = "Target language: $targetLanguage\n$redactedRequest\n${existingSkills(existing)}"
+        val request = SkillRedactor.scrubNumbers(SkillRedactor.redact(request(input), literals), keepDigits) + "\n" + existingSkills(existing)
         val reply = try {
             model.complete(PROMPT, listOf(Message(Role.User, listOf(Part.Text(request)), Author.Mika)), emptyList())
         } catch (e: CancellationException) {
@@ -219,7 +213,8 @@ class SkillDrafter(private val model: ChatModel) {
         // 模型指的是一份待确认的草稿:换掉那份(它若是某份已有技能的更新,新草稿接着更新那份);
         // 指的是已收下的(在用、试用或停用的):作为它的更新。名字对不上的(没有这份、是内置技能)不算,当作新的一份
         val pending = updates?.let { u -> existing.drafts().entries.firstOrNull { it.value.name == u } }
-        val updateOf = if (pending != null) pending.value.replacesDraftOf else updates?.takeIf { existing.get(it) != null }
+        // 导入的别家技能原样保存,不起它的更新草稿(学到的另起一份)
+        val updateOf = if (pending != null) pending.value.replacesDraftOf else updates?.takeIf { existing.get(it)?.let { s -> !s.standardImport } == true }
         // 新起草的不能顶掉内置技能、已有个人技能或草稿;更新草稿一律用被更新那份的名字(收下时覆盖它,头部名字要对得上)
         if (pending == null && updateOf == null &&
             (existing.get(name) != null || existing.pending().any { it.name == name } || catalog.items.any { it.name == name }))
@@ -242,7 +237,7 @@ class SkillDrafter(private val model: ChatModel) {
             val meta = FrontMatter.parse(s.markdown).first
             "- ${s.name}(${meta["display"] as? String ?: s.name}):${meta["description"] as? String ?: ""}"
         }
-        return "Existing personal skills (including drafts awaiting confirmation):" + if (lines.isEmpty()) " none" else "\n" + lines.joinToString("\n")
+        return "已有的个人技能(含待用户确认的草稿):" + if (lines.isEmpty()) "无" else "\n" + lines.joinToString("\n")
     }
 
 
@@ -260,16 +255,16 @@ class SkillDrafter(private val model: ChatModel) {
             .flatMap { Regex("\\d{2,}").findAll(SkillRedactor.norm(it)).map { m -> m.value }.toList() }.toSet()
 
     private fun request(input: DraftInput): String = buildString {
-        appendLine("Run ID: ${input.runId}")
-        appendLine("Goal: ${input.goal}")
-        appendLine("Final answer: ${input.answer}")
+        appendLine("运行编号:${input.runId}")
+        appendLine("目标:${input.goal}")
+        appendLine("最终回答:${input.answer}")
         if (input.sources.isNotEmpty()) {
-            appendLine("Answer sources:")
-            input.sources.forEach { s -> appendLine("- step ${s.step} ${s.kind} ${s.place.orEmpty()}" + s.title?.let { " \"$it\"" }.orEmpty()) }
+            appendLine("回答的来源:")
+            input.sources.forEach { s -> appendLine("- 第 ${s.step} 步 ${s.kind} ${s.place.orEmpty()}" + s.title?.let { "「$it」" }.orEmpty()) }
         }
-        appendLine("Action trace:")
+        appendLine("动作清单:")
         appendLine(ActionDigest.render(ActionDigest.of(input.events, input.tools)))
-        append("Available tools: ").append(input.toolNames.sorted().joinToString(", "))
+        append("可用工具:").append(input.toolNames.sorted().joinToString(", "))
     }
 
     companion object {
@@ -287,13 +282,13 @@ class SkillDrafter(private val model: ChatModel) {
          * 名字合法、有描述、五个小节齐全、不超过 [MAX_CHARS] 字、反引号里的工具名都在 [toolNames] 里、敏感过滤不命中;
          * 提到跑技能脚本的工具([scriptTool])时,文中的脚本路径至少有一个、且都得是 [runnableScripts](清单里标为可运行的)里的。
          */
-        fun validate(md: String, toolNames: Set<String>, scriptTool: String?, runnableScripts: Set<String> = emptySet()): String? {
+        fun validate(md: String, toolNames: Set<String>, scriptTool: String?, runnableScripts: Set<String> = emptySet(), userAsked: Boolean = false): String? {
             val (meta, body) = FrontMatter.parse(md)
             val name = meta["name"] as? String
             if (name == null || !PersonalSkills.NAME.matches(name)) return "invalid_name"
             if ((meta["description"] as? String).isNullOrBlank()) return "missing_description"
-            val headings = body.lines().filter { it.startsWith("## ") }.map { it.removePrefix("## ").trim() }
-            if (SECTION_ALIASES.any { aliases -> headings.none { h -> aliases.any { h.startsWith(it, ignoreCase = true) } } }) return "missing_section"
+            val headings = body.lines().filter { it.startsWith("## ") }
+            if (SECTIONS.any { s -> headings.none { it.removePrefix("## ").trim().startsWith(s) } }) return "missing_section"
             if (md.length > MAX_CHARS) return "too_long"
             if (TOOL_MENTION.findAll(md).any { it.groupValues[1] !in toolNames }) return "unknown_tool"
             if (scriptTool != null && TOOL_MENTION.findAll(md).any { it.groupValues[1] == scriptTool }) {
@@ -301,12 +296,11 @@ class SkillDrafter(private val model: ChatModel) {
                 fun runnable(path: String) = runnableScripts.any { it == path || it.endsWith("/$path") }
                 if (scripts.isEmpty() || !scripts.all(::runnable)) return "unrunnable_script"
             }
-            if (SensitiveFilter.hit(md) != null) return "sensitive"
+            // 用户自己写、自己改、亲口让存的([userAsked])不查:用户的要求就是依据;自学、导入的草稿照查
+            if (!userAsked && SensitiveFilter.hit(md) != null) return "sensitive"
             return null
         }
-        val SECTIONS = listOf("Entry", "Steps", "Common pitfalls", "Done criteria", "When to pause for the user")
-        private val LEGACY_SECTIONS = listOf("入口", "步骤", "容易出错的地方", "怎样算办成", "什么时候停下交给用户")
-        private val SECTION_ALIASES = SECTIONS.zip(LEGACY_SECTIONS) { en, zh -> listOf(en, zh) }
+        val SECTIONS = listOf("入口", "步骤", "容易出错的地方", "怎样算办成", "什么时候停下交给用户")
         /** 反引号里形如工具名的标识符。 */
         private val TOOL_MENTION = Regex("`([a-z][a-z0-9_]*)`")
         /** 文中的技能脚本路径,如 `scripts/extract_pdf.py` 或 `skills/documents/scripts/extract_pdf.py`。 */

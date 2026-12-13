@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.Base64
 import com.wangzan101.mika.core.workspace.AtomicFiles
 import java.io.File
-import com.wangzan101.mika.settings.KeystoreKeyCipher
+import com.wangzan101.mika.backup.PlainData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +17,12 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Serializable
-data class CallTranscriptLine(val role: String, val text: String) {
+data class CallTranscriptLine(
+    val role: String,
+    val text: String,
+    /** 这句记下的时刻(墙钟毫秒);旧记录没有这一项,是 0,不显示时间。 */
+    val atMs: Long = 0L,
+) {
     override fun toString(): String = "CallTranscriptLine(role=$role)"
 
     companion object {
@@ -26,7 +31,7 @@ data class CallTranscriptLine(val role: String, val text: String) {
     }
 }
 
-/** Structured post-call information is stored with the encrypted call record. */
+/** Structured post-call information is stored with the call record. */
 @Serializable
 data class CallSummary(
     val purpose: String? = null,
@@ -60,7 +65,14 @@ data class CallRecord(
     val audioReport: CallAudioReport? = null,
     val summary: CallSummary? = null,
     val summaryStatus: SummaryStatus = SummaryStatus.NOT_REQUESTED,
+    /** 通话音频中途断了(桥接失败),见 [CallAudioConflicts.oneWay]。 */
+    val audioFailed: Boolean = false,
+    /** 结局的码和参数,界面按它取当前语言;旧记录没有,只有中文 [result]。 */
+    val resultText: CallText? = null,
 ) {
+    /** 给用户看的结局:新记录按码取当前语言,旧记录认得的中文换成码,其余原样。 */
+    fun resultDisplay(): String = (resultText ?: CallText.legacy(result)).display()
+
     override fun toString(): String = "CallRecord(direction=$direction, result=$result)"
 }
 
@@ -120,10 +132,17 @@ internal class CallHistory(private val storage: Storage, internal val recordings
     suspend fun append(record: CallRecord) = withContext(Dispatchers.IO) {
         lock.withLock {
             val canWrite = readOnce()
-            val next = (listOf(record) + mutable.value.filterNot { it.id == record.id }).take(MAX_CALLS)
+            val prior = mutable.value
+            val next = (listOf(record) + prior.filterNot { it.id == record.id }).take(MAX_CALLS)
             // Keep this call visible in the current process if local storage becomes unavailable.
             mutable.value = next
-            if (canWrite) persist(next).also { if (it == Result.SAVED) recordings?.prune(next.map(CallRecord::id).toSet()) }
+            if (canWrite) persist(next).also {
+                if (it == Result.SAVED && recordings != null) {
+                    val keep = next.map(CallRecord::id).toSet()
+                    val evicted = prior.map(CallRecord::id).toSet() - keep
+                    recordings.prune(keep, evicted)
+                }
+            }
             else Result.WRITE_FAILED
         }
     }
@@ -170,8 +189,8 @@ internal class CallHistory(private val storage: Storage, internal val recordings
         }
     }
 
-    suspend fun delete(id: String): Result = edit(id) { records -> records.filterNot { it.id == id } }
-        .also { if (it == Result.SAVED) withContext(Dispatchers.IO) { recordings?.delete(id) } }
+    suspend fun delete(id: String): Result =
+        edit(id, onSaved = { recordings?.delete(id) }) { records -> records.filterNot { it.id == id } }
 
     /** 只删这通电话的录音,通话记录留着。 */
     suspend fun deleteRecording(id: String) = withContext(Dispatchers.IO) { recordings?.delete(id) }
@@ -181,12 +200,12 @@ internal class CallHistory(private val storage: Storage, internal val recordings
         lock.withLock { persist(emptyList()).also { if (it == Result.SAVED) recordings?.clear() } }
     }
 
-    private suspend fun edit(id: String, change: (List<CallRecord>) -> List<CallRecord>): Result =
+    private suspend fun edit(id: String, onSaved: () -> Unit = {}, change: (List<CallRecord>) -> List<CallRecord>): Result =
         withContext(Dispatchers.IO) {
             lock.withLock {
                 if (!readOnce()) return@withLock Result.WRITE_FAILED
                 if (mutable.value.none { it.id == id }) return@withLock Result.NOT_FOUND
-                persist(change(mutable.value))
+                persist(change(mutable.value)).also { if (it == Result.SAVED) onSaved() }
             }
         }
 
@@ -213,7 +232,7 @@ internal class CallHistory(private val storage: Storage, internal val recordings
 
     private class EncryptedStorage(context: Context) : Storage {
         private val prefs = context.getSharedPreferences("mika_call_history", Context.MODE_PRIVATE)
-        private val cipher = KeystoreKeyCipher("mika-call-history")
+        private val cipher = PlainData.codec("mika-call-history")
         private val file = File(context.filesDir, "call-history-v2.enc")
 
         override fun read(): List<CallRecord> {
@@ -252,10 +271,10 @@ internal class CallHistory(private val storage: Storage, internal val recordings
     companion object {
         const val MAX_DRAFT_LENGTH = 600
         const val MAX_CALLS = 50
-        // Preserve substantially longer calls; history now uses a bounded encrypted file.
+        // Preserve substantially longer calls; history now uses a bounded plain file (see PlainData).
         const val MAX_LINES = 128
         const val MAX_LINE_LENGTH = 600
-        // This encrypted file is bounded independently from the small legacy SharedPreferences record.
+        // This file is bounded independently from the small legacy SharedPreferences record.
         private const val MAX_ENCODED_BYTES = 24_000_000L
         private const val MAX_LEGACY_ENCODED_CHARS = 5_000_000
         private const val KEY = "encrypted_calls_v1"

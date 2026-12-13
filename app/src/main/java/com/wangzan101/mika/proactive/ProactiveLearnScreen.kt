@@ -47,7 +47,6 @@ import com.wangzan101.mika.core.proactive.DayDigest
 import com.wangzan101.mika.core.proactive.DigestLine
 import com.wangzan101.mika.core.proactive.DigestNote
 import com.wangzan101.mika.core.proactive.DigestPool
-import com.wangzan101.mika.core.proactive.LearnLevel
 import com.wangzan101.mika.core.proactive.NoticeJournal
 import com.wangzan101.mika.core.proactive.ObservedContact
 import com.wangzan101.mika.core.proactive.ObservedTopic
@@ -188,7 +187,6 @@ fun ProactiveLearnScreen(onBack: () -> Unit) {
     val removedSpans by runtime.learnDigestRemoved.collectAsState()
     val removedDays by runtime.learnDigestRemovedDays.collectAsState()
     val consent by runtime.consent.collectAsState()
-    val level by runtime.learnLevel.collectAsState()
     val limit by runtime.triageLimit.collectAsState()
     val digestOn by runtime.learnDigest.collectAsState()
     val notes by runtime.learnDigestNotes.collectAsState()
@@ -274,7 +272,7 @@ fun ProactiveLearnScreen(onBack: () -> Unit) {
         is KnowPage.DayLine -> DayLinePage(ui, page)
         is KnowPage.SpanLine -> SpanLinePage(ui, page)
         is KnowPage.Note -> NotePage(ui, page)
-        KnowPage.Topics -> TopicsPage(ui, topics, level, state.status == LearnStatus.StoreUnavailable) { merging = it }
+        KnowPage.Topics -> TopicsPage(ui, topics, state.status == LearnStatus.StoreUnavailable) { merging = it }
         KnowPage.Contacts -> ContactsPage(ui, contacts, topics) { editRelation = it }
         KnowPage.Clear -> ClearPage(
             ui, remember(topics, contacts, notes, days, weeks, months, state.journalApps, labels) {
@@ -367,70 +365,6 @@ fun ProactiveLearnScreen(onBack: () -> Unit) {
     }
 }
 
-// ---- 页面的骨架:长列表一行一项按需渲染 ----
-
-/** 带返回的顶栏下面一个按需渲染的列表(和 [PageScaffold] 一样的留白,只是不一次把所有行都画出来)。 */
-@Composable
-private fun LazyPage(title: String, onBack: () -> Unit, state: LazyListState, content: LazyListScope.() -> Unit) {
-    PageBackground {
-        Column(Modifier.fillMaxSize()) {
-            TopBar(title, MikaIcons.Back, onBack, stringResource(R.string.back))
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars),
-                state = state,
-                contentPadding = PaddingValues(start = MikaSpace.Page, end = MikaSpace.Page, top = MikaSpace.S4, bottom = MikaSpace.S24),
-                content = content,
-            )
-        }
-    }
-}
-
-/** 一张卡片里的各项:行([row],有分隔线)和说明([note],没有)。 */
-private class CardRows {
-    class Entry(val key: String?, val isRow: Boolean, val content: @Composable (first: Boolean) -> Unit)
-
-    val entries = ArrayList<Entry>()
-
-    /** [key]:这一行指的东西(句子的 id 之类),列表变了它也认得出是同一行;没有就按位置。[first]:它前面这张卡里还没有别的行。 */
-    fun row(key: String? = null, content: @Composable (first: Boolean) -> Unit) {
-        entries += Entry(key, true, content)
-    }
-
-    fun note(content: @Composable () -> Unit) {
-        entries += Entry(null, false) { content() }
-    }
-}
-
-/** 一张卡拆成懒加载的行时,每行的圆角:首行上圆、末行下圆。 */
-private fun cardRowShape(i: Int, n: Int): RoundedCornerShape {
-    val r = MikaRadius.Card
-    return RoundedCornerShape(
-        topStart = if (i == 0) r else 0.dp, topEnd = if (i == 0) r else 0.dp,
-        bottomStart = if (i == n - 1) r else 0.dp, bottomEnd = if (i == n - 1) r else 0.dp,
-    )
-}
-
-/**
- * 懒加载列表里的一张分组卡片([GroupCard] 的样子,拆成一行一项)。[id] 在这一页里不能重复。
- * 列表里的 key 重了会崩,所以行自己带的 key 万一重了(存着的数据里有两个一样的 id)就退回按位置。
- */
-private fun LazyListScope.card(id: String, build: CardRows.() -> Unit) {
-    val entries = CardRows().apply(build).entries
-    if (entries.isEmpty()) return
-    val firstRow = entries.indexOfFirst { it.isRow }
-    val seen = HashSet<String>()
-    val keys = entries.mapIndexed { i, e -> e.key?.let { "$id/k:$it" }?.takeIf(seen::add) ?: "$id/#$i" }
-    itemsIndexed(entries, key = { i, _ -> keys[i] }, contentType = { _, e -> if (e.isRow) 1 else 0 }) { i, e ->
-        Box(
-            Modifier.fillMaxWidth().padding(bottom = if (i == entries.lastIndex) 12.dp else 0.dp)
-                .clip(cardRowShape(i, entries.size)).background(MikaTheme.colors.surface),
-        ) { e.content(i == firstRow) }
-    }
-}
-
-private fun LazyListScope.label(id: String, text: @Composable () -> String) {
-    item(key = "label:$id", contentType = 2) { GroupLabel(text()) }
-}
 
 // ---- 索引 ----
 
@@ -756,13 +690,13 @@ private fun NotePage(ui: KnowUi, page: KnowPage.Note) {
 // ---- 话题、联系人、清除 ----
 
 @Composable
-private fun TopicsPage(ui: KnowUi, topics: List<ObservedTopic>, level: LearnLevel, storeUnavailable: Boolean, onMerge: (ObservedTopic) -> Unit) {
+private fun TopicsPage(ui: KnowUi, topics: List<ObservedTopic>, storeUnavailable: Boolean, onMerge: (ObservedTopic) -> Unit) {
     // 只有一个话题时没有可并的对象,不给「并入」
     val merge: ((ObservedTopic) -> Unit)? = if (topics.size > 1) onMerge else null
-    // 几天算已确立跟着激进程度走。只在话题变了的时候重排,不是每次重组都排一遍
-    val (sure, unsure) = remember(topics, level) {
+    // 只在话题变了的时候重排,不是每次重组都排一遍
+    val (sure, unsure) = remember(topics) {
         val now = System.currentTimeMillis()
-        topics.sortedByDescending { it.score(now) }.partition { level.established(it) }
+        topics.sortedByDescending { it.score(now) }.partition { it.established }
     }
     LazyPage(stringResource(R.string.proactive_know_topics), ui.up, ui.listState(KnowPage.Topics)) {
         card("sure") {
@@ -961,11 +895,10 @@ internal fun spanNote(digest: SpanDigest?, removed: Boolean, kind: SpanKind, can
 
 /**
  * 手动「归纳到现在」这会儿为什么做不了(要显示的那句话);做得了为 null。
- * 预算用完了——按账本算出来的([budgetOut]),或者请求时被拒、执行器记着今天不再发([LearnStatus.BudgetUsedUp]);
- * 「应用访问」设置读不出来、整个停着。这些时候点了按钮也不会发请求,页面要说出来而不是没有反应。
+ * 预算用完了——按账本算出来的([budgetOut]),或者请求时被拒、执行器记着今天不再发([LearnStatus.BudgetUsedUp])。
+ * 这时点了按钮也不会发请求,页面要说出来而不是没有反应。
  */
 internal fun makeBlocked(budgetOut: Boolean, status: LearnStatus): Int? = when {
-    status == LearnStatus.Suspended -> R.string.proactive_status_access
     budgetOut || status == LearnStatus.BudgetUsedUp -> R.string.proactive_learn_state_budget
     else -> null
 }

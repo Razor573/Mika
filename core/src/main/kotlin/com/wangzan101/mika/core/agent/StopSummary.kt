@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.agent
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.Message
@@ -124,20 +125,21 @@ class StopSummary(
                 val line = if (isZh) {
                     "第 ${a.step} 步 $what" + if (tags.isEmpty()) "" else "(${tags.joinToString("、")})"
                 } else {
-                    "Step ${a.step}: $what" + if (tags.isEmpty()) "" else " (${tags.joinToString(", ")})"
+                    "Step ${a.step} $what" + if (tags.isEmpty()) "" else " (${tags.joinToString(", ")})"
                 }
                 // 连着读同一处只记一行
                 if (a.kind == "observe" && line == lastObserve) continue
                 lastObserve = if (a.kind == "observe") line else null
                 val note = notes[a.step]?.takeIf { said.add(a.step) }
-                lines += if (note == null) line else if (isZh) "$line —— 用意:$note" else "$line — intent: $note"
+                lines += if (note == null) line else if (isZh) "$line —— 用意:$note" else "$line — Intent: $note"
             }
             val shown = if (lines.size <= MAX_LINES) lines
-                else lines.take(20) + "… (${lines.size - MAX_LINES} omitted in between) …" + lines.takeLast(MAX_LINES - 20)
+                else lines.take(20) + (if (isZh) "…(中间省略 ${lines.size - MAX_LINES} 件)…" else "…(${lines.size - MAX_LINES} omitted)…") +
+                    lines.takeLast(MAX_LINES - 20)
             val reads = events.filterIsInstance<RunEvent.Observed>().filter { it.kind == ObsKind.Read.wire && it.text.isNotBlank() }
                 .takeLast(MAX_READS).map { it.text.clip(READ_CHARS) }
             val checkpoint = events.filterIsInstance<RunEvent.Criteria>().lastOrNull { it.criteria.isNotEmpty() || it.progress != null }
-            val emptyActions = if (isZh) "(还没做任何操作)" else "(no actions taken yet)"
+            val emptyActions = if (isZh) "(还没做任何操作)" else "(No actions taken yet)"
             return buildString {
                 append("<request>\n").append(untag(goal)).append("\n</request>\n\n")
                 append("<actions>\n").append(untag(shown.joinToString("\n").ifEmpty { emptyActions })).append("\n</actions>")
@@ -162,44 +164,19 @@ class StopSummary(
             val acts = events.filterIsInstance<RunEvent.Activity>()
             val notes = notes(events)
             val lines = mutableListOf<String>()
-            val places = acts.mapNotNull { a -> a.target?.let { placeOf(it, appLabel) } }.distinct()
-            val done = acts.filter { it.kind != "observe" && !it.failed && !it.outward }
-                .groupingBy { label(it.label) }.eachCount()
-            val outward = acts.filter { it.outward && !it.failed }
-            val failed = acts.count { it.failed }
-            val checkpoint = events.filterIsInstance<RunEvent.Criteria>().lastOrNull { it.criteria.isNotEmpty() || it.progress != null }
-            if (language.isNullOrBlank() || language.equals("system", ignoreCase = true)) {
-                val seen = acts.filter { it.kind == "observe" && !it.failed && !it.title.isNullOrBlank() }
-                    .map { listOfNotNull(it.target?.let { t -> where(t, appLabel) }, it.title).joinToString(" · ") }.distinct()
-                if (places.isNotEmpty()) lines += "Visited: " + list(places, 4)
-                if (seen.isNotEmpty()) lines += "Viewed: " + list(seen, 4)
-                if (done.isNotEmpty()) lines += "Done: " + done.entries.joinToString(", ") { (what, n) -> if (n > 1) "$what ($n times)" else what }
-                checkpoint?.let { c ->
-                    if (c.criteria.isNotEmpty()) lines += "Acceptance: " + c.criteria.joinToString("; ")
-                    progress(c, isZh = false)?.let { lines += "Confirmed progress: $it" }
-                }
-                if (outward.isNotEmpty()) {
-                    val where = outward.mapNotNull { a -> a.target?.let { placeOf(it, appLabel) } }.distinct()
-                    val which = outward.map { it.step }.distinct().mapNotNull(notes::get).distinct()
-                    lines += "Sent externally ${outward.size} ${if (outward.size == 1) "time" else "times"}" +
-                        (if (where.isEmpty()) "" else " (${where.joinToString(", ")})") +
-                        (if (which.isEmpty()) "" else ": " + list(which, 5))
-                }
-                if (failed > 0) lines += "$failed ${if (failed == 1) "step" else "steps"} failed"
-                draft?.trim()?.takeIf(String::isNotEmpty)?.let { lines += "Drafting when stopped: " + it.clip(200) }
-                val head = if (acts.isEmpty()) "Stopped before any actions were taken." else "Stopped. Before stopping, here is what was done:"
-                val body = lines.joinToString("\n") { "- $it" }
-                val tail = if (checkpoint?.complete == true) "“${goal.trim().clip(40)}” was confirmed to meet acceptance criteria, but the task did not finish normally."
-                    else "The remaining parts of “${goal.trim().clip(40)}” were not continued."
-                return listOf(head, body, tail).filter(String::isNotEmpty).joinToString("\n")
-            }
             val phrase = StopPhrases.forLanguage(language)
             val isZh = phrase.isChinese
+            val places = acts.mapNotNull { a -> a.target?.let { placeOf(it, appLabel) } }.distinct()
             val seen = acts.filter { it.kind == "observe" && !it.failed && !it.title.isNullOrBlank() }
                 .map {
                     if (isZh) listOfNotNull(it.target?.let { t -> where(t, appLabel) }, it.title).joinToString("的")
                     else listOfNotNull(it.target?.let { t -> where(t, appLabel) }, it.title).joinToString(" · ")
                 }.distinct()
+            val done = acts.filter { it.kind != "observe" && !it.failed && !it.outward }
+                .groupingBy { label(it.label) }.eachCount()
+            val outward = acts.filter { it.outward && !it.failed }
+            val failed = acts.count { it.failed }
+            val checkpoint = events.filterIsInstance<RunEvent.Criteria>().lastOrNull { it.criteria.isNotEmpty() || it.progress != null }
             if (isZh) {
                 if (places.isNotEmpty()) lines += phrase.visited + list(places, 4, phrase.places)
                 if (seen.isNotEmpty()) lines += phrase.observed + list(seen, 4, phrase.places)
@@ -261,9 +238,6 @@ class StopSummary(
         /** 运行记录里网页那一屏的对象写成「网站 <域名>」。 */
         private const val SITE_PREFIX = "网站 "
 
-        private fun list(items: List<String>, max: Int) =
-            items.take(max).joinToString(", ") + if (items.size > max) ", … (${items.size} total)" else ""
-
         private fun list(items: List<String>, max: Int, unit: String) =
             items.take(max).joinToString("、") + if (items.size > max) " 等 ${items.size} $unit" else ""
 
@@ -287,11 +261,11 @@ class StopSummary(
         }
 
         private fun progress(c: RunEvent.Criteria, isZh: Boolean, goal: String = "目标"): String? {
-            c.confirmedIds?.let { return if (isZh) "$goal ${it.size}/${c.criteria.size}" else "Goals ${it.size}/${c.criteria.size}" }
+            c.confirmedIds?.let { return if (isZh) "$goal ${it.size}/${c.criteria.size}" else "goal ${it.size}/${c.criteria.size}" }
             val p = c.progress ?: return null
             val count = when {
                 p.done != null && p.total != null -> "${p.done}/${p.total}"
-                p.done != null -> if (isZh) "${p.done} 件" else "${p.done} ${if (p.done == 1) "item" else "items"}"
+                p.done != null -> if (isZh) "${p.done} 件" else "${p.done} item(s)"
                 else -> null
             }
             return listOfNotNull(p.name.takeIf(String::isNotBlank), count, p.boundary?.takeIf(String::isNotBlank)).joinToString(" · ")
@@ -302,7 +276,7 @@ class StopSummary(
         /** 材料里自带的标签去掉,免得它提前收口、把后面的话装成写的人的输入。 */
         private fun untag(s: String) = s.replace(TAG, "")
 
-        private fun String.clip(max: Int) = if (length <= max) this else take(max) + "…"
+        private fun String.clip(max: Int) = if (length <= max) this else takeWhole(max) + "…"
     }
 }
 
@@ -348,7 +322,7 @@ internal object StopPhrases {
                 tailIncomplete = { "「$it」還沒做完的部分沒有接著做。" },
                 example = "例:\n已經停下。停止前:\n- 打開了設定，看完了「網路和網際網路」「藍牙」兩頁:網路頁有 WLAN、行動網路、熱點，藍牙頁有配對新設備、已連線的設備。\n- 「顯示」「聲音」兩頁還沒看。",
             )
-            t.startsWith("zh") -> StopPhrase(
+            t.startsWith("zh") || t.isEmpty() || t == "system" -> StopPhrase(
                 isChinese = true,
                 headEmpty = "已经停下,还没开始操作。",
                 headWithActs = "已经停下,停止前做了这些:",

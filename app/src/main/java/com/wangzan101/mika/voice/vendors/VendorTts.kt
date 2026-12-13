@@ -11,9 +11,11 @@ import com.wangzan101.mika.voice.vendors.VendorHttp.long
 import com.wangzan101.mika.voice.vendors.VendorHttp.path
 import com.wangzan101.mika.voice.vendors.VendorHttp.string
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -150,6 +152,40 @@ internal object VendorTts {
             VendorHttp.bytes(Request.Builder().url(url).build())
         }
         pcmOf(bytes, 24_000)
+    }
+
+    // ---- Chat completions that answer with audio (Xiaomi MiMo TTS) ----
+
+    /** [endpoint] as given when it already names `chat/completions`, else that path under the API base. */
+    fun chatCompletionsUrl(endpoint: String): String {
+        val base = endpoint.trim().trimEnd('/')
+        return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+    }
+
+    fun chatAudioBody(model: String, text: String, voice: String): String = buildJsonObject {
+        put("model", model)
+        putJsonArray("messages") {
+            addJsonObject {
+                put("role", "assistant")
+                put("content", text)
+            }
+        }
+        putJsonObject("audio") {
+            put("format", "wav")
+            if (voice.isNotBlank()) put("voice", voice)
+        }
+    }.toString()
+
+    fun chatCompletionsAudio(endpoint: String, model: String, apiKey: String) = PieceSynthesizer { text, voice, _ ->
+        val request = Request.Builder().url(chatCompletionsUrl(endpoint)).header("Authorization", "Bearer $apiKey")
+            .post(chatAudioBody(model, text, voice).toRequestBody(JSON)).build()
+        parseChatAudio(VendorHttp.jsonObject(request))
+    }
+
+    fun parseChatAudio(root: JsonObject): PcmAudio {
+        val data = root.path("choices", 0, "message", "audio", "data").string()
+            ?.takeIf { it.isNotEmpty() } ?: throw ModelError.BadResponse("no audio in response")
+        return pcmOf(Base64.getDecoder().decode(data), 24_000)
     }
 
     // ---- MiniMax T2A ----

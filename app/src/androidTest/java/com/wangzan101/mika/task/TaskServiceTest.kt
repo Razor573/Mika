@@ -26,7 +26,6 @@ import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.StopReason
 import com.wangzan101.mika.core.model.ToolSpec
-import com.wangzan101.mika.core.personal.PersonalTask
 import com.wangzan101.mika.core.trigger.TriggerDefinition
 import com.wangzan101.mika.core.trigger.TriggerWindowState
 import com.wangzan101.mika.settings.FeatureFlags
@@ -195,30 +194,6 @@ class TaskServiceTest {
         finishAndAwait()
         assertEquals(-1, testTasks.agentDisplayId.value)
         assertEquals(null, run.phoneFrames.value)
-    }
-
-    @Test
-    fun personalReplayKeepsAFrameFromTheTaskDisplay() {
-        val personal = (context.applicationContext as MikaApp).personal
-        val id = UUID.randomUUID().toString()
-        val task = PersonalTask(id, id, "打开设置", "打开设置", "test", System.currentTimeMillis())
-        personal.store.update { it.copy(tasks = it.tasks + task) }
-        try {
-            started++
-            TaskService.start(context, task.goal, task.conversationId)
-            assertEquals(1, model.awaitCall().number)
-            model.feed("phone_launch_app", """{"package":"$SETTINGS"}""")
-            assertEquals(2, model.awaitCall().number)
-            val replay = pollUntil(8_000) { runBlocking { personal.replayFrames(id).firstOrNull() } }
-            assertNotNull(replay)
-            requireNotNull(BitmapFactory.decodeFile(replay!!.file.path)).recycle()
-            finishAndAwait()
-            assertTrue(replay.file.isFile)
-        } finally {
-            personal.store.update {
-                it.copy(tasks = it.tasks.filterNot { t -> t.id == id }, messages = it.messages.filterNot { m -> m.taskId == id })
-            }
-        }
     }
 
     @Test

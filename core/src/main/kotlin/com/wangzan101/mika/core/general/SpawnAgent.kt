@@ -1,12 +1,12 @@
 package com.wangzan101.mika.core.general
 
-import com.wangzan101.mika.core.agent.CurrentStep
 import com.wangzan101.mika.core.run.ChildPhase
 import com.wangzan101.mika.core.run.ChildRunHost
 import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.screen.observation.Observation
 import com.wangzan101.mika.core.screen.observation.Trust
 import com.wangzan101.mika.core.screen.observation.Untrusted
+import com.wangzan101.mika.core.miniapp.MINIAPP
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.run.Attendance
@@ -29,7 +29,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -38,20 +37,20 @@ import kotlinx.serialization.json.put
 
 internal object SpawnAgent : AgentTool {
     /** 子任务默认的步数、步数上限。 */
-    const val DEFAULT_STEPS = 10
-    const val MAX_STEPS = 20
-    /** 子任务目标摘要上限(字符):只传精简摘要,绝不把父任务整段历史塞给子代理。 */
-    const val MAX_GOAL_CHARS = 1_500
+    const val DEFAULT_STEPS = 15
+    const val MAX_STEPS = 40
     /** 子任务结果默认留多少字、最多留多少字、最少留多少字。 */
     const val DEFAULT_RESULT_CHARS = 4_000
     const val MAX_RESULT_CHARS = 8_000
     const val MIN_RESULT_CHARS = 500
     /** 一次最多并排派几个。再多分几次调用,免得一轮的 token 预算被一次吃光。 */
-    const val MAX_BATCH = 6
+    const val MAX_BATCH = 20
 
     override val verb = Verb.SpawnAgent
     override val risk = Risk.Write
     override val offScreen = true
+    /** 子任务自己跑完整的任务循环,步数有上限,每一步动作各有时限。 */
+    override val boundedInside = true
     override val def = ToolDef("spawn_agent", Prompts.tool("spawn_agent",
         "steps" to DEFAULT_STEPS, "maxSteps" to MAX_STEPS, "chars" to DEFAULT_RESULT_CHARS, "maxChars" to MAX_RESULT_CHARS), mapOf(
         "goal" to str("One bounded research question, for a single child agent. Use tasks instead to run several at once."),
@@ -70,8 +69,8 @@ internal object SpawnAgent : AgentTool {
         // 只校验是整数;超出范围的拉回范围内,不当错误(子任务照样能派)
         val steps = (a.int("maxSteps", Int.MIN_VALUE, Int.MAX_VALUE) ?: DEFAULT_STEPS).coerceIn(1, MAX_STEPS)
         val limit = (a.int("maxResultChars", Int.MIN_VALUE, Int.MAX_VALUE) ?: DEFAULT_RESULT_CHARS).coerceIn(MIN_RESULT_CHARS, MAX_RESULT_CHARS)
-        val goals = a.strList("tasks", min = 1, max = MAX_BATCH, itemMax = MAX_GOAL_CHARS)
-            ?: listOfNotNull(a.str("goal", max = MAX_GOAL_CHARS)).takeIf { it.isNotEmpty() }
+        val goals = a.strList("tasks", min = 1, max = MAX_BATCH, itemMax = 4000)
+            ?: listOfNotNull(a.str("goal", max = 4000)).takeIf { it.isNotEmpty() }
             ?: return failure("给一个 goal,或用 tasks 一次派几个")
         if (goals.size == 1) return runOne(goals[0], parent, host, format, steps, limit)
         // 多个:同时开跑,全等完成再回;任何一个失败都不影响别的,各自结果单独报
@@ -99,11 +98,14 @@ internal object SpawnAgent : AgentTool {
 
     private suspend fun runOne(goal: String, parent: RunSpec, host: ChildRunHost,
                                format: String?, steps: Int, limit: Int, parallelChild: Boolean = false): ToolExecution {
-        val parentStep = currentCoroutineContext()[CurrentStep]?.step ?: 0
         val child = RunSpec(RunId(UUID.randomUUID().toString()), goal, parent.threadId,
-            provenance = RunProvenance(RunOrigin.Child, Attendance.Unattended),
-            capabilities = setOf("web", "sandbox"), readOnly = true, parent = parent.id, stepBudget = steps,
-            parallelChild = parallelChild, parentStep = parentStep)
+            provenance = RunProvenance(RunOrigin.Child, Attendance.Unattended,
+                groupChat = parent.provenance.groupChat, ownerParent = parent.provenance.ownerTask),
+            // 和主任务一样能操作(点、滑、填、跑命令),确认照主任务那一套。一次只派一个时主任务在等它,手机屏借给它;
+            // 并排派的几个各开一个网页标签页,手机屏只有一块,不给。数据来源的 Run 派出的子任务也只能看它那一个小应用(设计稿 §10.1)
+            capabilities = if (parallelChild) setOf("web", "sandbox", MINIAPP) else setOf("phone", "web", "sandbox", MINIAPP),
+            parent = parent.id, stepBudget = steps,
+            parallelChild = parallelChild, miniappScope = parent.miniappScope)
         val result = host.spawn(child, format)
         val text = result.text.take(limit)
         return ToolExecution(buildJsonObject {

@@ -18,6 +18,7 @@ import com.wangzan101.mika.core.frontdesk.DeskWords
 import com.wangzan101.mika.core.frontdesk.FrontDesk
 import com.wangzan101.mika.core.frontdesk.ReplyContext
 import com.wangzan101.mika.frontdesk.DeskNotifier
+import com.wangzan101.mika.frontdesk.TaskOutput
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.ModelChoice
 import com.wangzan101.mika.settings.Problem
@@ -193,36 +194,47 @@ internal class DeskChatOps(
     /** 起标题这件事这条入口做过没有。 */
     @Volatile private var named = false
 
-    /** 聊天页给执行器的原话核对:落在用户说过的哪一句里(先看正在回的这一句,再从近往远),交出那一整句。 */
+    /** 聊天页给执行器的原话核对:落在用户说过的哪一句里(先看正在回的这一句,再从近往远,按 [DeskWords.matches]),交出那一整句。 */
     private val words = object : DeskWords {
         override fun said(fragment: String): String? {
-            val w = fragment.trim().ifEmpty { return null }
-            current?.takeIf { w in it }?.let { return it }
-            return said.lastOrNull { w in it }
+            current?.takeIf { DeskWords.matches(it, fragment) }?.let { return it }
+            return said.lastOrNull { DeskWords.matches(it, fragment) }
         }
 
-        override fun saidNow(fragment: String): String? {
-            val w = fragment.trim().ifEmpty { return null }
-            return current?.takeIf { w in it }
-        }
+        override fun saidNow(fragment: String): String? = current?.takeIf { DeskWords.matches(it, fragment) }
     }
 
     /**
      * 把 [text](已带上引用)交给前台:马上加一行用户气泡和「在想」,回话在后台流进来。
      * 没配模型时不发,界面上拦下并引导去模型设置,返回 false。
+     * 编辑重发的 [beforeSend] 在找到这次用的模型后执行,截断旧轮次失败时也不发。
      */
-    fun send(text: String): Boolean {
+    fun send(
+        text: String,
+        editHistory: List<String> = emptyList(),
+        beforeSend: (() -> Boolean)? = null,
+    ): Boolean {
         val brain = deps.brain(conversationId, vm.effectiveMainModelChoice(conversationId))
         if (brain == null) {
             _ui.update { it.copy(blocked = listOf(Problem.NoModel)) }
             return false
         }
+        if (beforeSend?.invoke() == false) return false
         remember(text)
         vm.flushPendingMainModel(conversationId)
         name(text)
         val runId = newRunId()
         val startedAt = vm.clock()
-        val row = Exchange(text, emptyList(), ExchangeStatus.Working, live = true, runId = runId, startedAt = startedAt, deskReply = "")
+        val row = Exchange(
+            text,
+            emptyList(),
+            ExchangeStatus.Working,
+            live = true,
+            runId = runId,
+            startedAt = startedAt,
+            deskReply = "",
+            editHistory = editHistory,
+        )
         _ui.update {
             if (it.conversationId != null && it.conversationId != conversationId) it
             else it.copy(conversationId = conversationId, exchanges = it.exchanges + row, blocked = null)
@@ -262,13 +274,14 @@ internal class DeskChatOps(
      * 不经前台模型(前台的工具不收文件),直接派成一件新的后台任务:文件复制进它的子会话,卡片挂在这一轮下面。
      * 有没有任务在跑都一样,输入框不因此变忙。[title] 是卡片上的标题。
      */
-    fun sendFiles(text: String, goal: String, files: List<Pair<String, Long>>, title: String) {
+    fun sendFiles(text: String, goal: String, files: List<Pair<String, Long>>, title: String, editHistory: List<String> = emptyList()) {
         val typed = remember(text)
         vm.flushPendingMainModel(conversationId)
         name(text)
         val runId = newRunId()
         val startedAt = vm.clock()
-        val row = Exchange(goal, emptyList(), ExchangeStatus.Working, live = true, runId = runId, startedAt = startedAt, deskReply = "")
+        val row = Exchange(goal, emptyList(), ExchangeStatus.Working, live = true, runId = runId, startedAt = startedAt, deskReply = "",
+            editHistory = editHistory)
         _ui.update {
             if (it.conversationId != null && it.conversationId != conversationId) it
             else it.copy(conversationId = conversationId, exchanges = it.exchanges + row, blocked = null)
@@ -314,7 +327,7 @@ internal class DeskChatOps(
 
     /**
      * 页面开着这条会话时说一句汇报。开始、排队、进度在进度条里实时看得到,要你处理在对话里有问题卡,都不另说一句;
-     * 办好了把后台的完整结果原文写成一行汇报,不经前台模型转述;没办成由前台说(原因和下一步),写成一行汇报。
+     * 办好了把后台的完整结果原文写成一行汇报,停下的把任务补写的交代原文写成一行,都不经前台模型转述;没办成由前台说(原因、已做到哪、下一步),写成一行汇报。
      * 页面不在、没配模型、前台什么也没说时返回 false(交给兜底);前台说失败时去掉这一行、抛出,也交给兜底。
      * 停止键只停前台说的那一句:说出一部分的写下,一个字没说的交给兜底;办好了的结果原文不经模型,不随停止取消。
      */
@@ -325,6 +338,8 @@ internal class DeskChatOps(
             is DeskEvent.NeedsAnswer, is DeskEvent.NeedsAction -> return true
             // 等回话锁时被停掉会让结果既不进对话也不交兜底,所以不进 [replies]
             is DeskEvent.Succeeded -> return turns.withLock { result(event.taskId, DeskNotifier.rowText(report).orEmpty()) }
+            // 停下的:任务补写的交代原文写成一行,和办好了一样不经前台模型转述
+            is DeskEvent.Cancelled -> return event.note?.let { note -> turns.withLock { result(event.taskId, note) } } ?: true
             else -> Unit
         }
         return supervisorScope {
@@ -340,7 +355,7 @@ internal class DeskChatOps(
         }
     }
 
-    /** 没办成、取消了由前台说一句;停止时说出一部分就写下并调 [kept]。 */
+    /** 没办成由前台说一句;停止时说出一部分就写下并调 [kept]。 */
     private suspend fun notice(report: DeskReport, kept: () -> Unit): Boolean {
         val brain = deps.brain(conversationId, vm.effectiveMainModelChoice(conversationId)) ?: return false
         return turns.withLock {
@@ -381,9 +396,12 @@ internal class DeskChatOps(
             }
             kept()
             withContext(NonCancellable) {
-                val files = taskFiles(taskId)
-                update(runId) { it.copy(deskReply = text, status = ExchangeStatus.Done(text, null), files = files) }
-                persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = startedAt, deskTasks = tasks), files)
+                val output = taskOutput(taskId)
+                update(runId) { it.copy(deskReply = text, status = ExchangeStatus.Done(text, null), files = output.files, miniapps = output.miniapps,
+                    photos = output.photos, videos = output.videos) }
+                autoRead(runId)
+                persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = startedAt, deskTasks = tasks, miniapps = output.miniapps,
+                    photos = output.photos, videos = output.videos), output.files)
             }
             true
         }
@@ -399,11 +417,15 @@ internal class DeskChatOps(
             else it.copy(exchanges = it.exchanges + Exchange("", emptyList(), ExchangeStatus.Done(text, null), live = true, runId = runId,
                 startedAt = at, deskReply = text, deskTasks = listOf(taskId)))
         }
+        autoRead(runId)
         withContext(NonCancellable) {
-            // 文件卡片后补:读子会话要走 IO,不能挡在结果原文前面,也不随停止丢掉
-            val files = taskFiles(taskId)
-            if (files.isNotEmpty()) update(runId) { it.copy(files = files) }
-            persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = at, deskTasks = listOf(taskId)), files)
+            // 文件卡片、小应用卡片、照片和视频后补:读子会话要走 IO,不能挡在结果原文前面,也不随停止丢掉
+            val output = taskOutput(taskId)
+            if (output != TaskOutput()) update(runId) {
+                it.copy(files = output.files, miniapps = output.miniapps, photos = output.photos, videos = output.videos)
+            }
+            persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = at, deskTasks = listOf(taskId), miniapps = output.miniapps,
+                photos = output.photos, videos = output.videos), output.files)
         }
         return true
     }
@@ -427,13 +449,15 @@ internal class DeskChatOps(
             withContext(NonCancellable) { persist(Turn(text, reply.toString(), DeskTurn.STATUS, runId = runId, atMs = startedAt, deskTasks = tasks)) }
             throw e
         } catch (e: Exception) {
-            failure = e.message ?: e::class.simpleName ?: "error"
+            failure = (e as? com.wangzan101.mika.core.model.ModelError)?.let { com.wangzan101.mika.core.agent.FailureTexts.text(com.wangzan101.mika.core.agent.FailureCode.of(it)) }
+                ?: e.message ?: e::class.simpleName ?: "error"
         }
         current = null
         val spoken = reply.toString()
         update(runId) {
             it.copy(deskReply = spoken, status = failure?.let(ExchangeStatus::Failed) ?: ExchangeStatus.Done(spoken, null))
         }
+        autoRead(runId)
         persist(Turn(text, spoken, DeskTurn.STATUS, note = failure, runId = runId, atMs = startedAt, deskTasks = tasks))
     }
 
@@ -485,8 +509,12 @@ internal class DeskChatOps(
         UserWords.saidToDesk(text).also { if (it.isNotBlank()) said += it }
 
     /** 给前台的一条汇报:带上任务编号(它要接着回话、补话时用),后面是这件任务这次的变化。 */
-    private fun noticeText(report: DeskReport) =
-        "task_id ${report.event.taskId} · " + tr(R.string.desk_report_line, report.title, DeskNotifier.line(report.event).take(DESK_RESULT_MAX_CHARS))
+    private fun noticeText(report: DeskReport): String {
+        val head = "task_id ${report.event.taskId} · " + tr(R.string.desk_report_line, report.title, DeskNotifier.line(report.event).take(DESK_RESULT_MAX_CHARS))
+        // 没办成:失败前已确认做完的进度一起交给前台,它才说得出做到了哪一步
+        val progress = (report.event as? DeskEvent.Failed)?.progress ?: return head
+        return head + "\n" + progress.take(DESK_RESULT_MAX_CHARS)
+    }
 
     /** 前台给已有任务补话、回话、取消后,那一行上的小标签。 */
     private fun toolLabel(name: String, taskId: String?): String? {
@@ -502,6 +530,19 @@ internal class DeskChatOps(
     private fun update(runId: String, change: (Exchange) -> Exchange) = _ui.update { ui ->
         if (ui.conversationId != conversationId) ui
         else ui.copy(exchanges = ui.exchanges.map { if (it.runId == runId) change(it) else it })
+    }
+
+    /**
+     * 正常说完的这一轮按设置自动朗读;停下的不读(任务路径停下的一轮为 Cancelled,也不读)。
+     * 只派了任务、没说话的一轮不读:迁移后的朗读入口对空文本也会先解析朗读模型,解析失败会报错。
+     * 汇报在后台线程上收尾;去重键和任务路径一样在 [ChatViewModel.scope] 里读写,所以切回那里再做。
+     */
+    private fun autoRead(runId: String) {
+        vm.scope.launch {
+            val ui = _ui.value
+            if (ui.conversationId != conversationId) return@launch
+            ui.exchanges.firstOrNull { it.runId == runId && !it.deskReply.isNullOrBlank() }?.let(vm.live::maybeAutoRead)
+        }
     }
 
     private fun remove(runId: String) = _ui.update { ui ->
@@ -530,9 +571,9 @@ internal class DeskChatOps(
         withContext(vm.io) { runCatching { vm.store.append(conversationId, turn, files) } }
     }
 
-    /** 后台任务 [taskId](它的子会话)最近一轮导出的文件:汇报那一行跟着出文件卡片,和在子会话里看到的一样。 */
-    private suspend fun taskFiles(taskId: String): List<SharedFile> =
-        withContext(vm.io) { DeskNotifier.taskFiles(vm.store, taskId) }
+    /** 后台任务 [taskId](它的子会话)最近一轮的文件和小应用:汇报那一行跟着出文件卡片、小应用卡片,和在子会话里看到的一样。 */
+    private suspend fun taskOutput(taskId: String): TaskOutput =
+        withContext(vm.io) { DeskNotifier.taskOutput(vm.store, taskId) }
 
     private fun newRunId() = DeskTurn.RUN_PREFIX + UUID.randomUUID()
 

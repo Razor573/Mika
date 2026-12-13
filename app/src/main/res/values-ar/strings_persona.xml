@@ -9,7 +9,7 @@
     <string name="persona_name">الاسم</string>
     <string name="persona_prompt">التعليمات</string>
     <string name="persona_prompt_hint">النبرة، الطول، الصياغة، التنسيق…</string>
-    <string name="persona_counter">%1$d حرفًا · نحو %2$d رمزًا</string>
+    <string name="persona_counter">%1$d حرفًا</string>
     <string name="persona_preview">معاينة المطالبة الكاملة</string>
     <string name="persona_preview_note">القواعد الرمادية ثابتة. يمكن للشخصية تغيير النبرة والصياغة، لكن ليس الأمان أو الأذونات أو ما يبلغ عنه Mika.</string>
     <string name="persona_manage">إدارة الشخصيات</string>

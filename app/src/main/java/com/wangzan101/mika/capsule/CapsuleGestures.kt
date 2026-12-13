@@ -99,12 +99,34 @@ internal fun CapsuleController.openTeach(hint: String? = null) {
     runCatching { context.startActivity(intent) }.onFailure { Log.w(TAG, "could not open teaching from capsule", it) }
 }
 
-/** 点在窗口外面:先关掉放大的画面,再收起卡片。 */
+/** 点在窗口外面:先关掉放大的画面,再收起卡片;正常显示的一颗收起贴边(和空闲到时同一条路)。 */
 internal fun CapsuleController.outside() {
+    val v = view
     when {
         zoomed -> zoom(false)
         expanded -> collapse()
+        v != null && CapsuleEdge.shouldTuckOnOutside(
+            hideAtEdge = last?.hideAtEdge == true,
+            edgeHidden = edgeHidden,
+            kind = v.kind,
+            pill = v.pill,
+            needs = v.needCount,
+            expanded = expanded,
+            arcOpen = arcOpen,
+            dragging = dragging,
+            talking = talk.active,
+            note = note != null,
+        ) -> tuckAtEdge()
     }
+}
+
+/**
+ * 把正常显示的一颗贴边收起:和空闲到时走同一条路,先把上次活动的时刻清零再 [fade] 起收起动效,
+ * 播完由 [finishTuck] 挪窗口、[commitTuck] 换半圆;不另造动画。
+ */
+internal fun CapsuleController.tuckAtEdge() {
+    lastActive = 0L
+    fade()
 }
 
 internal fun CapsuleController.freshChat(fresh: Boolean) {
@@ -116,7 +138,7 @@ internal fun CapsuleController.freshChat(fresh: Boolean) {
 
 /** 收起卡片:输入框马上收起(焦点还给下面的 App),卡片缩回那一颗的方位后([closed])才真的收起;关了动画时直接收起。 */
 internal fun CapsuleController.collapse() {
-    if (!expanded) return
+    if (capturing || !expanded) return
     closeInput()
     if (closing) return
     if (animationsOff(context) || card == null) {

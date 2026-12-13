@@ -1,10 +1,10 @@
 package com.wangzan101.mika.settings
 
 import com.wangzan101.mika.core.model.ListedModel
-import com.wangzan101.mika.core.model.oauth.AntigravityAuth
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 // 服务商存储:连接、记住模型、验证状态与移除服务商
 /**
@@ -45,35 +45,54 @@ fun ProviderStore.connect(
     signIn: String? = null,
     typed: Set<String> = emptySet(),
     untested: Boolean = false,
+    nickname: String? = null,
     projectId: String = "",
     location: String = "",
-    nickname: String? = null,
 ): Provider {
     return synchronized(this) {
-        val resolvedProject = projectId.trim().ifBlank {
-            if (kind == ProviderConfig.Kind.Vertex && apiKey != null) ProviderStore.vertexServiceAccountFromJson(apiKey)?.projectId.orEmpty() else ""
-        }
-        val resolvedLocation = if (kind == ProviderConfig.Kind.Vertex) com.wangzan101.mika.core.model.oauth.VertexEndpoints.normalizeLocation(location) else location.trim()
         val found = findOrAddProvider(name, kind, baseUrl, signIn)
         // 跳过测试时没有列表可存:这家之前列过的留着,不要用空表把已有的列表盖掉
         val listed = if (untested && models.isEmpty()) found.models ?: models else models
+        val resolvedProject = projectId.trim().ifBlank {
+            if (kind == ProviderConfig.Kind.Vertex && apiKey != null) ProviderStore.vertexServiceAccountFromJson(apiKey)?.projectId.orEmpty() else ""
+        }
+        val resolvedLocation = if (kind == ProviderConfig.Kind.Vertex) VertexEndpoints.normalizeLocation(location) else location.trim()
         val p = found.copy(
-            models = if (kind == ProviderConfig.Kind.Antigravity) ProviderStore.collapseAntigravityListedModels(listed) else listed,
-            sessionHeader = sessionHeader,
-            projectId = resolvedProject.ifBlank { found.projectId },
-            location = if (kind == ProviderConfig.Kind.Vertex) (if (location.isNotBlank() || found.location.isBlank()) resolvedLocation else found.location) else resolvedLocation.ifBlank { found.location },
-            modelsRefreshedAtMs = if (!untested && listed.isNotEmpty()) clock() else found.modelsRefreshedAtMs,
+            models = listed, sessionHeader = sessionHeader,
             verifiedModels = found.verifiedModels + verified, typedModels = found.typedModels + typed,
             // 这次没测、这家也没有核实过的模型、也没列过列表,才是「没测过」;别的情况一律按测过
             savedUntested = untested && verified.isEmpty() && found.verifiedModels.isEmpty() && listed.isEmpty(),
             // 这次没填备注就留着原来的;备注不参与找同一家(见 [Provider.nickname])
             nickname = Provider.cleanNickname(nickname) ?: found.nickname,
+            projectId = resolvedProject.ifBlank { found.projectId },
+            location = if (kind == ProviderConfig.Kind.Vertex) (if (location.isNotBlank() || found.location.isBlank()) resolvedLocation else found.location) else resolvedLocation.ifBlank { found.location },
         )
         _providers.value = _providers.value.map { if (it.id == p.id) p else it }
         repairUnavailableReasoningEfforts()
-        if (apiKey != null) setKey(p.id, apiKey)
+        if (apiKey != null) {
+            if (kind == ProviderConfig.Kind.Vertex) invalidateVertexTokens(p.id)
+            setKey(p.id, apiKey)
+        }
         writeConfig()
         return p
+    }
+}
+
+/** 更新 Vertex 服务商的非密钥项目与区域配置（同步到该服务商下全部配置）。 */
+fun ProviderStore.updateVertexSettings(providerId: String, projectId: String, location: String): Boolean {
+    val cleanProject = runCatching { VertexEndpoints.validateProjectId(projectId) }.getOrNull() ?: return false
+    val cleanLocation = runCatching { VertexEndpoints.normalizeLocation(location) }.getOrNull() ?: return false
+    return synchronized(this) {
+        val current = provider(providerId) ?: return false
+        if (current.kind != ProviderConfig.Kind.Vertex) return false
+        _providers.value = _providers.value.map { p ->
+            if (p.id == providerId) p.copy(projectId = cleanProject, location = cleanLocation) else p
+        }
+        _configs.value = _configs.value.map { c ->
+            if (c.providerId == providerId) c.copy(projectId = cleanProject, location = cleanLocation) else c
+        }
+        writeConfig()
+        true
     }
 }
 
@@ -90,13 +109,63 @@ fun ProviderStore.setProviderNickname(providerId: String, nickname: String?) {
     }
 }
 
+/**
+ * 这家能否就地改接口地址:账号授权登录的服务商(ChatGPT、xAI、OAuth 登录的如 OpenRouter)由登录流程托管地址,不能改。
+ * [updateProviderBaseUrl] 和详情页地址行是否可点都只看这一处。
+ */
+val Provider.canEditBaseUrl: Boolean
+    get() = kind != ProviderConfig.Kind.ChatGpt && kind != ProviderConfig.Kind.Xai && kind != ProviderConfig.Kind.Vertex && signIn == null
+
+/**
+ * 就地修改已保存服务商的接口地址;保留服务商 id、Key 池、模型选择、备援链、模型组与模型级设置,
+ * 同步清理旧缓存模型条目上绑定的单模型端点,并按新地址重算预设会话头。
+ * 不能改地址的服务商见 [canEditBaseUrl]。
+ */
+fun ProviderStore.updateProviderBaseUrl(providerId: String, rawBaseUrl: String): BaseUrlUpdate {
+    val clean = Provider.cleanBaseUrl(rawBaseUrl) ?: return BaseUrlUpdate.Invalid
+    return synchronized(this) {
+        val current = provider(providerId) ?: return BaseUrlUpdate.Unsupported
+        if (!current.canEditBaseUrl) return BaseUrlUpdate.Unsupported
+        if (ProviderConnection.normalizeUrl(current.baseUrl) == clean) {
+            return BaseUrlUpdate.Unchanged
+        }
+        val oldHost = current.baseUrl.trim().toHttpUrlOrNull()?.host
+        val newHost = clean.toHttpUrlOrNull()?.host
+        val updatedName = if (oldHost != null && newHost != null && current.name == oldHost) newHost else current.name
+        val nextKey = ProviderConnection.keyOf(current.kind, clean, updatedName)
+        if (_providers.value.any { it.id != providerId && it.key == nextKey && it.signIn == current.signIn }) {
+            return BaseUrlUpdate.Duplicate
+        }
+        val updatedModels = current.models?.map { if (it.endpoint != null) it.copy(endpoint = null) else it }
+        val updatedSessionHeader = ProviderPresets.forBaseUrl(clean)?.sessionHeader
+        val updatedProvider = current.copy(
+            baseUrl = clean,
+            name = updatedName,
+            models = updatedModels,
+            sessionHeader = updatedSessionHeader,
+        )
+        val updatedProviders = _providers.value.map { if (it.id == providerId) updatedProvider else it }
+        val updatedConfigs = _configs.value.map { c ->
+            if (c.providerId == providerId) c.copy(baseUrl = clean, name = updatedName) else c
+        }
+        try {
+            writeAtomically(configFile, configJson(providers = updatedProviders, configs = updatedConfigs))
+        } catch (_: Exception) {
+            return BaseUrlUpdate.SaveFailed
+        }
+        _providers.value = updatedProviders
+        _configs.value = updatedConfigs
+        health.clearProvider(providerId)
+        BaseUrlUpdate.Updated
+    }
+}
+
 /** 记下服务商最近一次列出的模型。列出来了,就说明「没测过」不再成立(跳过测试存下的那家在这里清掉标记)。 */
-fun ProviderStore.rememberModels(providerId: String, models: List<ListedModel>, refreshedAtMs: Long = clock()) {
+fun ProviderStore.rememberModels(providerId: String, models: List<ListedModel>) {
     synchronized(this) {
-        val p = provider(providerId) ?: return
-        val normalized = if (p.kind == ProviderConfig.Kind.Antigravity) ProviderStore.collapseAntigravityListedModels(models) else models
+        if (provider(providerId) == null) return
         _providers.value = _providers.value.map {
-            if (it.id == providerId) it.copy(models = normalized, modelsRefreshedAtMs = refreshedAtMs, savedUntested = false) else it
+            if (it.id == providerId) it.copy(models = models, savedUntested = false) else it
         }
         repairUnavailableReasoningEfforts()
         writeConfig()
@@ -161,20 +230,4 @@ internal fun ProviderStore.findOrAddProvider(name: String, kind: ProviderConfig.
     val p = Provider(newId(), name.trim(), kind, baseUrl.trim(), signIn = signIn)
     _providers.value = _providers.value + p
     return p
-}
-
-/** 更新 Vertex 服务商的非密钥项目与区域配置（同步到该服务商下全部配置）。 */
-fun ProviderStore.updateVertexSettings(providerId: String, projectId: String, location: String): Boolean = synchronized(this) {
-    val p = provider(providerId) ?: return false
-    if (p.kind != ProviderConfig.Kind.Vertex) return false
-    val cleanProject = projectId.trim()
-    val cleanLocation = com.wangzan101.mika.core.model.oauth.VertexEndpoints.normalizeLocation(location)
-    _providers.value = _providers.value.map {
-        if (it.id == providerId) it.copy(projectId = cleanProject, location = cleanLocation) else it
-    }
-    _configs.value = _configs.value.map {
-        if (it.providerId == providerId) it.copy(projectId = cleanProject, location = cleanLocation) else it
-    }
-    writeConfig()
-    true
 }

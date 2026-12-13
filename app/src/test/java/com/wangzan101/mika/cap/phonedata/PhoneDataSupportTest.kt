@@ -68,4 +68,16 @@ class PhoneDataSupportTest {
         assertEquals("end of the 23-hour day", ms("2026-03-09T00:00:00", zone) - 1, spring)
         assertEquals(23 * 3_600_000L - 1, spring - parseTime("2026-03-08")!!)
     }
+
+    /** 全天日程存的是 UTC 零点:按 UTC 的日期读回,负时区也不会差一天。 */
+    @Test fun allDayCalendarTimeUsesTheStoredUtcDate() {
+        val ms = java.time.Instant.parse("2026-06-01T00:00:00Z").toEpochMilli()
+        inZone("America/New_York") {
+            assertEquals("2026-06-01", calendarTime(ms, allDay = true))
+            assertEquals("2026-05-31 20:00:00", calendarTime(ms, allDay = false))
+        }
+        inZone("Asia/Shanghai") {
+            assertEquals("2026-06-01", calendarTime(ms, allDay = true))
+        }
+    }
 }

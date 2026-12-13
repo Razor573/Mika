@@ -21,4 +21,15 @@ class McpRouteTest {
         // 从服务管理页新建/编辑时,editing 不为空,调用方传 Manage
         assertEquals(McpRoute.Manage, McpRoute.Custom.up(McpRoute.Manage))
     }
+
+    @Test
+    fun depthReflectsHierarchy() {
+        assertEquals(0, McpRoute.List.depth(McpRoute.List))
+        assertEquals(1, McpRoute.Catalog.depth(McpRoute.List))
+        assertEquals(2, McpRoute.Connect.depth(McpRoute.List))
+        assertEquals(1, McpRoute.Manage.depth(McpRoute.List))
+        assertEquals(1, McpRoute.Custom.depth(McpRoute.List))
+        assertEquals(2, McpRoute.Custom.depth(McpRoute.Catalog))
+        assertEquals(2, McpRoute.Custom.depth(McpRoute.Manage))
+    }
 }

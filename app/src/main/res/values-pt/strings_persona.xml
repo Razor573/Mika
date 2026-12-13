@@ -9,7 +9,7 @@
     <string name="persona_name">Nome</string>
     <string name="persona_prompt">Instruções</string>
     <string name="persona_prompt_hint">Tom, comprimento, redação, formatação…</string>
-    <string name="persona_counter">%1$d caracteres · cerca de %2$d tokens</string>
+    <string name="persona_counter">%1$d caracteres</string>
     <string name="persona_preview">Pré-visualizar o prompt completo</string>
     <string name="persona_preview_note">As regras cinzentas são fixas. Uma persona pode mudar o tom e a redação, nunca a segurança, as permissões ou o que a Mika relata.</string>
     <string name="persona_manage">Gerir personas</string>

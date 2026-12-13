@@ -1,10 +1,15 @@
 package com.wangzan101.mika.calls
 
+import com.wangzan101.mika.device.DeviceProfiles
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Main-thread policy only. Runtime binds the lease to a single Call and its InCallService. */
-internal class TelecomMuteLease private constructor(private val originalMuted: Boolean) {
+internal class TelecomMuteLease private constructor(
+    private val originalMuted: Boolean,
+    /** 本机静音会连注入上行一起静掉(见 [com.wangzan101.mika.core.device.VendorFamily.callMuteSilencesInjectedUplink]):不去静音手机麦克风,也不要求 Telecom 确认静音。 */
+    private val keepMicOpen: Boolean = false,
+) {
     enum class Release {
         PRESERVE, VERIFY_OVERRIDE, REQUEST_UNMUTE, VERIFY_UNMUTED;
 
@@ -14,7 +19,7 @@ internal class TelecomMuteLease private constructor(private val originalMuted: B
         }
     }
 
-    val needsMuteRequest: Boolean get() = !originalMuted
+    val needsMuteRequest: Boolean get() = !keepMicOpen && !originalMuted
     private var muteRequested = false
     private var telecomAcknowledged = originalMuted
     private var relinquished = false
@@ -38,7 +43,7 @@ internal class TelecomMuteLease private constructor(private val originalMuted: B
     }
 
     fun isConfirmed(telecomMuted: Boolean?, hardwareMuted: Boolean?): Boolean =
-        !releasing && !relinquished && telecomAcknowledged && telecomMuted == true && hardwareMuted == true
+        !releasing && !relinquished && (keepMicOpen || telecomAcknowledged && telecomMuted == true && hardwareMuted == true)
 
     fun beginRelease(sameCall: Boolean): Release {
         val alreadyReleasing = releasing
@@ -52,8 +57,13 @@ internal class TelecomMuteLease private constructor(private val originalMuted: B
     }
 
     companion object {
-        fun fromBaseline(telecomMuted: Boolean?, hardwareMuted: Boolean?): TelecomMuteLease? =
-            telecomMuted?.takeIf { it == hardwareMuted }?.let(::TelecomMuteLease)
+        fun fromBaseline(
+            telecomMuted: Boolean?,
+            hardwareMuted: Boolean?,
+            keepMicOpen: Boolean = DeviceProfiles.family.callMuteSilencesInjectedUplink,
+        ): TelecomMuteLease? =
+            if (keepMicOpen) TelecomMuteLease(originalMuted = false, keepMicOpen = true)
+            else telecomMuted?.takeIf { it == hardwareMuted }?.let { TelecomMuteLease(it) }
     }
 }
 
@@ -79,23 +89,30 @@ internal class TelecomMuteState(private val dedicatedMuteCallback: Boolean) {
 }
 
 /** An allowlist maps known shell outcomes to fixed diagnostics; no raw shell string leaves here. */
-internal fun shellAudioStopDiagnostic(reason: String?): String? = when (val code = reason?.trim()) {
-    "Handset microphone was unmuted." -> "Device microphone mute was lifted; AI handed the call back"
-    "Cellular audio mode ended.", "Cellular audio ended." -> "Carrier call audio mode ended; the system Phone app is handling the call"
-    "Downlink consumer stopped draining audio." -> "Carrier downlink audio stalled; the system Phone app is handling the call"
-    "Android silenced the cellular audio capture." -> "Android stopped sending call audio to the AI; handed back to the system"
-    "Uplink playback stopped accepting audio." -> "Carrier uplink audio playback stopped making progress; the system Phone app is handling the call"
-    "Helper released.", "Call audio owner died." -> "The built-in helper released call audio; the system Phone app is handling the call"
+internal fun shellAudioStopDiagnostic(reason: String?): CallText? = when (val code = reason?.trim()) {
+    "Handset microphone was unmuted." -> CallMsg.HANDSET_UNMUTED()
+    "Cellular audio mode ended.", "Cellular audio ended." -> CallMsg.CELLULAR_AUDIO_ENDED()
+    "Downlink consumer stopped draining audio." -> CallMsg.DOWNLINK_BLOCKED()
+    "Android silenced the cellular audio capture." -> CallMsg.CAPTURE_SILENCED()
+    "Uplink playback stopped accepting audio." -> CallMsg.UPLINK_STALLED()
+    "Helper released.", "Call audio owner died." -> CallMsg.HELPER_RELEASED_AUDIO()
     else -> when {
         code == null -> null
-        code.startsWith("Downlink read failed (") -> "The device could not read carrier downlink audio; the system Phone app is handling the call"
-        code.startsWith("Uplink write failed (") -> "The device could not write carrier uplink audio; the system Phone app is handling the call"
-        code.startsWith("Uplink flush failed:") -> "The device could not flush carrier uplink audio; the system Phone app is handling the call"
+        code.startsWith("Downlink read failed (") -> CallMsg.DOWNLINK_READ_FAILED()
+        code.startsWith("Uplink write failed (") -> CallMsg.UPLINK_WRITE_FAILED()
+        code.startsWith("Uplink flush failed:") -> CallMsg.UPLINK_FLUSH_FAILED()
         code.startsWith("Uplink did not route to the telephony device (") ||
-            code.startsWith("Uplink unexpectedly routed to device type ") -> "Device uplink was not routed to the carrier call; the system Phone app is handling the call"
-        code.startsWith("Downlink unexpectedly routed to device type ") -> "Device downlink was not routed to the carrier call; the system Phone app is handling the call"
+            code.startsWith("Uplink unexpectedly routed to device type ") -> CallMsg.UPLINK_NOT_ROUTED()
+        code.startsWith("Downlink unexpectedly routed to device type ") -> CallMsg.DOWNLINK_NOT_ROUTED()
         else -> null
     }
+}
+
+/** 电话音频路由的数值摘要:后端、收音(rx)/发音(tx)设备类型码(AudioDeviceInfo.TYPE_*,-1 未知)、系统采集格式。 */
+internal fun shellAudioRoute(mode: Int, rxDevice: Int, txDevice: Int, deviceRate: Int, deviceChannels: Int): String {
+    val backend = when (mode) { 1 -> "direct"; 2 -> "redirect"; else -> "mode $mode" }
+    val capture = if (deviceRate > 0) ", capture ${deviceRate}Hz/${deviceChannels}ch" else ""
+    return "($backend, rx type $rxDevice, tx type $txDevice$capture)"
 }
 
 internal data class TelecomMuteBaseline(
@@ -120,12 +137,12 @@ internal suspend fun awaitTelecomMuteBaseline(
     var observedMutedBaseline = false
     return withTimeoutOrNull(1_500L) {
         while (true) {
-            if (!isCurrent()) throw CallMediaFailure("Call identity or audio assistant changed; AI did not join audio")
+            if (!isCurrent()) throw CallMediaFailure(CallMsg.IDENTITY_CHANGED_NO_AUDIO())
             val state = sample()
             // An already-muted handset remains the owner's decision. If it is unmuted
             // while we are still waiting, do not claim the new false baseline and remute it.
             if (observedMutedBaseline && (state.telecomMuted == false || state.hardwareMuted == false)) {
-                throw CallMediaFailure("Call mute was lifted before takeover; AI did not join audio")
+                throw CallMediaFailure(CallMsg.UNMUTED_BEFORE_TAKEOVER())
             }
             if (state.telecomMuted == true && state.hardwareMuted == true) observedMutedBaseline = true
             val baseline = TelecomMuteLease.fromBaseline(state.telecomMuted, state.hardwareMuted)
@@ -141,5 +158,5 @@ internal suspend fun awaitTelecomMuteBaseline(
             delay(25L)
         }
         @Suppress("UNREACHABLE_CODE") null
-    } ?: throw CallMediaFailure("Android call audio or baseline mute state did not settle; AI did not join audio")
+    } ?: throw CallMediaFailure(CallMsg.MUTE_NOT_STABLE())
 }

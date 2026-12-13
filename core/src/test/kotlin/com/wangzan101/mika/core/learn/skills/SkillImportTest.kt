@@ -19,15 +19,15 @@ class SkillImportTest {
         |display: 会议纪要整理
         |description: 把会议记录整理成决定和待办
         |$extra---
-        |## Entry
+        |## 入口
         |打开一份会议记录。
-        |## Steps
+        |## 步骤
         |$steps
-        |## Common pitfalls
+        |## 容易出错的地方
         |决定和待办要分开整理。
-        |## Done criteria
+        |## 怎样算办成
         |纪要里有明确的决定、负责人和待办。
-        |## When to pause for the user
+        |## 什么时候停下交给用户
         |内容不清楚时交给用户确认。
         |""".trimMargin()
 
@@ -61,7 +61,7 @@ class SkillImportTest {
     }
 
     @Test fun sameChecksAsLearnedDrafts() {
-        assertEquals(SkillImport.Result.Rejected("missing_section"), prepare(md().substringBefore("## Common pitfalls")))
+        assertEquals(SkillImport.Result.Rejected("missing_section"), prepare(md().substringBefore("## 容易出错的地方")))
         assertEquals(SkillImport.Result.Rejected("invalid_name"), prepare(md(name = "Meeting Notes")))
         assertEquals(SkillImport.Result.Rejected("unknown_tool"), prepare(md(steps = "1. 调用 `missing_tool` 整理记录")))
         assertEquals(SkillImport.Result.Rejected("too_long"), prepare(md(steps = "1. " + "很长".repeat(SkillDrafter.MAX_CHARS))))
@@ -97,18 +97,8 @@ class SkillImportTest {
         assertNull(meta["source"])
         assertNull(meta["learned_from"])
         assertEquals("meeting-notes", meta["name"])
-        assertTrue(shared, "## Steps" in shared)
+        assertTrue(shared, "## 步骤" in shared)
         assertFalse(shared, "\r" in shared)
-    }
-
-    @Test fun legacyChineseSectionHeadingsRemainValidOnImport() {
-        val legacy = md()
-            .replace("## Entry", "## 入口")
-            .replace("## Steps", "## 步骤")
-            .replace("## Common pitfalls", "## 容易出错的地方")
-            .replace("## Done criteria", "## 怎样算办成")
-            .replace("## When to pause for the user", "## 什么时候停下交给用户")
-        assertTrue(prepare(legacy) is SkillImport.Result.Ready)
     }
 
     @Test fun importedSkillGoesBackToTrialWhenRestored() {

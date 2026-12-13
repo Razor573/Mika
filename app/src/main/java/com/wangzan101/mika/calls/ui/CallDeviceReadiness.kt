@@ -214,7 +214,7 @@ internal fun CallBackgroundStandbyRow(
         stringResource(backgroundStandbyStatus(config, state)),
         tone = if (state.backgroundStandbyRunning) TileTone.Ok else TileTone.Neutral,
         detail = action?.let { stringResource(if (canStart) R.string.calls_background_start else R.string.calls_device_and_permissions) },
-        detailColor = MikaTheme.colors.accent, onClick = action,
+        detailColor = MikaTheme.colors.ink, onClick = action,
     ) { if (action != null) RowChevron() }
 }
 
@@ -231,7 +231,7 @@ internal fun CallBatterySettingsRow(device: CallDeviceControls, enabled: Boolean
         }),
         tone = if (battery == CallBatteryPolicy.Restricted) TileTone.Warn else TileTone.Neutral,
         detail = if (enabled) stringResource(R.string.calls_background_open_battery) else null,
-        detailColor = MikaTheme.colors.accent, onClick = device.batteryAction.takeIf { enabled },
+        detailColor = MikaTheme.colors.ink, onClick = device.batteryAction.takeIf { enabled },
     ) { if (enabled) RowChevron() }
 }
 
