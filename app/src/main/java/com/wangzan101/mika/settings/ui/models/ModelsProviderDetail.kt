@@ -281,13 +281,13 @@ fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetail
                             MikaTextField(
                                 value = projInput,
                                 onValueChange = { projInput = it; saveErr = null },
-                                placeholder = stringResource(R.string.vertex_project_hint),
+                                placeholder = { Text(stringResource(R.string.vertex_project_hint)) },
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                             )
                             MikaTextField(
                                 value = locInput,
                                 onValueChange = { locInput = it; saveErr = null },
-                                placeholder = "global",
+                                placeholder = { Text("global") },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             saveErr?.let { Text(it, Modifier.padding(top = 6.dp), style = MikaType.Caption, color = c.bad) }
@@ -318,7 +318,7 @@ fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetail
                             MikaTextField(
                                 value = saInput,
                                 onValueChange = { saInput = it; saErr = null },
-                                placeholder = stringResource(R.string.vertex_sa_hint),
+                                placeholder = { Text(stringResource(R.string.vertex_sa_hint)) },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             saErr?.let { Text(it, Modifier.padding(top = 6.dp), style = MikaType.Caption, color = c.bad) }
