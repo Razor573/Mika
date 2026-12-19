@@ -75,7 +75,7 @@ object StatusCopy {
     fun accessibilityValue(s: AccessibilityState): Pair<String, com.wangzan101.mika.ui.components.ValueTone> = when (s) {
         AccessibilityState.On -> tr(R.string.state_on) to com.wangzan101.mika.ui.components.ValueTone.Ok
         AccessibilityState.Off -> tr(R.string.state_off) to com.wangzan101.mika.ui.components.ValueTone.Bad
-        AccessibilityState.EnabledNotRunning -> tr(R.string.state_not_running) to com.wangzan101.mika.ui.components.ValueTone.Bad
+        AccessibilityState.EnabledNotRunning -> tr(R.string.pause_helper_not_running) to com.wangzan101.mika.ui.components.ValueTone.Bad
     }
 
     /** 不用说明、点了直接修的问题。 */
