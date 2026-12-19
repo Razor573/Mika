@@ -66,13 +66,13 @@ class MikaPauseTest {
         val shellStatus = MutableStateFlow<BuiltinShellStatus>(BuiltinShellStatus.Running)
         val fakeShell = object : BuiltinShellControl {
             override val status: StateFlow<BuiltinShellStatus> = shellStatus
-            override val discovery: StateFlow<PairingDiscovery> = MutableStateFlow(PairingDiscovery.Idle)
+            override val pairingDiscovery: StateFlow<PairingDiscovery> = MutableStateFlow(PairingDiscovery.Idle)
             override val paired: Boolean = true
             override val paused: Boolean get() = pause.paused()
-            override fun startPairingDiscovery() = Unit
-            override fun stopPairingDiscovery() = Unit
-            override suspend fun pair(code: String, port: Int?) { pairCalled = true }
-            override fun retry() = Unit
+            override fun startDiscovery() = Unit
+            override fun stopDiscovery() = Unit
+            override suspend fun startPairing(code: String, port: Int?) { pairCalled = true }
+            override suspend fun retry() = Unit
             override suspend fun unpair() { unpairCalled = true }
             override fun pauseChanged() {
                 shellStatus.value = if (pause.paused()) BuiltinShellStatus.Paused else BuiltinShellStatus.Running
