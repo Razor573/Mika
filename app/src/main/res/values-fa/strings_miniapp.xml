@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">%1$d مقدار که با این مینی‌اپ جور نیست خالی می‌ماند.</string>
     <string name="miniapp_import_data_skipped">%1$d رکورد که مقدار الزامی‌اش جور نیست وارد نمی‌شود.</string>
+    <string name="miniapp_paused">Mika متوقف شده است. اینجا همچنان می‌توانی ببینی و ثبت کنی؛ کارهایی که به Mika یا هوش مصنوعی سپرده می‌شود تا ادامه دادن صبر می‌کند.</string>
 </resources>

@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
@@ -32,6 +33,7 @@ class RestoreWishSync(
     private val taskRunning: Flow<Boolean>,
     private val consent: Flow<RecoveryConsent>,
     private val accessibility: Flow<A11yObservation>,
+    private val paused: Flow<Boolean> = flowOf(false),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sender = RestoreWishSender<IMikaShell> { shell, wish ->
@@ -50,8 +52,8 @@ class RestoreWishSync(
             lastOn = on
             on
         }
-        val wishes = combine(capsuleAlways, taskRunning, consent, accessibilityOn) { always, busy, c, on ->
-            RestoreWish.of(always, busy, c.wants(RecoveryCapability.Accessibility), on)
+        val wishes = combine(capsuleAlways, taskRunning, consent, accessibilityOn, paused) { always, busy, c, on, p ->
+            if (p) RestoreWish(0) else RestoreWish.of(always, busy, c.wants(RecoveryCapability.Accessibility), on)
         }.distinctUntilChanged()
         scope.launch { combine(hub.shell, wishes, ::Pair).collect { (shell, wish) -> sender.update(shell, wish) } }
     }

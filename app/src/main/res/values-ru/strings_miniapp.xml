@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">Значений, которые не подходят этому мини-приложению: %1$d — они останутся пустыми.</string>
     <string name="miniapp_import_data_skipped">Записей с неподходящим обязательным значением: %1$d — они не будут импортированы.</string>
+    <string name="miniapp_paused">Mika на паузе. Здесь можно смотреть и записывать как обычно; то, что поручено Mika или ИИ, подождёт до возобновления.</string>
 </resources>

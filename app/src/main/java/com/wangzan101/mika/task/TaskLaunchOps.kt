@@ -21,6 +21,7 @@ import com.wangzan101.mika.core.run.Channel
 import com.wangzan101.mika.core.run.DeliveryState
 import com.wangzan101.mika.core.run.RunDeliveryIds
 import com.wangzan101.mika.core.run.RunId
+import com.wangzan101.mika.core.run.PauseFlag
 import com.wangzan101.mika.core.run.RunProvenance
 import com.wangzan101.mika.core.run.RunOrigin
 import kotlinx.coroutines.CancellationException
@@ -64,6 +65,10 @@ internal fun TaskService.begin(newGoal: String, requestedConversation: String?,
     triggerActionGoal: String? = null, triggerThreadId: String? = null, mcpExternalId: String? = null, messageId: String? = null,
     channelPeer: ChannelPeer? = null, channelMessageId: String? = null, triggerCondition: String? = null,
     brief: String? = null, preauthorizedCallNumber: String? = null, miniappScope: String? = null, miniappFeed: String? = null) {
+    if (pausedBlocks()) {
+        finishPausedStart(provenance, triggerKey, mcpExternalId, channelPeer, channelMessageId, followUp = null)
+        return
+    }
     if (teachingBlocks()) {
         finishRejectedStart(triggerKey, mcpExternalId)
         if (provenance.origin == RunOrigin.Ui) {
@@ -116,6 +121,10 @@ internal fun TaskService.startNew(newGoal: String, requestedConversation: String
     followUp: QueuedFollowUp? = null, triggerCondition: String? = null,
     channelPeer: ChannelPeer? = null, channelMessageId: String? = null,
     brief: String? = null, preauthorizedCallNumber: String? = null, miniappScope: String? = null, miniappFeed: String? = null) {
+    if (pausedBlocks()) {
+        finishPausedStart(provenance, triggerKey, mcpExternalId, channelPeer, channelMessageId, followUp)
+        return
+    }
     if (teachingBlocks()) {
         finishRejectedStart(triggerKey, mcpExternalId)
         if (followUp != null) center.followUps.add(followUp)
@@ -348,3 +357,4 @@ internal fun TaskService.launch(run: TaskRun, store: ConversationStore) {
     // 收尾前被取消(服务退出)、放出来还没跑就被停掉时,替它拿着的屏幕锁没交出去也没放开:这里放开
     run.job?.invokeOnCompletion { waitingLockWatcher.cancel(); cpu.close(); run.wakeHandoff?.release(); run.wakeHandoff = null }
 }
+

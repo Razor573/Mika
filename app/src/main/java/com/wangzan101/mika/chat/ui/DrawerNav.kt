@@ -71,7 +71,7 @@ internal const val NAV_DIVIDER = "|"
  * 第一次打开时:让 AI 用 Mika、消息渠道、浏览器排最前(在手机外面找 Mika、Mika 最不一样的两件事和最常用的工具),
  * 常用任务、定时任务跟着;文件和其余收在「更多」里。
  */
-internal val DefaultNavOrder = listOf("connect", "channels", "browser", "saved", "plans", NAV_DIVIDER, "files", "mini", "calls", "teach")
+internal val DefaultNavOrder = listOf("connect", "channels", "browser", "saved", "plans", NAV_DIVIDER, "files", "mini", "calls", "teach", "pause")
 
 /** 侧栏里最前面这几个是后来才放上来的:以前存过顺序的人,第一次见到时挪到最上面,之后照样随他拖。 */
 private val RaisedNav = listOf("connect", "channels", "browser")

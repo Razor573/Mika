@@ -589,6 +589,10 @@ private fun MikaRoot(
                 settingsOpen = SettingsPage.PhoneOps
                 nav.push(Route.Settings)
             }
+            Fix.OpenPause -> {
+                settingsOpen = SettingsPage.Pause
+                nav.push(Route.Settings)
+            }
             else -> activityFix(fix)
         }
     }
@@ -1087,6 +1091,7 @@ private fun MikaRoot(
                 // 和设置里那两行进的是同一页,在它上面返回就回到侧栏
                 onConnectAi = { settingsOpen = SettingsPage.ComputerAccess; openFromSidebar(Route.Settings) },
                 onChannels = { settingsOpen = SettingsPage.MessagingChannels; openFromSidebar(Route.Settings) },
+                onPause = { settingsOpen = SettingsPage.Pause; openFromSidebar(Route.Settings) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,
                 chatActive = nav.current == Route.Chat,

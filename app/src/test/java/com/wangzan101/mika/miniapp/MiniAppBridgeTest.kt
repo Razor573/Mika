@@ -51,6 +51,7 @@ class MiniAppBridgeTest {
 
     private class FakeHost : MiniAppHost {
         val asked = mutableListOf<String>()
+        override fun paused() = false
         override fun scriptsAvailable() = false
         override suspend fun askMika(appId: String, goal: String) = "started".also { asked += goal }
         override suspend fun ai(appId: String, prompt: String) = error("no model")

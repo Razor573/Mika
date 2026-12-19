@@ -5,6 +5,7 @@ import com.wangzan101.mika.core.device.DeviceAccess
 import com.wangzan101.mika.core.miniapp.InstallResult
 import com.wangzan101.mika.core.miniapp.MiniAppPort
 import com.wangzan101.mika.core.miniapp.PackageContent
+import com.wangzan101.mika.core.run.PauseFlag
 import kotlinx.serialization.json.JsonObject
 
 /** 给电脑用的一件工具:名字、说明、参数的 JSON Schema、是否只读。MCP 的 tools/list 和 HTTP 接口用同一份。 */
@@ -24,6 +25,7 @@ class PhoneTools(
     miniapps: MiniAppPort? = null,
     /** 装一个 .mikaapp（和导入页同一条路）；为 null 时没有 mika_miniapp_import。 */
     miniappInstall: (suspend (PackageContent) -> InstallResult)? = null,
+    private val paused: PauseFlag = PauseFlag.Never,
 ) {
     private val deviceTools = device?.let(::DeviceTools)
     private val callTools = calls?.let(::CallTools)
@@ -33,8 +35,10 @@ class PhoneTools(
 
     fun has(name: String) = tools.any { it.name == name }
 
-    /** 参数不对抛 [RemoteToolError]。 */
+    /** 参数不对抛 [RemoteToolError];暂停时会动手机的那几个抛 RemoteTaskError(UNAVAILABLE)。 */
     suspend fun call(name: String, args: JsonObject): JsonObject {
+        // 会动手机的设备、通话工具和小应用写入:暂停时和任务工具同样拒;读状态、挂断、交还听筒、列出和查询小应用照常
+        if (name in PAUSE_REFUSED) paused.refuseRemote()
         return when {
             deviceTools?.tools?.any { it.name == name } == true -> deviceTools.call(name, args)
             callTools?.tools?.any { it.name == name } == true -> callTools.call(name, args)
@@ -44,6 +48,12 @@ class PhoneTools(
     }
 
     companion object {
+        /** 暂停时拒绝的设备、通话与小应用写入工具(任务工具的拒绝在 RemoteTaskService 与任务入口里)。 */
+        private val PAUSE_REFUSED = setOf(
+            DeviceTools.WAKE, DeviceTools.UNLOCK, CallTools.DIAL, CallTools.ANSWER,
+            MiniAppTools.RUN, MiniAppTools.SAVE, MiniAppTools.IMPORT,
+        )
+
         /** HTTP 接口上的路径(在 /api/v1 下)→ 方法与同名的 MCP 工具。 */
         val HTTP_ROUTES: Map<String, Pair<String, String>> = mapOf(
             "/device/wake" to ("POST" to DeviceTools.WAKE),

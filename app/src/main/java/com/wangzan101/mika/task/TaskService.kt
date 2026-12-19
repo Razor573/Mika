@@ -30,6 +30,7 @@ import com.wangzan101.mika.core.run.ChannelInteraction
 import com.wangzan101.mika.core.run.RunProvenance
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.run.Attendance
+import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.takeover.Takeover
 import com.wangzan101.mika.ui.MainActivity
 import com.wangzan101.mika.settings.ui.StatusCopy
@@ -175,7 +176,7 @@ class TaskService : Service() {
                 if (thread != null && text.isNotBlank()) queueFollowUp(thread, text, id, source)
             }
             ACTION_DRAIN_FOLLOWUPS -> drainReady(intent.getStringExtra(EXTRA_CONVERSATION))
-            // 开跑的任务当场拿上自己那份 CPU 锁([launch]);排队的也到此为止:派发时撑着的那把都可以放开
+            // 开跑的任务当场拿上自己那份 CPU 锁([launch]);排队、因暂停不开的也到此为止:派发时撑着的那把都可以放开
             ACTION_START_TRIGGER -> try {
                 begin(intent.getStringExtra(EXTRA_GOAL).orEmpty(), intent.getStringExtra(EXTRA_CONVERSATION),
                     provenance = RunProvenance(RunOrigin.Trigger, Attendance.Unattended),
@@ -207,6 +208,7 @@ class TaskService : Service() {
             ACTION_CANCEL_MCP -> intent.getStringExtra(EXTRA_MCP_ID)?.let { id -> center.runs().firstOrNull { it.mcpExternalId == id } }
                 ?.let { r -> if (center.cancelIfQueued(r)) cancelQueued(r) else r.cancel() }
             ACTION_CANCEL -> if (run != null && center.cancelIfQueued(run)) cancelQueued(run) else run?.cancel()
+            ACTION_PAUSE_ALL -> stopForPause()
             ACTION_STOP_CHANNEL_THREAD -> stopChannelThread(intent.getStringExtra(EXTRA_CHANNEL_ID).orEmpty(),
                 intent.getStringExtra(EXTRA_CONVERSATION).orEmpty())
             ACTION_RESUME -> run?.resume()
@@ -354,6 +356,7 @@ class TaskService : Service() {
         const val ACTION_START_CHANNEL = "com.wangzan101.mika.task.START_CHANNEL"
         const val ACTION_CANCEL_MCP = "com.wangzan101.mika.task.CANCEL_MCP"
         const val ACTION_CANCEL = "com.wangzan101.mika.task.CANCEL"
+        internal const val ACTION_PAUSE_ALL = "com.wangzan101.mika.task.PAUSE_ALL"
         internal const val ACTION_STOP_CHANNEL_THREAD = "com.wangzan101.mika.task.STOP_CHANNEL_THREAD"
         const val ACTION_RESUME = "com.wangzan101.mika.task.RESUME"
         const val ACTION_TAKE_OVER = "com.wangzan101.mika.task.TAKE_OVER"
@@ -477,7 +480,7 @@ class TaskService : Service() {
             source: QueuedSource = QueuedSource.Explicit, startIfIdle: Boolean = true): Boolean {
             // 用户排进来的话:去掉小应用页面值的标记(见 [start])
             val text = PageValues.plain(said)
-            if (text.isBlank()) return false
+            if (text.isBlank() || MikaPause.get(context).paused()) return false
             val app = context.applicationContext as? com.wangzan101.mika.MikaApp ?: return false
             val item = QueuedFollowUp(messageId, conversationId, text, System.currentTimeMillis(), source)
             if (!app.followUpQueue.add(item)) return false
@@ -493,6 +496,7 @@ class TaskService : Service() {
 
         /** 打开对话时:这个对话还有排队的下一件、又没有任务在跑,就让服务取一件开始。 */
         fun drainFollowUps(context: Context, conversationId: String) {
+            if (MikaPause.get(context).paused()) return
             val app = context.applicationContext as? com.wangzan101.mika.MikaApp ?: return
             if (!app.followUpQueue.contains(conversationId)) return
             runCatching {
@@ -555,6 +559,17 @@ class TaskService : Service() {
             if (state.runs.value.none { it.mcpExternalId == externalId }) return
             context.startService(Intent(context, TaskService::class.java).setAction(ACTION_CANCEL_MCP)
                 .putExtra(EXTRA_MCP_ID, externalId))
+        }
+
+        /**
+         * 用户刚暂停了 Mika(标记已经写好):持久排队清空;服务里还有任务(在跑或排着)就让它全部停下。
+         * 之后服务门口的 [pausedBlocks] 挡住一切新开始。
+         */
+        fun pauseAll(context: Context) {
+            val app = context.applicationContext as? com.wangzan101.mika.MikaApp ?: return
+            app.followUpQueue.clear()
+            if (app.taskState.runs.value.isEmpty()) return
+            runCatching { context.startService(Intent(context, TaskService::class.java).setAction(ACTION_PAUSE_ALL)) }
         }
 
         /**

@@ -124,6 +124,10 @@ internal fun chatViewModel(app: MikaApp): ChatViewModel = with(app) {
                     ).toString()
                 }.orEmpty()
             },
+            paused = com.wangzan101.mika.settings.MikaPause.get(app)::paused,
+            onPausedBlocked = {
+                android.widget.Toast.makeText(app, tr(R.string.pause_blocked_task), android.widget.Toast.LENGTH_LONG).show()
+            },
             teaching = { teach.blocksTasks() },
             onTeachingBlocked = {
                 android.widget.Toast.makeText(app, tr(R.string.teach_blocked_task), android.widget.Toast.LENGTH_LONG).show()

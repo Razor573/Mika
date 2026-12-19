@@ -727,6 +727,9 @@ Not run: {{detail}}. Read-only SQL cannot use ATTACH, DETACH, PRAGMA or anything
 ## miniapp.internal_table
 Not run: {{detail}}. Query the app's own tables listed in its card.
 
+## miniapp.paused
+Not run: {{detail}}. Tell the user this action works again once Mika is resumed.
+
 ## miniapp.ask_from_mika
 This action only hands a task to Mika ({{detail}}). Do what it describes yourself, then record the result with the app's write action.
 

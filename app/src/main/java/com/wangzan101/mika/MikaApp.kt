@@ -554,18 +554,28 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         scope.launch(Dispatchers.IO) { com.wangzan101.mika.device.DeviceProfiles.current }
         t.step("capsule") { capsule.start() }
         // 内置助手的真实现,并开始看着助手(Mika 进程起来后,还活着的助手会自己交接 Binder)
+        if (com.wangzan101.mika.settings.MikaPause.get(this).paused()) {
+            phone.shellControl.pauseChanged()
+        }
         t.step("shell manager") { phone.shellManager.start() }
+        if (com.wangzan101.mika.settings.MikaPause.get(this).paused()) {
+            phone.shellControl.pauseChanged()
+        }
         // 连接一可用就补上默认打开的几项能力
         t.step("phone recovery") { phone.recovery.start() }
-        // 内置助手每次连上,就把手机数据的权限一次补齐
+        // 内置助手每次连上,就把手机数据的权限一次补齐;暂停时不动
         scope.launch(Dispatchers.IO) {
-            com.wangzan101.mika.cap.phonedata.PhoneDataAutoGrant.watch(phone.shellControl.status) { phoneData.grantAll() }
+            com.wangzan101.mika.cap.phonedata.PhoneDataAutoGrant.watch(
+                phone.shellControl.status,
+                active = { !com.wangzan101.mika.settings.MikaPause.get(this@MikaApp).paused() },
+            ) { phoneData.grantAll() }
         }
-        // 告诉内置助手:Mika 被杀后要不要把它拉起来(胶囊一直显示或有任务在跑时才要)
+        // 告诉内置助手:Mika 被杀后要不要把它拉起来(胶囊一直显示或有任务在跑时才要;暂停期间不要)
         t.step("restore wish") {
             com.wangzan101.mika.cap.phone.setup.RestoreWishSync(
                 phone.hub, flags.capsuleModeChanges().map { it == com.wangzan101.mika.capsule.CapsuleMode.Always }, taskState.busy, phone.recoverySettings.consent,
                 phone.recovery.accessibility,
+                com.wangzan101.mika.settings.MikaPause.get(this).state,
             ).start()
         }
         // 上次异常退出时留下的改动(App 被静音)在这里恢复

@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">%1$d قىممەت بۇ كىچىك ئەپ بىلەن ماس كەلمەيدۇ، قوشۇلغاندىن كېيىن بوش قالدۇرۇلىدۇ.</string>
     <string name="miniapp_import_data_skipped">%1$d خاتىرىنىڭ چوقۇم تولدۇرۇلىدىغان تۈرى ماس كەلمەيدۇ، ئەكىرىلمەيدۇ.</string>
+    <string name="miniapp_paused">مۇكا ۋاقىتلىق توختىتىلدى: بۇ يەردە نورمال كۆرگىلى ۋە خاتىرىلىگىلى بولىدۇ، مۇكا بىلەن AI غا تاپشۇرۇلغان ئىشلار ئەسلىگە كەلگەندىن كېيىن قىلىنىدۇ.</string>
 </resources>

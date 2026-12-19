@@ -17,6 +17,7 @@ import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.cap.phone.a11y.SystemPickers
 import com.wangzan101.mika.cap.phone.a11y.breadthFirst
 import com.wangzan101.mika.cap.phone.a11y.selfAndAncestors
+import com.wangzan101.mika.settings.MikaPause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -50,6 +51,7 @@ internal object WirelessPairingNavigator {
         val service = ScreenAccessibility.instance.value ?: return@withContext false
         val pm = context.packageManager
         val settings = trustedSettingsPackage(pm) ?: return@withContext false
+        val pause = MikaPause.get(context)
         val settingsResources = runCatching { pm.getResourcesForApplication(settings) }.getOrNull()
         val developerLabels = developerTitles + settingsResources.strings(settings, "development_settings_title")
         val wirelessLabels = wirelessTitles + settingsResources.strings(settings, "enable_adb_wireless", "adb_wireless_settings")
@@ -64,7 +66,7 @@ internal object WirelessPairingNavigator {
         var scrolls = 0
         withTimeoutOrNull(TIMEOUT_MS) {
             delay(CHECK_INTERVAL_MS)
-            while (ScreenAccessibility.instance.value === service) {
+            while (!pause.paused() && ScreenAccessibility.instance.value === service) {
                 val window = focusedApplicationWindow(service)
                 val root = runCatching { window?.root }.getOrNull()
                 val foregroundPackage = root?.packageName?.toString()

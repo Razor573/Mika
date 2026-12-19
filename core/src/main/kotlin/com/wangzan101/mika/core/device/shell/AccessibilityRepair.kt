@@ -54,6 +54,8 @@ class AccessibilityRepair(
     /** App 自己就能写系统设置(拿到了修改系统设置的授权)时为 true:这时不用等内置助手。 */
     private val direct: () -> Boolean = { false },
     private val now: () -> Long = System::currentTimeMillis,
+    /** 用户暂停了 Mika 时为 true(读持久化的暂停标记):即使助手状态还没跟上,也不自动打开无障碍。 */
+    private val paused: () -> Boolean = { false },
 ) {
     private val _last = MutableStateFlow<RepairOutcome?>(null)
     val last: StateFlow<RepairOutcome?> = _last.asStateFlow()
@@ -98,7 +100,9 @@ class AccessibilityRepair(
     }
 
     private fun eligible(s: A11yObservation, h: BuiltinShellStatus, unlocked: Boolean) =
-        s.stuck && unlocked &&
+        // 暂停时绝不自动把无障碍打开:暂停本身就关掉了它,自动修好等于把暂停取消了。
+        // 恢复后照常修;修不成时恢复页再请用户去系统设置里打开。
+        !paused() && s.stuck && unlocked && h != BuiltinShellStatus.Paused &&
             (direct() || h == BuiltinShellStatus.Running) && consent().wants(RecoveryCapability.Accessibility)
 
     private suspend fun repair(

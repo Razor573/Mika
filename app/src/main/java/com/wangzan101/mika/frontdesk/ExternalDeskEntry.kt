@@ -82,6 +82,9 @@ class ExternalDeskEntry(
     override suspend fun send(
         caller: ExternalDesk.Caller, text: String, conversation: String?, new: Boolean, attachments: List<String>, waitMs: Long,
     ): ExternalDesk.Reply {
+        if (com.wangzan101.mika.settings.MikaPause.get(app).paused()) {
+            throw ExternalDesk.Refused(com.wangzan101.mika.core.run.PauseFlag.REMOTE_MESSAGE)
+        }
         if (text.isBlank() && attachments.isEmpty()) throw ExternalDesk.Refused(tr(R.string.external_nothing_to_send))
         val target = withContext(Dispatchers.IO) { target(caller, conversation, new) }
         val line = target.line

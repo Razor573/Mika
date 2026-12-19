@@ -74,7 +74,7 @@ class McpRuntime(
         load = { File(context.filesDir, TOKEN_CLIENTS_FILE).takeIf { it.isFile }?.readText() },
         save = { text -> com.wangzan101.mika.core.workspace.AtomicFiles.write(File(context.filesDir, TOKEN_CLIENTS_FILE), text.toByteArray(), durable = false) })
     private val endpoints = RemoteEndpoints(tasks, BuildConfig.VERSION_NAME, device = device.access, history = history, records = records, calls = calls, companion = companion,
-        log = taskLog, tokenClients = tokenClients,
+        paused = com.wangzan101.mika.settings.MikaPause.get(context), log = taskLog, tokenClients = tokenClients,
         // 小应用的工具:每次请求现取端口,取不到也只是没有这些工具
         miniapps = {
             runCatching { com.wangzan101.mika.miniapp.MiniApps.get(context).port }

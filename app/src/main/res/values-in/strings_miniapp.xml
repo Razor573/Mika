@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">%1$d nilai yang tidak cocok dengan aplikasi mini ini akan dikosongkan.</string>
     <string name="miniapp_import_data_skipped">%1$d catatan yang nilai wajibnya tidak cocok akan dilewati.</string>
+    <string name="miniapp_paused">Mika dijeda. Di sini Anda tetap bisa melihat dan mencatat; tugas untuk Mika atau AI menunggu sampai dilanjutkan.</string>
 </resources>

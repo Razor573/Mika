@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">有 %1$d 個值和這個小應用對不上，新增後留空。</string>
     <string name="miniapp_import_data_skipped">有 %1$d 筆紀錄的必填項對不上，不會匯入。</string>
+    <string name="miniapp_paused">Mika 已暫停：這裡照常能看、能記，交給 Mika 和 AI 的事等恢復後再做。</string>
 </resources>

@@ -281,6 +281,7 @@ object PhoneSetupCopy {
         }
         BuiltinShellStatus.NotPaired -> tr(R.string.phone_line_not_paired)
         BuiltinShellStatus.WirelessDebuggingOff -> tr(R.string.phone_line_wireless_off)
+        BuiltinShellStatus.Paused -> tr(R.string.pause_helper_paused)
         BuiltinShellStatus.Connecting -> when {
             shizukuStart -> SHIZUKU_STARTING_LINE
             rootStart -> ROOT_STARTING_LINE

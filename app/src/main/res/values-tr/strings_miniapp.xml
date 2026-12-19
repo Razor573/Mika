@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">Bu mini uygulamaya uymayan %1$d değer boş bırakılacak.</string>
     <string name="miniapp_import_data_skipped">Zorunlu değeri uymayan %1$d kayıt atlanacak.</string>
+    <string name="miniapp_paused">Mika duraklatıldı. Burada yine görüntüleyip kayıt ekleyebilirsin; Mika\'ya veya yapay zekâya verilen işler devam ettirince yapılır.</string>
 </resources>

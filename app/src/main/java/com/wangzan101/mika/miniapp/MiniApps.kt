@@ -34,6 +34,7 @@ import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.memory.MemoryRuntime
 import com.wangzan101.mika.settings.FeatureFlags
+import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.modelFor
 import com.wangzan101.mika.voice.SpeechChoice
@@ -202,11 +203,11 @@ class MiniApps private constructor(context: Context) {
     private val deskApps by lazy { DeskApps(store) }
 
     /**
-     * 改进信号（设计稿 §11.5）：交出回答之后在后台起草一条建议。失败只记日志。
+     * 改进信号（设计稿 §11.5）：交出回答之后在后台起草一条建议。暂停着不做；失败只记日志。
      * 信号里没带用户这次的话，提示里用户的话给空（核心的 [com.wangzan101.mika.core.miniapp.MiniAppPort.signals] 只传 id 和信号）。
      */
     private fun onSignals(id: String, signals: Set<String>) {
-        if (signals.isEmpty()) return
+        if (signals.isEmpty() || MikaPause.get(app).paused()) return
         MemoryRuntime.of(app).scope.launch(Dispatchers.IO) {
             try {
                 drafting.withLock { draft(id, signals) }

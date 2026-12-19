@@ -196,7 +196,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
     /**
      * 发出:等这一屏整理好(还在等系统时先用已经到了的),放行了才附上;没字也没屏不发。
-     * 教学中面板留着(提示由 [handIn] 给)。
+     * 暂停 Mika、教学中面板留着(提示由 [handIn] 给)。
      */
     private fun send(spoken: String?) {
         val words = (spoken ?: ui.draft).trim()

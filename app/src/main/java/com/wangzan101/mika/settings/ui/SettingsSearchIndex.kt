@@ -46,6 +46,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry("web_search", Page(SettingsPage.WebSearch), R.string.web_search_title, listOf(MODEL)),
 
         SettingsSearchEntry("phone_ops", Page(SettingsPage.PhoneOps), R.string.settings_phone_ops, emptyList()),
+        SettingsSearchEntry("pause", Page(SettingsPage.Pause), R.string.pause_title, emptyList()),
         SettingsSearchEntry(
             "helper", Page(SettingsPage.PhoneOps, SettingsFocusKey.WIRELESS), R.string.phone_connection, listOf(R.string.settings_phone_ops),
             SettingsRequirement.Recovery,

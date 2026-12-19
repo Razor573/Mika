@@ -94,6 +94,7 @@ fun ChatDrawer(
     /** 让 AI 用 Mika、消息渠道:和设置里进去的是同一页。 */
     onConnectAi: () -> Unit = {},
     onChannels: () -> Unit = {},
+    onPause: () -> Unit = {},
     onSettings: () -> Unit,
     onOpen: (DrawerConversation) -> Unit,
     onAbout: () -> Unit = {},
@@ -188,6 +189,7 @@ fun ChatDrawer(
             DrawerEntry("mini", MikaIcons.Cube, stringResource(R.string.miniapp_flag_title), "drawer-miniapps", onMiniApps),
             DrawerEntry("calls", MikaIcons.Handset, stringResource(R.string.drawer_calls), "drawer-calls", onCalls),
             DrawerEntry("teach", MikaIcons.Hand, stringResource(R.string.teach_title), "drawer-teach", onTeach),
+            DrawerEntry("pause", MikaIcons.Pause, stringResource(R.string.pause_title), "drawer-pause", onPause),
             // 项目是进阶用法:还没有项目时新建入口排在这里(默认收在「更多」里);建了项目以后下面有「项目」段,标题旁的「+」就是入口,这里不再重复
             DrawerEntry("project", MikaIcons.FolderPlus, stringResource(R.string.drawer_new_project), "drawer-new-project", onNewProject),
         ).filter { it.key != "project" || !showProjectsSection }

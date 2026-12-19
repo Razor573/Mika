@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">%1$d من القيم لا تناسب هذا التطبيق المصغّر وستُترك فارغة.</string>
     <string name="miniapp_import_data_skipped">سيتم تخطي %1$d من السجلات لأن قيمتها المطلوبة لا تناسب.</string>
+    <string name="miniapp_paused">Mika متوقف مؤقتًا. يمكنك هنا العرض والتسجيل كالمعتاد؛ ما يُسند إلى Mika أو الذكاء الاصطناعي ينتظر حتى الاستئناف.</string>
 </resources>

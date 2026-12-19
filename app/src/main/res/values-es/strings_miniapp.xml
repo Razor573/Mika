@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">%1$d valores que no encajan con esta miniaplicación quedarán vacíos.</string>
     <string name="miniapp_import_data_skipped">Se omitirán %1$d registros cuyo valor obligatorio no encaja.</string>
+    <string name="miniapp_paused">Mika está en pausa. Aquí puedes seguir viendo y anotando; lo que se encargue a Mika o a la IA espera hasta que la reanudes.</string>
 </resources>

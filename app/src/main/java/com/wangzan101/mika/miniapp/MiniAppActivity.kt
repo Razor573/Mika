@@ -64,6 +64,7 @@ import com.wangzan101.mika.miniapp.ui.MiniAppMenuItem
 import com.wangzan101.mika.miniapp.ui.MiniAppScaffold
 import com.wangzan101.mika.miniapp.ui.MiniAppVersionsSheet
 import com.wangzan101.mika.settings.FeatureFlags
+import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.task.TaskService
 import com.wangzan101.mika.ui.MainActivity
 import com.wangzan101.mika.ui.components.ActionSheet
@@ -155,9 +156,11 @@ class MiniAppActivity : ComponentActivity() {
             if (now == null) gone() else entry = now
         }
         LaunchedEffect(entry.name) { setTaskDescription(ActivityManager.TaskDescription(entry.name)) }
+        val paused by MikaPause.get(this).state.collectAsState()
         val look = look()
         MiniAppScaffold(
             title = entry.name,
+            paused = paused,
             suggestion = entry.suggestions.firstOrNull(),
             menu = menuItems(entry),
             onBack = ::finish,
@@ -506,8 +509,9 @@ class MiniAppActivity : ComponentActivity() {
         }
     }
 
-    /** 建议的「好的」：在绑定的对话里把建议的目标当用户的话发出去，再打开那个对话；这条建议处理掉了。 */
+    /** 建议的「好的」：在绑定的对话里把建议的目标当用户的话发出去，再打开那个对话；这条建议处理掉了。暂停时不发。 */
     private fun acceptSuggestion(s: Suggestion) {
+        if (MikaPause.get(this).paused()) return
         lifecycleScope.launch {
             val conversation = withContext(Dispatchers.IO) {
                 mini.conversationFor(appId)?.also { removeSuggestion(s) }

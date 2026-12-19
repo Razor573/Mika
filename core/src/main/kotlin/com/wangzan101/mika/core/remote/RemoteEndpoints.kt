@@ -31,6 +31,8 @@ class RemoteEndpoints(
     private val records: RunExportSource? = null,
     private val calls: com.wangzan101.mika.core.calls.PhoneCallPort? = null,
     private val companion: RemoteCompanion? = null,
+    /** 用户暂停了 Mika:MCP 与 CLI 接口共用这一个标记([refuseRemote])。 */
+    private val paused: com.wangzan101.mika.core.run.PauseFlag = com.wangzan101.mika.core.run.PauseFlag.Never,
     /** 远程任务记录:电脑开的每个任务记一条(经哪条路、从哪来、要做什么)。 */
     private val log: RemoteTaskLog? = null,
     /** 小应用（设计稿 §13）：每次请求现取，总开关关着时给 null，mika_miniapp_* 工具就都不出现。 */
@@ -58,9 +60,9 @@ class RemoteEndpoints(
         val scopedTasks = tasks.scope(owner).let { scoped ->
             log?.let { RemoteTaskLog.origin(req).let { (via, from) -> LoggedRemoteTasks(scoped, it, via, from) } } ?: scoped
         }
-        val service = RemoteTaskService(scopedTasks, records = records?.scope(owner))
+        val service = RemoteTaskService(scopedTasks, records = records?.scope(owner), paused = paused)
         // 亮屏/通话/小应用:MCP 工具和 HTTP 接口用同一份
-        val phone = PhoneTools(device.takeIf { deviceAccess }, calls.takeIf { deviceAccess }, miniapps(), miniappInstall)
+        val phone = PhoneTools(device.takeIf { deviceAccess }, calls.takeIf { deviceAccess }, miniapps(), miniappInstall, paused)
         if (protocol != null && req.path == protocol.path) return protocol.handle(req, service, phone, desk, serverVersion) { seen(req, it) }
         if (req.path == RemoteTaskApi.ROOT || req.path.startsWith("${RemoteTaskApi.ROOT}/")) {
             seen(req, req.header("x-mika-client")?.take(64))

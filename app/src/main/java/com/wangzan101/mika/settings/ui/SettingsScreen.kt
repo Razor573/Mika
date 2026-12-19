@@ -182,6 +182,7 @@ fun SettingsScreen(
         Fix.AddModel -> onOpenModels()
         // Shizuku 待授权之类:到手机操作页,亮出 Shizuku 那一行
         Fix.OpenPhoneHelper -> { focusHost.request(SettingsFocusKey.SHIZUKU); page = SettingsPage.PhoneOps }
+        Fix.OpenPause -> page = SettingsPage.Pause
         else -> onFix(f)
     }
     val onProblem: (Problem) -> Unit = { p -> StatusCopy.directFix(p)?.let(::fix) ?: run { explaining = p } }
@@ -205,6 +206,7 @@ fun SettingsScreen(
     val discord = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).discord }
     val slack = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).slack }
     val flags = remember { FeatureFlags.get(context) }
+    val paused by remember { com.wangzan101.mika.settings.MikaPause.get(context).state }.collectAsState()
     var splashSkip by remember { mutableStateOf(flags.splashSkip()) }
     var operatingPace by remember { mutableStateOf(flags.operatingPace()) }
     val capsuleMode by remember(flags) { flags.capsuleModeChanges() }.collectAsState(flags.capsuleMode())
@@ -326,6 +328,8 @@ fun SettingsScreen(
             capsuleMode = capsuleMode, onOpenCapsule = { page = SettingsPage.Capsule },
             language = language, onOpenLanguage = { page = SettingsPage.Language },
             onOpenBackup = { page = SettingsPage.Backup },
+            paused = paused,
+            onOpenPause = { page = SettingsPage.Pause },
             onOpenPersonas = onOpenPersonas,
             onOpenAdvanced = { page = SettingsPage.Advanced },
             versionName = BuildConfig.VERSION_NAME, updateVersion = updateVersion, onOpenAbout = onOpenAbout,
@@ -471,6 +475,7 @@ fun SettingsScreen(
             onOpenPermission = { openPermission(SettingsPage.Proactive, it) })
         SettingsPage.ProactiveDiag -> com.wangzan101.mika.proactive.ui.ProactiveDiagScreen(onBack = back)
         SettingsPage.Backup -> BackupScreen(onBack = back)
+        SettingsPage.Pause -> PauseScreen(onBack = back, onFix = ::fix)
     }
     }
     }
@@ -559,6 +564,8 @@ internal fun SettingsContent(
     language: AppLanguage = AppLanguage.System,
     onOpenLanguage: () -> Unit = {},
     onOpenBackup: (() -> Unit)? = null,
+    paused: Boolean = false,
+    onOpenPause: (() -> Unit)? = null,
     onOpenPersonas: (() -> Unit)? = null,
     onOpenAdvanced: () -> Unit = {},
     /** 网页搜索此刻的设置,写在「模型」组那一行右边;为空(还没读出来)时不显示这一行。 */
@@ -681,10 +688,22 @@ internal fun SettingsContent(
 
         CardGap()
         GroupCard {
-            onOpenBackup?.let {
-                ListRow(MikaIcons.Data, stringResource(R.string.backup_title), first = true, onClick = it) { RowChevron() }
+            var first = true
+            fun take(): Boolean = first.also { first = false }
+            onOpenPause?.let {
+                ListRow(
+                    MikaIcons.Pause, stringResource(R.string.pause_title), first = take(), onClick = it,
+                    modifier = Modifier.testTag("settings-pause"),
+                ) {
+                    if (paused) StatusPill(stringResource(R.string.pause_helper_paused), PillTone.Warn)
+                    else RowValue(stringResource(R.string.pause_state_active))
+                    RowChevron()
+                }
             }
-            ListRow(MikaIcons.Sliders, stringResource(R.string.settings_advanced), first = onOpenBackup == null, onClick = onOpenAdvanced) { RowChevron() }
+            onOpenBackup?.let {
+                ListRow(MikaIcons.Data, stringResource(R.string.backup_title), first = take(), onClick = it) { RowChevron() }
+            }
+            ListRow(MikaIcons.Sliders, stringResource(R.string.settings_advanced), first = take(), onClick = onOpenAdvanced) { RowChevron() }
         }
 
         // 关于不是设置(看版本、检查更新),单独一张卡放在最后

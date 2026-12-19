@@ -330,6 +330,8 @@ object MikaIcons {
     )
     /** 实心:播放(操作回放)。 */
     val Play = filled("play", "M8 5 v14 l11 -7 z")
+    /** 暂停:两道竖线(暂停 Mika)。 */
+    val Pause = stroke("pause", "M9 6 v12", "M15 6 v12")
     /** 区域截图:标记。圆角框加一枚箭头，线宽和圆角跟应用格子图标一致。 */
     val Mark = stroke(
         "mark",

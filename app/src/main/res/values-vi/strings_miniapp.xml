@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">%1$d giá trị không hợp với ứng dụng mini này sẽ để trống.</string>
     <string name="miniapp_import_data_skipped">%1$d bản ghi có giá trị bắt buộc không hợp sẽ bị bỏ qua.</string>
+    <string name="miniapp_paused">Mika đang tạm dừng. Ở đây bạn vẫn xem và ghi như thường; việc giao cho Mika hoặc AI sẽ chờ đến khi bạn tiếp tục.</string>
 </resources>
