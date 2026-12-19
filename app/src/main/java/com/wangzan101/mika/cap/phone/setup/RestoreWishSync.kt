@@ -53,7 +53,7 @@ class RestoreWishSync(
             on
         }
         val wishes = combine(capsuleAlways, taskRunning, consent, accessibilityOn, paused) { always, busy, c, on, p ->
-            if (p) RestoreWish(0) else RestoreWish.of(always, busy, c.wants(RecoveryCapability.Accessibility), on)
+            if (p) RestoreWish(revive = false, accessibility = false) else RestoreWish.of(always, busy, c.wants(RecoveryCapability.Accessibility), on)
         }.distinctUntilChanged()
         scope.launch { combine(hub.shell, wishes, ::Pair).collect { (shell, wish) -> sender.update(shell, wish) } }
     }

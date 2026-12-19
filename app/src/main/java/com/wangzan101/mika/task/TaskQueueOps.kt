@@ -80,7 +80,7 @@ internal fun TaskService.queueFollowUp(threadId: String, text: String, messageId
     // 暂停时不入队:入了队,恢复后就会自己跑起来。调用方写进去的那一项也拿掉
     if (pausedBlocks()) {
         center.followUps.remove(messageId)
-        finishPausedStart(com.wangzan101.mika.core.run.RunProvenance(), null, null, null, null, null, followUp = null)
+        finishPausedStart(com.wangzan101.mika.core.run.RunProvenance(), null, null, null, null, followUp = null)
         return
     }
     val item = QueuedFollowUp(messageId, threadId, text, System.currentTimeMillis(), source)

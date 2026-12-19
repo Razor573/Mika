@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -189,10 +192,10 @@ class RecoveryPermissions(
         failure ?: PermissionResult.Done
     }
 
-    /** 一直看着内置助手的状态:每次变成运行中(连接刚可用)就 [applyPending]。 */
-    suspend fun applyWhenRunning(status: Flow<BuiltinShellStatus>) {
-        status.collect { state ->
-            if (state == BuiltinShellStatus.Running) applyPending()
+    /** 一直看着内置助手的状态:每次变成运行中(连接刚可用)且允许动作时就 [applyPending]。 */
+    suspend fun applyWhenRunning(status: Flow<BuiltinShellStatus>, active: Flow<Boolean> = flowOf(true)) {
+        combine(status, active) { s, a -> s to a }.distinctUntilChanged().collect { (state, a) ->
+            if (a && state == BuiltinShellStatus.Running) applyPending()
         }
     }
 

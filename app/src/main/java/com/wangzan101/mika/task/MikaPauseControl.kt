@@ -95,9 +95,14 @@ class MikaPauseControl internal constructor(
 
         fun create(context: Context): MikaPauseControl {
             val app = context.applicationContext
-            return MikaPauseControl(app, MikaPause.get(app), PhoneServices.of(app).shellControl) {
-                app.checkSelfPermission(PermissionCommands.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
-            }
+            return MikaPauseControl(
+                app = app,
+                pause = MikaPause.get(app),
+                shell = PhoneServices.of(app).shellControl,
+                canWriteSecureSettings = {
+                    app.checkSelfPermission(PermissionCommands.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+                },
+            )
         }
     }
 
