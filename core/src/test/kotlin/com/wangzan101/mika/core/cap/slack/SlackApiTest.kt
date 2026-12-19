@@ -92,12 +92,6 @@ class SlackApiTest {
         }
     }
 
-    @Test fun pairCodeExtraction() {
-        assertTrue(SlackApi.extractPairCode("!pair ab23cd", "AB23CD"))
-        assertTrue(SlackApi.extractPairCode("/pair AB23CD", "AB23CD"))
-        assertFalse(SlackApi.extractPairCode("!pair WRONG", "AB23CD"))
-    }
-
     @Test fun socketLeavesTheEnvelopeUnacknowledgedWhenSavingFails() = runTest {
         val closed = CountDownLatch(1)
         val acks = mutableListOf<String>()

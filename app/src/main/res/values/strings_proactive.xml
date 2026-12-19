@@ -11,14 +11,7 @@
     <string name="proactive_inbox">Recent notifications</string>
     <string name="proactive_inbox_empty">Nothing yet</string>
     <string name="proactive_history_more">+%1$d earlier</string>
-    <string name="proactive_helper_grant">Let Mika\'s helper grant it</string>
-    <string name="proactive_helper_grant_body">Mika\'s phone helper will turn on \"Notification access\" for Mika in system settings.\n\nThis is a sensitive permission: technically it allows reading all notifications. Mika only reads the apps you tick on this page. You can revoke it any time in system settings.</string>
-    <string name="proactive_helper_grant_confirm">Grant</string>
-    <string name="proactive_helper_unavailable">Phone control isn\'t set up yet. Set it up first, or use \"Grant access\" above.</string>
-    <string name="proactive_helper_failed">Couldn\'t grant it this way. Try \"Grant access\" above.</string>
     <string name="proactive_triage_no_model">No model is set up. Choose one in Settings › Model first.</string>
-    <string name="proactive_triage_consent_title">Send notifications to a model?</string>
-    <string name="proactive_triage_reconfirm_action">Confirm</string>
     <string name="proactive_triage_counts">Pending %1$d · judged %2$d · failed %3$d · cooling down %4$d</string>
     <string name="proactive_triage_sending">sending a batch</string>
     <string name="proactive_triage_state_tokens">Today\'s triage token share is used up. Triage resumes tomorrow.</string>
@@ -27,8 +20,6 @@
     <string name="proactive_triage_state_unreachable">Can\'t reach the model; will try again later.</string>
     <string name="proactive_triage_retry">Retry the failed ones once</string>
     <string name="proactive_triage_budget">Today %1$s / limit %2$s tokens, %3$d / %4$d requests</string>
-    <string name="proactive_triage_budget_title">Daily token limit for proactive</string>
-    <string name="proactive_triage_budget_sub">Proactive model calls stop for the day at this limit, or after %1$d requests. Triage stops at %2$d%% of each, leaving the rest for other proactive features.</string>
     <string name="proactive_triage_ignore">Ignore</string>
     <string name="proactive_triage_remember">Remember</string>
     <string name="proactive_triage_surface">Worth a look</string>
@@ -38,7 +29,6 @@
     <string name="proactive_triage_capped">this app reached today\'s alert limit</string>
     <string name="notice_hint_title">Worth a look</string>
     <string name="notice_hint_capsule_desc">Mika, %1$d notifications worth a look</string>
-    <string name="notice_hint_open">Show notifications worth a look</string>
     <string name="notice_hint_entry">Worth a look (%1$d)</string>
     <string name="notice_hint_feedback">Seen %1$d · handled before seeing %2$d</string>
     <string name="notice_hint_reason">Why: %1$s</string>
@@ -46,30 +36,17 @@
     <string name="notice_talk_intro">I picked out %1$d notifications you may want to look at:</string>
     <string name="notice_talk_more">%1$d more are not listed; open the reminder again to see them.</string>
     <string name="notice_talk_outro">Tell me which one you want me to handle. Just reply here.</string>
-    <string name="proactive_status_consent">Not yet confirmed which model the notifications go to</string>
     <string name="proactive_status_working">Working · %1$d notifications received today</string>
     <string name="proactive_apps_unreadable">The list of apps to read could not be loaded, so nothing is being read. Choose the apps again; what was gathered before is not affected.</string>
     <string name="proactive_apps_unsaved">That change could not be saved (storage may be full). Please choose it again. If you chose “Not read”, the app is already no longer being read.</string>
-    <string name="proactive_known_sub">%1$d topics · %2$d people and groups</string>
-    <string name="proactive_diag">Diagnostics</string>
-    <string name="proactive_consent_body">The text of notifications from the apps you chose (title, text and recent messages) will be sent to %1$s, model %2$s, to decide which are worth flagging and to gather short topics and the names and guessed relationships of the people and groups you chat with. What is gathered is stored on this phone, encrypted.\n\nTurning the main switch off stops all sending.</string>
     <string name="proactive_apps_auto_note">Apps that often get messages were picked when you turned this on. You can change them.</string>
-    <string name="proactive_usage">Usage</string>
-    <string name="proactive_ask_notices">Tasks can ask about notifications</string>
-    <string name="proactive_ask_notices_sub">For example, “Who messaged me on WeChat today?”</string>
-    <string name="proactive_carry">Add today\'s messages to tasks automatically</string>
-    <string name="proactive_carry_note">With “Add today\'s messages to tasks automatically” on, each task you start on this phone gets today\'s and yesterday\'s digest and what Mika has noticed about you, marked as coming from notifications and not from you. This is sent to the model that runs the task, which may not be the one you confirmed here.</string>
-    <string name="proactive_footer">Notification text is sent to the model you confirmed; the original text is stored encrypted on the phone for up to 2 days.</string>
-    <string name="proactive_details">More details</string>
-    <string name="proactive_details_body">Sent to the model: the title, text and recent messages of notifications from the apps you chose, one app at a time, to the model you confirmed; plus the app\'s package name, whether it is a group or private chat, whether you opened or dismissed each notification, and the names of up to 30 existing topics. Daily, weekly and monthly digests are made only from sentences already written, not from the notification text. The daily one is also given the names of the chats.\n\nStored on this phone, encrypted: short topics, and the names and guessed relationships of the people and groups you chat with. Sorting results stay in memory only. When you open a reminder, those notifications are written into a conversation and kept like your other conversations; if you continue there, that text goes to the model doing the work. Turning this off, or deleting or clearing things under “What Mika has gathered”, does not delete that conversation. With “Tasks can ask about notifications” on, these are also stored: notification text (up to 2 days), the notes made from it (8 days), each day\'s digest (35 days), weekly digests (26 weeks) and monthly digests (2 years).\n\nWith “Add today\'s messages to tasks automatically” on, each task you start on this phone gets today\'s and yesterday\'s digest and what Mika has noticed about you, marked as coming from notifications and not from you. This is sent to the model that runs the task, which may not be the one you confirmed here.\n\nTurning the switch off: nothing more is read or sent, and unhandled notifications and stored notification text are deleted. Topics, contacts and digests already gathered stay; delete them under “What Mika has gathered”. Notification access itself stays granted until you revoke it in system settings.</string>
+    <string name="proactive_footer">Notification text is sent to the model you chose; the original text is stored encrypted on the phone for up to 2 days.</string>
     <string name="proactive_apps_title">Which apps to read</string>
     <string name="proactive_apps_search">Search apps</string>
     <string name="proactive_apps_reading">Reading · %1$d</string>
     <string name="proactive_apps_others">Other apps · %1$d</string>
-    <string name="proactive_apps_all">Select all</string>
     <string name="proactive_apps_none">Deselect all</string>
     <string name="proactive_apps_none_body">Topics and contacts learned from their notifications will be deleted too.</string>
-    <string name="proactive_apps_names_more">%1$s and more</string>
     <plurals name="proactive_apps_count">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>
@@ -78,4 +55,7 @@
         <item quantity="one">Stop reading %1$d app?</item>
         <item quantity="other">Stop reading these %1$d apps?</item>
     </plurals>
+    <string name="proactive_unauthorized">Notification access is off</string>
+    <string name="proactive_grant">Grant</string>
+    <string name="proactive_diag_title">Notification diagnostics</string>
 </resources>

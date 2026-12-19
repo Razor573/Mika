@@ -1,6 +1,6 @@
 package com.wangzan101.mika.discord
 
-import android.util.Log
+import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.channel.ChannelGroupMentions
 import com.wangzan101.mika.channel.ChannelInbox
 import com.wangzan101.mika.channel.ChannelPlaceholders
@@ -8,6 +8,7 @@ import com.wangzan101.mika.channel.PendingChannelMessage
 import com.wangzan101.mika.core.agent.AttachmentLines
 import com.wangzan101.mika.core.cap.discord.DiscordApi
 import com.wangzan101.mika.core.cap.discord.DiscordMessage
+import com.wangzan101.mika.core.run.ChannelPairing
 import com.wangzan101.mika.core.run.Channel
 import com.wangzan101.mika.core.run.ChannelInputSink
 import com.wangzan101.mika.core.run.ChannelPeer
@@ -61,13 +62,13 @@ class DiscordChannel(
                 when (delivery) {
                     is Delivery.Image -> {
                         if (!images.verify(peer, delivery)) {
-                            Log.w(TAG, "Skipping unverified outbound Discord image: ${delivery.uri}")
+                            MikaLog.w(TAG, "Skipping unverified outbound Discord image: ${delivery.uri}")
                             return@withContext SendOutcome.Failed
                         }
                         // 本地读图出错:肯定没发出去
                         val bytes = try { images.read(peer, delivery) } catch (e: CancellationException) { throw e }
                         catch (e: Exception) {
-                            Log.w(TAG, "Failed to read outbound Discord image", e)
+                            MikaLog.w(TAG, "Failed to read outbound Discord image", e)
                             return@withContext SendOutcome.Failed
                         }
                         val fileName = delivery.name.ifBlank { delivery.uri.substringAfterLast('/') }.ifBlank { "image.jpg" }
@@ -87,7 +88,7 @@ class DiscordChannel(
                 placeholders.retire(delivery) { api.deleteMessage(account.botToken, targetOf(peer), it) }
                 SendOutcome.Delivered
             } catch (e: Exception) {
-                sendOutcomeOf(e).also { Log.w(TAG, "Discord delivery send $it", e) }
+                sendOutcomeOf(e).also { MikaLog.w(TAG, "Discord delivery send $it", e) }
             }
         }
     }
@@ -125,7 +126,7 @@ class DiscordChannel(
 
         val text = composePromptText(message, body)
         val hasImages = message.imageAttachments().isNotEmpty()
-        if (isPairingCommand(body)) {
+        if (ChannelPairing.isPairingCommand(body)) {
             store.acknowledge(message.id)
             return
         }
@@ -198,11 +199,6 @@ class DiscordChannel(
     private fun composePromptText(message: DiscordMessage, body: String = message.content.trim()): String {
         val quoted = message.referencedMessage?.content?.trim()?.takeIf { it.isNotEmpty() } ?: return body
         return if (body.isEmpty()) quoted else "> $quoted\n\n$body"
-    }
-
-    private fun isPairingCommand(text: String): Boolean {
-        val lower = text.trim().lowercase()
-        return lower.startsWith("!pair ") || lower.startsWith("/pair ")
     }
 
     companion object {

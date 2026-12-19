@@ -32,7 +32,6 @@
     <string name="skill_update_overwrites">Những chỗ bạn sửa trên điện thoại này sẽ bị thay thế.</string>
     <string name="skill_update_done">Đã cập nhật. “Khôi phục phiên bản trước” sẽ đưa bản cũ trở lại.</string>
     <string name="skill_rewrite_prompt">Hãy viết lại kỹ năng dưới đây theo định dạng kỹ năng của Mika và lưu thành một kỹ năng cá nhân mới. Giữ các bước và phần kiểm tra; không thay đổi kỹ năng gốc.\n\n%1$s</string>
-    <string name="skill_share_zip">Chia sẻ dạng zip</string>
     <string name="skill_fix_line_endings">Đã thống nhất ký tự xuống dòng</string>
     <string name="skill_fix_skill_file_renamed">Dùng tệp chính làm SKILL.md</string>
     <string name="skill_fix_name_from_path">Tên lấy từ thư mục</string>

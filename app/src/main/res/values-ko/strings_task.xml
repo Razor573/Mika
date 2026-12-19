@@ -7,9 +7,6 @@
     <string name="parallel_low_ram">이 휴대전화는 메모리가 적어서 한 번에 앱 하나만 조작해요</string>
     <string name="skill_suspended">이 스킬이 최근에 잘 동작하지 않아서 일시 중지했어요: %1$s</string>
     <string name="skill_verified">스킬이 잘 동작해서 이제 정식으로 사용해요: %1$s</string>
-    <string name="skill_learned">Mika가 스킬을 배웠어요: %1$s</string>
-    <string name="skill_app_draft">Mika가 %1$s에 대해 몇 가지 사실을 적어 두었어요. 검토해 주세요</string>
-    <string name="skill_app_revised">Mika가 %1$s에 대한 노트를 수정했어요. 검토해 주세요</string>
     <string name="recovered_result">복구된 작업 결과</string>
     <string name="recover_delivery_failed">지난 작업은 끝났지만 결과 알림을 보내지 못했어요. 채팅을 확인하세요.</string>
     <string name="recover_maybe_delivered">지난 결과가 이미 전달됐을 수 있어요. 두 번 하지 않도록 채팅을 먼저 확인하세요.</string>
@@ -39,7 +36,7 @@
     <string name="task_no_a11y">Mika의 접근성 서비스가 꺼져 있어요. 시스템 설정의 접근성에서 Mika를 켜세요.</string>
     <string name="task_a11y_not_running">Mika의 접근성 서비스는 켜져 있지만 Android가 아직 연결하지 않았어요. 시스템 설정의 접근성에서 Mika를 껐다가 다시 켜세요. Android가 차단하면 먼저 Mika 앱 정보에서 제한된 설정을 허용하세요.</string>
     <string name="task_error">작업 오류: %1$s</string>
-    <string name="task_app_blocked">“%1$s”이(가) 비활성화되어 있어서 Mika가 읽거나 조작할 수 없어요. 설정 › 앱 접근에서 허용한 뒤 다시 시도하세요.</string>
+    <string name="task_app_blocked">“%1$s”이(가) 비활성화되어 있어서 Mika가 읽거나 조작할 수 없어요. 설정 › 휴대전화 제어 › 앱 접근에서 허용한 뒤 다시 시도하세요.</string>
     <string name="task_app_this_app">이 앱</string>
     <string name="task_app_protected">이 화면은 직접 처리해야 해요. Mika가 자동으로 할 수 없어요.</string>
     <string name="task_app_unverified">어떤 앱이 앞에 있는지 확인하지 못해서 더 이상 진행하지 않았어요. 다시 시도하거나 대상 앱을 먼저 여세요.</string>
@@ -75,11 +72,11 @@
     <string name="screens_hide_preview">실시간 화면 숨기기</string>
     <string name="screens_waiting">대기 중</string>
     <string name="screens_needs_you">확인 필요</string>
-    <string name="task_trigger_time_limit">예약 작업이 %1$d분을 넘겨서 멈췄어요.</string>
     <string name="trigger_failed_streak">예약 작업이 %1$d번 연속 실패했어요</string>
     <string name="trigger_failed_streak_hint">예약 작업 페이지에서 이 계획을 일시 중지하거나 바꿀 수 있어요.</string>
     <string name="task_no_phone_helper_shizuku">휴대전화 제어가 준비되지 않았습니다. Shizuku를 시작하고 Mika에 권한을 부여하세요(또는 설정에서 휴대전화 제어 확인). 웹 및 파일 작업에는 영향이 없습니다.</string>
     <string name="task_video_submitted">동영상 작업을 보냈어요</string>
     <string name="task_video_queued">동영상 작업 대기 중</string>
     <string name="task_video_running">동영상 생성 중…</string>
+    <string name="skill_learned_trial">Mika가 스킬을 배웠어요. 먼저 시험 사용해요: %1$s</string>
 </resources>

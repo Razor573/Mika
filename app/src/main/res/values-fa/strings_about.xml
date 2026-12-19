@@ -130,4 +130,5 @@
     <string name="licenses_note_models_dev">اطلاعات داخلی مدل‌ها (بافت، بینایی، فراخوانی ابزار، استدلال) از داده‌های آن ساخته می‌شود. %1$s</string>
     <string name="about_update_download_size">دانلود به‌روزرسانی · %1$s</string>
     <string name="about_update_wifi_hint">با وصل شدن به Wi-Fi خودکار دانلود می‌شود</string>
+    <string name="licenses_note_tailscale">کتابخانهٔ کلاینت (tsnet) برای دسترسی از راه دور «استفاده از Tailscale»، درون libmikats.so. %1$s</string>
 </resources>

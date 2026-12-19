@@ -1,11 +1,11 @@
 package com.wangzan101.mika.cap.sandbox
 
+import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.wangzan101.mika.core.cap.sandbox.SandboxStatus
 import com.wangzan101.mika.sandbox.SandboxService
-import com.wangzan101.mika.settings.FeatureFlags
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +30,6 @@ object RuntimePreparer {
     /** 需要准备就开始,返回这次准备(已在准备就返回那一个);不需要返回 null。 */
     @Synchronized
     fun ensure(context: Context, retryFailed: Boolean = false): Job? {
-        if (FeatureFlags.get(context).quitRequested()) return null
         current?.let { return it }
         val app = context.applicationContext
         val state = SandboxState.get(app)
@@ -47,7 +46,7 @@ object RuntimePreparer {
                 throw e
             } catch (e: Exception) {
                 failed = true
-                Log.w(TAG, "runtime preparation failed", e)
+                MikaLog.w(TAG, "runtime preparation failed", e)
             }
         }
         job = j
@@ -60,7 +59,7 @@ object RuntimePreparer {
         return j
     }
 
-    /** 完全退出:取消解包并撤掉准备通知;进度文件仍由安装器按原子写入规则保留,下次打开可重新准备。 */
+    /** 导入备份后关闭 Mika 时调:取消解包并撤掉准备通知;进度文件仍由安装器按原子写入规则保留,下次打开可重新准备。 */
     @Synchronized
     fun stop(context: Context) {
         job?.cancel()

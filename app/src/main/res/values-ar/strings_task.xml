@@ -7,9 +7,6 @@
     <string name="parallel_low_ram">ذاكرة هذا الهاتف قليلة، لذا يُشغَّل تطبيق واحد في كل مرة</string>
     <string name="skill_suspended">لم تكن هذه المهارة تعمل مؤخرًا، لذا أُوقفت مؤقتًا: %1$s</string>
     <string name="skill_verified">نجحت المهارة، وهي الآن قيد الاستخدام المعتاد: %1$s</string>
-    <string name="skill_learned">تعلّم Mika مهارة: %1$s</string>
-    <string name="skill_app_draft">دوّن Mika بعض المعلومات عن %1$s لمراجعتها</string>
-    <string name="skill_app_revised">راجع Mika ملاحظاته عن %1$s لمراجعتها</string>
     <string name="recovered_result">نتيجة المهمة المستعادة</string>
     <string name="recover_delivery_failed">انتهت المهمة الأخيرة، لكن تعذّر إرسال إشعار نتيجتها. تحقق من المحادثة.</string>
     <string name="recover_maybe_delivered">ربما أُرسلت النتيجة الأخيرة بالفعل. تحقق من المحادثة أولًا لتجنب تكرارها.</string>
@@ -49,7 +46,7 @@
     <string name="task_no_a11y">خدمة إمكانية الوصول في Mika متوقفة. فعّل Mika ضمن إمكانية الوصول في إعدادات النظام.</string>
     <string name="task_a11y_not_running">خدمة إمكانية الوصول في Mika مفعّلة، لكن Android لم يتصل بها. أوقف Mika ثم أعد تشغيله ضمن إمكانية الوصول في إعدادات النظام. إذا منع Android ذلك، فاسمح أولًا بالإعدادات المقيّدة في معلومات تطبيق Mika.</string>
     <string name="task_error">خطأ في المهمة: %1$s</string>
-    <string name="task_app_blocked">«%1$s» معطّل، لذا لا يستطيع Mika قراءته أو تشغيله. اسمح به من الإعدادات › الوصول إلى التطبيقات ثم حاول مجددًا.</string>
+    <string name="task_app_blocked">«%1$s» معطّل، لذا لا يستطيع Mika قراءته أو تشغيله. اسمح به من الإعدادات › التحكم بالهاتف › الوصول إلى التطبيقات ثم حاول مجددًا.</string>
     <string name="task_app_this_app">هذا التطبيق</string>
     <string name="task_app_protected">يتطلب هذا التطبيق أن تتولى الأمر بنفسك؛ لا يستطيع Mika أتمتته.</string>
     <string name="task_app_unverified">تعذّر التحقق من التطبيق الظاهر، لذا لم يُتخذ أي إجراء آخر. حاول مجددًا أو افتح التطبيق المطلوب أولًا.</string>
@@ -95,11 +92,11 @@
     <string name="screens_hide_preview">إخفاء الشاشة المباشرة</string>
     <string name="screens_waiting">بانتظار</string>
     <string name="screens_needs_you">تحتاج إليك</string>
-    <string name="task_trigger_time_limit">استغرقت المهمة المجدولة أكثر من %1$d دقيقة، لذا توقفت.</string>
     <string name="trigger_failed_streak">المهمة المجدولة: عدد مرات الفشل المتتالية %1$d</string>
     <string name="trigger_failed_streak_hint">يمكنك إيقاف هذه الخطة مؤقتًا أو تغييرها من صفحة المهام المجدولة.</string>
     <string name="task_no_phone_helper_shizuku">التحكم بالهاتف غير جاهز. ابدأ Shizuku وامنح Mika الإذن (أو تحقق من التحكم بالهاتف في الإعدادات). مهام الويب والملفات غير متأثرة.</string>
     <string name="task_video_submitted">تم إرسال مهمة الفيديو</string>
     <string name="task_video_queued">مهمة الفيديو في قائمة الانتظار</string>
     <string name="task_video_running">جارٍ إنشاء الفيديو…</string>
+    <string name="skill_learned_trial">تعلّم Mika مهارة، وهي قيد التجربة الآن: %1$s</string>
 </resources>

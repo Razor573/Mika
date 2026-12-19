@@ -1,6 +1,12 @@
 package com.wangzan101.mika.settings.ui
 
-import android.app.ActivityManager
+import com.wangzan101.mika.cap.phone.setup.PhoneSetupCopy
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.wangzan101.mika.core.agent.SpeedFlags
+import com.wangzan101.mika.ui.components.focusHighlightTarget
+import com.wangzan101.mika.telegram.ui.TelegramEntryStatus
+import com.wangzan101.mika.wechat.ui.WechatEntryStatus
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
@@ -16,7 +22,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,10 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import com.wangzan101.mika.ui.components.ValueTone
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.wangzan101.mika.BuildConfig
 import com.wangzan101.mika.R
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
@@ -36,14 +40,12 @@ import com.wangzan101.mika.cap.sandbox.SandboxState
 import com.wangzan101.mika.cap.web.WebProxy
 import com.wangzan101.mika.capsule.CapsuleMode
 import com.wangzan101.mika.capsule.CapsuleSetup
-import com.wangzan101.mika.core.agent.SpeedFlags
 import com.wangzan101.mika.core.cap.sandbox.SandboxStatus
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
 import com.wangzan101.mika.i18n.AppLanguage
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.i18n.trPlural
-import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.settings.AccessibilityState
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.NetProxyStore
@@ -55,10 +57,8 @@ import com.wangzan101.mika.settings.SystemStatus
 import com.wangzan101.mika.settings.WebSearchConfig
 import com.wangzan101.mika.settings.WebSearchSettings
 import com.wangzan101.mika.settings.configFor
-import com.wangzan101.mika.settings.notificationOverview
 import com.wangzan101.mika.settings.setVisionGroundingVerified
 import com.wangzan101.mika.ui.NavSlide
-import com.wangzan101.mika.task.ParallelCapability
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.FocusTargetHost
@@ -74,15 +74,12 @@ import com.wangzan101.mika.ui.components.PageScrolls
 import com.wangzan101.mika.ui.components.PillTone
 import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.components.RowValue
-import com.wangzan101.mika.ui.components.ValueTone
 import com.wangzan101.mika.ui.components.StateCard
 import com.wangzan101.mika.ui.components.StatusPill
 import com.wangzan101.mika.ui.components.TileTone
-import com.wangzan101.mika.ui.components.focusHighlightTarget
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.channel.ChannelConnectionState
-import com.wangzan101.mika.telegram.ui.TelegramEntryStatus
 import com.wangzan101.mika.telegram.ui.TelegramSettingsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -94,7 +91,6 @@ import com.wangzan101.mika.calls.ui.CallSettingsScreen
 import com.wangzan101.mika.capsule.ui.CapsuleEntriesScreen
 import com.wangzan101.mika.capsule.ui.CapsuleScreen
 import com.wangzan101.mika.capsule.ui.CapsuleSettingsCopy
-import com.wangzan101.mika.chat.ui.AutoArchiveDialog
 import com.wangzan101.mika.files.ui.DeviceDirectoriesScreen
 import com.wangzan101.mika.mcp.ui.McpScreen
 import com.wangzan101.mika.mcp.ui.McpServersScreen
@@ -105,14 +101,11 @@ import com.wangzan101.mika.settings.ui.models.edit
 import com.wangzan101.mika.settings.ui.models.refresh
 import com.wangzan101.mika.task.ui.RecommendedTasksScreen
 import com.wangzan101.mika.task.ui.RunStatsScreen
-import com.wangzan101.mika.task.ui.SavedChecklistsScreen
 import com.wangzan101.mika.ui.openInBrowser
 import com.wangzan101.mika.memory.MemoryRuntime
 import com.wangzan101.mika.memory.ui.MemorySummary
 import com.wangzan101.mika.memory.ui.rememberMemorySummary
-import com.wangzan101.mika.wechat.ui.WechatEntryStatus
 import com.wangzan101.mika.wechat.ui.WechatSettingsScreen
-import com.wangzan101.mika.workflow.ui.WorkflowsScreen
 
 private const val SHIZUKU_SETUP_GUIDE_URL = "https://shizuku.rikka.app/guide/setup/"
 
@@ -135,30 +128,28 @@ fun SettingsScreen(
     onOpenPlans: () -> Unit = {},
     /** 小应用列表页(设置「能力」里「小应用」一行)。 */
     onOpenMiniApps: () -> Unit = {},
-    /** 任务运行里的「自主模式」:当前值和换它的办法。 */
-    autonomous: Boolean = false,
-    onAutonomous: (Boolean) -> Unit = {},
     /** 查到的新版本号;有它时「关于 Mika」一行写「x 可更新」带红点。 */
     updateVersion: String? = null,
     onOpenAbout: () -> Unit = {},
-    /** 通话设置迁移后打开统一语音模型目录。 */
-    onOpenVoiceCatalog: () -> Unit = {},
-    /** 打开某次运行的过程(远程任务记录里点进去用)。 */
-    onOpenRun: ((String) -> Unit)? = null,
+    /** 常用任务页点一条:开新对话、把它填进输入框。 */
+    onUseSavedTask: (String) -> Unit = {},
+    /** 回到聊天页打开一段对话(「别的 AI 的对话」里点进去用)。 */
+    onOpenConversation: ((String) -> Unit)? = null,
     /** 外部 MCP server 设置(outbound);为空时不显示入口。 */
     mcpServers: com.wangzan101.mika.settings.McpServerStore? = null,
     /** 人格设置;为空时不显示入口。 */
     onOpenPersonas: (() -> Unit)? = null,
     /**
-     * 别处要直接打开的子页(修复里的「去手机操作」、助手已暂停提示的「去暂停页」、侧栏的「常用任务」)。
+     * 别处要直接打开的子页(修复里的「去手机操作」、侧栏的「常用任务」)。
      * 这样打开的页返回时回到原来的地方,不先退到设置首页;从它再点进去的下一层照常一层层返回。
      */
     openPage: SettingsPage? = null,
+    /** 和 [openPage] 一起:打开后亮出的那一行(SettingsFocusKey)。 */
+    openFocus: String? = null,
     onPageOpened: () -> Unit = {},
     /** 模型下的子页(用量、语音输入、朗读、通话方式、语音服务、图片/视频模型),由 Activity 路由打开。 */
     onOpenModelRoute: ((SettingsModelRoute) -> Unit)? = null,
     /** 打开流程某一步的执行对话(流程页的「查看执行对话」)。 */
-    onOpenConversation: ((String) -> Unit)? = null,
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
@@ -176,12 +167,11 @@ fun SettingsScreen(
     val pageScrolls = rememberSaveable(saver = PageScrolls.Saver) { PageScrolls() }
     val focusHost = remember { FocusTargetHost() }
     var explaining by remember { mutableStateOf<Problem?>(null) }
-    // 「完全退出」先问一句:任务、胶囊和通知都会停
-    var confirmingQuit by remember { mutableStateOf(false) }
 
     LaunchedEffect(openPage) {
         if (openPage != null) {
             focusHost.clear()
+            openFocus?.let(focusHost::request)
             page = openPage
             entry = openPage
             onPageOpened()
@@ -190,16 +180,20 @@ fun SettingsScreen(
 
     fun fix(f: Fix) = when (f) {
         Fix.AddModel -> onOpenModels()
-        Fix.OpenPhoneHelper -> { focusHost.clear(); page = SettingsPage.Helper }
-        Fix.OpenPause -> { focusHost.clear(); page = SettingsPage.Pause }
+        // Shizuku 待授权之类:到手机操作页,亮出 Shizuku 那一行
+        Fix.OpenPhoneHelper -> { focusHost.request(SettingsFocusKey.SHIZUKU); page = SettingsPage.PhoneOps }
         else -> onFix(f)
     }
     val onProblem: (Problem) -> Unit = { p -> StatusCopy.directFix(p)?.let(::fix) ?: run { explaining = p } }
+    // 功能页缺权限时的提示:跳到权限页亮出那一行,返回回到功能页
+    fun openPermission(from: SettingsPage, key: String) {
+        setJump(SettingsJump(from, SettingsPage.Permissions))
+        focusHost.request(key)
+        page = SettingsPage.Permissions
+    }
 
     val context = LocalContext.current
     val recommendedTasks = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).recommendedTasks }
-    val savedChecklists = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).savedChecklists }
-    val workflows = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).workflows }
     val shellManager = remember { com.wangzan101.mika.cap.phone.PhoneServices.of(context).shellManager }
     val root = remember { shellManager.root }
     val rootState by root.state.collectAsState()
@@ -210,28 +204,9 @@ fun SettingsScreen(
     val telegramState by telegram.state.collectAsState()
     val discord = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).discord }
     val slack = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).slack }
-    val mikaPaused by com.wangzan101.mika.settings.MikaPause.get(context).state.collectAsState()
     val flags = remember { FeatureFlags.get(context) }
     var splashSkip by remember { mutableStateOf(flags.splashSkip()) }
-    var parallelMax by remember { mutableIntStateOf(flags.parallelMax()) }
-    var keepScreenOn by remember { mutableStateOf(flags.keepScreenOn()) }
-    val pocketPrefs = remember { context.getSharedPreferences(com.wangzan101.mika.pocket.PocketGuardManager.PREFS, 0) }
-    var pocketGuard by remember { mutableStateOf(pocketPrefs.getBoolean(com.wangzan101.mika.pocket.PocketGuardManager.ENABLED, false)) }
-    var pocketCompletionLock by remember { mutableStateOf(pocketPrefs.getBoolean(com.wangzan101.mika.pocket.PocketGuardManager.LOCK_ON_COMPLETION, false)) }
-    var showTaskCost by remember { mutableStateOf(flags.showTaskCost()) }
-    var muteTarget by remember { mutableStateOf(flags.muteTarget()) }
-    var animationsOff by remember { mutableStateOf(flags.animationsOffInTasks()) }
     var operatingPace by remember { mutableStateOf(flags.operatingPace()) }
-    var stepLimit by remember { mutableStateOf(flags.taskStepLimit()) }
-    var triggerRunMinutes by remember { mutableStateOf(flags.triggerRunMinutes()) }
-    var sandboxBudgetMinutes by remember { mutableStateOf(flags.sandboxBudgetMinutes()) }
-    var attachmentMaxMb by remember { mutableStateOf(flags.attachmentMaxMb()) }
-    var workspaceMaxGb by remember { mutableStateOf(flags.workspaceMaxGb()) }
-    var tokenBudget by remember { mutableStateOf(flags.taskTokenBudget()) }
-    var pipOperate by remember { mutableStateOf(flags.pipOperate()) }
-    var externalSchedule by remember { mutableStateOf(flags.externalSchedule()) }
-    var autoArchiveDays by remember { mutableStateOf(flags.autoArchiveDays()) }
-    var editingAutoArchive by remember { mutableStateOf(false) }
     val capsuleMode by remember(flags) { flags.capsuleModeChanges() }.collectAsState(flags.capsuleMode())
     var capsuleIdleOpacity by remember { mutableStateOf(flags.capsuleIdleOpacity()) }
     var capsuleCardScale by remember { mutableStateOf(flags.capsuleCardScale()) }
@@ -260,16 +235,14 @@ fun SettingsScreen(
     val mcpServerList = mcpServers?.servers?.collectAsState()?.value
     val mcpNetworkOn by mcp.settings.enabled.collectAsState()
     val mcpUsbOn by mcp.usb.enabled.collectAsState()
-    val mcpOn = mcpNetworkOn || mcpUsbOn
+    val relayConfig by mcp.relaySettings.config.collectAsState()
+    val tailscaleConfig by mcp.tailscaleSettings.config.collectAsState()
+    // 远程(Tailscale 或网关)开着也算开着
+    val mcpOn = mcpNetworkOn || mcpUsbOn || remember(relayConfig, tailscaleConfig) { mcp.remoteOn }
+    val mcpClients by mcp.oauth.clients.collectAsState()
+    val mcpTokenClients by mcp.tokenClients.clients.collectAsState()
     val pluginRegistry = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).plugins }
     val pluginRecords by pluginRegistry.plugins.collectAsState()
-    // 同时操作手机的任务数(手机座位):所有版本都有;设备能力按此刻算
-    val parallel = ParallelSetting(
-        parallelMax,
-        ParallelCapability.detect(
-            status.sdkInt, context.getSystemService(ActivityManager::class.java).isLowRamDevice, parallelMax,
-        ),
-    )
     // 开发者选项只在调试版和性能测试版里列出:发布版的各开关按评测结果统一定默认值。
     // 主动能力不在里面:入口在设置首页,每个版本都有,默认关着
     val showDeveloper = com.wangzan101.mika.record.DetailedTraces.supportedBuild
@@ -298,7 +271,6 @@ fun SettingsScreen(
         if (onOpenPersonas != null) add(SettingsRequirement.Personas)
         if (onOpenMemory != null) add(SettingsRequirement.Memory)
         if (onOpenModelRoute != null) add(SettingsRequirement.ModelSubPages)
-        if (status.sdkInt >= 36) add(SettingsRequirement.LiveTaskUpdates)
     }
     val openSearchResult: (SettingsDestination) -> Unit = { d ->
         // 每次跳转先丢掉上一次没用掉的定位请求,只有页内条目才发新的
@@ -320,15 +292,13 @@ fun SettingsScreen(
             SettingsDestination.Personas -> onOpenPersonas?.invoke()
             SettingsDestination.Memory -> onOpenMemory?.invoke()
             SettingsDestination.Skills -> onOpenSkills?.invoke()
-            SettingsDestination.AutoArchive -> editingAutoArchive = true
             SettingsDestination.Proxy -> editingProxy = true
-            SettingsDestination.Quit -> confirmingQuit = true
             SettingsDestination.About -> onOpenAbout()
         }
     }
 
     val visiblePage = when {
-        !showDeveloper && (page == SettingsPage.Developer || page == SettingsPage.RunStats) -> SettingsPage.Home
+        !showDeveloper && (page == SettingsPage.Developer || page == SettingsPage.RunStats || page == SettingsPage.ProactiveDiag) -> SettingsPage.Home
         page == SettingsPage.Root && !rootState.suPresent -> SettingsPage.Advanced
         else -> page
     }
@@ -341,7 +311,7 @@ fun SettingsScreen(
                 ?: roles.mainGroup?.let { id -> groups.firstOrNull { it.id == id }?.name },
             onBack = onBack, onProblem = onProblem, onOpenModels = onOpenModels,
             onOpenPhoneOps = { page = SettingsPage.PhoneOps },
-            onOpenCalls = { page = SettingsPage.Calls },
+            permissions = permissionsSummary(status), onOpenPermissions = { page = SettingsPage.Permissions },
             onOpenMessagingChannels = { page = SettingsPage.MessagingChannels },
             wechatState = wechatState,
             telegramState = telegramState,
@@ -349,20 +319,13 @@ fun SettingsScreen(
             slack = slack,
             onOpenProactive = { page = SettingsPage.Proactive },
             readNotices = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).proactive.enabled }.collectAsState().value,
-            onOpenAppAccess = { page = SettingsPage.AppAccess },
-            computerAccess = mcpOn, onOpenComputerAccess = { page = SettingsPage.ComputerAccess },
+            computerAccess = mcpOn, connectedAis = mcpClients.size + mcpTokenClients.size, onOpenComputerAccess = { page = SettingsPage.ComputerAccess },
             mcpServersCount = mcpServerList?.size, onOpenMcpServers = { page = SettingsPage.McpServers },
             memorySummary = rememberMemorySummary(remember { MemoryRuntime.of(context) }).value,
             onOpenMemory = onOpenMemory, onOpenSkills = onOpenSkills,
-            onOpenDuringWork = { page = SettingsPage.DuringWork },
             capsuleMode = capsuleMode, onOpenCapsule = { page = SettingsPage.Capsule },
-            onOpenNotifications = { page = SettingsPage.Notifications },
             language = language, onOpenLanguage = { page = SettingsPage.Language },
-            autoArchiveDays = autoArchiveDays,
-            onOpenAutoArchive = { editingAutoArchive = true },
             onOpenBackup = { page = SettingsPage.Backup },
-            onOpenPause = { page = SettingsPage.Pause },
-            mikaPaused = mikaPaused,
             onOpenPersonas = onOpenPersonas,
             onOpenAdvanced = { page = SettingsPage.Advanced },
             versionName = BuildConfig.VERSION_NAME, updateVersion = updateVersion, onOpenAbout = onOpenAbout,
@@ -374,7 +337,6 @@ fun SettingsScreen(
             proxy = proxy, proxyNote = proxy?.let { NetProxyCopy.subtitle(it, browserProxy) }, onOpenProxy = { editingProxy = true },
             sandbox = sandboxStatus, onOpenSandbox = { page = SettingsPage.Sandbox },
             pluginsCount = pluginRecords.size, onOpenPlugins = { page = SettingsPage.Plugins },
-            showSelfCheck = status.sdkInt >= Prerequisites.MIN_SDK, onOpenSelfCheck = { page = SettingsPage.SelfCheck },
             showRoot = rootState.suPresent, rootCommands = rootState.commands, onOpenRoot = { page = SettingsPage.Root },
             showDeveloper = showDeveloper, onOpenDeveloper = { page = SettingsPage.Developer },
             onBack = back,
@@ -399,81 +361,59 @@ fun SettingsScreen(
         SettingsPage.Telegram -> TelegramSettingsScreen(telegram, onBack = back)
         SettingsPage.Discord -> com.wangzan101.mika.discord.ui.DiscordSettingsScreen(discord, onBack = back)
         SettingsPage.Slack -> com.wangzan101.mika.slack.ui.SlackSettingsScreen(slack, onBack = back)
-        SettingsPage.PhoneOps -> PhoneOpsScreen(
-            status, androidRelease, onProblem, onBack = back,
-            onOpenHelper = { page = SettingsPage.Helper },
-            onRefreshShizuku = { shellManager.refreshShizukuAsync() },
-            splashSkip = splashSkip,
-            onSplashSkip = { flags.setSplashSkip(it); splashSkip = it },
-            folders = remember { deviceDirectories.directories().map { it.name } },
-            onOpenFolders = { page = SettingsPage.DeviceDirectories },
-            scrollState = pageScrolls.of(SettingsPage.PhoneOps),
-        )
-        SettingsPage.Helper -> {
+        SettingsPage.PhoneOps -> {
             // 打开这一页时把「用电脑启动」的脚本备好(助手不在时带新口令),和设置向导一样
             LaunchedEffect(Unit) { shellManager.usbScript.refresh() }
+            var folderRoots by remember { mutableStateOf<List<String>>(emptyList()) }
+            LaunchedEffect(Unit) {
+                folderRoots = withContext(Dispatchers.IO) {
+                    val roots = com.wangzan101.mika.cap.sandbox.GrantedFolderFiles(context, deviceDirectories).roots()
+                    buildList {
+                        addAll(roots.keys)
+                        if (deviceDirectories.download().enabled) add(com.wangzan101.mika.core.cap.sandbox.FolderFiles.DOWNLOAD)
+                    }
+                }
+            }
             val usbCommand = remember { shellManager.usbScript.command() }
-            HelperScreen(
-                status, rootPresent = rootState.suPresent,
+            PhoneOpsScreen(
+                status, androidRelease, onProblem, onBack = back,
+                onRefreshShizuku = { shellManager.refreshShizukuAsync() },
+                onRepair = { onFix(Fix.RepairPhoneHelper) },
+                rootPresent = rootState.suPresent,
                 usbCommand = usbCommand,
                 onCopyUsbCommand = {
                     context.getSystemService(android.content.ClipboardManager::class.java)
                         .setPrimaryClip(android.content.ClipData.newPlainText(PhoneSetupCopy.USB_TITLE, usbCommand))
                     android.widget.Toast.makeText(context, PhoneSetupCopy.USB_COPIED, android.widget.Toast.LENGTH_SHORT).show()
                 },
-                onProblem = onProblem,
-                onRepair = { onFix(Fix.RepairPhoneHelper) }, onUnpair = { onFix(Fix.UnpairPhoneHelper) },
                 onGrantShizuku = {
                     if (!shellManager.shizuku.openGrantPermissionOrApp(context)) {
                         openInBrowser(context, SHIZUKU_SETUP_GUIDE_URL)
                     }
                 },
                 onOpenShizukuGuide = { openInBrowser(context, SHIZUKU_SETUP_GUIDE_URL) },
-                onRefreshShizuku = { shellManager.refreshShizukuAsync() },
-                onOpenRoot = { setJump(SettingsJump(SettingsPage.Helper, SettingsPage.Root)); page = SettingsPage.Root },
-                onBack = back,
+                onOpenRoot = { setJump(SettingsJump(SettingsPage.PhoneOps, SettingsPage.Root)); page = SettingsPage.Root },
+                splashSkip = splashSkip,
+                onSplashSkip = { flags.setSplashSkip(it); splashSkip = it },
+                folders = folderRoots,
+                onOpenFolders = { page = SettingsPage.DeviceDirectories },
+                onOpenSelfCheck = { page = SettingsPage.SelfCheck },
+                blockedApps = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).appAccess.state }.collectAsState().value.blocked.size,
+                onOpenAppAccess = { page = SettingsPage.AppAccess },
+                operatingPace = operatingPace, onOpenPace = { page = SettingsPage.AppPace },
+                pocketAvailable = remember { com.wangzan101.mika.pocket.PocketGuardManager.sensorsAvailable(context) },
+                screenOff = {
+                    com.wangzan101.mika.task.ui.ScreenOffGroup((context.applicationContext as com.wangzan101.mika.MikaApp).deviceAccess.settings) {
+                        openPermission(SettingsPage.PhoneOps, it)
+                    }
+                },
+                scrollState = pageScrolls.of(SettingsPage.PhoneOps),
             )
         }
-        SettingsPage.Calls -> CallSettingsScreen((context.applicationContext as com.wangzan101.mika.MikaApp).calls, onBack = back, onOpenVoiceCatalog = onOpenVoiceCatalog)
-        SettingsPage.Notifications -> NotificationsScreen(status, onFix = ::fix, onBack = back)
-        SettingsPage.DuringWork -> DuringWorkScreen(
-            onBack = back,
-            autonomous = autonomous, onAutonomous = onAutonomous,
-            pocketGuard = pocketGuard, onPocketGuard = { pocketPrefs.edit().putBoolean(com.wangzan101.mika.pocket.PocketGuardManager.ENABLED, it).apply(); pocketGuard = it },
-            pocketCompletionLock = pocketCompletionLock, onPocketCompletionLock = { pocketPrefs.edit().putBoolean(com.wangzan101.mika.pocket.PocketGuardManager.LOCK_ON_COMPLETION, it).apply(); pocketCompletionLock = it },
-            onOpenUsageLimits = { page = SettingsPage.UsageLimits },
-            onOpenAdvanced = { page = SettingsPage.DuringWorkAdvanced },
-            deviceAccess = (context.applicationContext as com.wangzan101.mika.MikaApp).deviceAccess.settings,
-            scrollState = pageScrolls.of(SettingsPage.DuringWork),
-        )
-        SettingsPage.DuringWorkAdvanced -> DuringWorkAdvancedScreen(
-            keepScreenOn, onKeepScreenOn = { flags.setKeepScreenOn(it); keepScreenOn = it },
-            muteTarget, onMuteTarget = { flags.setMuteTarget(it); muteTarget = it },
-            parallel, onParallelMax = { flags.setParallelMax(it); parallelMax = it }, onBack = back,
-            animationsOff = animationsOff, onAnimationsOff = { flags.setAnimationsOffInTasks(it); animationsOff = it },
-            operatingPace = operatingPace, onOperatingPace = { flags.setOperatingPace(it); operatingPace = it },
-            pipOperate = pipOperate, onPipOperate = { flags.setPipOperate(it); pipOperate = it },
-            externalSchedule = externalSchedule, onExternalSchedule = { flags.setExternalSchedule(it); externalSchedule = it },
-            onOpenAppPace = { page = SettingsPage.AppPace },
-            scrollState = pageScrolls.of(SettingsPage.DuringWorkAdvanced),
-        )
-        SettingsPage.AppPace -> AppPaceScreen(operatingPace, flags, onBack = back)
-        SettingsPage.UsageLimits -> UsageLimitsScreen(
-            onBack = back,
-            stepLimit = stepLimit, onStepLimit = { flags.setTaskStepLimit(it); stepLimit = it },
-            triggerRunMinutes = triggerRunMinutes, onTriggerRunMinutes = { flags.setTriggerRunMinutes(it); triggerRunMinutes = it },
-            sandboxBudgetMinutes = sandboxBudgetMinutes, onSandboxBudgetMinutes = { flags.setSandboxBudgetMinutes(it); sandboxBudgetMinutes = it },
-            attachmentMaxMb = attachmentMaxMb, onAttachmentMaxMb = { flags.setAttachmentMaxMb(it); attachmentMaxMb = it },
-            workspaceMaxGb = workspaceMaxGb, onWorkspaceMaxGb = { flags.setWorkspaceMaxGb(it); workspaceMaxGb = it },
-            tokenBudget = tokenBudget, onTokenBudget = { flags.setTaskTokenBudget(it); tokenBudget = it },
-            showTaskCost = showTaskCost, onShowTaskCost = { flags.setShowTaskCost(it); showTaskCost = it },
-        )
+        SettingsPage.Permissions -> PermissionsScreen(status, onBack = back, scrollState = pageScrolls.of(SettingsPage.Permissions), onFix = ::fix)
+        SettingsPage.AppPace -> AppPaceScreen(operatingPace, onGlobal = { flags.setOperatingPace(it); operatingPace = it }, flags, onBack = back)
         SettingsPage.Language -> LanguageScreen(language, onLanguage = { AppLanguage.set(context, it) }, onBack = back)
-        SettingsPage.Recommendations -> RecommendedTasksScreen(recommendedTasks, onBack = back,
-            onOpenChecklists = { page = SettingsPage.Checklists },
-            onOpenWorkflows = { page = SettingsPage.Workflows })
-        SettingsPage.Checklists -> SavedChecklistsScreen(savedChecklists, onBack = back)
-        SettingsPage.Workflows -> WorkflowsScreen(workflows, onBack = back, onOpenConversation = onOpenConversation)
+        SettingsPage.Recommendations -> RecommendedTasksScreen(recommendedTasks, onBack = back, onUse = onUseSavedTask)
         SettingsPage.Capsule -> CapsuleScreen(
             capsuleMode, onMode = {
                 flags.setCapsuleMode(it)
@@ -504,7 +444,7 @@ fun SettingsScreen(
         }
         SettingsPage.Sandbox -> SandboxScreen(onBack = back)
         SettingsPage.SelfCheck -> SelfCheckScreen(status, onBack = back)
-        SettingsPage.ComputerAccess -> McpScreen(mcp, onBack = back, onOpenRun = onOpenRun)
+        SettingsPage.ComputerAccess -> McpScreen(mcp, onBack = back, onOpenConversation = onOpenConversation)
         SettingsPage.McpServers -> mcpServers?.let { McpServersScreen(it, onBack = back) }
         SettingsPage.Root -> RootScreen(helperRow = status.sdkInt >= Prerequisites.MIN_SDK, onBack = back)
         SettingsPage.Developer -> DeveloperOptionsScreen(
@@ -512,16 +452,12 @@ fun SettingsScreen(
             grounding = visionConfig?.let { GroundingSetting(it.model, it.capabilities.groundingVerified) },
             onGrounding = { verified -> scope.launch { withContext(Dispatchers.IO) { store.setVisionGroundingVerified(verified) } } },
             onOpenRunStats = { page = SettingsPage.RunStats },
+            onOpenProactiveDiag = { page = SettingsPage.ProactiveDiag },
             onMiniAppSelfTest = {
                 val miniApps = com.wangzan101.mika.miniapp.MiniApps.get(context)
                 val fails = withContext(Dispatchers.IO) { miniApps.selfTest() } + miniApps.probeSelfTest()
                 android.util.Log.i("MiniApps", "self-test: ${if (fails.isEmpty()) "passed" else fails.joinToString(" | ")}")
                 fails
-            },
-            onInstallMiniAppSamples = {
-                val miniApps = com.wangzan101.mika.miniapp.MiniApps.get(context)
-                val ledger = withContext(Dispatchers.IO) { miniApps.installSamples() }
-                context.startActivity(com.wangzan101.mika.miniapp.MiniAppActivity.intent(context, ledger))
             },
             scrollState = pageScrolls.of(SettingsPage.Developer),
         )
@@ -530,10 +466,11 @@ fun SettingsScreen(
             remember { com.wangzan101.mika.cap.phone.PhoneServices.of(context).hub },
             onBack = back,
         )
-        SettingsPage.RunStats -> RunStatsScreen(remember { RunStore(context).metrics }, onBack = back)
-        SettingsPage.Proactive -> com.wangzan101.mika.proactive.ProactiveScreen(onBack = back)
+        SettingsPage.RunStats -> RunStatsScreen(remember { (context.applicationContext as com.wangzan101.mika.MikaApp).runRecords.metrics }, onBack = back)
+        SettingsPage.Proactive -> com.wangzan101.mika.proactive.ProactiveScreen(onBack = back,
+            onOpenPermission = { openPermission(SettingsPage.Proactive, it) })
+        SettingsPage.ProactiveDiag -> com.wangzan101.mika.proactive.ui.ProactiveDiagScreen(onBack = back)
         SettingsPage.Backup -> BackupScreen(onBack = back)
-        SettingsPage.Pause -> PauseScreen(onBack = back, onFix = ::fix, onQuit = { confirmingQuit = true })
     }
     }
     }
@@ -577,33 +514,6 @@ fun SettingsScreen(
         )
     }
 
-    if (confirmingQuit) {
-        MikaDialog(
-            onDismissRequest = { confirmingQuit = false },
-            title = { Text(stringResource(R.string.quit_title)) },
-            text = { Text(stringResource(R.string.quit_confirm_body)) },
-            confirmButton = {
-                TextButton({ confirmingQuit = false; com.wangzan101.mika.MikaQuit.quit(context) }) {
-                    Text(stringResource(R.string.quit_confirm_action), color = MikaTheme.colors.bad)
-                }
-            },
-            dismissButton = { TextButton({ confirmingQuit = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-
-    if (editingAutoArchive) {
-        AutoArchiveDialog(
-            current = autoArchiveDays,
-            onPick = { days ->
-                flags.setAutoArchiveDays(days)
-                autoArchiveDays = days
-                editingAutoArchive = false
-                // 选完马上按新设置跑一次,老对话立刻进归档
-                (context.applicationContext as com.wangzan101.mika.MikaApp).autoArchiveNow()
-            },
-            onDismiss = { editingAutoArchive = false },
-        )
-    }
 }
 
 /** 不带状态的设置首页,便于测试。首页只列常用入口,高级能力统一从 [onOpenAdvanced] 进入。 */
@@ -617,7 +527,9 @@ internal fun SettingsContent(
     onProblem: (Problem) -> Unit,
     onOpenModels: () -> Unit,
     onOpenPhoneOps: () -> Unit = {},
-    onOpenCalls: () -> Unit = {},
+    /** 「权限」一行右边写的(全部已开启 / 几项要处理);为空时不显示这一行。 */
+    permissions: Pair<String, ValueTone>? = null,
+    onOpenPermissions: () -> Unit = {},
     onOpenMessagingChannels: () -> Unit = {},
     wechatState: ChannelConnectionState = ChannelConnectionState.NeedsBinding,
     telegramState: ChannelConnectionState = ChannelConnectionState.NeedsBinding,
@@ -626,9 +538,11 @@ internal fun SettingsContent(
     /** 「读取通知」的入口,在「能力」里;[readNotices] 开着没有写在那一行右边。 */
     onOpenProactive: () -> Unit = {},
     readNotices: Boolean = false,
-    onOpenAppAccess: () -> Unit = {},
+    /** 应用访问里禁用了几个 App;有才在那一行右边写。 */
     /** 「连接电脑」开着没有,写在那一行右边;为空时不显示这一行。在「远程」里。 */
     computerAccess: Boolean? = null,
+    /** 经授权接入的 AI 有几个:开着、有的时候行尾写它,否则写开没开。 */
+    connectedAis: Int = 0,
     onOpenComputerAccess: () -> Unit = {},
     /** 加了几个 MCP 服务器;为空时不显示这一行。在「能力」里。 */
     mcpServersCount: Int? = null,
@@ -638,18 +552,13 @@ internal fun SettingsContent(
     /** 记忆页(「数据与隐私」第一行)、技能页(「能力」最后一行)的入口;为空时不显示那一行。 */
     onOpenMemory: (() -> Unit)? = null,
     onOpenSkills: (() -> Unit)? = null,
-    onOpenDuringWork: () -> Unit = {},
     /** 悬浮胶囊此刻的选择,写在「悬浮胶囊」一行的右边。 */
     capsuleMode: CapsuleMode = CapsuleMode.DEFAULT,
     onOpenCapsule: () -> Unit = {},
-    onOpenNotifications: () -> Unit = {},
     /** 此刻选的界面语言,写在「语言与外观」一行的右边。 */
     language: AppLanguage = AppLanguage.System,
     onOpenLanguage: () -> Unit = {},
     onOpenBackup: (() -> Unit)? = null,
-    /** 「暂停 Mika」页的入口;暂停着时首页这一行写「已暂停」。 */
-    onOpenPause: (() -> Unit)? = null,
-    mikaPaused: Boolean = false,
     onOpenPersonas: (() -> Unit)? = null,
     onOpenAdvanced: () -> Unit = {},
     /** 网页搜索此刻的设置,写在「模型」组那一行右边;为空(还没读出来)时不显示这一行。 */
@@ -657,8 +566,6 @@ internal fun SettingsContent(
     updateVersion: String? = null,
     onOpenAbout: () -> Unit = {},
     /** 自动归档:多久没有新消息的对话自动归档;0 表示关闭。 */
-    autoArchiveDays: Int = 0,
-    onOpenAutoArchive: () -> Unit = {},
     /** 顶上搜索框里的字;非空时这一页换成搜索结果,返回键先清空它。状态由切页的一方持有,从结果点进子页再回来还在。 */
     searchQuery: String = "",
     onSearchQuery: (String) -> Unit = {},
@@ -680,7 +587,7 @@ internal fun SettingsContent(
 
         StatusSummary(check, onProblem)
 
-        GroupLabel(stringResource(R.string.settings_model))
+        // 首页不写组名:每一行的名字已经说清是什么,同类的放进一张卡,卡与卡之间留空(见 docs/dev/ui.md「其他页面」)
         GroupCard {
             ListRow(MikaIcons.Spark, stringResource(R.string.settings_model), first = true, onClick = onOpenModels) {
                 RowValue(mainModel ?: stringResource(R.string.settings_not_set))
@@ -690,14 +597,19 @@ internal fun SettingsContent(
         }
 
         // 侧栏放你打开来做事的入口(定时任务、小应用、文件……);Mika 在背后用、你偶尔来看和纠正的(记忆、技能、人格)在设置,见 docs/dev/ui.md「东西放哪」
-        // 能力:Mika 能做什么——操作手机、能碰哪些 App、能读通知、能用 MCP 服务器的工具、学会的技能
-        GroupLabel(stringResource(R.string.settings_capabilities))
+        // Mika 能做什么——操作手机(能碰哪些 App 在手机操作页里)、能读通知、能用 MCP 服务器的工具、学会的技能
+        CardGap()
         GroupCard {
             ListRow(MikaIcons.Phone, stringResource(R.string.settings_phone_ops), first = true, onClick = onOpenPhoneOps) {
                 PhoneOpsPill(status)
                 RowChevron()
             }
-            ListRow(MikaIcons.Apps, stringResource(R.string.appaccess_title), onClick = onOpenAppAccess) { RowChevron() }
+            // 一直要开着的系统权限归在这一页;功能页缺了只出提示,点了跳过来
+            permissions?.let { (value, tone) ->
+                ListRow(MikaIcons.Shield, stringResource(R.string.settings_permissions), onClick = onOpenPermissions, modifier = Modifier.testTag("settings-permissions")) {
+                    RowValue(value, tone); RowChevron()
+                }
+            }
             ListRow(MikaIcons.Ripple, stringResource(R.string.proactive_title), onClick = onOpenProactive) {
                 RowValue(stringResource(if (readNotices) R.string.state_on else R.string.state_off)); RowChevron()
             }
@@ -706,36 +618,58 @@ internal fun SettingsContent(
                     RowValue(stringResource(R.string.mcp_servers_count, count)); RowChevron()
                 }
             }
-            // 技能是 Mika 会做的事:有等你确认的写条数带红点,没有写有几个
+            // 技能是 Mika 会做的事:写有几个
             onOpenSkills?.let { open ->
                 ListRow(MikaIcons.Wrench, stringResource(R.string.memory_skills), onClick = open, modifier = Modifier.testTag("settings-skills")) {
-                    memorySummary?.let { s ->
-                        if (s.pending > 0) TrailingValue(AboutCopy.CheckValue(pluralStringResource(R.plurals.settings_skills_pending, s.pending, s.pending), dot = true))
-                        else RowValue(pluralStringResource(R.plurals.settings_skills_count, s.skills, s.skills))
-                    }
+                    memorySummary?.let { s -> RowValue(pluralStringResource(R.plurals.settings_skills_count, s.skills, s.skills)) }
                     RowChevron()
                 }
             }
         }
 
-        // 远程:在手机外面找 Mika——聊天软件里发任务、电脑上的 AI 把事交给手机
-        GroupLabel(stringResource(R.string.settings_remote))
+        // 在手机外面找 Mika——聊天软件里发任务、电脑上的 AI 把事交给手机
+        CardGap()
         GroupCard {
             ListRow(MikaIcons.Chats, stringResource(R.string.messaging_channels_title), first = true, onClick = onOpenMessagingChannels) {
                 MessagingChannelsSummary(wechatState, telegramState, discord, slack)
                 RowChevron()
             }
             computerAccess?.let { on ->
-                ListRow(MikaIcons.Desktop, stringResource(R.string.mcp_title), onClick = onOpenComputerAccess) {
-                    RowValue(stringResource(if (on) R.string.state_on else R.string.state_off)); RowChevron()
+                ListRow(MikaIcons.Link, stringResource(R.string.mcp_title), onClick = onOpenComputerAccess) {
+                    RowValue(if (on && connectedAis > 0) stringResource(R.string.connect_ais_in_use, connectedAis)
+                        else stringResource(if (on) R.string.state_on else R.string.state_off))
+                    RowChevron()
                 }
             }
         }
 
-        GroupLabel(stringResource(R.string.settings_preferences))
+        // Mika 是谁、记得什么:人格(行尾是现在在用的,主界面上没有别的地方显示它)、记忆
+        if (onOpenPersonas != null || onOpenMemory != null) {
+        CardGap()
         GroupCard {
-            ListRow(MikaIcons.Moon, stringResource(R.string.settings_during_work), first = true, onClick = onOpenDuringWork) { RowChevron() }
-            ListRow(MikaIcons.Ring, CapsuleSettingsCopy.TITLE, onClick = onOpenCapsule) {
+            onOpenPersonas?.let { open ->
+                val personas = (LocalContext.current.applicationContext as? com.wangzan101.mika.MikaApp)?.personas
+                ListRow(MikaIcons.Person, stringResource(R.string.persona_title), first = true, onClick = open) {
+                    if (personas != null) RowValue(personaSummaryValue(personas))
+                    RowChevron()
+                }
+            }
+            onOpenMemory?.let { open ->
+                ListRow(
+                    MikaIcons.Book, stringResource(R.string.memory_memory), first = onOpenPersonas == null, onClick = open,
+                    modifier = Modifier.testTag("settings-memory"),
+                ) {
+                    memorySummary?.let { RowValue(pluralStringResource(R.plurals.settings_memory_count, it.memories, it.memories)) }
+                    RowChevron()
+                }
+            }
+        }
+        }
+
+        // 界面:悬浮胶囊、语言与外观(通知开没开、弹不弹出在权限页「通知」一行)
+        CardGap()
+        GroupCard {
+            ListRow(MikaIcons.Ring, CapsuleSettingsCopy.TITLE, first = true, onClick = onOpenCapsule) {
                 RowValue(if (capsuleMode == CapsuleMode.Off) stringResource(R.string.state_turned_off) else CapsuleSettingsCopy.label(capsuleMode))
                 RowChevron()
             }
@@ -743,73 +677,20 @@ internal fun SettingsContent(
                 RowValue(languageLabel(language))
                 RowChevron()
             }
-            // 人格和语言、外观是一类:定 Mika 怎么表现的全局取值。行尾是现在在用的,主界面上没有别的地方显示它
-            onOpenPersonas?.let { open ->
-                val personas = (LocalContext.current.applicationContext as? com.wangzan101.mika.MikaApp)?.personas
-                ListRow(MikaIcons.Person, stringResource(R.string.persona_title), onClick = open) {
-                    if (personas != null) RowValue(personaSummaryValue(personas))
-                    RowChevron()
-                }
-            }
-            val (notifText, notifTone) = StatusCopy.notificationSummary(status.notificationOverview().summary)
-            ListRow(MikaIcons.Bell, StatusCopy.NOTIFICATIONS, onClick = onOpenNotifications) {
-                RowValue(notifText, notifTone)
-                RowChevron()
-            }
         }
 
-        GroupLabel(stringResource(R.string.settings_data_privacy))
+        CardGap()
         GroupCard {
-            // 记忆是 Mika 存下的关于你的东西:和备份、截图一样是你的数据
-            onOpenMemory?.let { open ->
-                ListRow(MikaIcons.Book, stringResource(R.string.memory_memory), first = true, onClick = open, modifier = Modifier.testTag("settings-memory")) {
-                    memorySummary?.let { RowValue(pluralStringResource(R.plurals.settings_memory_count, it.memories, it.memories)) }
-                    RowChevron()
-                }
-            }
             onOpenBackup?.let {
-                ListRow(MikaIcons.Data, stringResource(R.string.backup_title), first = onOpenMemory == null, onClick = it) { RowChevron() }
+                ListRow(MikaIcons.Data, stringResource(R.string.backup_title), first = true, onClick = it) { RowChevron() }
             }
-            ListRow(
-                MikaIcons.Archive,
-                stringResource(R.string.settings_auto_archive),
-                first = onOpenBackup == null && onOpenMemory == null,
-                onClick = onOpenAutoArchive,
-            ) {
-                RowValue(
-                    if (autoArchiveDays <= 0) stringResource(R.string.state_off)
-                    else pluralStringResource(R.plurals.settings_auto_archive_days, autoArchiveDays, autoArchiveDays),
-                )
-                RowChevron()
-            }
-            val runContext = LocalContext.current
-            var keepScreens by remember { mutableStateOf(FeatureFlags.get(runContext).keepRunScreens()) }
-            val setKeepScreens: (Boolean) -> Unit = { on ->
-                keepScreens = on
-                FeatureFlags.get(runContext).setKeepRunScreens(on)
-                if (!on) Thread { RunStore(runContext).clearScreens() }.start()
-            }
-            ListRow(
-                MikaIcons.PhotoCamera, stringResource(R.string.settings_keep_run_screens),
-                onClick = { setKeepScreens(!keepScreens) },
-            ) { MikaSwitch(keepScreens, setKeepScreens, Modifier.testTag("keep-run-screens")) }
+            ListRow(MikaIcons.Sliders, stringResource(R.string.settings_advanced), first = onOpenBackup == null, onClick = onOpenAdvanced) { RowChevron() }
         }
 
-        GroupLabel(stringResource(R.string.settings_system))
+        // 关于不是设置(看版本、检查更新),单独一张卡放在最后
+        CardGap()
         GroupCard {
-            ListRow(MikaIcons.More, stringResource(R.string.settings_advanced), first = true, onClick = onOpenAdvanced) { RowChevron() }
-            // 暂停是少用的总闸,放在高级和关于之间
-            onOpenPause?.let {
-                ListRow(MikaIcons.Pause, stringResource(R.string.pause_title), onClick = it) {
-                    // 暂停着才上色:那时 Mika 什么都不做,要让人看见
-                    RowValue(
-                        stringResource(if (mikaPaused) R.string.pause_helper_paused else R.string.pause_state_active),
-                        if (mikaPaused) ValueTone.Warn else ValueTone.Plain,
-                    )
-                    RowChevron()
-                }
-            }
-            ListRow(MikaIcons.Info, stringResource(R.string.settings_about), onClick = onOpenAbout) {
+            ListRow(MikaIcons.Info, stringResource(R.string.settings_about), first = true, onClick = onOpenAbout) {
                 TrailingValue(AboutCopy.settingsValue(updateVersion, versionName))
                 RowChevron()
             }
@@ -817,9 +698,13 @@ internal fun SettingsContent(
     }
 }
 
+/** 首页卡与卡之间的空:没有组名,只靠这段空分开(卡片自己底下已有 8dp)。 */
+@Composable
+private fun CardGap() = Spacer(Modifier.height(12.dp))
+
 /**
- * 高级:只留真正高级的。扩展(插件、文件与计算环境、root)和其他(网络代理、兼容性自检、开发者选项)。
- * 用户平时会找的都放回它该在的页:网页搜索在首页模型组,保持在线的开关和文件夹在手机操作,环境变量在插件,完全退出在暂停 Mika。
+ * 高级:只留真正高级的。扩展(插件、文件与计算环境、root)和其他(网络代理、开发者选项)。
+ * 用户平时会找的都放回它该在的页:网页搜索在首页模型组,保持在线的开关和文件夹在手机操作,环境变量在插件。
  */
 @Composable
 fun AdvancedSettingsContent(
@@ -831,8 +716,6 @@ fun AdvancedSettingsContent(
     onOpenSandbox: () -> Unit = {},
     pluginsCount: Int? = null,
     onOpenPlugins: () -> Unit = {},
-    showSelfCheck: Boolean = true,
-    onOpenSelfCheck: () -> Unit = {},
     showRoot: Boolean = false,
     rootCommands: Boolean = false,
     onOpenRoot: () -> Unit = {},
@@ -853,7 +736,7 @@ fun AdvancedSettingsContent(
                     }
                 }
                 if (sandboxRow != null) {
-                    ListRow(MikaIcons.Terminal, stringResource(R.string.settings_sandbox), first = take(), onClick = onOpenSandbox) {
+                    ListRow(MikaIcons.Terminal, stringResource(R.string.settings_sandbox), stringResource(R.string.settings_sandbox_sub), first = take(), onClick = onOpenSandbox) {
                         RowValue(sandboxValue(sandboxRow)); RowChevron()
                     }
                 }
@@ -872,9 +755,6 @@ fun AdvancedSettingsContent(
                 ListRow(MikaIcons.Cloud, NetProxyCopy.TITLE, proxyNote, first = take(), onClick = onOpenProxy) {
                     RowValue(NetProxyCopy.value(it)); RowChevron()
                 }
-            }
-            if (showSelfCheck) {
-                ListRow(MikaIcons.ListChecks, stringResource(R.string.selfcheck_title), first = take(), onClick = onOpenSelfCheck) { RowChevron() }
             }
             if (showDeveloper) {
                 ListRow(MikaIcons.Code, stringResource(R.string.settings_developer), first = take(), onClick = onOpenDeveloper) { RowChevron() }
@@ -918,4 +798,15 @@ private fun StatusSummary(check: Prerequisites.Check, onProblem: (Problem) -> Un
             MikaButton(copy.link, { onProblem(problem) }, kind = ButtonKind.Tonal, size = ButtonSize.Small)
         }
     }
+}
+
+/**
+ * 设置首页「通知」一行点了去哪(通知没有自己的页,都交给系统):关着时去授权;「需要你处理」或「任务结果」
+ * 不会弹出时直接打开那一种通知的系统设置;其余打开系统里 Mika 的通知设置,几种通知都在那里。
+ */
+internal fun notificationsFix(status: SystemStatus): Fix = when {
+    !status.notificationsAllowed -> Fix.AllowNotifications
+    status.attentionLowered -> Fix.OpenAttentionChannel
+    status.resultLowered -> Fix.OpenResultChannel
+    else -> Fix.AllowNotifications
 }

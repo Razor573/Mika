@@ -40,11 +40,7 @@
     <string name="miniapp_suggestion">پیشنهاد Mika: %1$s</string>
     <string name="miniapp_suggestion_yes">باشه</string>
     <string name="miniapp_suggestion_no">لازم نیست</string>
-    <string name="miniapp_paused">Mika متوقف شده است. اینجا همچنان می‌توانی ببینی و ثبت کنی؛ کارهایی که به Mika یا هوش مصنوعی سپرده می‌شود تا ادامه دادن صبر می‌کند.</string>
     <string name="miniapp_unavailable">این مینی‌اپ دیگر وجود ندارد</string>
-    <string name="dev_miniapp_samples">نصب مینی‌اپ‌های نمونه</string>
-    <string name="dev_miniapp_samples_sub">دفتر حساب، پایش قیمت، کد تحویل</string>
-    <string name="dev_miniapp_samples_failed">نصب نشد: %1$s</string>
     <string name="miniapp_new">جدید</string>
     <string name="miniapp_list_empty">هنوز مینی‌اپی نیست. به Mika بگو چه می‌خواهی تا برایت بسازد.</string>
     <string name="miniapp_new_draft">"برایم یک مینی‌اپ بساز: "</string>

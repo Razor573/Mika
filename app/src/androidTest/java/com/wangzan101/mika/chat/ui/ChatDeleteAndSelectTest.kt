@@ -69,15 +69,15 @@ class ChatDeleteAndSelectTest {
 
     private val actions = object : TaskActions {
         override fun start(goal: String, conversationId: String) { started += goal }
-        override fun cancel() {}
-        override fun resume() {}
-        override fun takeOver() {}
-        override fun handBack() {}
-        override fun finishedMyself() {}
-        override fun skip() {}
-        override fun answer(text: String) {}
-        override fun approve(key: Int) {}
-        override fun decline(key: Int) {}
+        override fun cancelIn(conversationId: String) {}
+        override fun resumeIn(conversationId: String) {}
+        override fun takeOverIn(conversationId: String) {}
+        override fun handBackIn(conversationId: String) {}
+        override fun finishedMyselfIn(conversationId: String) {}
+        override fun skipIn(conversationId: String) {}
+        override fun answerIn(conversationId: String, text: String) {}
+        override fun approveIn(conversationId: String, key: Int) {}
+        override fun declineIn(conversationId: String, key: Int) {}
     }
 
     private fun vm(impact: DeleteImpact = DeleteImpact(runningTask = false, schedules = 0), attachments: Boolean = false) = ChatViewModel(
@@ -374,19 +374,19 @@ class ChatDeleteAndSelectTest {
         compose.onNodeWithTag("message-menu-quote").assert(hasText("引用")).performClick()
         compose.waitForIdle()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("message-menu").fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithTag("quote-chip").assertExists()
+        compose.onNodeWithTag("quote-item-0").assertExists()
 
         compose.onNodeWithTag("composer-field").performTextReplacement("那明天呢")
         compose.onNodeWithContentDescription("发送").performClick()
         compose.waitForIdle()
         assertEquals(listOf("> [Quoting your earlier reply]\n> 上海今天晴\n\n那明天呢"), started)
-        compose.onNodeWithTag("quote-chip").assertDoesNotExist()
+        compose.onNodeWithTag("quote-item-0").assertDoesNotExist()
         compose.onNodeWithTag("sent-quote").assertExists()
 
         // × 去掉引用
         compose.runOnUiThread { vm.quote(QuoteMessage.From.You, "今天天气怎么样") }
         compose.onNodeWithContentDescription("去掉引用").performClick()
-        compose.onNodeWithTag("quote-chip").assertDoesNotExist()
+        compose.onNodeWithTag("quote-item-0").assertDoesNotExist()
     }
 
     // 长按一条答完的回答「从这里分支」:复制到这一轮(含),切到新对话,标题带后缀,原对话不变

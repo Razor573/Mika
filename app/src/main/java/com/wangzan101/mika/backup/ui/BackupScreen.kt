@@ -134,41 +134,28 @@ fun BackupScreen(onBack: () -> Unit) {
     }
 
     PageScaffold(stringResource(R.string.backup_title), onBack) {
-        StateCard(
-            MikaIcons.Shield,
-            stringResource(R.string.backup_warning_title),
-            stringResource(R.string.backup_warning_body),
-        )
-
-        GroupCard {
-            ListRow(MikaIcons.Info, stringResource(R.string.backup_included_label), first = true, onClick = { showContents = true }) { RowChevron() }
-        }
-
-        GroupCard {
+        // 一张卡:导出(不加密的提醒压成它下面一行)、导入、包含哪些内容;卸载前先导出写在脚注
+        GroupCard(note = stringResource(R.string.backup_restart_note)) {
             ListRow(
-                MikaIcons.Share, stringResource(R.string.backup_export),
+                MikaIcons.Share, stringResource(R.string.backup_export), stringResource(R.string.backup_export_sub),
                 first = true, onClick = {
                     if (!busy) {
                         val name = "mika-backup-${BuildConfig.VERSION_NAME}-${LocalDate.now()}.zip"
                         exportLauncher.launch(name)
                     }
                 },
-            ) { }
+            ) { RowChevron() }
             ListRow(
                 MikaIcons.Download, stringResource(R.string.backup_import),
                 onClick = { if (!busy) importLauncher.launch(arrayOf("application/zip")) },
-            ) { }
+            ) { RowChevron() }
+            ListRow(MikaIcons.Info, stringResource(R.string.backup_included_label), onClick = { showContents = true }) { RowChevron() }
         }
 
         status?.let {
             Spacer(Modifier.height(12.dp))
             Text(it, style = MikaType.Caption, color = MikaTheme.colors.ink2)
         }
-        Text(
-            stringResource(R.string.backup_restart_note),
-            Modifier.padding(top = 12.dp),
-            style = MikaType.Hint, color = MikaTheme.colors.ink3,
-        )
 
         Spacer(Modifier.height(12.dp))
         StorageSection()

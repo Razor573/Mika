@@ -4,10 +4,9 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.i18n.uiLocale
 import com.wangzan101.mika.chat.SharedDraft
-import com.wangzan101.mika.chat.SharedFile
+import com.wangzan101.mika.cap.sandbox.SharedFile
 import com.wangzan101.mika.cap.sandbox.AttachmentFailure
 import com.wangzan101.mika.core.agent.QuoteMessage
-import com.wangzan101.mika.core.agent.GoalChecklist
 import com.wangzan101.mika.core.agent.NoticeTurn
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.learn.memory.MemoryNote
@@ -27,7 +26,6 @@ enum class StepState { Ok, Run, Wait, Dim }
  * 一步里的一个动作:做了什么([label],工具的界面说法,不是工具名)、对什么、结果如何(运行记录里的 effect)。
  * 点开这一步时逐条列出来——一行标题写的是汇总,想看它到底点了什么、打了什么字,看这里。
  */
-data class StepAction(val label: String, val target: String?, val effect: String?, val failed: Boolean)
 
 /**
  * 执行过程里的一行,来自实际做过的事(运行事件里的活动):[title] 是做了什么(读取类合并成「看了微信的聊天列表」),
@@ -73,7 +71,7 @@ sealed interface ExchangeStatus {
     data class Queued(val why: String) : ExchangeStatus
     /**
      * [verified] 为 false 表示办完了但没能核实,[note] 是原因;这时不打绿勾。[unconfirmed] 是回答里核对后仍没找到出处的几处,
-     * 卡片上逐条列出。[reviewed] 为 false 是什么也没核对(聊天、回答里没有可核对的值):不打任何标。[evidence] 只有旧记录里模型自己写的「依据:」段才有;新的回答来源从运行记录里取(见 [evidenceSource])。
+     * 卡片上逐条列出。[reviewed] 为 false 是什么也没核对(聊天、回答里没有可核对的值):不打任何标。[evidence] 只有旧记录里模型自己写的「依据:」段才有;新的回答来源从运行记录里取(见 [SourceScreen])。
      */
     data class Done(
         val answer: String, val evidence: String?, val verified: Boolean = true, val note: String? = null,
@@ -143,9 +141,6 @@ data class Exchange(
     val keptPageClosed: String? = null,
     val edited: Boolean = false,
     val editHistory: List<String> = emptyList(),
-    /** 每一步实际做的动作(按步号):标题是汇总,点开一步时看这里的明细。 */
-    val stepActions: Map<Int, List<StepAction>> = emptyMap(),
-    val goals: GoalChecklist? = null,
     /**
      * 前台这一轮的回话(聊天走前台时):不为 null 表示这一行是前台的一问一答,画成前台气泡,不画任务卡片;
      * 空串是还在想(画三个点)。办好了但前台一句话没说(只派了单)时不画空气泡。
@@ -159,6 +154,8 @@ data class Exchange(
     val callId: String? = null,
     /** 存下这一轮的时刻;还没存的(正在进行的)为 null。没说话的通话按它排进对话里。 */
     val atMs: Long? = null,
+    /** 这一轮的话是经哪个 AI 说的([com.wangzan101.mika.core.agent.Turn.via]);在 Mika 里打的为 null。 */
+    val via: String? = null,
 )
 
 /**
@@ -180,19 +177,6 @@ val Exchange.deskRef: String? get() = if (goal.isEmpty()) deskTasks.firstOrNull(
 /** 前台这一行画不画字:还在想(三个点)、说了话、或没回成都画;办好了却一句没说(只派了单)不画空气泡。 */
 internal fun deskReplyShown(ex: Exchange): Boolean =
     ex.deskReply != null && (ex.status == ExchangeStatus.Working || ex.deskReply.isNotBlank() || ex.status is ExchangeStatus.Failed)
-
-/** 在跑时的一行进展:等你时说等什么;模型请求在途时只给中性状态;否则是这一步的话,没有就是最近做的事。 */
-fun liveLine(ex: Exchange): String? {
-    when (ex.status) {
-        is ExchangeStatus.NeedsTakeover -> return tr(R.string.takeover_title)
-        is ExchangeStatus.NeedsInput -> return tr(R.string.chat_wait_answer)
-        is ExchangeStatus.NeedsConfirmation -> return tr(R.string.chat_wait_approval)
-        is ExchangeStatus.Queued -> return tr(R.string.chat_queued)
-        else -> Unit
-    }
-    if (ex.waitingForModel) return tr(R.string.chat_working)
-    return ex.line.ifEmpty { null } ?: ex.steps.lastOrNull()?.text
-}
 
 /** 插话下面那行小字;还没有去向时不写。[paused] 时任务正等着用户处理,说明这句要等继续后才生效。 */
 fun steerLabel(state: SteerState, paused: Boolean = false): String? = when (state) {
@@ -278,20 +262,16 @@ data class ChatUi(
     val sharedDraft: SharedDraft? = null,
     /** 当前会话已有草稿时,后台收到的系统分享先挂在这里,等用户确认替换或取消。 */
     val pendingSharedDraft: SharedDraft? = null,
-    /** 输入框上方要随下一句话发出去的引用(长按消息选「引用」);没有为 null。随会话草稿保留。 */
-    val quote: QuoteMessage.Quote? = null,
+    /** 输入框上方要随下一句话发出去的引用(滑动消息、长按选「引用」或选文字「引用并批注」);没有为 null。随会话草稿保留。 */
+    val quote: QuoteMessage.Quotes? = null,
     /** Active in-place edit session for a previously sent user message (`u<turn>`). */
     val editing: EditingMessage? = null,
-) {
-    /** 任务此刻正在后台的虚拟屏上操作(输入框上方那行提示):开过屏、在干活,不在等你或等解锁。 */
-    val operatingPhone: Boolean
-        get() = pip.visible && pip.mode == PipMode.Running && exchanges.lastOrNull()?.status == ExchangeStatus.Working
-}
+)
 
 data class ComposerDraft(
     val input: String = "",
     val attachments: List<PendingAttachment> = emptyList(),
-    val quote: QuoteMessage.Quote? = null,
+    val quote: QuoteMessage.Quotes? = null,
     val sharedDraft: SharedDraft? = null,
     val importing: Boolean = false,
     val rejected: List<AttachmentFailure> = emptyList(),

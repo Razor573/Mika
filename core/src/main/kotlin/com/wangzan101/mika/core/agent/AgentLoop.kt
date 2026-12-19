@@ -49,7 +49,6 @@ import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.run.Interaction
 import com.wangzan101.mika.core.run.LocalInteraction
 import com.wangzan101.mika.core.run.Delivery
-import com.wangzan101.mika.core.model.usage.RunUsageTally
 import com.wangzan101.mika.core.tool.HandBack
 import com.wangzan101.mika.core.tool.HandBackOutcome
 import com.wangzan101.mika.core.tool.Outcome
@@ -65,11 +64,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -177,9 +174,8 @@ class AgentLoop(
     internal val reviewFinalAnswer: Boolean = true,
     /** 同一网站、App 里连着做对外动作(发送、提交)时两次之间的间隔;默认不等。 */
     internal val outwardPacing: OutwardPacing = OutwardPacing.Off,
-    /** 主模型的备援链；[modelChainProviderIds] 与主模型和备援模型平行。 */
+    /** 主模型的备援链。 */
     internal val modelFallbacks: List<ChatModel> = emptyList(),
-    internal val modelChainProviderIds: List<String?> = emptyList(),
     internal val trace: RunTrace? = null,
     /** 插件提示词钩子:拼好的系统提示词发模型前过它;为 null 时原样发。 */
     internal val promptTransform: (suspend (String) -> String)? = null,
@@ -204,7 +200,7 @@ class AgentLoop(
         tools.observer = { record { order.observed(RunEvent.Observed.of(it)) } }
     }
 
-    internal val caller = ModelCaller(model, tools, router, flags, retry, ::emit, ::now, autonomous, trace, modelFallbacks, modelChainProviderIds)
+    internal val caller = ModelCaller(model, tools, router, flags, retry, ::emit, ::now, autonomous, trace, modelFallbacks)
     /** 本任务的上下文生成器(外壳、预算、已给过的参考资料)。 */
     internal var ctx = ContextBuilder()
     /** 本任务里用户发来的屏幕(开局时建)。 */
@@ -263,14 +259,13 @@ class AgentLoop(
     /** 本任务的回答已因核对没对上退回过一次;再没对上就标成未确认交出,不再退回。 */
     internal var gapsNudged = false
     internal var provenance = RunProvenance()
+    /** 这次运行能不能照学过的路线先做(见 [RunSpec.replay])。 */
+    internal var replayAllowed = true
     val activeAsk: Delivery.Ask? get() = user.activeAsk
 
     /** 新入口:同一对话里的插话和控制经 [inbox] 进入;旧入口继续使用相同的执行路径。 */
     suspend fun run(spec: RunSpec, inbox: RunInbox): TaskState {
-        suspend fun start() = runInternal(spec.goal, spec.priorTurns, inbox, spec.provenance, spec.threadId, spec.tokenBudget)
-        // App 在整个运行外层装好共享 tally,子任务也沿用;直接走核心入口时由这里保证 RunSpec 的预算生效。
-        if (spec.tokenBudget == null || currentCoroutineContext()[RunUsageTally] != null) return start()
-        return withContext(RunUsageTally(spec.tokenBudget)) { start() }
+        return runInternal(spec.goal, spec.priorTurns, inbox, spec.provenance, spec.threadId, replayRoutes = spec.replay)
     }
 
     suspend fun run(task: String, priorTurns: List<Turn> = emptyList()): TaskState =
@@ -278,10 +273,11 @@ class AgentLoop(
 
     internal suspend fun runInternal(
         task: String, priorTurns: List<Turn>, inbox: RunInbox?, runProvenance: RunProvenance, threadId: String,
-        tokenBudget: Long? = null,
+        replayRoutes: Boolean = true,
     ): TaskState {
         cancelRequested = false
         provenance = runProvenance
+        replayAllowed = replayRoutes
         user.begin(threadId, runProvenance, interaction)
         inbox?.bind(object : RunInbox.Handler {
             override suspend fun answer(text: String, askId: String?) = user.answerInput(text, askId)
@@ -296,7 +292,7 @@ class AgentLoop(
         utterances?.clear()
         emit(RunEvent.TaskStarted(now(), Redactor.text(task), model.name,
             origin = runProvenance.origin.takeIf { it != RunOrigin.Ui }?.name?.lowercase(),
-            stepLimit = maxSteps.takeIf { it != Int.MAX_VALUE }, tokenBudget = tokenBudget))
+            stepLimit = maxSteps.takeIf { it != Int.MAX_VALUE }))
         // 人格在 TaskStarted 之后记,时间线按「开始时用了谁」读;没有人格不写
         personaLabel?.let { emit(RunEvent.State(now(), "persona", it)) }
         var end: TaskState? = null
@@ -513,8 +509,7 @@ class AgentLoop(
 
         private suspend fun replayOpening() {
             // 第一次模型调用之前:有合适的路线就先照着做,不调模型;做完或对不上都交还模型
-            // 路线只记、只放手机上的做法:点名用网页的任务不回放
-            if (flags.replay && replay != null && !task.trimStart().startsWith(WEB_CHANNEL_PREFIX)) {
+            if (flags.replay && replayAllowed && replay != null) {
                 replay.run(task, history, executor, ctx, track)?.let { place = it; acted = true; handsOn = true }
             }
         }
@@ -905,6 +900,3 @@ class AgentLoop(
         else -> RunEvent.State(now(), s::class.simpleName.orEmpty(), "")
     }
 }
-
-/** 用户点名走网页的说法(评测强制网页渠道时也加在目标前)。 */
-private const val WEB_CHANNEL_PREFIX = "用网页"

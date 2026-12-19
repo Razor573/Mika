@@ -36,7 +36,7 @@ interface TriggerOutcomes {
  * App 先于进程里任何服务起来,所以第一次调用时不会有本进程新开的运行被误判),
  * 以及任务服务被销毁、进程还在时的 [settleInterrupted]。**从不从中间续跑**:屏幕状态回不去。
  * [recover] 第一次调用时还会撤掉上一个进程留在通知栏、已经没人接的通知([clearStaleNotices],见 `TaskService.clearStaleAttention`):
- * 不管是 App 启动、任务服务启动还是「完全退出」后重新打开,进程里做运行善后都经过这里,以后加新入口也不会漏。
+ * 不管是 App 启动还是任务服务启动,进程里做运行善后都经过这里,以后加新入口也不会漏。
  *
  * 「已告知」不另设字段,看送达账本:没有回复的运行记着 `interrupted:<运行>` 的提示,状态不明或送达失败的记着对应的提示;
  * 有记录就不再处理。回复送达了的运行直接转为 Ended。所以两个入口、多次调用都只告知一次。
@@ -52,7 +52,6 @@ class RunRecovery(
     private val label: (String) -> String = { it },
     private val appLabel: (String) -> String = { it },
     private val languageTag: () -> String? = { null },
-    private val scheduledLocalChannel: Channel? = null,
     private val clearStaleNotices: () -> Unit = {},
 ) {
     private val done = AtomicBoolean(false)
@@ -95,10 +94,7 @@ class RunRecovery(
     private suspend fun settle(run: StoredRun) {
         run.triggerWindowKey?.let { triggers.interrupted(it, "run interrupted before the result was confirmed") }
         val peer = run.channelPeer ?: ChannelPeer(LocalChannel.ID, "phone-owner", run.threadId)
-        val scheduledChannel = scheduledLocalChannel.takeIf {
-            peer.channelId == LocalChannel.ID && run.triggerWindowKey != null
-        }
-        val channel = scheduledChannel ?: channels(peer.channelId) ?: return
+        val channel = channels(peer.channelId) ?: return
         val deliveryId = resultId(run)
         val prior = deliveryId?.let(outbox::get)
         val reply = run.reply ?: (prior?.delivery as? Delivery.Result)?.text

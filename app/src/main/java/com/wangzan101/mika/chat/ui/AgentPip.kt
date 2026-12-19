@@ -87,7 +87,6 @@ import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.chat.ui.PipPhysics.Corner
 import com.wangzan101.mika.cap.phone.display.PipInput
 import com.wangzan101.mika.core.run.ManualControl
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -122,7 +121,6 @@ private const val DEFAULT_ASPECT = 2.2f
 private val Ease = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 private enum class PipControlAction { TakeOver, HandBack }
 private class PipControlNotice(val text: Int)
-private val pipControlIntroShown = AtomicBoolean()
 private const val PIP_CONTROL_NOTICE_MS = 2_000L
 private const val PIP_CONTROL_WAIT_NOTICE_MS = 300L
 
@@ -146,8 +144,6 @@ fun AgentPip(
     pipInput: PipInput? = null,
     /** 目标 App 的声音被用户恢复过:按钮显示「静音」,再按一次静回去;否则「恢复声音」。 */
     soundOn: Boolean = false,
-    /** 设置页的偏好，打开时每次展开小窗都可先申请操控。 */
-    operateEnabled: Boolean = false,
     reduceMotion: Boolean,
     topInset: Float,
     bottomInset: Float,
@@ -175,7 +171,7 @@ fun AgentPip(
         }
         AnimatedVisibility(pip.visible && !pip.closed, enter = fadeIn(fade), exit = fadeOut(if (reduceMotion) tween(150) else tween(500))) {
             PipWindow(
-                pip, frame, webContent, pipInput, soundOn, operateEnabled, reduceMotion,
+                pip, frame, webContent, pipInput, soundOn, reduceMotion,
                 areaWidth = constraints.maxWidth.toFloat(), areaHeight = constraints.maxHeight.toFloat(),
                 topInset = topInset, bottomInset = bottomInset, onExpand = onExpand, onCollapse = onCollapse, onAttention = onAttention,
                 onClose = onClose,
@@ -223,7 +219,6 @@ private fun PipWindow(
     webContent: Boolean,
     pipInput: PipInput?,
     soundOn: Boolean,
-    operateEnabled: Boolean,
     reduceMotion: Boolean,
     areaWidth: Float,
     areaHeight: Float,
@@ -355,8 +350,8 @@ private fun PipWindow(
     val controlBusy = requesting || handingBack
     val operate = showControl && !requesting && controlState == ManualControl.State.Manual
     val operateInput = pipInput.takeIf { canOperate && operate && !handingBack }
-    // 设置里开了「在小窗里直接操作」:展开只是看,第一次点到画面才申请接管(和分屏接管一样),不为看一眼就暂停任务
-    val touchToTakeOver = pipInput.takeIf { operateEnabled && canOperate && !operate && !controlBusy &&
+    // 展开只是看,第一次点到画面才申请接管(和分屏接管一样),不为看一眼就暂停任务
+    val touchToTakeOver = pipInput.takeIf { canOperate && !operate && !controlBusy &&
         controlState == ManualControl.State.Automatic }
     val latestMode by rememberUpdatedState(pip.mode)
     var notice by remember(pipInput, showControl) { mutableStateOf<PipControlNotice?>(null) }
@@ -378,17 +373,10 @@ private fun PipWindow(
             waitingNotice = false
         }
     }
-    LaunchedEffect(canOperate, controlBusy, operate, pip.mode, operateEnabled) {
-        if (canOperate && !controlBusy && !operate && !operateEnabled && pip.mode == PipMode.Running &&
-            pipControlIntroShown.compareAndSet(false, true)) {
-            notice = PipControlNotice(R.string.screen_control_hint)
-        }
-    }
     LaunchedEffect(canOperate, controlBusy, operate, controlState) {
         if (!canOperate || controlBusy) return@LaunchedEffect
         if (operate && !hadManualControl) {
             hadManualControl = true
-            pipControlIntroShown.set(true)
             notice = PipControlNotice(R.string.screen_control_active)
         } else if (hadManualControl && controlState == ManualControl.State.Automatic) {
             hadManualControl = false

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_pip_operate">Operasikan tampilan kecil secara langsung</string>
-    <string name="settings_external_schedule">Izinkan skrip membuat tugas terjadwal</string>
-    <string name="settings_external_schedule_sub">Aplikasi lain bisa membuat tugas terjadwal lewat broadcast</string>
     <string name="self_notify_channel">Tindakan Mika</string>
     <string name="self_notify_channel_desc">Apa yang dibuka Mika atau diminta Anda lihat</string>
     <string name="self_notify_open">Lihat</string>

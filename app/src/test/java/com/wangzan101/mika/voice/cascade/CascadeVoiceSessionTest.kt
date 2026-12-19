@@ -19,7 +19,7 @@ import com.wangzan101.mika.core.model.usage.UsagePurpose
 import com.wangzan101.mika.core.model.usage.UsageSink
 import com.wangzan101.mika.core.model.usage.UsageSource
 import com.wangzan101.mika.core.model.usage.metered
-import com.wangzan101.mika.voice.Pcm16
+import com.wangzan101.mika.core.model.Pcm16
 import com.wangzan101.mika.voice.SpeechEvent
 import com.wangzan101.mika.voice.SpeechSession
 import kotlinx.coroutines.CompletableDeferred

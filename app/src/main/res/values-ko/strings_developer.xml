@@ -1,28 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dev_adaptive">요소를 먼저 읽고, 필요할 때만 이미지 사용</string>
-    <string name="dev_adaptive_sub">읽기 어려울 때만 이미지 추가</string>
-    <string name="dev_inline">동작 후 화면 변화 함께 반환</string>
-    <string name="dev_inline_sub">화면 읽기를 한 번 줄임</string>
-    <string name="dev_batch">확실할 때 여러 단계 한 번에 실행</string>
-    <string name="dev_batch_sub">중간에 모델에게 다시 묻지 않음</string>
     <string name="dev_deep_links">목표 페이지 바로 열기</string>
     <string name="dev_deep_links_sub">링크로 바로 이동</string>
-    <string name="dev_light">쉬운 단계는 경량 모델이 처리</string>
-    <string name="dev_light_sub">어려운 단계는 기본 모델이 처리</string>
-    <string name="dev_replay">지난번에 통했던 방법 반복</string>
-    <string name="dev_replay_sub">맞지 않으면 모델에 넘김</string>
-    <string name="dev_group">Mika가 일하는 방식</string>
-    <string name="dev_autonomy">자율 모드</string>
-    <string name="dev_autonomy_sub">켜 두면 결제 전에도 묻지 않습니다</string>
-    <string name="dev_note">보통 기본값으로 두세요.</string>
     <string name="dev_grounding">비전 위치 인식 검증됨</string>
     <string name="dev_grounding_sub">비전 모델 %1$s이(가) 위치를 정확히 찾는지 테스트했다면 켜세요. 끄면 모델이 표시한 위치를 누르기 전에 Mika가 다른 근거를 더 확인해요.</string>
-    <string name="dev_speed">속도</string>
     <string name="dev_experiments">실험</string>
     <string name="dev_run_log">실행 기록</string>
     <string name="dev_tools">도구</string>
-    <string name="dev_screen_tables">새 화면 요소를 표로 표시</string>
-    <string name="dev_screen_tables_sub">첫 화면 읽기에서 반복 항목을 표로</string>
     <string name="dev_device_files">기기 파일 가져오기</string>
 </resources>

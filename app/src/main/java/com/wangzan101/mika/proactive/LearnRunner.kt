@@ -189,7 +189,7 @@ internal class LearnRunner(
                 notesApp = null
                 dayInFlight = null
                 spanInFlight = null
-                // 不再看守(完全退出):日志里没存的存上
+                // 不再看守(关闭 Mika):日志里没存的存上
                 if (on() && digest()) saveJournal()
                 buffer.abort()
                 publish(if (on()) LearnStatus.Paused else LearnStatus.Off)
@@ -376,8 +376,6 @@ internal class LearnRunner(
         /** 带进任务的那一段里最多放几个话题、几个联系人(按强弱取;整段另有 token 上限)。 */
         /** 一次最多连着直接记下几份「没有可归纳的」周(月)归纳(防着写错了转不出来)。 */
         internal const val AUTO_SPANS_MAX = 64
-        const val OBSERVED_TOPICS = 40
-        const val OBSERVED_PEOPLE = 20
 
         /** 通知日志攒够这么多段没存的就存一次。 */
         const val JOURNAL_FLUSH_EVERY = 20

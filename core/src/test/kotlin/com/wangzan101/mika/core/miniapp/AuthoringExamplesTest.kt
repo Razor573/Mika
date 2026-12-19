@@ -51,7 +51,6 @@ class AuthoringExamplesTest {
     @After fun closeAll() = store.list().forEach { store.delete(it.id) }
 
     private object NoHost : MiniAppHost {
-        override fun paused() = false
         override fun scriptsAvailable() = false
         override suspend fun askMika(appId: String, goal: String) = error("not used")
         override suspend fun ai(appId: String, prompt: String) = error("not used")

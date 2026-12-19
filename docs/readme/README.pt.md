@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ eb7eb50f49c5 -->
+<!-- translated-from: README.md @ d60b87d92489 -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Mika" width="88" />
@@ -18,7 +18,7 @@ Ele usa apps, navega na web, executa código, cria imagens e vídeos, atende e f
 
 <img src="../media/readme/hero.webp" width="100%" alt="Animação de apresentação do Mika: começa com o logo do Mika e a frase &quot;O assistente de IA que mora no seu celular&quot;; depois você diz &quot;compare três casas de chá com leite aqui perto e monte uma tabela&quot; e continua rolando o celular enquanto o Mika abre um app de delivery na tela em segundo plano, compara as lojas uma por uma e entrega uma tabela; em seguida, três gravações de tela reais: comparar dois celulares na web em uma tabela, salvar no Dianping três cafés vistos no Xiaohongshu e fazer um gráfico de uma fatura; por fim, os oito tipos de coisas que ele sabe fazer" />
 
-[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · Português · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md) · [فارسی](README.fa.md)
+[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · Português · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md) · [فارسی](README.fa.md) · [ئۇيغۇرچە](README.ug.md) · [Uyghurche](README.ug-Latn.md)
 
 <sub>Esta versão foi traduzida do README em inglês. Se algo soar estranho ou não bater com o original, PRs são bem-vindos.</sub>
 
@@ -91,6 +91,20 @@ Você também pode dizer:
 </tr>
 </table>
 
+<table>
+<tr>
+<th colspan="2" align="center">🤖 Any AI product can call Mika</th>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-doubao.webp" width="360" alt="In Doubao, say &quot;use Mika MCP, open Settings and look up this phone's model&quot;; Mika opens Settings in the background and replies with the model, system, chip, memory and storage" /><br/><b>Doubao</b><br/><sub>"Open Settings and tell me this phone's model"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-workbuddy.webp" width="360" alt="In WorkBuddy, say &quot;use Mika MCP to open Xiaohongshu and see what's there&quot;; Mika opens the app and lists the posts on the feed" /><br/><b>WorkBuddy</b><br/><sub>"Open Xiaohongshu and see what's there"</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-today.webp" width="180" alt="In Today, say &quot;open the first three jobs and just say hi&quot;; Mika opens each job on the app, greets the recruiter and moves on, then reports all three as delivered" /><br/><b>Today</b><br/><sub>"Open the first three jobs and say hi"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-manus.webp" width="180" alt="In Manus, ask to send a message to a test group; Mika opens WeChat, finds the group, sends the message and confirms it appeared" /><br/><b>Manus</b><br/><sub>"Send a message to the test group on WeChat"</sub></td>
+</tr>
+</table>
+
 | De onde | Como |
 |---|---|
 | **Cápsula flutuante** | Em qualquer app, toque na cápsula e escolha **Perguntar sobre esta tela** para mandar o que você está vendo: "como devo responder?", "salve estes lugares"; também dá para digitar ou falar |
@@ -125,7 +139,7 @@ Depois, experimente dizer: "Coloque alarmes para 9:40 e 10:00 amanhã de manhã"
 - **Extensões**: servidores MCP (Notion, GitHub e outros, com configuração guiada) e plugins; um bot do Feishu ([Feishu](../feishu.en.md)).
 - **Veja cada passo**: reveja o que ele tocou e digitou em cada etapa; uso de tokens por dia e por provedor.
 
-Por padrão, o Mika roda no **modo Perguntar**: ele só consulta você antes de gastar dinheiro (fazer pedidos, pagar) e faz todo o resto sozinho. Se preferir, você pode mudar para o **modo Autônomo** ([Perguntar e Autônomo](../modes.en.md)). Para os detalhes de cada recurso, veja [recursos em detalhe](../features.en.md).
+O Mika só consulta você antes de gastar dinheiro (fazer pedidos, pagar) e faz todo o resto sozinho ([o que o Mika pergunta antes](../modes.en.md)). Para os detalhes de cada recurso, veja [recursos em detalhe](../features.en.md).
 
 <details>
 <summary>Apps e sites com conhecimento de uso embutido (o que não está na lista também funciona)</summary>
@@ -145,7 +159,7 @@ Você também pode dispensar a chave e entrar com uma conta do ChatGPT (Plus / P
 
 ## Quais celulares
 
-Chat, web e arquivos funcionam a partir do Android 10; usar apps exige Android 12, e o **Android 14+ é recomendado**. Não sabe se o seu celular dá conta? Rode Configurações › Avançado › **Autoverificação de compatibilidade**: leva cerca de um minuto, e você pode [nos enviar os resultados](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) com um toque.
+Chat, web e arquivos funcionam a partir do Android 10; usar apps exige Android 12, e o **Android 14+ é recomendado**. Não sabe se o seu celular dá conta? Rode Configurações › Controle do celular › **Autoverificação de compatibilidade**: leva cerca de um minuto, e você pode [nos enviar os resultados](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) com um toque.
 
 <details>
 <summary>Requisitos detalhados</summary>
@@ -163,7 +177,7 @@ Chat, web e arquivos funcionam a partir do Android 10; usar apps exige Android 1
 
 - **Não existe servidor do Mika**: o que você diz e o que está na sua tela vão apenas para o provedor de modelo que você configurou; chaves de API ficam guardadas com criptografia no celular; memórias, conversas e registros de execução ficam no aparelho (o backup e a transferência do Android os levam para um celular novo, sem as chaves), e a verificação de atualizações só fala com o GitHub (e com os espelhos de atualização listados em Sobre; ligados por padrão, você pode editá-los ou desligá-los).
 - A memória guarda apenas preferências e jeitos de fazer as coisas que você deixou claros, e você pode ver, editar ou apagar tudo; senhas, códigos e números de cartão só são guardados quando você pede para lembrar.
-- Operar apps e sites de terceiros automaticamente pode violar os termos de serviço deles, então use o bom senso. Para qualquer coisa importante, use o modo Perguntar e confira os resultados ([aviso legal](../disclaimer.en.md)). Apps como o WeChat têm seus próprios controles de risco e podem mostrar um alerta de segurança ou restringir o login quando operados automaticamente: mantenha um ritmo moderado e tenha cuidado com contas importantes.
+- Operar apps e sites de terceiros automaticamente pode violar os termos de serviço deles, então use o bom senso. Para qualquer coisa importante, confira os resultados ([aviso legal](../disclaimer.en.md)). Apps como o WeChat têm seus próprios controles de risco e podem mostrar um alerta de segurança ou restringir o login quando operados automaticamente: mantenha um ritmo moderado e tenha cuidado com contas importantes.
 
 <details>
 <summary><b>Perguntas frequentes</b></summary>

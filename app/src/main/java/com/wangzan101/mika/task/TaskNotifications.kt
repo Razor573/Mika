@@ -238,14 +238,14 @@ internal fun TaskService.answerAction(run: TaskRun, option: String, index: Int):
 internal suspend fun TaskService.prepareResult(run: TaskRun, end: TaskState, deliveryId: String): Delivery.Result {
     val result = resultDelivery(deliveryId, run.conversationId, end, failureStreak(run, end))
     val peer = run.channelPeer ?: ChannelPeer(LocalChannel.ID, "phone-owner", run.conversationId)
-    ResultDelivery.prepare(outbox, channelFor(peer, run.triggerWindowKey != null), peer, result, run.sharedFiles.value)
+    ResultDelivery.prepare(outbox, channelFor(peer), peer, result, run.sharedFiles.value)
     return result
 }
 
 internal suspend fun TaskService.notifyResult(run: TaskRun, result: Delivery.Result): DeliveryState {
     val peer = run.channelPeer ?: ChannelPeer(LocalChannel.ID, "phone-owner", run.conversationId)
     val started = SystemClock.elapsedRealtime()
-    val delivered = ResultDelivery.send(outbox, channelFor(peer, run.triggerWindowKey != null), peer, result)
+    val delivered = ResultDelivery.send(outbox, channelFor(peer), peer, result)
     val finished = SystemClock.elapsedRealtime()
     val sinceReady = if (run.resultReadyAtMs > 0) finished - run.resultReadyAtMs else -1
     Log.i(TAG, "result $delivered: delivery ${finished - started} ms, since ready $sinceReady ms")

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -28,12 +29,15 @@ import java.util.concurrent.ConcurrentHashMap
 fun AppIcon(pkg: String, size: Dp = 30.dp) {
     val pm = LocalContext.current.packageManager
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val bitmap by produceState(AppIcons.cached(pkg, px), pkg, px) {
-        if (value == null) value = withContext(Dispatchers.IO) { AppIcons.load(pm, pkg, px) }
+    // 同一个位置换成别的 App 时(列表重排、搜索筛选)整块按包名重来:produceState 换 key 时会留着上一个 App 的图,不能沿用
+    key(pkg, px) {
+        val bitmap by produceState(AppIcons.cached(pkg, px)) {
+            if (value == null) value = withContext(Dispatchers.IO) { AppIcons.load(pm, pkg, px) }
+        }
+        val b = bitmap
+        if (b != null) Image(b, null, Modifier.size(size))
+        else Box(Modifier.size(size).background(MikaTheme.colors.fill, RoundedCornerShape(size * 0.27f)))
     }
-    val b = bitmap
-    if (b != null) Image(b, null, Modifier.size(size))
-    else Box(Modifier.size(size).background(MikaTheme.colors.fill, RoundedCornerShape(size * 0.27f)))
 }
 
 private object AppIcons {

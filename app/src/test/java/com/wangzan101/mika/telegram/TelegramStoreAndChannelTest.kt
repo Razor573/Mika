@@ -67,25 +67,40 @@ class TelegramStoreAndChannelTest {
     }
 
     @Test
-    fun `unlock grant fails closed across rebind and disable`() {
+    fun `only the bound owner in the private thread can unlock`() {
+        assertFalse(store.canUnlock(ChannelPeer(TelegramChannel.ID, "1", "t")))
         store.saveAccount(testAccount)
+        assertFalse(store.canUnlock(ChannelPeer(TelegramChannel.ID, testAccount.ownerUserId.toString(), "t")))
         store.setEnabled(true)
         val peer = store.messagePeer(testAccount)!!
-        assertFalse(store.canUnlock(peer))
-
-        store.setUnlockAllowed(true)
         assertTrue(store.canUnlock(peer))
+        assertFalse(store.canUnlock(null))
+        assertFalse(store.canUnlock(peer.copy(peerId = "999")))
+        assertFalse(store.canUnlock(peer.copy(threadId = "other-thread")))
+        assertFalse(store.canUnlock(peer.copy(channelId = "wechat")))
+        // 群里的消息不能解锁，主人本人发的也不行
+        assertFalse(store.canUnlock(peer.copy(group = "-100")))
 
-        // Disabling receiving immediately revokes unlock permission
+        // 关掉接收立刻停止解锁
         store.setEnabled(false)
         assertFalse(store.canUnlock(peer))
 
-        // Re-binding a different owner revokes unlock grant
+        // 换了主人，旧线程不能再解锁
         store.setEnabled(true)
-        store.setUnlockAllowed(true)
         assertTrue(store.canUnlock(peer))
         store.saveAccount(testAccount.copy(ownerUserId = 888L, ownerChatId = 888L))
         assertFalse(store.canUnlock(peer))
+
+        store.clear()
+        assertFalse(store.canUnlock(peer))
+    }
+
+    @Test
+    fun `leftover per-channel grant file is removed on open`() {
+        val dir = tmp.newFolder("tg-legacy")
+        val grantFile = java.io.File(dir, "unlock.json").apply { writeText("""{"allowed":true}""") }
+        TelegramStore(dir, passThroughCipher)
+        assertFalse(grantFile.exists())
     }
 
     @Test

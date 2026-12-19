@@ -40,11 +40,7 @@
     <string name="miniapp_suggestion">Mika の提案：%1$s</string>
     <string name="miniapp_suggestion_yes">お願い</string>
     <string name="miniapp_suggestion_no">不要</string>
-    <string name="miniapp_paused">Mika は一時停止中です。ここでの閲覧や記録はいつもどおりできます。Mika や AI に任せる作業は再開後に行います。</string>
     <string name="miniapp_unavailable">このミニアプリはもうありません</string>
-    <string name="dev_miniapp_samples">サンプルのミニアプリを入れる</string>
-    <string name="dev_miniapp_samples_sub">家計簿・価格ウォッチ・受取コード</string>
-    <string name="dev_miniapp_samples_failed">インストールできませんでした：%1$s</string>
     <string name="miniapp_new">新規作成</string>
     <string name="miniapp_list_empty">ミニアプリはまだありません。ほしいものを Mika に伝えると作ってくれます。</string>
     <string name="miniapp_new_draft">ミニアプリを作って：</string>

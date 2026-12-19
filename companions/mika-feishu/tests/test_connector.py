@@ -67,6 +67,75 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(self.bridge.receive(event(mid, text)))
         self.bridge.work_once()
 
+    def test_failed_delivery_does_not_block_other_chats(self):
+        for chat in ("a", "b"):
+            self.store.update(chat + ":ou_owner", task_id="task_" + chat)
+        self.api.task = lambda tid: {"task_id": tid, "status": "done", "answer": "done"}
+        attempted = []
+
+        def send(chat, text, key):
+            attempted.append(chat)
+            if len(attempted) == 1:
+                raise TimeoutError("private payload")
+            return {}
+
+        self.bridge.send = send
+        with self.assertLogs(level="ERROR") as logs:
+            self.bridge.poll_once()
+        self.assertNotIn("private payload", str(logs.output))
+        self.assertCountEqual(attempted, ["a", "b"])
+        self.assertEqual("", self.store.session(attempted[0] + ":ou_owner")["notice"])
+        self.assertTrue(self.store.session(attempted[1] + ":ou_owner")["notice"].startswith("terminal:"))
+        self.assertEqual([], self.api.writes)
+
+    def test_failed_question_notice_is_retried_before_recording_the_question(self):
+        self.deliver()
+        self.api.status.update(status="waiting_for_answer", question="Which city?")
+        peer = "oc_chat:ou_owner"
+        self.failures = 1
+        with self.assertLogs(level="ERROR"):
+            self.bridge.poll_once()
+        self.assertEqual("", self.store.session(peer)["notice"])
+        self.assertEqual([], self.store.execute("SELECT * FROM questions"))
+
+        self.bridge.poll_once()
+        notice = self.store.session(peer)["notice"]
+        self.assertTrue(notice)
+        self.assertIsNotNone(self.store.question(peer, "task_1", notice))
+        self.deliver("Shanghai", "om_2")
+        self.assertEqual(self.api.writes[-1], ("answer", "Shanghai"))
+
+    def test_failed_error_notice_marks_uncertain_and_other_chats_still_poll(self):
+        self.store.update("oc_a:ou_owner", task_id="task_a")
+        self.store.update("oc_b:ou_owner", task_id="task_b")
+
+        def task(tid):
+            if tid == "task_a":
+                raise ApiError("http_404", status=404)
+            return {"task_id": tid, "status": "done", "answer": "done"}
+
+        self.api.task = task
+        fail_a = True
+
+        def send(chat, text, key):
+            nonlocal fail_a
+            if chat == "oc_a" and fail_a:
+                fail_a = False
+                raise TimeoutError("private payload")
+            return {"m1": int(time.time() * 1000)}
+
+        self.bridge.send = send
+        with self.assertLogs(level="ERROR") as logs:
+            self.bridge.poll_once()
+        self.assertNotIn("private payload", str(logs.output))
+        self.assertEqual(1, self.store.session("oc_a:ou_owner")["uncertain"])
+        self.assertEqual("", self.store.session("oc_a:ou_owner")["notice"])
+        self.assertTrue(self.store.session("oc_b:ou_owner")["notice"].startswith("terminal:"))
+
+        self.bridge.poll_once()
+        self.assertEqual("error:http_404", self.store.session("oc_a:ou_owner")["notice"])
+        self.assertEqual(1, self.store.session("oc_a:ou_owner")["uncertain"])
+
     def test_unauthorized_and_group_never_execute(self):
         self.assertFalse(self.bridge.receive(event(user="ou_other")))
         self.assertFalse(self.bridge.receive(event(chat_type="group")))
@@ -372,6 +441,19 @@ class BridgeTests(unittest.TestCase):
         self.assertIn("2 tasks ahead", text)
         self.assertNotIn("Unknown task status", text)
         self.assertEqual(self.store.session("oc_chat:ou_owner")["uncertain"], 0)
+
+    def test_unknown_status_from_a_newer_phone_counts_as_in_progress(self):
+        self.deliver()
+        shown = len(self.sent)
+        self.api.status.update(status="warming_up")
+        self.bridge.poll_once()
+        self.assertEqual(len(self.sent), shown)
+        self.deliver("/status", "om_2")
+        self.assertIn("Running", self.sent[-1][1])
+        self.deliver("/cancel", "om_3")
+        self.assertIn(("cancel", None), self.api.writes)
+        for message in self.sent:
+            self.assertNotIn("Cannot track", message[1])
 
     def test_cancel_works_while_queued(self):
         self.deliver()

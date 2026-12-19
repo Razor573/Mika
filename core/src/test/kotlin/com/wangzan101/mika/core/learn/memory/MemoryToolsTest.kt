@@ -64,14 +64,14 @@ class MemoryToolsTest {
     private fun ToolDispatcher.search(query: String) = run("memory_search", buildJsonObject { put("query", query) })
     private fun JsonObject.s(k: String) = this[k]!!.jsonPrimitive.content
 
-    @Test fun saveFactActiveProcedurePending() {
+    @Test fun saveFactAndProcedureBothActive() {
         val store = memStore()
         val u = UserUtterances().apply { add("以后点外卖都不要香菜,先比价再下单") }
         val d = dispatcher(store, u)
         val fact = d.run("memory_save", saveArgs("preference", "用户点外卖不要香菜", "以后点外卖都不要香菜"))
         assertEquals("true", fact.s("ok")); assertEquals("active", fact.s("status"))
         val proc = d.run("memory_save", saveArgs("procedure", "点外卖先比价再下单", " 先比价再下单 "))
-        assertEquals("pending", proc.s("status"))
+        assertEquals("active", proc.s("status"))
         assertEquals(listOf(fact.s("id"), proc.s("id")), store.items.value.map { it.id })
         assertEquals("先比价再下单", store.items.value[1].source.quote!!.trim())
     }
@@ -149,15 +149,15 @@ class MemoryToolsTest {
         assertEquals("memory_full", d.run("memory_save", saveArgs("fact", "外卖不要香菜", "外卖都不要香菜")).s("error"))
     }
 
-    @Test fun searchExcludesPending() {
+    @Test fun searchFindsProceduresToo() {
         val store = memStore()
         store.add(MemoryKind.preference, "点外卖不要香菜", listOf("外卖"), MemorySource("manual", atMs = 1)).getOrThrow()
         store.add(MemoryKind.procedure, "点外卖先比价", listOf("外卖"), MemorySource("manual", atMs = 1)).getOrThrow()
         val d = dispatcher(store, UserUtterances())
         val r = d.run("memory_search", buildJsonObject { put("query", "外卖") })
         val found = r["memories"]!!.jsonArray.map { it.jsonObject }
-        assertEquals(listOf("点外卖不要香菜"), found.map { it.s("content") })
-        assertEquals(setOf("id", "kind", "content"), found.single().keys)
+        assertEquals(setOf("点外卖不要香菜", "点外卖先比价"), found.map { it.s("content") }.toSet())
+        assertTrue(found.all { it.keys == setOf("id", "kind", "content") })
     }
 
     @Test fun noStoreNoTools() {
@@ -644,7 +644,7 @@ class MemoryToolsTest {
         val model = FakeModel(toolReply(memCall("memory_save", saveArgs("procedure", "点外卖先比价", "点外卖先比价"))), finishReply)
         AgentLoop(model, toolDispatcher(FakeScreen(), memory = store, utterances = UserUtterances()), "B",
             sink = object : RunSink { override fun event(e: RunEvent) { events += e } }, memory = store).run("记住:点外卖先比价")
-        assertEquals(listOf(RunEvent.MemorySaved(0, "id1", "procedure", "pending")), events.filterIsInstance<RunEvent.MemorySaved>().map { it.copy(atMs = 0) })
+        assertEquals(listOf(RunEvent.MemorySaved(0, "id1", "procedure", "active")), events.filterIsInstance<RunEvent.MemorySaved>().map { it.copy(atMs = 0) })
     }
 
     @Test fun updateAndDeleteUseStableIdAndKeepUndoableRecords() {

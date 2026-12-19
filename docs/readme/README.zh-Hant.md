@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ eb7eb50f49c5 -->
+<!-- translated-from: README.md @ d60b87d92489 -->
 
 <div align="center">
 
@@ -19,7 +19,7 @@
 
 <img src="../media/readme/hero.webp" width="100%" alt="Mika 介紹動畫：先是 Mika 圖示和「住在你手機裡的 AI 助手」；接著說一句「比比附近三家奶茶，做成表格」，你照常滑手機，Mika 在背景螢幕上打開外送 App 逐家比價，做成表格交回對話；接著是三段實機錄影：上網比較兩款手機做成表格、看著小紅書到大眾點評收藏三家店、幫帳單畫花費圖；最後是它能做的八類事" />
 
-[English](../../README.md) · [简体中文](README.zh-CN.md) · 繁體中文 · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md) · [فارسی](README.fa.md)
+[English](../../README.md) · [简体中文](README.zh-CN.md) · 繁體中文 · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md) · [فارسی](README.fa.md) · [ئۇيغۇرچە](README.ug.md) · [Uyghurche](README.ug-Latn.md)
 
 <sub>這份繁體中文版譯自簡體中文版。用詞不夠道地、或內容跟原文對不上的地方，歡迎直接發 PR 修改。</sub>
 
@@ -92,6 +92,20 @@
 </tr>
 </table>
 
+<table>
+<tr>
+<th colspan="2" align="center">🤖 Any AI product can call Mika</th>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-doubao.webp" width="360" alt="In Doubao, say &quot;use Mika MCP, open Settings and look up this phone's model&quot;; Mika opens Settings in the background and replies with the model, system, chip, memory and storage" /><br/><b>Doubao</b><br/><sub>"Open Settings and tell me this phone's model"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-workbuddy.webp" width="360" alt="In WorkBuddy, say &quot;use Mika MCP to open Xiaohongshu and see what's there&quot;; Mika opens the app and lists the posts on the feed" /><br/><b>WorkBuddy</b><br/><sub>"Open Xiaohongshu and see what's there"</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-today.webp" width="180" alt="In Today, say &quot;open the first three jobs and just say hi&quot;; Mika opens each job on the app, greets the recruiter and moves on, then reports all three as delivered" /><br/><b>Today</b><br/><sub>"Open the first three jobs and say hi"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-manus.webp" width="180" alt="In Manus, ask to send a message to a test group; Mika opens WeChat, finds the group, sends the message and confirms it appeared" /><br/><b>Manus</b><br/><sub>"Send a message to the test group on WeChat"</sub></td>
+</tr>
+</table>
+
 | 從哪 | 怎麼用 |
 |---|---|
 | **懸浮膠囊** | 在別的 App 裡點一下膠囊，選「問這一屏」，把眼前這個畫面傳給它：「這要怎麼回」「把這幾家都收藏」；也可以直接打字、說話 |
@@ -126,7 +140,7 @@
 - **擴充**：MCP 服務（Notion、GitHub 等照著引導就能接上）和外掛；飛書機器人（[飛書](../feishu.md)）。
 - **過程可查**：每一步點了什麼、輸入了什麼都能回看；Token 用量按天、按服務商統計。
 
-預設是**詢問模式**：只有花錢（下單、付款）會先問你，其他事直接做完。也可以改成**自主模式**（[詢問與自主](../modes.md)）。每一項的細節見[功能詳細說明](../features.md)。
+只有花錢（下單、付款）會先問你，其他事直接做完（[哪些事先問你](../modes.md)）。每一項的細節見[功能詳細說明](../features.md)。
 
 <details>
 <summary>已經寫好使用知識的 App 和網站（沒寫到的照樣能用）</summary>
@@ -146,7 +160,7 @@
 
 ## 能在哪些手機上用
 
-Android 10 起能聊天、上網、處理檔案；操作 App 需要 Android 12，**建議 Android 14+**。不確定自己的手機行不行？設定 › 進階 › **相容性自我檢查**，一分鐘左右跑完，結果可以一鍵[回報給我們](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml)。
+Android 10 起能聊天、上網、處理檔案；操作 App 需要 Android 12，**建議 Android 14+**。不確定自己的手機行不行？設定 › 手機操作 › **相容性自我檢查**，一分鐘左右跑完，結果可以一鍵[回報給我們](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml)。
 
 <details>
 <summary>詳細需求</summary>
@@ -164,7 +178,7 @@ Android 10 起能聊天、上網、處理檔案；操作 App 需要 Android 12�
 
 - **沒有 Mika 伺服器**：你說的話、螢幕內容只會傳給你自己設定的模型服務商；API Key 加密保存在手機上，記憶、對話、執行紀錄只存在本機（換手機時隨 Android 的備份和裝置轉移帶走，Key 不帶），檢查更新只連到 GitHub 和「關於」裡列出的更新鏡像（預設開啟，可以增刪或關掉）。
 - 記憶只記你明確說過的偏好和做法，可以查看、修改、刪除；密碼、驗證碼、卡號只在你要它記時才記。
-- 自動操作第三方 App 和網站可能違反它們的使用條款，請自行判斷。重要的事用詢問模式，並檢查結果（[免責聲明](../disclaimer.md)）。微信等 App 有自己的風控，被自動操作時可能提示安全風險或限制登入：控制頻率，重要帳號謹慎使用。
+- 自動操作第三方 App 和網站可能違反它們的使用條款，請自行判斷。重要的事請檢查結果（[免責聲明](../disclaimer.md)）。微信等 App 有自己的風控，被自動操作時可能提示安全風險或限制登入：控制頻率，重要帳號謹慎使用。
 
 <details>
 <summary><b>常見問題</b></summary>

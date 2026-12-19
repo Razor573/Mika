@@ -12,7 +12,7 @@ install is still installed: only it holds the KeyStore keys that can decrypt the
 
 ## Android backup and phone transfer
 
-Data that is not secret (conversations, workflows, saved checklists, memories and the user
+Data that is not secret (conversations, memories and the user
 profile, task summaries, proactive topics, contacts and digests, call history, call persona,
 templates and rules, skills, settings and so on) is stored in plain files and goes to a new
 phone with Android's system backup and device-to-device transfer (`allowBackup` in
@@ -40,8 +40,8 @@ under the fresh install's KeyStore keys.
 Everything in the app's files directory and SharedPreferences except the
 directories listed below. That covers:
 
-- Providers and model keys, chats, personas, skills, memory, workflows, saved
-  checklists, task run records (without their screenshots), proactive data, schedules.
+- Providers and model keys, chats, personas, skills, memory,
+  task run records (without their screenshots), proactive data, schedules.
 - Mini apps and their data (each mini app's database is written back to disk just
   before export).
 - Linked channel accounts: WeChat, Telegram, Discord and Slack.
@@ -109,8 +109,9 @@ accessibility service back on.
 - `app/src/main/java/com/wangzan101/mika/backup/BackupEngine.kt`: the ZIP
   engine, the excluded directories, the encrypted-file registry, the size cap and
   the manifest. Pure JVM, no Android APIs, so unit tests run it with a fake `KeyCipher`.
-- `app/src/main/java/com/wangzan101/mika/backup/BackupPrefs.kt`: the
-  SharedPreferences values that are stored as base64 ciphertext, and the XML
+- `app/src/main/java/com/wangzan101/mika/backup/BackupPrefs.kt`: the single
+  registry of SharedPreferences values stored as base64 ciphertext (the whole value,
+  or every value of a JSON object such as image/video service keys), and the XML
   transform that decrypts them on export and re-encrypts them on import.
 - `app/src/main/java/com/wangzan101/mika/backup/ui/BackupScreen.kt`: the Settings
   screen (export via the system file picker; import asks for Replace all or

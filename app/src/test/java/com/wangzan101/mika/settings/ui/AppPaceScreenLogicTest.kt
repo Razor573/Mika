@@ -13,18 +13,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class AppPaceScreenLogicTest {
+    /** 只列装着的 App;进来时单独设置过的在上面一组;都按名字排;空名字用包名;搜索按名字或包名。 */
     @Test
-    fun resolveAppPaceListModeDistinguishesLoadingEmptyAndContent() {
-        assertEquals(AppPaceListMode.Loading, resolveAppPaceListMode(null))
-        assertEquals(AppPaceListMode.Empty, resolveAppPaceListMode(emptyMap()))
-        assertEquals(
-            AppPaceListMode.Content,
-            resolveAppPaceListMode(mapOf("com.example.shop" to OperatingPace.HUMAN)),
-        )
-    }
-
-    @Test
-    fun sortedAppPaceItemsOrdersByDisplayNameAndFallsBackToPackage() {
+    fun appPaceGroupsListsInstalledAppsSplitByPinned() {
         val installed = listOf(
             "com.z.alpha" to "Alpha",
             "com.a.zeta" to "zeta",
@@ -33,46 +24,20 @@ class AppPaceScreenLogicTest {
         )
         val overrides = mapOf(
             "com.a.zeta" to OperatingPace.FAST,
-            "com.z.alpha" to OperatingPace.HUMAN,
-            "com.m.beta" to OperatingPace.STANDARD,
-            "com.blank.label" to OperatingPace.HUMAN,
+            "com.m.beta" to OperatingPace.HUMAN,
             "com.uninstalled.app" to OperatingPace.STANDARD,
         )
+        val pinned = setOf("com.a.zeta", "com.uninstalled.app")
+        val (custom, others) = appPaceGroups(installed, overrides, pinned, "")
+        assertEquals(listOf("zeta"), custom.map { it.label })
+        assertEquals(OperatingPace.FAST, custom.single().pace)
+        // beta 是进来后才改的,留在下面一组,档位照旧显示
+        assertEquals(listOf("Alpha", "Beta", "com.blank.label"), others.map { it.label })
+        assertEquals(listOf(null, OperatingPace.HUMAN, null), others.map { it.pace })
 
-        val sorted = sortedAppPaceItems(overrides, installed)
-        assertEquals(
-            listOf("Alpha", "Beta", "com.blank.label", "com.uninstalled.app", "zeta"),
-            sorted.map { it.label },
-        )
-        assertEquals(
-            listOf("com.z.alpha", "com.m.beta", "com.blank.label", "com.uninstalled.app", "com.a.zeta"),
-            sorted.map { it.packageName },
-        )
-    }
-
-    @Test
-    fun filterAppPaceCandidatesExcludesConfiguredTrimsQueryAndSortsByName() {
-        val installed = listOf(
-            "com.example.zeta" to "zeta",
-            "com.example.bank" to "SafeBank",
-            "com.example.chat" to "ChatHub",
-            "com.example.alpha" to "Alpha",
-        )
-        val already = setOf("com.example.chat")
-
-        assertEquals(
-            listOf("com.example.alpha", "com.example.bank", "com.example.zeta"),
-            filterAppPaceCandidates(installed, already, "   ").map { it.first },
-        )
-        assertEquals(
-            listOf("com.example.bank"),
-            filterAppPaceCandidates(installed, already, "  .BANK ").map { it.first },
-        )
-        assertEquals(
-            listOf("com.example.alpha"),
-            filterAppPaceCandidates(installed, already, "alpha").map { it.first },
-        )
-        assertTrue(filterAppPaceCandidates(installed, already, "ChatHub").isEmpty())
+        val (c2, o2) = appPaceGroups(installed, overrides, pinned, "  .BETA ")
+        assertTrue(c2.isEmpty())
+        assertEquals(listOf("com.m.beta"), o2.map { it.packageName })
     }
 
     @Test

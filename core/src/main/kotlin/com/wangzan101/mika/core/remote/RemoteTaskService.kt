@@ -1,6 +1,5 @@
 package com.wangzan101.mika.core.remote
 
-import com.wangzan101.mika.core.run.PauseFlag
 import kotlinx.coroutines.delay
 import java.util.UUID
 
@@ -15,14 +14,6 @@ sealed class RemoteTaskError(val code: Code, message: String) : Exception(messag
         "conversation must be one returned by an earlier remote task (looks like mcp-<uuid>)")
     class NeedsPhone : RemoteTaskError(Code.CONFLICT, RemoteStatus.ON_PHONE_NOTE)
     class QuestionClosed : RemoteTaskError(Code.CONFLICT, "The question is no longer open; check the task's status.")
-}
-
-/**
- * 电脑来的请求(MCP 与 CLI 接口共用)在用户暂停了 Mika 时的唯一拒法:UNAVAILABLE 加 [PauseFlag.REMOTE_MESSAGE]。
- * 不记回执、不排队;恢复后电脑要重新发。
- */
-fun PauseFlag.refuseRemote() {
-    if (paused()) throw RemoteTaskError.General(RemoteTaskError.Code.UNAVAILABLE, PauseFlag.REMOTE_MESSAGE)
 }
 
 data class RemoteWait(val task: RemoteTask, val changed: Boolean)
@@ -41,8 +32,6 @@ class RemoteTaskService(
     private val tasks: RemoteTasks,
     private val pollMs: Long = 250,
     private val records: RunExportSource? = null,
-    /** 用户暂停了 Mika:回答和插话直接拒([refuseRemote]);开始新任务由 [tasks] 在查过重发之后拒,同一请求的重发照样拿到原来的任务。 */
-    val paused: PauseFlag = PauseFlag.Never,
 ) {
     init { require(pollMs > 0) }
 
@@ -143,7 +132,6 @@ class RemoteTaskService(
     }
 
     fun answer(id: String, text: String): String {
-        paused.refuseRemote()
         val task = get(id)
         val clean = required(text, "text", MAX_ANSWER)
         when (RemoteStatus.of(task.state)) {
@@ -156,7 +144,6 @@ class RemoteTaskService(
     }
 
     fun steer(id: String, text: String): RemoteSteerReceipt {
-        paused.refuseRemote()
         val task = get(id)
         val clean = required(text, "text", MAX_STEER)
         val status = RemoteStatus.of(task.state)
@@ -186,7 +173,8 @@ class RemoteTaskService(
     private fun conflict(message: String): Nothing = throw RemoteTaskError.General(RemoteTaskError.Code.CONFLICT, message)
 
     companion object {
-        const val DEFAULT_WAIT_S = 30
+        /** 不传 timeout_s 时等多久:比常见的 30 秒请求超时短一截(加上公网中转的一两秒),否则等满时对方已经放弃,结果白等。 */
+        const val DEFAULT_WAIT_S = 20
         const val MAX_WAIT_S = 50
         const val DEFAULT_LIST = 10
         const val MAX_LIST = 50

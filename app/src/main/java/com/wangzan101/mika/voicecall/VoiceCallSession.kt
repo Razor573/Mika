@@ -1,5 +1,6 @@
 package com.wangzan101.mika.voicecall
 
+import com.wangzan101.mika.core.model.Pcm16
 import android.media.MediaRecorder
 import com.wangzan101.mika.calls.CallInputPacer
 import com.wangzan101.mika.calls.CallPlaybackQueue
@@ -7,7 +8,6 @@ import com.wangzan101.mika.calls.CallRealtimeSession
 import com.wangzan101.mika.calls.VolcRealtimeEvent
 import com.wangzan101.mika.calls.VolcRealtimeException
 import com.wangzan101.mika.calls.VolcRealtimeProtocol
-import kotlin.math.sqrt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -548,23 +548,9 @@ class VoiceCallSession(
         }
     }
 
-    private fun levelOf(chunk: ShortArray): Float {
-        if (chunk.isEmpty()) return 0f
-        var sum = 0.0
-        for (sample in chunk) sum += sample.toDouble() * sample
-        return (sqrt(sum / chunk.size) / LEVEL_FULL_SCALE).coerceIn(0.0, 1.0).toFloat()
-    }
+    private fun levelOf(chunk: ShortArray): Float = Pcm16.level(chunk, fullScale = LEVEL_FULL_SCALE)
 
-    private fun levelOf(pcm: ByteArray, byteCount: Int): Float {
-        val samples = byteCount / 2
-        if (samples <= 0) return 0f
-        var sum = 0.0
-        for (i in 0 until samples) {
-            val sample = ((pcm[2 * i].toInt() and 0xFF) or (pcm[2 * i + 1].toInt() shl 8)).toShort()
-            sum += sample.toDouble() * sample
-        }
-        return (sqrt(sum / samples) / LEVEL_FULL_SCALE).coerceIn(0.0, 1.0).toFloat()
-    }
+    private fun levelOf(pcm: ByteArray, byteCount: Int): Float = Pcm16.level(pcm, byteCount, LEVEL_FULL_SCALE)
 
     private fun endedFor(reason: EndReason) = VoiceCallState.Ended(
         reason,

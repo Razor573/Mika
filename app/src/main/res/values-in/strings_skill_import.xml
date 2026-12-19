@@ -32,7 +32,6 @@
     <string name="skill_update_overwrites">Hasil edit Anda di ponsel ini akan diganti.</string>
     <string name="skill_update_done">Diperbarui. “Pulihkan versi sebelumnya” mengembalikan yang lama.</string>
     <string name="skill_rewrite_prompt">Tulis ulang keterampilan di bawah ke format keterampilan Mika dan simpan sebagai keterampilan pribadi baru. Pertahankan langkah dan pemeriksaannya; jangan ubah keterampilan aslinya.\n\n%1$s</string>
-    <string name="skill_share_zip">Bagikan sebagai zip</string>
     <string name="skill_fix_line_endings">Akhir baris diseragamkan</string>
     <string name="skill_fix_skill_file_renamed">File utama dipakai sebagai SKILL.md</string>
     <string name="skill_fix_name_from_path">Nama diambil dari folder</string>

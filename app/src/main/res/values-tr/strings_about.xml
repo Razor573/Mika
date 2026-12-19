@@ -130,4 +130,5 @@
     <string name="licenses_note_models_dev">Yerleşik model bilgileri (bağlam, görsel anlama, araç çağırma, akıl yürütme) bunun verilerinden üretilir. %1$s</string>
     <string name="about_update_download_size">Güncellemeyi indir · %1$s</string>
     <string name="about_update_wifi_hint">Wi-Fi\'ye bağlanınca otomatik indirilir</string>
+    <string name="licenses_note_tailscale">“Tailscale kullan” uzaktan erişimi için istemci kitaplığı (tsnet), libmikats.so içinde. %1$s</string>
 </resources>

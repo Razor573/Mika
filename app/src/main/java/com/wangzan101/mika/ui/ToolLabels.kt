@@ -89,8 +89,8 @@ class ToolLabels(tools: () -> ToolIndex = ::knownTools, legacy: () -> LegacyName
             Verb.JobStatus to R.string.tool_job_status,
             Verb.JobOutput to R.string.tool_job_output,
             Verb.JobStop to R.string.tool_job_stop,
-            Verb.ShareFile to R.string.tool_export_file,
-            Verb.ListFolderFiles to R.string.tool_list_folder_files,
+            Verb.ShareFile to R.string.tool_hand_over_file,
+
             Verb.PhoneDataRead to R.string.tool_phone_data_read,
             Verb.PhoneDataWrite to R.string.tool_phone_data_write,
             Verb.SmsSend to R.string.tool_sms_send,
@@ -173,7 +173,7 @@ class ToolLabels(tools: () -> ToolIndex = ::knownTools, legacy: () -> LegacyName
             Verb.TaskMemorySearch to R.string.tool_task_memory_search,
             Verb.TaskMemoryTimeline to R.string.tool_task_memory_timeline,
             Verb.TaskMemoryStep to R.string.tool_task_memory_step,
-            Verb.ListDeviceDirectoryHints to R.string.tool_list_directory_hints,
+
             Verb.UpdateDeviceDirectoryDescription to R.string.tool_update_directory_description,
         )
     }

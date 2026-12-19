@@ -8,9 +8,7 @@ import com.wangzan101.mika.core.run.ChannelGateway
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.OwnerIdentity
 import com.wangzan101.mika.core.run.RunId
-import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.task.TaskService
-import com.wangzan101.mika.task.replyPaused
 import com.wangzan101.mika.task.replyStopped
 
 /**
@@ -27,9 +25,6 @@ fun channelTaskGateway(context: Context, owners: OwnerIdentity, channel: () -> C
                 ChannelActivity.touch(context, peer.channelId)
                 TaskService.startChannel(context, peer, messageId, text)
             }
-
-            override suspend fun paused(peer: ChannelPeer, messageId: String) =
-                replyPaused(app.outbox, channel(), peer, messageId)
 
             override suspend fun answer(threadId: String, askId: String, text: String): Boolean {
                 ChannelActivity.touch(context, channel().id)
@@ -49,6 +44,5 @@ fun channelTaskGateway(context: Context, owners: OwnerIdentity, channel: () -> C
                 run.activeAsk?.askId?.let(run::cancelAsk)
             }
         },
-        MikaPause.get(context),
     )
 }

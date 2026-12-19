@@ -97,7 +97,6 @@ internal object MiniAppResults {
         "not_select" to "miniapp.not_select",
         "forbidden_keyword" to "miniapp.forbidden_keyword",
         "internal_table" to "miniapp.internal_table",
-        "paused" to "miniapp.paused",
         "ask_from_mika" to "miniapp.ask_from_mika",
         "ask_failed" to "miniapp.ask_failed",
         "ai_failed" to "miniapp.ai_failed",

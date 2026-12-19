@@ -37,8 +37,6 @@
     <string name="discord_bot_label">ボット</string>
     <string name="discord_owner_label">ペアリング済みオーナー</string>
     <string name="discord_receive_title">Discordメッセージを受信</string>
-    <string name="discord_unlock_title">リモート画面ロック解除</string>
-    <string name="discord_unlock_subtitle">初期設定ではオフです。Discord DM から依頼した時に画面がロックされていれば、保存済みの PIN・パスワードでロック解除します。</string>
     <string name="discord_actions_section">操作</string>
     <string name="discord_send_test">テストメッセージを送信</string>
     <string name="discord_sending_test">送信中…</string>

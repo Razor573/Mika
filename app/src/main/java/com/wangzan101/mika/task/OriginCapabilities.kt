@@ -9,18 +9,16 @@ import com.wangzan101.mika.core.run.RunProvenance
  * 机主自己的任务([RunProvenance.ownerTask]:手机上、机主私聊渠道里、定时计划起的)能力和手机上一样,
  * 只有看/操作 Mika 自己的界面留给手机上的任务;群聊、电脑(MCP)、子任务照旧收着。
  *
- * | 来源        | 付款必问 | 子代理 | 自身端口 | 设备文件 | 建定时 | 管定时 | 通知原文 | 推机主渠道 | 图片音视频 |
- * |-------------|---------|-------|---------|---------|-------|-------|---------|-----------|-----------|
- * | Ui          |         | ✓     | ✓       | ✓       | ✓     | ✓     | ✓       | ✓         | ✓         |
- * | Channel 私聊 |         | ✓     |         | ✓       | ✓     | ✓     | ✓       | ✓         | ✓         |
- * | Trigger     |         | ✓     |         | ✓       |       |       | ✓       | ✓         | ✓         |
- * | Channel 群聊 |         |       |         |         | ✓     | ✓     |         |           |           |
- * | Mcp         | ✓       | ✓     |         |         |       |       |         |           |           |
- * | Child       |         |       |         |         |       |       |         |           |           |
+ * | 来源        | 子代理 | 自身端口 | 设备文件 | 建定时 | 管定时 | 通知原文 | 推机主渠道 | 图片音视频 |
+ * |-------------|-------|---------|---------|-------|-------|---------|-----------|-----------|
+ * | Ui          | ✓     | ✓       | ✓       | ✓     | ✓     | ✓       | ✓         | ✓         |
+ * | Channel 私聊 | ✓     |         | ✓       | ✓     | ✓     | ✓       | ✓         | ✓         |
+ * | Trigger     | ✓     |         | ✓       |       |       | ✓       | ✓         | ✓         |
+ * | Channel 群聊 |       |         |         | ✓     | ✓     |         |           |           |
+ * | Mcp         | ✓     |         |         |       |       |         |           |           |
+ * | Child       |       |         |         |       |       |         |           |           |
  */
 data class OriginCapabilities(
-    /** 不管「自主模式」开没开,付款照样先问。 */
-    val alwaysAskPayments: Boolean = false,
     /** spawn_agent 子代理。 */
     val childAgents: Boolean = false,
     /** 看/操作 Mika 自己的界面。 */
@@ -44,7 +42,7 @@ data class OriginCapabilities(
                 schedule = run.origin != RunOrigin.Trigger, scheduleAdmin = run.origin != RunOrigin.Trigger,
                 notices = true, channelOwner = true, media = true)
             run.origin == RunOrigin.Channel -> OriginCapabilities(schedule = true, scheduleAdmin = true)
-            run.origin == RunOrigin.Mcp -> OriginCapabilities(alwaysAskPayments = true, childAgents = true)
+            run.origin == RunOrigin.Mcp -> OriginCapabilities(childAgents = true)
             else -> OriginCapabilities()
         }
     }

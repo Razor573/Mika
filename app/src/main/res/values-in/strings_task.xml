@@ -7,9 +7,6 @@
     <string name="parallel_low_ram">Ponsel ini memorinya kecil, jadi hanya satu aplikasi yang dioperasikan sekaligus</string>
     <string name="skill_suspended">Keterampilan ini belakangan tidak berhasil, jadi dijeda: %1$s</string>
     <string name="skill_verified">Keterampilan berhasil, kini dipakai secara rutin: %1$s</string>
-    <string name="skill_learned">Mika mempelajari keterampilan: %1$s</string>
-    <string name="skill_app_draft">Mika mencatat beberapa fakta tentang %1$s untuk Anda tinjau</string>
-    <string name="skill_app_revised">Mika merevisi catatannya tentang %1$s untuk Anda tinjau</string>
     <string name="recovered_result">Hasil tugas yang dipulihkan</string>
     <string name="recover_delivery_failed">Tugas terakhir selesai, tetapi notifikasi hasilnya gagal. Periksa obrolan.</string>
     <string name="recover_maybe_delivered">Hasil terakhir mungkin sudah terkirim. Periksa obrolan dulu agar tidak dikerjakan dua kali.</string>
@@ -39,7 +36,7 @@
     <string name="task_no_a11y">Layanan aksesibilitas Mika nonaktif. Aktifkan Mika di Aksesibilitas pada setelan sistem.</string>
     <string name="task_a11y_not_running">Layanan aksesibilitas Mika sudah aktif, tetapi Android belum menghubungkannya. Nonaktifkan Mika lalu aktifkan lagi di Aksesibilitas pada setelan sistem. Jika Android mencegahnya, izinkan dulu setelan dibatasi di info aplikasi Mika.</string>
     <string name="task_error">Galat tugas: %1$s</string>
-    <string name="task_app_blocked">“%1$s” dinonaktifkan, jadi Mika tidak bisa membaca atau mengoperasikannya. Izinkan di Pengaturan › Akses aplikasi dan coba lagi.</string>
+    <string name="task_app_blocked">“%1$s” dinonaktifkan, jadi Mika tidak bisa membaca atau mengoperasikannya. Izinkan di Pengaturan › Kontrol ponsel › Akses aplikasi dan coba lagi.</string>
     <string name="task_app_this_app">Aplikasi ini</string>
     <string name="task_app_protected">Layar ini harus Anda tangani sendiri; Mika tidak bisa mengotomatiskannya.</string>
     <string name="task_app_unverified">Tidak bisa memastikan aplikasi mana yang ada di depan, jadi tidak ada lagi yang dikerjakan. Coba lagi, atau buka dulu aplikasi tujuan.</string>
@@ -75,11 +72,11 @@
     <string name="screens_hide_preview">Sembunyikan layar langsung</string>
     <string name="screens_waiting">Menunggu</string>
     <string name="screens_needs_you">Perlu Anda</string>
-    <string name="task_trigger_time_limit">Tugas terjadwal berjalan lebih dari %1$d menit, jadi dihentikan.</string>
     <string name="trigger_failed_streak">Tugas terjadwal gagal %1$d kali berturut-turut</string>
     <string name="trigger_failed_streak_hint">Anda bisa menjeda atau mengubah rencana ini di halaman Tugas terjadwal.</string>
     <string name="task_no_phone_helper_shizuku">Kontrol ponsel belum siap. Mulai Shizuku dan beri izin ke Mika (atau periksa Kontrol ponsel di Pengaturan). Tugas web dan file tidak terpengaruh.</string>
     <string name="task_video_submitted">Tugas video dikirim</string>
     <string name="task_video_queued">Tugas video dalam antrean</string>
     <string name="task_video_running">Membuat video…</string>
+    <string name="skill_learned_trial">Mika mempelajari keterampilan, kini dalam uji coba: %1$s</string>
 </resources>

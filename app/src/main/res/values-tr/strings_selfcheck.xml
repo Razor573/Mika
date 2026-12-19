@@ -46,10 +46,10 @@
     <string name="selfcheck_advice_a11y_off">Erişilebilirlik kapalı. Ayarlar › Telefon kontrolü\'nde Mika\'nın erişilebilirliğini açın.</string>
     <string name="selfcheck_advice_a11y_restart">Erişilebilirlik açık ama çalışmıyor. Sistem ayarlarında Mika\'nın erişilebilirliğini kapatıp yeniden açın.</string>
     <string name="selfcheck_advice_notifications">Bildirimler engellendi, bu yüzden görev ilerlemesi veya \“size ihtiyaç duyuyor\” uyarılarını göremezsiniz.</string>
-    <string name="selfcheck_advice_battery">Pil kullanımı kısıtlı, bu yüzden Mika arka planda durdurulabilir. Bunu Kurtarma ve onarım\'da kaldırabilirsiniz.</string>
+    <string name="selfcheck_advice_battery">Pil kullanımı kısıtlı, bu yüzden Mika arka planda durdurulabilir. Bunu Ayarlar › İzinler\'de kaldırabilirsiniz.</string>
     <string name="selfcheck_advice_setup">Yerleşik yardımcı çalışmıyor. Ayarlar › Telefon kontrolü\'nde kurulumu tamamlayın, sonra bunu tekrar çalıştırın.</string>
     <string name="selfcheck_advice_display">Mika\'nın sanal ekranı oluşturulamadı. Yardımcıyı yeniden bağlayıp tekrar deneyin; yine olmazsa lütfen bildirin.</string>
-    <string name="selfcheck_advice_root_helper">Mika\'nın yardımcısı root olarak çalışıyor ve Android root\'un sanal ekran oluşturmasına izin vermiyor. Shizuku\'yu root yerine kablosuz hata ayıklama ile başlatın ya da Mika\'da Shell taşıma ayarını Kablosuz hata ayıklama yapın.</string>
+    <string name="selfcheck_advice_root_helper">Mika\'nın yardımcısı root olarak çalışıyor ve Android root\'un sanal ekran oluşturmasına izin vermiyor. Shizuku\'yu root yerine kablosuz hata ayıklama ile başlatın ya da Mika\'da Bağlantı ayarını Kablosuz hata ayıklama yapın.</string>
     <string name="selfcheck_advice_focus">Mika\'nın sanal ekranının kendi odağı yok, bu yüzden Mika çalışırken ekranınız odağı kısa süre kaybedebilir. Her şey yine de çalışır.</string>
     <string name="selfcheck_advice_launch">Mika\'nın sanal ekranında bir sayfa açılmadı. Lütfen bildirin.</string>
     <string name="selfcheck_advice_on_main">Sistem Ayarları, Mika\'nın sanal ekranı yerine sizin ekranınızda açıldı. Lütfen bildirin.</string>
@@ -64,7 +64,7 @@
     <string name="selfcheck_advice_web">Yerleşik tarayıcı yerel test sayfasını okuyamadı veya dokunamadı. Lütfen bildirin.</string>
     <string name="selfcheck_advice_sandbox_unsupported">Korumalı alan yalnızca 64 bit ARM telefonlarda kullanılabilir.</string>
     <string name="selfcheck_advice_sandbox_not_prepared">Korumalı alan henüz hazır değil. Bir görev onu ilk kullandığında hazır olur; sonra bunu tekrar çalıştırın.</string>
-    <string name="selfcheck_advice_sandbox_failed">Korumalı alan komutları beklenen sonucu vermedi. Dosyalar ve bilgi işlem ortamında ortamı sıfırlayıp tekrar deneyebilirsiniz.</string>
+    <string name="selfcheck_advice_sandbox_failed">Korumalı alan komutları beklenen sonucu vermedi. Çalışma zamanında ortamı sıfırlayıp tekrar deneyebilirsiniz.</string>
     <string name="selfcheck_advice_timeout">Bu denetim çok uzun sürdü. Tekrar çalıştırın; sürekli zaman aşımına uğrarsa lütfen bildirin.</string>
     <string name="selfcheck_advice_error">Bu denetim bir hatayla karşılaştı. Lütfen bildirin.</string>
     <string name="selfcheck_advice_out_of_time">Öz denetimin süresi bu denetimden önce doldu.</string>

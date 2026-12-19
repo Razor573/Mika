@@ -44,7 +44,6 @@ class NoticeFeedDispatcherTest {
     private val now = 1_800_000_000_000L
     private val store by lazy { MiniAppStore(tmp.root.resolve("miniapps"), JdbcOpener, { now }) }
     private val port by lazy { LocalMiniAppPort(store, MiniAppSaver(store, { _, _ -> emptyList() }, ZoneOffset.UTC), NoHost, ZoneOffset.UTC) }
-    private var paused = false
     private val prompts = mutableListOf<String>()
     private var reply: suspend (String) -> String? = { null }
     private val logs = mutableListOf<String>()
@@ -62,7 +61,6 @@ class NoticeFeedDispatcherTest {
     }
 
     private object NoHost : MiniAppHost {
-        override fun paused() = false
         override fun scriptsAvailable() = false
         override suspend fun askMika(appId: String, goal: String) = error("no ask")
         override suspend fun ai(appId: String, prompt: String) = error("no model")
@@ -71,12 +69,10 @@ class NoticeFeedDispatcherTest {
 
     private fun TestScope.dispatcher(
         matchBudgetMs: Long = NoticeFeedDispatcher.MATCH_BUDGET_MS,
-        pausedNow: () -> Boolean = { paused },
     ) = NoticeFeedDispatcher(
         apps = { store.list().map { Triple(it.id, store.manifest(it.id), it) } },
         port = port,
         extract = { prompts += it; reply(it) },
-        paused = pausedNow,
         scope = CoroutineScope(StandardTestDispatcher(testScheduler) + Job().also { jobs += it }),
         ownPackage = MIKA,
         log = { logs += it },
@@ -180,35 +176,6 @@ class NoticeFeedDispatcherTest {
         advanceUntilIdle()
         assertEquals(1, prompts.size)
         assertEquals(listOf("8-2-1034" to "feed:notice"), parcels(id))
-    }
-
-    @Test fun pausedWritesNothing() = runTest {
-        val id = parcelApp()
-        val d = dispatcher()
-        paused = true
-        d.onPosted(SHELL, "k1", "取件码 8-2-1034")
-        advanceUntilIdle()
-        assertTrue(parcels(id).isEmpty())
-        // 暂停时没记成「处理过」：恢复后同一条再来照写
-        paused = false
-        d.onPosted(SHELL, "k1", "取件码 8-2-1034")
-        advanceUntilIdle()
-        assertEquals(1, parcels(id).size)
-    }
-
-    @Test fun pauseMidwayDoesNotWriteTheSameNoticeTwice() = runTest {
-        // 两个小应用都开着取件码：第一个写进去之后用户暂停了 Mika，第二个就不写了
-        val apps = listOf(parcelApp(), parcelApp())
-        var pauseAfterFirstWrite = true
-        val d = dispatcher(pausedNow = { pauseAfterFirstWrite && apps.any { parcels(it).isNotEmpty() } })
-        d.onPosted(SHELL, "k1", "取件码 8-2-1034")
-        advanceUntilIdle()
-        assertEquals(listOf(1, 0), apps.map { parcels(it).size })
-        // 恢复后同一条再来：已经写过的不再写第二遍（没轮到的那个漏掉，宁漏不重）
-        pauseAfterFirstWrite = false
-        d.onPosted(SHELL, "k1", "取件码 8-2-1034")
-        advanceUntilIdle()
-        assertEquals(listOf(1, 0), apps.map { parcels(it).size })
     }
 
     @Test fun disabledFeedIgnored() = runTest {

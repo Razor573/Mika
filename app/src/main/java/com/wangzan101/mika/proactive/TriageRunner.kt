@@ -43,7 +43,7 @@ class TriageHooks(
 
 enum class TriageStatus {
     Off,
-    /** 判定开着,但主动能力没在看守(完全退出期间):什么都不做。 */
+    /** 判定开着,但主动能力没在看守:什么都不做。 */
     Paused,
     NoModel,
     NeedsConsent,
@@ -124,7 +124,7 @@ internal class TriageRunner(
     internal val requestActive: Boolean get() = inFlight?.isActive == true
 
     /**
-     * 看守期间一直跑;被取消(锁屏不取消它,关掉功能、完全退出才取消)时计时和请求随之取消,正在发的那批照旧待判定。
+     * 看守期间一直跑;被取消(锁屏不取消它,关掉功能、关闭 Mika 才取消)时计时和请求随之取消,正在发的那批照旧待判定。
      * [readLocked] 每次从系统读一次锁屏状态(发请求前也读一次,不只看 [locked] 的旧值)。
      */
     suspend fun watch(locked: StateFlow<Boolean>, readLocked: () -> Boolean) {

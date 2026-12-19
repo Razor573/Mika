@@ -1,8 +1,4 @@
 <resources>
-    <string name="pocket_guard_title">口袋防誤觸</string>
-    <string name="pocket_guard_summary">進口袋自動黑屏，滑動退出</string>
-    <string name="pocket_guard_unavailable">需要手機支援距離和光線感測器。</string>
+    <string name="pocket_mode_summary">放進口袋自動黑屏防誤觸，做完自動鎖屏</string>
     <string name="pocket_guard_exit">向右拖動，退出防誤觸</string>
-    <string name="pocket_completion_lock_title">任務做完自動鎖屏</string>
-    <string name="pocket_completion_lock_summary">仍在口袋裡時</string>
 </resources>

@@ -1,16 +1,8 @@
 package com.wangzan101.mika.core.device.access
 
-/** 应用分类仅用于整理列表,不决定执行权限。名字按界面语言放在 app 侧资源里(values/strings_appaccess.xml)。 */
-enum class AppCategory {
-    Finance, Social, Game, Shopping, Productivity, Media, Other, Unknown;
-}
-
-data class AppClassification(val category: AppCategory, val reason: String = "", val manual: Boolean = false)
-
 data class AppAccessState(
     val blocked: Set<String> = emptySet(),
     val shareAllowed: Set<String> = emptySet(),
-    val classifications: Map<String, AppClassification> = emptyMap(),
     /** 设置文件读不出来时为 false:只用来在设置页提示重置,不拦任何操作(这时名单是空的,一律放行)。 */
     val available: Boolean = true,
     val revision: Long = 0,

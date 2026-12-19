@@ -7,9 +7,6 @@
     <string name="parallel_low_ram">حافظهٔ این گوشی کم است، بنابراین هر بار فقط با یک برنامه کار می‌شود</string>
     <string name="skill_suspended">این مهارت اخیراً درست کار نکرده است، بنابراین موقتاً متوقف شده است: %1$s</string>
     <string name="skill_verified">مهارت موفق بود و اکنون به‌طور معمول استفاده می‌شود: %1$s</string>
-    <string name="skill_learned">میکا مهارتی یاد گرفت: %1$s</string>
-    <string name="skill_app_draft">میکا چند نکته دربارهٔ %1$s یادداشت کرد تا بررسی کنید</string>
-    <string name="skill_app_revised">میکا یادداشت‌های مربوط به %1$s را برای بررسی شما بازبینی کرد</string>
     <string name="recovered_result">نتیجهٔ بازیابی‌شدهٔ کار</string>
     <string name="recover_delivery_failed">آخرین کار پایان یافت، اما ارسال اعلان نتیجه ناموفق بود. گفتگو را بررسی کنید.</string>
     <string name="recover_maybe_delivered">ممکن است آخرین نتیجه قبلاً ارسال شده باشد. ابتدا گفتگو را بررسی کنید تا کار دوباره انجام نشود.</string>
@@ -41,7 +38,7 @@
     <string name="task_no_a11y">سرویس دسترس‌پذیری میکا خاموش است. میکا را در بخش دسترس‌پذیری تنظیمات سیستم روشن کنید.</string>
     <string name="task_a11y_not_running">سرویس دسترس‌پذیری میکا فعال است، اما اندروید آن را متصل نکرده است. میکا را در بخش دسترس‌پذیری تنظیمات سیستم خاموش و دوباره روشن کنید. اگر اندروید مانع شد، ابتدا تنظیمات محدودشده را در اطلاعات برنامهٔ میکا مجاز کنید.</string>
     <string name="task_error">خطای کار: %1$s</string>
-    <string name="task_app_blocked">«%1$s» غیرفعال است، بنابراین میکا نمی‌تواند آن را بخواند یا کنترل کند. آن را در تنظیمات › دسترسی به برنامه‌ها مجاز کنید و دوباره تلاش کنید.</string>
+    <string name="task_app_blocked">«%1$s» غیرفعال است، بنابراین میکا نمی‌تواند آن را بخواند یا کنترل کند. آن را در تنظیمات › کنترل گوشی › دسترسی به برنامه‌ها مجاز کنید و دوباره تلاش کنید.</string>
     <string name="task_app_this_app">این برنامه</string>
     <string name="task_app_protected">این صفحه باید توسط خودتان انجام شود؛ میکا نمی‌تواند آن را خودکار کند.</string>
     <string name="task_app_unverified">تشخیص اینکه کدام برنامه روی صفحه است ممکن نشد، بنابراین اقدام دیگری انجام نشد. دوباره تلاش کنید یا ابتدا برنامهٔ موردنظر را باز کنید.</string>
@@ -79,11 +76,11 @@
     <string name="screens_hide_preview">پنهان کردن نمای زندهٔ صفحه</string>
     <string name="screens_waiting">در انتظار</string>
     <string name="screens_needs_you">به توجه شما نیاز دارد</string>
-    <string name="task_trigger_time_limit">کار زمان‌بندی‌شده بیش از %1$d دقیقه طول کشید و متوقف شد.</string>
     <string name="trigger_failed_streak">کار زمان‌بندی‌شده %1$d بار پشت سر هم ناموفق بود</string>
     <string name="trigger_failed_streak_hint">می‌توانید این برنامه را در صفحهٔ کارهای زمان‌بندی‌شده متوقف یا تغییر دهید.</string>
     <string name="task_no_phone_helper_shizuku">کنترل گوشی آماده نیست. Shizuku را شروع کنید و به Mika مجوز بدهید (یا کنترل گوشی را در تنظیمات بررسی کنید). وظایف وب و فایل تحت تأثیر قرار نمی‌گیرند.</string>
     <string name="task_video_submitted">کار ویدیو ارسال شد</string>
     <string name="task_video_queued">کار ویدیو در صف است</string>
     <string name="task_video_running">در حال ساخت ویدیو…</string>
+    <string name="skill_learned_trial">میکا مهارتی یاد گرفت که فعلاً آزمایشی است: %1$s</string>
 </resources>

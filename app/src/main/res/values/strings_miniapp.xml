@@ -42,11 +42,7 @@
     <string name="miniapp_suggestion">Mika suggests: %1$s</string>
     <string name="miniapp_suggestion_yes">OK</string>
     <string name="miniapp_suggestion_no">No thanks</string>
-    <string name="miniapp_paused">Mika is paused. You can still view and record here; anything handed to Mika or AI waits until you resume.</string>
     <string name="miniapp_unavailable">This mini app is no longer available</string>
-    <string name="dev_miniapp_samples">Install sample mini apps</string>
-    <string name="dev_miniapp_samples_sub">Ledger, price watch, pickup codes</string>
-    <string name="dev_miniapp_samples_failed">Couldn\'t install: %1$s</string>
     <!-- Mini apps: entry points (list page, chat cards, home-screen shortcut, capsule slot). -->
     <string name="miniapp_new">New</string>
     <string name="miniapp_list_empty">No mini apps yet. Tell Mika what you need and it will build one for you.</string>

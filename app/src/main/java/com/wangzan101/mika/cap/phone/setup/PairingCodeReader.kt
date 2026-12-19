@@ -1,5 +1,6 @@
 package com.wangzan101.mika.cap.phone.setup
 
+import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.util.Log
 import android.view.Display
@@ -12,7 +13,6 @@ import com.wangzan101.mika.core.device.shell.PairingDiscovery
 import com.wangzan101.mika.core.device.shell.PairingScreen
 import com.wangzan101.mika.core.device.shell.PhoneSetupFlow
 import com.wangzan101.mika.core.device.shell.PairingScreenReading
-import com.wangzan101.mika.settings.MikaPause
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
@@ -35,7 +35,7 @@ internal object PairingCodeReader {
 
     suspend fun run(context: Context, control: BuiltinShellControl, coordinator: PairingCoordinator) {
         val settings = SystemPickers.settingsPackage(context.packageManager) ?: run {
-            Log.w(TAG, "no system settings app found; not reading the code")
+            MikaLog.w(TAG, "no system settings app found; not reading the code")
             return
         }
         val tried = mutableSetOf<String>()
@@ -64,9 +64,8 @@ internal object PairingCodeReader {
                         Log.i(TAG, "saw $seen")
                         last = seen
                     }
-                    val paused = MikaPause.get(context).paused()
                     val attempt = readings.firstNotNullOfOrNull {
-                        PairingScreen.attempt(it, portFound, status, tried, paused = paused)
+                        PairingScreen.attempt(it, portFound, status, tried)
                     } ?: return@collect
                     Log.i(TAG, "read a code from the screen; pairing")
                     tried += attempt.code

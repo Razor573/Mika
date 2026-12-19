@@ -32,7 +32,6 @@
     <string name="skill_update_overwrites">本機改過的地方會被換掉。</string>
     <string name="skill_update_done">已更新。「恢復上一版」可以換回舊的。</string>
     <string name="skill_rewrite_prompt">把下面這份技能改寫成 Mika 的技能格式，另存成一份新的個人技能。保留它的步驟和檢查，原來那份技能不動。\n\n%1$s</string>
-    <string name="skill_share_zip">分享為 zip</string>
     <string name="skill_fix_line_endings">統一了換行符</string>
     <string name="skill_fix_skill_file_renamed">主檔案當作 SKILL.md</string>
     <string name="skill_fix_name_from_path">名字取自資料夾名</string>

@@ -87,7 +87,7 @@ class AndroidTranscribePort(
     ): Transcript {
         val store = ProviderStore.get(context)
         val provider = store.provider(choice.providerId) ?: throw TranscribeError.Unsupported("the configured speech provider was removed")
-        if (!Transcriber.supports(provider)) throw TranscribeError.Unsupported("this provider cannot transcribe files; choose a provider speech model in Settings › Speech to text")
+        if (!Transcriber.supports(provider)) throw TranscribeError.Unsupported("this provider cannot transcribe files; choose a provider speech model in Settings › Model › Voice input")
         val transcriber = Transcriber(ProviderStore.modelHttp, ClientHeaders.of("Mika", provider.sessionHeader, ModelSession.fresh()))
         // 服务商存着多把 Key 时只发池里的一把,被拒(429/401/403)记账换下一把;
         // 不能把逗号/换行连起来的整串当成一把发出去

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.miniapp
 
+import com.wangzan101.mika.diag.MikaLog
 import android.app.Notification
 import android.content.Context
 import android.os.Bundle
@@ -18,7 +19,6 @@ import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.Role
-import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.modelFor
 import kotlinx.coroutines.CancellationException
@@ -45,7 +45,6 @@ import java.util.concurrent.TimeoutException
  * 来源记 `feed:<数据来源 id>`，不许 ask_mika。
  *
  * - [apps]：(小应用 id, 当前清单, 登记)；退出了、没有开着的通知类数据来源时给空。只看 [FeedState.enabled] 的数据来源。
- * - [paused]：「暂停 Mika」期间不写，也不去问模型；这一条不记成办过，恢复后同一条再来照写。
  * - 同一条通知（同一个 key 加同样的正文）只办一次；记最近 [SEEN_MAX] 条，只在内存里。
  * - 通知正文是别的 App 写的：先截到 [MAX_TEXT] 个字；正则按条限时 [matchBudgetMs]（清单里的正则可能灾难性回溯，见 [match]），
  *   超时当没命中；问模型限时 [extractTimeoutMs]，超时、没回、回的不是 JSON 都当没取到：必填的不全这一条不写，齐了照写。
@@ -56,7 +55,6 @@ class NoticeFeedDispatcher(
     private val apps: () -> List<Triple<String, MiniAppManifest, MiniAppEntry>>,
     private val port: LocalMiniAppPort,
     private val extract: suspend (String) -> String?,
-    private val paused: () -> Boolean,
     private val scope: CoroutineScope,
     /** Mika 自己的包名：自己发的通知不算。 */
     private val ownPackage: String? = null,
@@ -108,12 +106,10 @@ class NoticeFeedDispatcher(
     }
 
     private suspend fun handle(p: Pending) {
-        if (paused()) return
         val text = p.text()?.take(MAX_TEXT)?.takeIf { it.isNotBlank() } ?: return
         val mark = p.key + "\u0000" + sha1(text)
         if (mark in seen) return
         var hit = false
-        var wrote = false
         for ((id, manifest, entry) in apps()) {
             val feeds = manifest.feeds.mapNotNull { f ->
                 entry.feeds[f.id]?.takeIf { it.enabled && f.on.notification != null }?.let { f to it }
@@ -127,19 +123,12 @@ class NoticeFeedDispatcher(
                     }
                 ) continue
                 hit = true
-                // 问模型要时间，回来时可能已经暂停了。已经有数据来源写过的，这一条记成办过：
-                // 恢复后同一条再来不再写一遍（没轮到的那几条就漏了，宁漏不重）
                 val full = complete(h, manifest, text) ?: continue
-                if (paused()) {
-                    if (wrote) remember(mark)
-                    return
-                }
                 val result = port.runNoticeFeed(id, entry.version, state, full)
                 if (result is ActionResult.Rejected) log("notice feed ${feed.id} of $id rejected: ${result.code}")
-                if (result != null) wrote = true
             }
         }
-        // 暂停中途返回、一条也没写的不记：恢复后同一条再来照写。没有一条数据来源命中的也不记，免得占位
+        // 没有一条数据来源命中的不记，免得占位
         if (hit) remember(mark)
     }
 
@@ -247,7 +236,7 @@ class NoticeFeedDispatcher(
 
         /**
          * 进程里的那一个。建它不读盘（小应用运行时的构造只是摆好对象），读登记、清单、问模型都在后台办的时候才做。
-         * 总开关关着、完全退出期间、没有开着的通知类数据来源时 [apps] 给空（设计稿：关掉时通知分发不写）；
+         * 总开关关着、没有开着的通知类数据来源时 [apps] 给空（设计稿：关掉时通知分发不写）；
          * 只列有开着的数据来源的小应用，别的不读清单。
          */
         fun get(context: Context): NoticeFeedDispatcher = instance ?: synchronized(this) {
@@ -257,11 +246,10 @@ class NoticeFeedDispatcher(
                     apps = { feedApps(app) },
                     port = MiniApps.get(app).port,
                     extract = { prompt -> extractWithLightModel(app, prompt) },
-                    paused = { MikaPause.get(app).paused() },
                     scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
                     ownPackage = app.packageName,
                     log = { Log.i(TAG, it) },
-                    warn = { Log.w(TAG, it) },
+                    warn = { MikaLog.w(TAG, it) },
                 )
             }.also { instance = it }
         }

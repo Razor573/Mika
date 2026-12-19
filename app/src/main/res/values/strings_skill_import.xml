@@ -32,7 +32,6 @@
     <string name="skill_update_overwrites">Your edits on this phone will be replaced.</string>
     <string name="skill_update_done">Updated. “Restore previous version” brings back the old one.</string>
     <string name="skill_rewrite_prompt">Rewrite the skill below into Mika’s skill format and save it as a new personal skill. Keep its steps and checks; leave the original skill as it is.\n\n%1$s</string>
-    <string name="skill_share_zip">Share as zip</string>
     <string name="skill_fix_line_endings">Line endings normalized</string>
     <string name="skill_fix_skill_file_renamed">Main file used as SKILL.md</string>
     <string name="skill_fix_name_from_path">Name taken from the folder</string>

@@ -2,12 +2,11 @@
 <resources>
     <!-- Backup & data (Settings > Backup & data). English-only initial strings with translatable="false" pending localization. -->
     <string name="backup_title">Sao lưu &amp; dữ liệu</string>
-    <string name="backup_warning_title">Bản sao lưu đã xuất không được mã hóa</string>
-    <string name="backup_warning_body">Trong đó có API key và token đăng nhập của bạn. Đừng chia sẻ, nhập xong thì xóa.</string>
     <string name="backup_included_label">Những gì được bao gồm</string>
     <string name="backup_included_body">Nhà cung cấp và khóa, cuộc trò chuyện, nhân vật, kỹ năng, bộ nhớ, quy trình, lần chạy tác vụ, ứng dụng mini cùng dữ liệu của chúng và cài đặt.</string>
     <string name="backup_excluded_body">Không bao gồm: ghép nối gỡ lỗi không dây (ghép nối lại sau khi nhập), cài đặt dịch vụ hỗ trợ tiếp cận (bật lại trong Cài đặt Android), không gian làm việc sandbox và tệp đính kèm thư viện tệp. Gói giọng nói ngoại tuyến có dung lượng lớn nên không được sao lưu; hãy tải lại sau khi khôi phục. Bản ghi cuộc gọi trên điện thoại này không được bao gồm. Ảnh chụp màn hình lưu khi chạy tác vụ và khung hình phát lại của chế độ cá nhân cũng không được bao gồm.</string>
     <string name="backup_export">Xuất bản sao lưu</string>
+    <string name="backup_export_sub">Không mã hóa và chứa khóa API của bạn. Đừng chia sẻ</string>
     <string name="backup_import">Nhập bản sao lưu</string>
     <string name="backup_exported">Đã lưu bản sao lưu: %1$d tệp.</string>
     <string name="backup_exported_skipped">Đã lưu bản sao lưu: %1$d tệp. %2$d khóa không thể giải mã và đã bị bỏ ra.</string>
@@ -33,12 +32,10 @@
     <string name="storage_conversations">Cuộc trò chuyện</string>
     <string name="storage_runs">Bản ghi lần chạy</string>
     <string name="storage_workspaces">Không gian làm việc của cuộc trò chuyện</string>
-    <string name="storage_workspaces_sub">Tối đa %1$s mỗi không gian làm việc</string>
     <string name="storage_voice_packs">Gói giọng nói ngoại tuyến</string>
     <string name="storage_mini_apps">Ứng dụng mini</string>
     <string name="storage_webview">Dữ liệu web</string>
     <string name="storage_traces">Trace chi tiết</string>
-    <string name="storage_cache">Bộ nhớ đệm</string>
     <string name="storage_sandbox">Môi trường sandbox</string>
     <string name="storage_other">Khác</string>
     <string name="storage_clear_screens">Xóa ảnh chụp màn hình</string>

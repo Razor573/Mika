@@ -32,7 +32,6 @@
     <string name="skill_update_overwrites">ستُستبدل تعديلاتك على هذا الهاتف.</string>
     <string name="skill_update_done">تم التحديث. «استعادة الإصدار السابق» يعيد القديم.</string>
     <string name="skill_rewrite_prompt">أعد كتابة المهارة أدناه بصيغة مهارات Mika واحفظها كمهارة شخصية جديدة. احتفظ بخطواتها وفحوصها، ولا تغيّر المهارة الأصلية.\n\n%1$s</string>
-    <string name="skill_share_zip">مشاركة كملف zip</string>
     <string name="skill_fix_line_endings">توحيد نهايات الأسطر</string>
     <string name="skill_fix_skill_file_renamed">استُخدم الملف الرئيسي كـ SKILL.md</string>
     <string name="skill_fix_name_from_path">الاسم مأخوذ من المجلد</string>

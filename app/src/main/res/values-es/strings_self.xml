@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_pip_operate">Operar la vista pequeña directamente</string>
-    <string name="settings_external_schedule">Permitir que los scripts creen tareas programadas</string>
-    <string name="settings_external_schedule_sub">Otras apps pueden crear tareas programadas por broadcast</string>
     <string name="self_notify_channel">Acciones de Mika</string>
     <string name="self_notify_channel_desc">Lo que Mika abre o te pide ver</string>
     <string name="self_notify_open">Ver</string>

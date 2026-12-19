@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ eb7eb50f49c5 -->
+<!-- translated-from: README.md @ d60b87d92489 -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Mika" width="88" />
@@ -18,7 +18,7 @@ Mika mengoperasikan aplikasi, menjelajah web, menjalankan kode, membuat gambar d
 
 <img src="../media/readme/hero.webp" width="100%" alt="Animasi perkenalan Mika: dibuka dengan logo Mika dan kalimat &quot;Asisten AI yang tinggal di ponsel Anda&quot;; lalu ucapkan &quot;bandingkan tiga kedai milk tea di dekat sini dan buat tabelnya&quot;, Anda tetap menggulir ponsel sementara Mika membuka aplikasi pesan-antar di layar latar belakangnya, membandingkan kedai satu per satu dan mengembalikan sebuah tabel; lalu tiga rekaman layar asli: membandingkan dua ponsel di web dalam bentuk tabel, menyimpan tiga kafe yang dilihat di Xiaohongshu ke Dianping, dan membuat grafik dari sebuah tagihan; terakhir delapan jenis hal yang bisa dilakukannya" />
 
-[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Русский](README.ru.md) · Bahasa Indonesia · [العربية](README.ar.md) · [فارسی](README.fa.md)
+[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Русский](README.ru.md) · Bahasa Indonesia · [العربية](README.ar.md) · [فارسی](README.fa.md) · [ئۇيغۇرچە](README.ug.md) · [Uyghurche](README.ug-Latn.md)
 
 <sub>Versi ini diterjemahkan dari README bahasa Inggris. Jika ada bagian yang terasa janggal atau tidak sesuai dengan aslinya, PR perbaikan sangat diterima.</sub>
 
@@ -91,6 +91,20 @@ Anda juga bisa mengucapkan:
 </tr>
 </table>
 
+<table>
+<tr>
+<th colspan="2" align="center">🤖 Any AI product can call Mika</th>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-doubao.webp" width="360" alt="In Doubao, say &quot;use Mika MCP, open Settings and look up this phone's model&quot;; Mika opens Settings in the background and replies with the model, system, chip, memory and storage" /><br/><b>Doubao</b><br/><sub>"Open Settings and tell me this phone's model"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-workbuddy.webp" width="360" alt="In WorkBuddy, say &quot;use Mika MCP to open Xiaohongshu and see what's there&quot;; Mika opens the app and lists the posts on the feed" /><br/><b>WorkBuddy</b><br/><sub>"Open Xiaohongshu and see what's there"</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-today.webp" width="180" alt="In Today, say &quot;open the first three jobs and just say hi&quot;; Mika opens each job on the app, greets the recruiter and moves on, then reports all three as delivered" /><br/><b>Today</b><br/><sub>"Open the first three jobs and say hi"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-manus.webp" width="180" alt="In Manus, ask to send a message to a test group; Mika opens WeChat, finds the group, sends the message and confirms it appeared" /><br/><b>Manus</b><br/><sub>"Send a message to the test group on WeChat"</sub></td>
+</tr>
+</table>
+
 | Dari | Caranya |
 |---|---|
 | **Kapsul mengambang** | Di aplikasi apa pun, ketuk kapsul lalu pilih **Tanya tentang layar ini** untuk mengirim apa yang sedang Anda lihat: "sebaiknya saya balas apa?", "simpan tempat-tempat ini"; Anda juga bisa mengetik atau berbicara |
@@ -125,7 +139,7 @@ Lalu coba ucapkan: "Pasang alarm jam 9.40 dan 10.00 besok pagi".
 - **Ekstensi**: server MCP (Notion, GitHub, dan lainnya, dengan penyiapan terpandu) dan plugin; bot Feishu ([Feishu](../feishu.en.md)).
 - **Lihat setiap langkah**: putar ulang apa yang diketuk dan diketik di setiap langkah; penggunaan token per hari dan per penyedia.
 
-Secara default Mika berjalan dalam **mode Tanya** (Ask mode): Mika hanya bertanya kepada Anda sebelum mengeluarkan uang (memesan, membayar) dan langsung mengerjakan sisanya. Anda bisa beralih ke **Mode otonom** (Autonomous mode) ([Ask dan Autonomous](../modes.en.md)). Detail setiap fitur ada di [fitur secara rinci](../features.en.md).
+Mika hanya bertanya kepada Anda sebelum mengeluarkan uang (memesan, membayar) dan langsung mengerjakan sisanya ([apa yang Mika tanyakan dulu](../modes.en.md)). Detail setiap fitur ada di [fitur secara rinci](../features.en.md).
 
 <details>
 <summary>Aplikasi dan situs web dengan pengetahuan penggunaan bawaan (yang tidak tercantum tetap bisa dipakai)</summary>
@@ -145,7 +159,7 @@ Anda juga bisa tidak memakai kunci dan masuk dengan akun ChatGPT (Plus / Pro), x
 
 ## Ponsel apa saja
 
-Obrolan, web, dan file berjalan mulai Android 10; mengoperasikan aplikasi butuh Android 12, dan **disarankan Android 14+**. Tidak yakin ponsel Anda mampu? Jalankan Pengaturan › Lanjutan › **Pemeriksaan kompatibilitas**: butuh sekitar satu menit, dan Anda bisa [mengirimkan hasilnya kepada kami](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) dengan sekali ketuk.
+Obrolan, web, dan file berjalan mulai Android 10; mengoperasikan aplikasi butuh Android 12, dan **disarankan Android 14+**. Tidak yakin ponsel Anda mampu? Jalankan Pengaturan › Kontrol ponsel › **Pemeriksaan kompatibilitas**: butuh sekitar satu menit, dan Anda bisa [mengirimkan hasilnya kepada kami](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) dengan sekali ketuk.
 
 <details>
 <summary>Persyaratan rinci</summary>
@@ -163,7 +177,7 @@ Obrolan, web, dan file berjalan mulai Android 10; mengoperasikan aplikasi butuh 
 
 - **Tidak ada server Mika**: apa yang Anda ucapkan dan apa yang ada di layar hanya dikirim ke penyedia model yang Anda siapkan; kunci API disimpan terenkripsi di ponsel; memori, obrolan, dan catatan jalannya tugas tetap di perangkat (cadangan dan transfer Android membawanya ke ponsel baru, tanpa kunci), dan pemeriksaan pembaruan hanya menghubungi GitHub (serta mirror pembaruan yang tercantum di Tentang; aktif secara bawaan, bisa Anda ubah atau matikan).
 - Memori hanya menyimpan preferensi dan cara kerja yang sudah Anda sampaikan dengan jelas, dan Anda bisa melihat, mengubah, atau menghapusnya; kata sandi, kode, dan nomor kartu hanya disimpan jika Anda memintanya untuk diingat.
-- Mengoperasikan aplikasi dan situs web pihak ketiga secara otomatis bisa melanggar ketentuan layanan mereka, jadi gunakan pertimbangan Anda sendiri. Untuk hal penting, gunakan mode Tanya dan periksa hasilnya ([penafian](../disclaimer.en.md)). Aplikasi seperti WeChat punya kontrol risiko sendiri dan bisa menampilkan peringatan keamanan atau membatasi login saat dioperasikan otomatis: jaga frekuensinya dan berhati-hatilah dengan akun penting.
+- Mengoperasikan aplikasi dan situs web pihak ketiga secara otomatis bisa melanggar ketentuan layanan mereka, jadi gunakan pertimbangan Anda sendiri. Untuk hal penting, periksa hasilnya ([penafian](../disclaimer.en.md)). Aplikasi seperti WeChat punya kontrol risiko sendiri dan bisa menampilkan peringatan keamanan atau membatasi login saat dioperasikan otomatis: jaga frekuensinya dan berhati-hatilah dengan akun penting.
 
 <details>
 <summary><b>Tanya jawab</b></summary>

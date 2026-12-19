@@ -39,15 +39,13 @@ class CapsuleWindowDeviceTest {
     @Test fun closedCardLeavesNoPixelsBehind() {
         val service = DeviceSupport.service()
         val oldMode = flags.capsuleMode()
-        val oldQuit = flags.quitRequested()
         val oldHideAtEdge = flags.capsuleHideAtEdge()
         val oldSlots = flags.capsuleSlots()
         try {
-            flags.setQuitRequested(false)
             flags.setCapsuleHideAtEdge(false)
             flags.setCapsuleSlots(CapsuleLauncher.DEFAULT)
             flags.setCapsuleMode(CapsuleMode.Always)
-            instrumentation.runOnMainSync { app.capsule.resume() } // 胶囊控制器只在主线程上动窗口
+            instrumentation.runOnMainSync { app.capsule.refresh() } // 胶囊控制器只在主线程上动窗口
             DeviceSupport.startTestActivity(Display.DEFAULT_DISPLAY, GestureTapTestActivity::class.java)
             assertNotNull("test page did not open", pollUntil(5_000) { findText(service, "taps:0") })
             Thread.sleep(300) // 等页面进入动画结束,再记录用于判断残帧的静态基准
@@ -75,8 +73,7 @@ class CapsuleWindowDeviceTest {
             flags.setCapsuleSlots(oldSlots)
             flags.setCapsuleHideAtEdge(oldHideAtEdge)
             flags.setCapsuleMode(oldMode)
-            flags.setQuitRequested(oldQuit)
-            instrumentation.runOnMainSync { app.capsule.resume() } // 胶囊控制器只在主线程上动窗口
+            instrumentation.runOnMainSync { app.capsule.refresh() } // 胶囊控制器只在主线程上动窗口
             instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         }
     }
@@ -85,15 +82,13 @@ class CapsuleWindowDeviceTest {
     @Test fun openedCardReachesFullCenteredGeometry() {
         val service = DeviceSupport.service()
         val oldMode = flags.capsuleMode()
-        val oldQuit = flags.quitRequested()
         val oldHideAtEdge = flags.capsuleHideAtEdge()
         val oldSlots = flags.capsuleSlots()
         try {
-            flags.setQuitRequested(false)
             flags.setCapsuleHideAtEdge(false)
             flags.setCapsuleSlots(CapsuleLauncher.DEFAULT)
             flags.setCapsuleMode(CapsuleMode.Always)
-            instrumentation.runOnMainSync { app.capsule.resume() } // 胶囊控制器只在主线程上动窗口
+            instrumentation.runOnMainSync { app.capsule.refresh() } // 胶囊控制器只在主线程上动窗口
             DeviceSupport.startTestActivity(Display.DEFAULT_DISPLAY, GestureTapTestActivity::class.java)
             assertNotNull("test page did not open", pollUntil(5_000) { findText(service, "taps:0") })
             assertNotNull("idle capsule did not appear", pollUntil(15_000) { find(service, CapsuleCopy.IDLE) })
@@ -115,8 +110,7 @@ class CapsuleWindowDeviceTest {
             flags.setCapsuleSlots(oldSlots)
             flags.setCapsuleHideAtEdge(oldHideAtEdge)
             flags.setCapsuleMode(oldMode)
-            flags.setQuitRequested(oldQuit)
-            instrumentation.runOnMainSync { app.capsule.resume() } // 胶囊控制器只在主线程上动窗口
+            instrumentation.runOnMainSync { app.capsule.refresh() } // 胶囊控制器只在主线程上动窗口
             instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         }
     }
@@ -125,7 +119,6 @@ class CapsuleWindowDeviceTest {
     @Test fun edgeAutoHideStaysTuckedOnAppearAndScreenWake() {
         val service = DeviceSupport.service()
         val oldMode = flags.capsuleMode()
-        val oldQuit = flags.quitRequested()
         val oldHideAtEdge = flags.capsuleHideAtEdge()
         val oldOpacity = flags.capsuleIdleOpacity()
         val power = app.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -146,11 +139,10 @@ class CapsuleWindowDeviceTest {
             assertNotNull("capsule did not hide before test", pollUntil(5_000) { true.takeIf { !app.capsule.showing.value } })
             DeviceSupport.startTestActivity(Display.DEFAULT_DISPLAY, GestureTapTestActivity::class.java)
             assertNotNull("test page did not open", pollUntil(5_000) { findText(service, "taps:0") })
-            flags.setQuitRequested(false)
             flags.setCapsuleIdleOpacity(CapsuleIdleOpacity.P40)
             flags.setCapsuleHideAtEdge(true)
             flags.setCapsuleMode(CapsuleMode.Always)
-            instrumentation.runOnMainSync { app.capsule.resume() }
+            instrumentation.runOnMainSync { app.capsule.refresh() }
             assertNotNull("capsule did not show on start", pollUntil(15_000) { true.takeIf { app.capsule.showing.value } })
 
             val (initialHidden, initialAlpha) = readTuckState()
@@ -191,8 +183,7 @@ class CapsuleWindowDeviceTest {
             flags.setCapsuleIdleOpacity(oldOpacity)
             flags.setCapsuleHideAtEdge(oldHideAtEdge)
             flags.setCapsuleMode(oldMode)
-            flags.setQuitRequested(oldQuit)
-            instrumentation.runOnMainSync { app.capsule.resume() }
+            instrumentation.runOnMainSync { app.capsule.refresh() }
             instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         }
     }

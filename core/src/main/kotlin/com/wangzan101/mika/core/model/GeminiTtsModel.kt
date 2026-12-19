@@ -91,7 +91,7 @@ class GeminiTtsModel(
                     declared?.contains("pcm", ignoreCase = true) == true
                 return if (pcm) {
                     val rate = pcmRateOf(declared)
-                    TtsResponse(wrapPcm16Wav(bytes, rate), "audio/wav", rate)
+                    TtsResponse(Pcm16.wav(bytes, rate), "audio/wav", rate)
                 } else {
                     val mime = audioMimeOrBad(bytes, declared)
                     TtsResponse(bytes, mime)

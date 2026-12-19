@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat
 
+import com.wangzan101.mika.cap.sandbox.SharedFile
 import com.wangzan101.mika.core.model.Usage
 import com.wangzan101.mika.settings.ModelChoice
 import com.wangzan101.mika.core.run.record.RunMetrics
@@ -893,7 +894,7 @@ class ConversationStoreTest {
         assertEquals(setOf("a", "b"), reopened.list().map { it.id }.toSet())
     }
 
-    /** 取消归档记下恢复时间(自动归档据此给一段宽限);删对话时一起删。 */
+    /** 取消归档记下恢复时间;删对话时一起删。 */
     @Test fun unarchiveRecordsTheRestoreTime() {
         val dir = tmp.newFolder("c")
         val store = ConversationStore(dir)

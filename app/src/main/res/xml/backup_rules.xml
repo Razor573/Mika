@@ -17,6 +17,8 @@
     <exclude domain="file" path="settings/mcp-server-secrets.bin" />
     <!-- 远程中继凭据 -->
     <exclude domain="file" path="settings/remote-relay.bin" />
+    <!-- 网页版 AI 授权 -->
+    <exclude domain="file" path="settings/remote-oauth.bin" />
     <!-- 锁屏解锁凭据 -->
     <exclude domain="file" path="settings/device-access.bin" />
     <!-- 决策模型的 Key -->

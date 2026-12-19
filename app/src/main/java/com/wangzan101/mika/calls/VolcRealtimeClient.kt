@@ -1,5 +1,6 @@
 package com.wangzan101.mika.calls
 
+import com.wangzan101.mika.core.model.Pcm16
 import com.wangzan101.mika.calls.VolcRealtimeProtocol.string
 import java.io.IOException
 import java.util.UUID
@@ -161,7 +162,7 @@ class VolcRealtimeSession internal constructor(
     private var closeWatchdog: Job? = null
     private var sequence = 0L
     private val openAi = config.protocol == CallVoiceProtocol.OPENAI_REALTIME
-    private val resampler = if (openAi) CallPcm16To24() else null
+    private val resampler = if (openAi) Pcm16.Upsampler16To24() else null
     override val playbackTruncation = if (openAi) CallPlaybackTruncation(::truncateAudio) else null
     override val playbackBufferBytes = if (openAi) VolcRealtimeProtocol.OPENAI_MAX_PENDING_BYTES else CallPlaybackQueue.MAX_PENDING_BYTES
     private var muted = false

@@ -40,11 +40,7 @@
     <string name="miniapp_suggestion">Mika sugiere: %1$s</string>
     <string name="miniapp_suggestion_yes">De acuerdo</string>
     <string name="miniapp_suggestion_no">No, gracias</string>
-    <string name="miniapp_paused">Mika está en pausa. Aquí puedes seguir viendo y anotando; lo que se encargue a Mika o a la IA espera hasta que la reanudes.</string>
     <string name="miniapp_unavailable">Esta miniaplicación ya no está disponible</string>
-    <string name="dev_miniapp_samples">Instalar miniaplicaciones de ejemplo</string>
-    <string name="dev_miniapp_samples_sub">Cuentas, precios, códigos de recogida</string>
-    <string name="dev_miniapp_samples_failed">No se pudo instalar: %1$s</string>
     <string name="miniapp_new">Nueva</string>
     <string name="miniapp_list_empty">Aún no hay miniaplicaciones. Dile a Mika qué necesitas y te creará una.</string>
     <string name="miniapp_new_draft">"Hazme una miniaplicación: "</string>

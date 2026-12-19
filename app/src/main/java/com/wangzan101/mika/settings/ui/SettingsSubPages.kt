@@ -21,16 +21,8 @@ import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.RowValue
 import kotlin.math.roundToInt
-import com.wangzan101.mika.browser.ui.WebSitesSection
-import com.wangzan101.mika.browser.ui.WebSitesState
 
 // ---------- 手机操作 ----------
-
-/** 设置 › 网站登录。 */
-@Composable
-fun WebSitesScreen(state: WebSitesState, onBack: () -> Unit) {
-    PageScaffold(stringResource(R.string.settings_web_logins), onBack) { WebSitesSection(state, labeled = false) }
-}
 
 // ---------- 高级 ----------
 
@@ -50,11 +42,11 @@ fun appearanceLabel(mode: ThemeMode): String = tr(
 )
 
 /**
- * 背景图片的调节:遮罩浓度、图片位置、模糊、强调色跟不跟图片、换回纯色。
+ * 背景图片的调节:遮罩浓度、图片位置、模糊、强调色跟不跟图片(换回纯色在「背景图片」那一行下面)。
  * 页面底下就是这张图,拖的时候当场看到效果;值变了才写设置(整数百分比、位置按 5% 一档),不是每一帧都写。
  */
 @Composable
-internal fun SkinControls(skin: SkinSpec, onChange: (SkinSpec) -> Unit, onClear: () -> Unit) {
+internal fun SkinControls(skin: SkinSpec, onChange: (SkinSpec) -> Unit) {
     val scrimLabel = stringResource(R.string.skin_scrim)
     ListRow(null, scrimLabel) { RowValue("${skin.scrim}%") }
     Slider(
@@ -84,7 +76,6 @@ internal fun SkinControls(skin: SkinSpec, onChange: (SkinSpec) -> Unit, onClear:
     ) {
         MikaSwitch(skin.accentFromImage, { onChange(skin.copy(accentFromImage = it)) }, Modifier.testTag("skin-accent-follow"))
     }
-    ListRow(null, stringResource(R.string.skin_clear), onClick = onClear)
 }
 
 fun accentLabel(accent: ThemeAccent): String = tr(

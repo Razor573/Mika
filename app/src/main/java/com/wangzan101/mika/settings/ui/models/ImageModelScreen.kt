@@ -7,11 +7,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -28,6 +25,12 @@ import com.wangzan101.mika.settings.ImageProtocol
 import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.canGenerateImages
+import com.wangzan101.mika.settings.Ability
+import com.wangzan101.mika.settings.Vendors
+import com.wangzan101.mika.ui.components.SelectChip
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import com.wangzan101.mika.settings.imageModel
 import com.wangzan101.mika.settings.imageProtocol
 import com.wangzan101.mika.ui.components.FooterNote
@@ -41,158 +44,68 @@ import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.components.TileTone
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 /**
- * 设置 › 模型 › 图片模型:先选服务,再填模型。服务是已添加的服务商里能出图的,
- * 或在这里另外添加的图片服务(只做生图的服务、中转站);选「不使用」就不生成图片。
+ * 设置 › 模型 › 图片模型:已接服务商里能出图的,一家一组,模型直接单选;选中的那一行右边「试画」。
+ * 以前在这页单独加的图片服务照旧列成一组,能选、能删,不再能新加(中转站在目录的「自定义接口」里接)。
+ * 一家能出图的都没接时列「能做、还没接」的几家;最下面总是「添加服务商」。
  * 不在 [com.wangzan101.mika.core.model.ModelRole] 里:图片模型不参与对话、工具调用和上下文。
  */
 @Composable
-fun ImageModelScreen(store: ProviderStore, onBack: () -> Unit) {
+fun ImageModelScreen(store: ProviderStore, onBack: () -> Unit, onAsk: (VendorDirectoryRequest.Ask) -> Unit = {}) {
     val context = LocalContext.current
     val settings = remember { ImageModelSettings.get(context) }
-    var adding by rememberSaveable { mutableStateOf(false) }
-    if (adding) {
-        BackHandler { adding = false }
-        AddImageServicePage(settings, onDone = { adding = false })
-    } else {
-        ImageModelPage(store, settings, onAdd = { adding = true }, onBack = onBack)
-    }
-}
-
-@Composable
-private fun ImageModelPage(store: ProviderStore, settings: ImageModelSettings, onAdd: () -> Unit, onBack: () -> Unit) {
     val state by settings.state.collectAsState()
     val providers by store.providers.collectAsState()
     val scope = rememberCoroutineScope()
     val c = MikaTheme.colors
-    var model by remember { mutableStateOf(state.choice?.model.orEmpty()) }
-    var test by remember { mutableStateOf<String?>(null) }
+    val trials = remember(scope) { MediaTrials<ImageChoice>(scope) }
+    val tests by trials.states.collectAsState()
     val eligible = providers.filter(Provider::canGenerateImages)
     val choice = state.choice?.takeIf { selected ->
         eligible.any { it.id == selected.providerId } || state.services.any { it.id == selected.providerId }
     }
-    val custom = choice?.let { settings.service(it.providerId) }
+    val groups = eligible.map { p ->
+        val offered = Vendors.of(p)?.imageFor(p)?.models.orEmpty()
+        MediaGroup(p.id, ModelsCopy.providerName(p), offered, offered.firstOrNull() ?: "gpt-image-1")
+    } + state.services.map { s ->
+        MediaGroup(s.id, s.name, emptyList(), "gpt-image-1", onDelete = { settings.removeService(s.id) })
+    }
 
     Page(tr(R.string.role_image), onBack) {
         Text(tr(R.string.image_hint), Modifier.padding(top = 4.dp, bottom = 12.dp), fontSize = 14.5.sp, lineHeight = 22.sp, color = c.ink2)
-
-        GroupLabel(tr(R.string.image_service))
         GroupCard {
             RadioRow(
                 tr(R.string.image_none), selected = choice == null, first = true, subtitle = tr(R.string.image_none_sub),
-                onClick = { settings.setChoice(null); test = null },
+                onClick = { settings.setChoice(null) },
                 modifier = Modifier.testTag("image-none"),
             )
-            eligible.forEach { p ->
-                val protocol = p.imageProtocol()
-                RadioRow(
-                    ModelsCopy.providerName(p), selected = choice?.providerId == p.id,
-                    subtitle = tr(R.string.image_service_protocol, protocolName(protocol)),
-                    onClick = { settings.setChoice(ImageChoice(p.id, model, protocol)); test = null },
-                )
-            }
-            state.services.forEach { s ->
-                RadioRow(
-                    s.name, selected = choice?.providerId == s.id,
-                    subtitle = tr(R.string.image_service_protocol, protocolName(s.protocol)),
-                    onClick = { settings.setChoice(ImageChoice(s.id, model, s.protocol)); test = null },
-                )
-            }
-            ListRow(
-                MikaIcons.Plus, tr(R.string.image_add_service), subtitle = tr(R.string.image_add_service_sub),
-                onClick = onAdd, modifier = Modifier.testTag("image-add-service"),
-            ) { RowChevron() }
         }
-
-        choice?.let { selected ->
-            GroupCard(Modifier.padding(top = 12.dp)) {
-                InputRow(
-                    tr(R.string.image_model_name), model,
-                    onChange = {
-                        model = it
-                        settings.setChoice(selected.copy(model = it))
-                        test = null
-                    },
-                    placeholder = "gpt-image-1", first = true, modifier = Modifier.testTag("image-model"),
-                )
-            }
-
-            MikaButton(
-                tr(R.string.image_test),
-                onClick = {
-                    val caps = settings.capabilities() ?: return@MikaButton
-                    val port = store.imageModel(selected, caps, settings) ?: return@MikaButton
-                    scope.launch {
-                        test = tr(R.string.image_testing)
-                        test = try {
-                            val response = port.generate(ImageRequest("A small red apple on a white table", ImageAspect.Square, 1))
-                            if (response.images.isEmpty()) tr(R.string.image_test_failed, "no image") else tr(R.string.image_test_ok)
-                        } catch (e: Exception) {
-                            tr(R.string.image_test_failed, e.message ?: e.javaClass.simpleName)
-                        }
-                    }
-                },
-                enabled = model.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-            )
-            test?.let { FooterNote(it, Modifier.padding(top = 8.dp)) }
-
-            custom?.let { s ->
-                GroupCard(Modifier.padding(top = 16.dp)) {
-                    ListRow(
-                        MikaIcons.Trash, tr(R.string.image_service_delete), titleColor = c.bad, tone = TileTone.Bad, first = true,
-                        modifier = Modifier.testTag("image-service-delete"),
-                        onClick = { settings.removeService(s.id); test = null },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** 添加一个只用来生图的服务:名称、地址、API Key、接口。保存后回到图片模型页并选中它。 */
-@Composable
-private fun AddImageServicePage(settings: ImageModelSettings, onDone: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var url by rememberSaveable { mutableStateOf("") }
-    var key by rememberSaveable { mutableStateOf("") }
-    var protocol by rememberSaveable { mutableStateOf(ImageProtocol.OpenAiImages) }
-    val cleanUrl = Provider.cleanBaseUrl(url)
-
-    Page(tr(R.string.image_add_service), onDone) {
-        GroupCard(Modifier.padding(top = 8.dp)) {
-            InputRow(tr(R.string.models_group_name), name, onChange = { name = it }, placeholder = "", first = true)
-            InputRow(tr(R.string.models_url), url, onChange = { url = it }, placeholder = "https://api.example.com/v1", keyboard = KeyboardType.Uri, modifier = Modifier.testTag("image-service-url"))
-            InputRow(tr(R.string.image_service_key), key, onChange = { key = it }, placeholder = "sk-…", secret = true, modifier = Modifier.testTag("image-service-key"))
-        }
-        if (url.isNotBlank() && cleanUrl == null) FooterNote(tr(R.string.provider_url_invalid), color = MikaTheme.colors.bad)
-        else FooterNote(tr(R.string.models_key_note))
-
-        GroupLabel(tr(R.string.image_protocol))
-        GroupCard {
-            ImageProtocol.entries.forEachIndexed { i, p ->
-                RadioRow(protocolName(p), selected = protocol == p, first = i == 0, onClick = { protocol = p })
-            }
-        }
-
-        MikaButton(
-            tr(R.string.save),
-            onClick = {
-                val base = cleanUrl ?: return@MikaButton
-                val label = name.trim().ifEmpty { base.substringAfter("://").substringBefore('/') }
-                val current = settings.state.value.choice?.model.orEmpty()
-                settings.addService(label, base, key, protocol, current)
-                onDone()
+        MediaModelGroups(
+            groups, choice?.providerId, choice?.model,
+            onPick = { g, m ->
+                val protocol = eligible.firstOrNull { it.id == g.id }?.imageProtocol() ?: settings.service(g.id)?.protocol ?: return@MediaModelGroups
+                settings.setChoice(ImageChoice(g.id, m, protocol))
             },
-            enabled = cleanUrl != null,
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp).testTag("image-service-save"),
+            test = choice?.let { tests[it] } ?: MediaTest.Idle,
+            onTest = {
+                val selected = choice?.takeIf { it == settings.state.value.choice } ?: return@MediaModelGroups
+                val caps = settings.capabilities() ?: return@MediaModelGroups
+                val port = store.imageModel(selected, caps, settings) ?: return@MediaModelGroups
+                trials.start(selected) {
+                    try {
+                        val response = port.generate(ImageRequest("A small red apple on a white table", ImageAspect.Square, 1))
+                        if (response.images.isEmpty()) MediaTest.Failed(tr(R.string.image_test_failed, "no image")) else MediaTest.Ok
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        MediaTest.Failed(tr(R.string.image_test_failed, e.message ?: e.javaClass.simpleName))
+                    }
+                }
+            },
+            copy = MediaTryCopy(tr(R.string.image_try), tr(R.string.image_trying), tr(R.string.image_service_delete)),
         )
+        MediaAddProvider(Ability.Image, VendorFilter.Image, providers, noneConnected = groups.isEmpty(), onAsk = onAsk)
     }
-}
-
-private fun protocolName(p: ImageProtocol): String = when (p) {
-    ImageProtocol.OpenAiImages -> tr(R.string.image_protocol_openai)
-    ImageProtocol.GeminiImage -> tr(R.string.image_protocol_gemini)
 }

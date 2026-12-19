@@ -1,5 +1,6 @@
 package com.wangzan101.mika.cap.phone.shell
 
+import com.wangzan101.mika.diag.MikaLog
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
 import android.content.ClipData
@@ -61,7 +62,7 @@ class ShellService(
     // Bundle 将嵌套的 PFD 复制到 reply，但不会关掉服务端原件。写完 reply 后关闭，
     // 否则客户端关掉管道时，音频线程永远收不到 EOF。
     internal val returnedCallPipes = ThreadLocal<List<ParcelFileDescriptor>>()
-    internal data class FilePolicyState(val session: String, val revision: Long, val roots: List<String>, val recursive: List<Boolean>, val policy: DeviceFilePolicy)
+    internal data class FilePolicyState(val session: String, val revision: Long, val policy: DeviceFilePolicy)
     internal val filePolicyLock = Any()
     @Volatile internal var filePolicy: FilePolicyState? = null
     /** Mika 所在的用户:本来那份 App 装在这里;别的用户里的是另一份(分身、工作资料)。 */
@@ -97,16 +98,16 @@ class ShellService(
         createVirtualDisplay(surface, width, height, dpi, trusted = true)
     } catch (t: Throwable) {
         if (!retryWithoutTrust(t)) {
-            Log.e(TAG, "createDisplay failed", t)
+            MikaLog.e(TAG, "createDisplay failed", t)
             -1
         } else {
             // shell 没有 ADD_TRUSTED_DISPLAY 时(有的系统不给):去掉只对可信屏可用的几项再建一次。
             // 退回后这块屏没有自己的焦点,自检页读它的标志会报「own focus no」并给出主屏焦点可能受影响的提示(Advice.FocusShared)。
-            Log.w(TAG, "createDisplay without trusted display flags, retrying", t)
+            MikaLog.w(TAG, "createDisplay without trusted display flags, retrying", t)
             try {
                 createVirtualDisplay(surface, width, height, dpi, trusted = false)
             } catch (t: Throwable) {
-                Log.e(TAG, "createDisplay failed", t)
+                MikaLog.e(TAG, "createDisplay failed", t)
                 -1
             }
         }
@@ -125,7 +126,7 @@ class ShellService(
             true
         } catch (e: Exception) {
             runCatching { vd.resize(oldMode.physicalWidth, oldMode.physicalHeight, old.densityDpi); vd.surface = oldSurface }
-            Log.w(TAG, "resizeDisplay failed", e)
+            MikaLog.w(TAG, "resizeDisplay failed", e)
             false
         }
     }
@@ -156,7 +157,7 @@ class ShellService(
         runCatching {
             val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "power")
             Class.forName("android.os.IPowerManager\$Stub").getMethod("asInterface", android.os.IBinder::class.java).invoke(null, binder)!!
-        }.onFailure { Log.w(TAG, "IPowerManager unavailable: ${it.message}") }.getOrNull()
+        }.onFailure { MikaLog.w(TAG, "IPowerManager unavailable: ${it.message}") }.getOrNull()
     }
 
     /** IPowerManager 和它按屏报用户操作的方法;拿不到为 null(只记一次,屏照常用,只是没人替它续亮)。 */
@@ -164,7 +165,7 @@ class ShellService(
         runCatching {
             val power = powerService ?: error("no IPowerManager")
             power to (DisplayAwake.userActivityMethod(power.javaClass) ?: error("no per-display userActivity"))
-        }.onFailure { Log.w(TAG, "display keep-awake unavailable: ${it.message}") }.getOrNull()
+        }.onFailure { MikaLog.w(TAG, "display keep-awake unavailable: ${it.message}") }.getOrNull()
     }
 
     /** IPowerManager 上按屏号唤醒的方法,见 [DisplayWake];没有为 null。 */
@@ -197,7 +198,7 @@ class ShellService(
         runCatching {
             val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "launcherapps")
             Class.forName("android.content.pm.ILauncherApps\$Stub").getMethod("asInterface", android.os.IBinder::class.java).invoke(null, binder)
-        }.onFailure { Log.w(TAG, "launcherapps service unavailable", it) }.getOrNull()
+        }.onFailure { MikaLog.w(TAG, "launcherapps service unavailable", it) }.getOrNull()
     }
 
     /**
@@ -214,11 +215,11 @@ class ShellService(
         val usable = try {
             users()?.let { AppCopies.usable(myUser, it) }
         } catch (t: Throwable) {
-            Log.e(TAG, "cannot read users", t)
+            MikaLog.e(TAG, "cannot read users", t)
             null
         } ?: return START_ERROR
         if (userId !in usable) {
-            Log.w(TAG, "refused to start $packageName in user $userId")
+            MikaLog.w(TAG, "refused to start $packageName in user $userId")
             return START_USER_NOT_ALLOWED
         }
         return if (cold) restart(displayId, packageName, userId) else start(displayId, packageName, userId)
@@ -232,7 +233,7 @@ class ShellService(
             }
         }
     } catch (t: Throwable) {
-        Log.e(TAG, "appCopyUsers failed", t)
+        MikaLog.e(TAG, "appCopyUsers failed", t)
         null
     }
 
@@ -268,7 +269,7 @@ class ShellService(
     override fun displayOfTask(taskId: Int): Int = try {
         task(taskId)?.let { TASK_INFO.getField("displayId").getInt(it) } ?: -1
     } catch (t: Throwable) {
-        Log.e(TAG, "displayOfTask failed", t)
+        MikaLog.e(TAG, "displayOfTask failed", t)
         -1
     }
 
@@ -277,7 +278,7 @@ class ShellService(
         val displayField = TASK_INFO.getField("displayId")
         allTasks().filter { packageName in packagesOf(it) }.map { displayField.getInt(it) }.firstOrNull { it in ours } ?: -1
     } catch (t: Throwable) {
-        Log.e(TAG, "displayOfPackage failed", t)
+        MikaLog.e(TAG, "displayOfPackage failed", t)
         -1
     }
 
@@ -286,7 +287,7 @@ class ShellService(
         val displayField = TASK_INFO.getField("displayId")
         allTasks().filter { isCopy(it, packageName, userId) }.map { displayField.getInt(it) }.firstOrNull { it in ours } ?: -1
     } catch (t: Throwable) {
-        Log.e(TAG, "displayOfPackageInUser failed", t)
+        MikaLog.e(TAG, "displayOfPackageInUser failed", t)
         -1
     }
 
@@ -295,7 +296,7 @@ class ShellService(
             listOf("topActivity", "baseActivity").firstNotNullOfOrNull { (TASK_INFO.getField(it).get(t) as? ComponentName)?.packageName }
         }
     } catch (t: Throwable) {
-        Log.e(TAG, "packageOfTask failed", t)
+        MikaLog.e(TAG, "packageOfTask failed", t)
         null
     }
 
@@ -315,14 +316,14 @@ class ShellService(
         if (current == null) intArrayOf()
         else intArrayOf(TASK_INFO.getField("taskId").getInt(current), display.getInt(current))
     } catch (e: Exception) {
-        Log.w(TAG, "findTaskForPackage failed", e)
+        MikaLog.w(TAG, "findTaskForPackage failed", e)
         null
     }
 
     override fun topTaskId(displayId: Int): Int = try {
         tasksOn(displayId).firstOrNull()?.let { TASK_INFO.getField("taskId").getInt(it) } ?: -1
     } catch (t: Throwable) {
-        Log.e(TAG, "topTaskId failed", t)
+        MikaLog.e(TAG, "topTaskId failed", t)
         -1
     }
 
@@ -331,7 +332,7 @@ class ShellService(
             (TASK_INFO.getField("topActivity").get(it) as? ComponentName)?.className
         }
     } catch (t: Throwable) {
-        Log.e(TAG, "topActivity failed", t)
+        MikaLog.e(TAG, "topActivity failed", t)
         null
     }
 
@@ -344,7 +345,7 @@ class ShellService(
             .invoke(taskManager, taskId, displayId)
         true
     } catch (t: Throwable) {
-        Log.w(TAG, "moveRootTaskToDisplay unavailable, falling back to am", t)
+        MikaLog.w(TAG, "moveRootTaskToDisplay unavailable, falling back to am", t)
         exec("am", "display", "move-stack", "$taskId", "$displayId") == 0
     }
 
@@ -397,21 +398,21 @@ class ShellService(
     override fun watchMainScreen(windowMs: Int): Int = try {
         mainWatch.watch(windowMs)
     } catch (t: Throwable) {
-        Log.e(TAG, "watchMainScreen failed", t)
+        MikaLog.e(TAG, "watchMainScreen failed", t)
         -1
     }
 
     override fun mainArrivals(sinceUptimeMs: Long): Bundle? = try {
         mainWatch.arrivals(sinceUptimeMs)
     } catch (t: Throwable) {
-        Log.e(TAG, "mainArrivals failed", t)
+        MikaLog.e(TAG, "mainArrivals failed", t)
         null
     }
 
     override fun userOfTask(taskId: Int): Int = try {
         task(taskId)?.let { TASK_INFO.getField("userId").getInt(it) } ?: -1
     } catch (t: Throwable) {
-        Log.e(TAG, "userOfTask failed", t)
+        MikaLog.e(TAG, "userOfTask failed", t)
         -1
     }
 
@@ -508,7 +509,7 @@ class ShellService(
     override fun audibleApps(displayId: Int, keys: Array<String>?): Array<String>? = try {
         audibleKeysOn(displayId, keys)
     } catch (t: Throwable) {
-        Log.w(TAG, "cannot read audible apps", t)
+        MikaLog.w(TAG, "cannot read audible apps", t)
         null
     }
 
@@ -518,7 +519,7 @@ class ShellService(
         return try {
             silenceApp(packageName, user)
         } catch (t: Throwable) {
-            Log.w(TAG, "cannot silence players", t)
+            MikaLog.w(TAG, "cannot silence players", t)
             false
         }
     }
@@ -531,7 +532,7 @@ class ShellService(
         try {
             inUseOnMainScreen(packageName, userId)
         } catch (t: Throwable) {
-            Log.e(TAG, "cannot inspect main-screen tasks", t)
+            MikaLog.e(TAG, "cannot inspect main-screen tasks", t)
             true
         }
 
@@ -559,7 +560,7 @@ class ShellService(
         info.putAll(meta)
         fd
     } catch (t: Throwable) {
-        Log.w(TAG, "recordSystemAudio failed", t)
+        MikaLog.w(TAG, "recordSystemAudio failed", t)
         info.putString("error", t.message ?: t.javaClass.simpleName)
         null
     }
@@ -581,30 +582,30 @@ class ShellService(
         }
     }
 
-    override fun setDeviceFilePolicy(protocol: Int, session: String?, revision: Long, roots: Array<out String>?, recursive: BooleanArray?): Bundle = asCallAudioShell {
+    override fun setDeviceFilePolicy(protocol: Int, session: String?, revision: Long, enabled: Boolean): Bundle = asCallAudioShell {
         synchronized(filePolicyLock) {
-            fun reply(status: String) = Bundle().apply { putString("status", status); putInt("protocol", 1); putString("session", session); putLong("revision", revision) }
-            if (protocol != 1 || session.isNullOrBlank() || session.length > 64 || revision < 0 || roots == null || recursive == null) return@synchronized reply("invalid")
-            val previous = filePolicy?.takeIf { it.session == session }
-            val paths = roots.toList()
-            val flags = recursive.toList()
-            if (previous != null && (revision < previous.revision || (revision == previous.revision && (paths != previous.roots || flags != previous.recursive)))) {
-                return@synchronized reply("stale_policy")
+            fun reply(status: String) = Bundle().apply {
+                putString("status", status); putInt("protocol", DEVICE_FILE_POLICY_PROTOCOL)
+                putString("session", session); putLong("revision", revision)
             }
-            if (previous != null && revision == previous.revision) return@synchronized reply("ok")
-            val policy = try { DeviceFilePolicy.create(roots, recursive, myUser) } catch (_: Exception) { return@synchronized reply("invalid") }
-            filePolicy = FilePolicyState(session, revision, paths, flags, policy)
+            if (protocol != DEVICE_FILE_POLICY_PROTOCOL || session.isNullOrBlank() || session.length > 64 || revision < 0)
+                return@synchronized reply("invalid")
+            val previous = filePolicy?.takeIf { it.session == session }
+            if (previous != null && revision <= previous.revision) {
+                return@synchronized reply(if (revision == previous.revision && enabled == previous.policy.enabled) "ok" else "stale_policy")
+            }
+            filePolicy = FilePolicyState(session, revision, DeviceFilePolicy(myUser, enabled))
             reply("ok")
         }
     }
 
-    override fun listFiles(path: String?, afterName: String?, limit: Int): Bundle =
-        deviceFileCall { ShellFiles.list(path, afterName, limit, myUser, it) }
+    override fun listFiles(afterName: String?, limit: Int): Bundle = deviceFileCall { ShellFiles.list(afterName, limit, it) }
 
-    override fun searchFiles(path: String?, name: String?, extension: String?, modifiedAfter: Long, modifiedBefore: Long, maxDepth: Int, maxEntries: Int, timeoutMs: Int): Bundle =
-        deviceFileCall { ShellFiles.search(path, name, extension, modifiedAfter, modifiedBefore, maxDepth, maxEntries, timeoutMs, myUser, it) }
+    override fun searchFiles(name: String?, extension: String?, modifiedAfter: Long, modifiedBefore: Long,
+        maxResults: Int, maxEntries: Int, timeoutMs: Int,
+    ): Bundle = deviceFileCall { ShellFiles.search(name, extension, modifiedAfter, modifiedBefore, maxResults, maxEntries, timeoutMs, it) }
 
-    override fun openFile(path: String?): Bundle = deviceFileCall { ShellFiles.open(path, myUser, it) }
+    override fun openFile(name: String?): Bundle = deviceFileCall { ShellFiles.open(name, it) }
 
     override fun probeCallAudio(mode: Int): Bundle = asCallAudioShell { callAudio.probe(mode) }
 
@@ -641,7 +642,7 @@ class ShellService(
             p.outputStream.use { it.write(HelperHandoff.stdinLine(nonce)) }
             true
         } catch (t: Throwable) {
-            Log.w(TAG, "could not start a shell helper", t)
+            MikaLog.w(TAG, "could not start a shell helper", t)
             false
         }
     }
@@ -677,7 +678,7 @@ class ShellService(
         // 只连 Mika 自己进程的调试套接字:别的 App 的网页不经这里
         val uid = runCatching { DevtoolsSocket.procUid(File("/proc/$pid/status").readText()) }.getOrNull()
         if (uid != allowedUid) {
-            Log.w(TAG, "devtools socket refused: pid $pid is not Mika's (uid $uid)")
+            MikaLog.w(TAG, "devtools socket refused: pid $pid is not Mika's (uid $uid)")
             return null
         }
         val socket = LocalSocket()
@@ -685,7 +686,7 @@ class ShellService(
             socket.connect(LocalSocketAddress(name, LocalSocketAddress.Namespace.ABSTRACT))
             ParcelFileDescriptor.dup(socket.fileDescriptor)
         } catch (e: Exception) {
-            Log.w(TAG, "devtools socket $name: ${e.message}")
+            MikaLog.w(TAG, "devtools socket $name: ${e.message}")
             null
         } finally {
             // 交出去的是复制的 fd,这一份关掉

@@ -13,7 +13,7 @@ No. Pairing wireless debugging is only needed to operate phone apps. Chat, the b
 Mika operates apps on a separate background screen. Phone control is available from Android 12, but background work can affect main-screen focus on Android 12–13. From Android 14 the background screen has its own focus and does not interfere with your typing on the main screen, so it is recommended. Web, sandbox and chat also work on Android 10 and 11.
 
 **Not sure whether your phone works?**
-Run Settings › Advanced › Compatibility self-check. It takes about a minute, and you can send the result to us with one tap as a [device report](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml).
+Run Settings › Phone control › Compatibility self-check. It takes about a minute, and you can send the result to us with one tap as a [device report](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml).
 
 **Google Play Protect or Samsung blocks the install ("harmful app", "suspected malicious app") with only an OK button?**
 This is the system blocking apps installed from browsers, messaging apps or file managers; it does not mean Mika contains malicious code. Mika uses sensitive permissions such as accessibility and notification access to operate the phone, and Google's enhanced fraud protection (in some countries and regions) and Samsung's Auto Blocker block sideloaded apps that request them, without an "Install anyway" option. To install:
@@ -27,16 +27,16 @@ Only from this repository's [GitHub Releases](https://github.com/wangzan101/Mika
 ## Phone control
 
 **Wireless debugging turned itself off?**
-Stock Android turns off wireless debugging when Wi-Fi disconnects or the phone reboots. "Turn on Wireless debugging automatically" (自动打开无线调试) under Settings › Phone control › Stay connected (设置 › 手机操作 › 保持在线) is on by default: when needed, Mika turns it on and reconnects (this requires allowing Mika to modify system settings). The first time on a given Wi-Fi network, the system asks for permission; turn it on manually once and check "Always allow on this network". If it still cannot connect, go back to the "Set up phone control" (设置手机操作) wizard in Settings and pair again.
+Stock Android turns off wireless debugging when Wi-Fi disconnects or the phone reboots. When needed, Mika turns it on and reconnects (this requires allowing Mika to modify system settings). The first time on a given Wi-Fi network, the system asks for permission; turn it on manually once and check "Always allow on this network". If it still cannot connect, go back to the "Set up phone control" (设置手机操作) wizard in Settings and pair again.
 
 **Can't find wireless debugging on my phone?**
 Some phone systems leave it out. You can start the phone helper from a computer with adb over a USB cable instead; see [Start it from a computer](setup-guide.en.md#another-way-start-it-from-a-computer-usb-cable) in the setup guide.
 
 **The accessibility service got turned off?**
-The system sometimes stops accessibility services (e.g. after the process is cleaned up). "Turn on accessibility for me" (替我打开无障碍) is on by default, so Mika turns it back on itself; if that fails, the Settings page prompts you to turn it on manually.
+The system sometimes stops accessibility services (e.g. after the process is cleaned up). Mika turns it back on by itself; if that fails, the Settings page prompts you to turn it on manually.
 
 **Can scheduled or remote tasks run while the phone is locked?**
-From Android 13 on, yes: turn on "Run tasks while locked" (锁屏时运行本机任务) under Settings › Task running (设置 › 任务运行) — for remote tasks, "Allow remote wake and unlock" (允许远程亮屏与解锁) under Connect a computer — and save your screen lock PIN or password; Mika wakes and unlocks the phone when a task needs it. On Android 12 the system does not give the background screen "trusted" status and Mika cannot enter a PIN or password on the lock screen, so a phone with a screen lock PIN or password cannot run on its own while locked. The settings page says so and does not let you save a credential that cannot be used; phone steps wait until you unlock, while reminder, web and sandbox steps are not affected. Phones with swipe or no screen lock are not affected. Pattern locks cannot be unlocked automatically on any version yet.
+From Android 13 on, yes: keep "Wake and unlock" (亮屏和解锁) on in "Screen off and locked" under Settings › Phone control (设置 › 手机操作) — it is on by default and is the one switch for Mika's own tasks, scheduled tasks, chat-app tasks and tasks from computers — and save your screen lock PIN or password on the same row; Mika wakes and unlocks the phone when a task needs it. On Android 12 the system does not give the background screen "trusted" status and Mika cannot enter a PIN or password on the lock screen, so a phone with a screen lock PIN or password cannot run on its own while locked. The settings page says so and does not let you save a credential that cannot be used; phone steps wait until you unlock, while reminder, web and sandbox steps are not affected. Phones with swipe or no screen lock are not affected. Pattern locks cannot be unlocked automatically on any version yet.
 
 **Some app screens cannot be read or captured?**
 Some screens (e.g. payment or password entry) block screenshots, so Mika cannot see them and will not try to read text on them. You need to take over on those screens and hand back to Mika when done.
@@ -45,7 +45,7 @@ Some screens (e.g. payment or password entry) block screenshots, so Mika cannot 
 WeChat has its own risk controls. When it detects automated operation it may show a security warning or even restrict login. When using Mika with WeChat, keep the pace moderate and avoid many actions in a short time; be careful with your main or other important accounts. If a warning appears, stop the automation first and follow the steps WeChat shows.
 
 **Only one side can be heard on AI calls?**
-Built-in automatic call recording or AI call assistants can take the call audio first, so Mika can only hear or only speak in one direction. Turn them off and try again. On Xiaomi, Redmi and POCO phones: in the Phone app settings, turn off automatic call recording and the AI call assistant (Xiao Ai calls). The phone call audio page in call settings and call records that look one-way show this tip too.
+Built-in automatic call recording or AI call assistants can take the call audio first, so Mika can only hear or only speak in one direction. Turn them off and try again. On Xiaomi, Redmi and POCO phones: in the Phone app settings, turn off automatic call recording and the AI call assistant (Xiao Ai calls). If you said the sound was wrong after a call, the setup checklist at the top of the AI calls page gains a "Phone call audio" step; that page and call records that look one-way show this tip too.
 
 ## Models
 
@@ -68,4 +68,4 @@ Yes. The app UI comes in English, Simplified Chinese, Traditional Chinese and a 
 ## Privacy
 
 **Where does my data go?**
-There is no Mika server: what you say and what's on your screen go only to the model provider you set up. API keys and memories are stored encrypted on the phone; conversations and run records stay on the device. See the [disclaimer and data privacy](disclaimer.en.md).
+There is no Mika server: what you say and what's on your screen go only to the model provider you set up. API keys are stored encrypted on the phone; memories, conversations and run records stay on the device. See the [disclaimer and data privacy](disclaimer.en.md).

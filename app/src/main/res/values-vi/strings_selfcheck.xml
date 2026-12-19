@@ -46,10 +46,10 @@
     <string name="selfcheck_advice_a11y_off">Hỗ trợ tiếp cận đang tắt. Bật hỗ trợ tiếp cận của Mika trong Cài đặt › Điều khiển điện thoại.</string>
     <string name="selfcheck_advice_a11y_restart">Hỗ trợ tiếp cận đang bật nhưng không chạy. Tắt rồi bật lại hỗ trợ tiếp cận của Mika trong cài đặt hệ thống.</string>
     <string name="selfcheck_advice_notifications">Thông báo bị chặn, nên bạn sẽ không thấy tiến trình tác vụ hay cảnh báo “cần bạn”.</string>
-    <string name="selfcheck_advice_battery">Việc dùng pin bị hạn chế, nên Mika có thể bị dừng ở chế độ nền. Bạn có thể gỡ hạn chế này trong mục Khôi phục &amp; sửa chữa.</string>
+    <string name="selfcheck_advice_battery">Việc dùng pin bị hạn chế, nên Mika có thể bị dừng ở chế độ nền. Bạn có thể gỡ hạn chế này trong mục Cài đặt › Quyền.</string>
     <string name="selfcheck_advice_setup">Trợ thủ tích hợp sẵn không chạy. Hoàn thành thiết lập trong Cài đặt › Điều khiển điện thoại, rồi chạy lại mục này.</string>
     <string name="selfcheck_advice_display">Không tạo được màn hình ảo của Mika. Kết nối lại trợ thủ và thử lại; nếu vẫn thất bại, vui lòng báo cáo.</string>
-    <string name="selfcheck_advice_root_helper">Trợ thủ của Mika đang chạy với quyền root, mà Android không cho root tạo màn hình ảo. Hãy khởi động Shizuku bằng gỡ lỗi không dây thay vì root, hoặc trong Mika đặt «Phương thức truyền shell» thành «Gỡ lỗi qua Wi-Fi».</string>
+    <string name="selfcheck_advice_root_helper">Trợ thủ của Mika đang chạy với quyền root, mà Android không cho root tạo màn hình ảo. Hãy khởi động Shizuku bằng gỡ lỗi không dây thay vì root, hoặc trong Mika đặt «Cách kết nối» thành «Gỡ lỗi qua Wi-Fi».</string>
     <string name="selfcheck_advice_focus">Màn hình ảo của Mika không có tiêu điểm riêng, nên màn hình của bạn có thể tạm mất tiêu điểm nhập trong khi Mika làm việc. Mọi thứ vẫn hoạt động.</string>
     <string name="selfcheck_advice_launch">Một trang đã không mở trên màn hình ảo của Mika. Vui lòng báo cáo việc này.</string>
     <string name="selfcheck_advice_on_main">Cài đặt hệ thống đã mở trên màn hình của bạn thay vì màn hình ảo của Mika. Vui lòng báo cáo việc này.</string>
@@ -64,7 +64,7 @@
     <string name="selfcheck_advice_web">Trình duyệt tích hợp không đọc hoặc nhấn được trang kiểm tra cục bộ. Vui lòng báo cáo việc này.</string>
     <string name="selfcheck_advice_sandbox_unsupported">Sandbox chỉ khả dụng trên điện thoại ARM 64-bit.</string>
     <string name="selfcheck_advice_sandbox_not_prepared">Sandbox chưa được chuẩn bị. Nó sẽ sẵn sàng vào lần đầu tiên một tác vụ dùng nó; sau đó chạy lại mục này.</string>
-    <string name="selfcheck_advice_sandbox_failed">Các lệnh sandbox không cho kết quả như mong đợi. Bạn có thể đặt lại môi trường trong mục Tệp &amp; môi trường tính toán và thử lại.</string>
+    <string name="selfcheck_advice_sandbox_failed">Các lệnh sandbox không cho kết quả như mong đợi. Bạn có thể đặt lại môi trường trong mục Môi trường chạy và thử lại.</string>
     <string name="selfcheck_advice_timeout">Mục kiểm tra này mất quá lâu. Chạy lại; nếu nó liên tục hết thời gian, vui lòng báo cáo.</string>
     <string name="selfcheck_advice_error">Mục kiểm tra này gặp lỗi. Vui lòng báo cáo.</string>
     <string name="selfcheck_advice_out_of_time">Việc tự kiểm tra đã hết thời gian trước mục kiểm tra này.</string>

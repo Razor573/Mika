@@ -1,28 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dev_adaptive">Сначала элементы, изображения по необходимости</string>
-    <string name="dev_adaptive_sub">Скриншот только когда неясно</string>
-    <string name="dev_inline">Показывать изменения экрана после действий</string>
-    <string name="dev_inline_sub">На одно чтение экрана меньше</string>
-    <string name="dev_batch">Делать несколько шагов сразу, когда всё ясно</string>
-    <string name="dev_batch_sub">Без остановок на вопрос модели</string>
     <string name="dev_deep_links">Открывать нужную страницу напрямую</string>
     <string name="dev_deep_links_sub">Сразу по ссылке</string>
-    <string name="dev_light">Простые шаги отдавать лёгкой модели</string>
-    <string name="dev_light_sub">Сложные шаги — основной модели</string>
-    <string name="dev_replay">Повторять то, что получилось раньше</string>
-    <string name="dev_replay_sub">При расхождении — снова модель</string>
-    <string name="dev_group">Как работает Mika</string>
-    <string name="dev_autonomy">Автономный режим</string>
-    <string name="dev_autonomy_sub">Включено — Mika не спрашивает даже перед оплатой</string>
-    <string name="dev_note">Обычно оставьте по умолчанию.</string>
     <string name="dev_grounding">Привязка к экрану проверена</string>
     <string name="dev_grounding_sub">Включите, когда проверено, что модель зрения %1$s точно находит элементы; пока выключено, перед нажатием на отмеченные ею места Mika нужны другие подтверждения.</string>
-    <string name="dev_speed">Скорость</string>
     <string name="dev_experiments">Эксперименты</string>
     <string name="dev_run_log">Журнал запусков</string>
     <string name="dev_tools">Инструменты</string>
-    <string name="dev_screen_tables">Таблицы элементов новых экранов</string>
-    <string name="dev_screen_tables_sub">Повторы в таблицу при первом чтении</string>
     <string name="dev_device_files">Импорт файлов устройства</string>
 </resources>

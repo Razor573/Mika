@@ -112,4 +112,7 @@ data class HandBack(
     val appReturnFailure: String? = null,
 )
 
+/** 交回那一刻用户在主屏上做过的事:操作次数和停在哪个页面(取不到为 null)。[url] 是网页接管交回时的最终地址,App 接管为 null。 */
+data class HandoverActivity(val inputCount: Int, val stoppedAt: String?, val url: String? = null)
+
 

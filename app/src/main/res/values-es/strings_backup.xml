@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="backup_title">Copia de seguridad y datos</string>
-    <string name="backup_warning_title">Las copias exportadas no están cifradas</string>
-    <string name="backup_warning_body">Contiene tus claves de API y tokens de inicio de sesión. No lo compartas y bórralo después de importarlo.</string>
     <string name="backup_included_label">Qué se incluye</string>
     <string name="backup_included_body">Proveedores y claves, chats, personas, habilidades, memoria, flujos de trabajo, ejecuciones de tareas, miniaplicaciones con sus datos y ajustes.</string>
     <string name="backup_excluded_body">No se incluye: el emparejamiento de depuración inalámbrica (vuelve a emparejar tras importar), el ajuste del servicio de accesibilidad (actívalo de nuevo en los ajustes de Android), el espacio de trabajo aislado y los adjuntos de la biblioteca de archivos. Los paquetes de voz sin conexión ocupan mucho y no se incluyen en la copia; vuelve a descargarlos después de restaurar. Las grabaciones de llamadas de este teléfono no se incluyen. Tampoco se incluyen las capturas guardadas con las ejecuciones de tareas ni los fotogramas de repetición del modo personal.</string>
     <string name="backup_export">Exportar copia de seguridad</string>
+    <string name="backup_export_sub">Sin cifrar e incluye tus claves de API. No la compartas</string>
     <string name="backup_import">Importar copia de seguridad</string>
     <string name="backup_exported">Copia de seguridad guardada: %1$d archivos.</string>
     <string name="backup_exported_skipped">Copia de seguridad guardada: %1$d archivos. %2$d claves no se pudieron descifrar y se omitieron.</string>
@@ -32,12 +31,10 @@
     <string name="storage_conversations">Conversaciones</string>
     <string name="storage_runs">Registros de ejecución</string>
     <string name="storage_workspaces">Espacios de trabajo de conversaciones</string>
-    <string name="storage_workspaces_sub">Hasta %1$s por espacio de trabajo</string>
     <string name="storage_voice_packs">Paquetes de voz sin conexión</string>
     <string name="storage_mini_apps">Miniapps</string>
     <string name="storage_webview">Datos web</string>
     <string name="storage_traces">Trazas detalladas</string>
-    <string name="storage_cache">Caché</string>
     <string name="storage_sandbox">Entorno del sandbox</string>
     <string name="storage_other">Otros</string>
     <string name="storage_clear_screens">Borrar capturas</string>

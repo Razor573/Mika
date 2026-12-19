@@ -13,7 +13,7 @@ import com.wangzan101.mika.core.proactive.TopicPoolData
 
 enum class LearnStatus {
     Off,
-    /** 归纳开着,但主动能力没在看守(完全退出期间)。 */
+    /** 归纳开着,但主动能力没在看守。 */
     Paused,
     NoModel,
     NeedsConsent,

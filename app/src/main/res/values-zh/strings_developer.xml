@@ -1,28 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dev_adaptive">先读元素，必要时看图</string>
-    <string name="dev_adaptive_sub">读不清时才补图</string>
-    <string name="dev_inline">操作后带回屏幕变化</string>
-    <string name="dev_inline_sub">少一次单独读屏</string>
-    <string name="dev_batch">有把握时连做几步</string>
-    <string name="dev_batch_sub">中途不停下来问模型</string>
     <string name="dev_deep_links">直接打开要去的页面</string>
     <string name="dev_deep_links_sub">用链接直达，不一层层点</string>
-    <string name="dev_light">简单步骤交给轻量模型</string>
-    <string name="dev_light_sub">难的仍由主模型做</string>
-    <string name="dev_replay">照着上次的做法做</string>
-    <string name="dev_replay_sub">对不上就交回模型</string>
-    <string name="dev_group">做事方式</string>
-    <string name="dev_autonomy">自主模式</string>
-    <string name="dev_autonomy_sub">开着时付款也不先问你</string>
-    <string name="dev_note">一般保持默认。</string>
     <string name="dev_grounding">看图定位已验证</string>
     <string name="dev_grounding_sub">看图模型 %1$s 实测过框得准再打开；关着时，它框出的位置要另有佐证才会去点。</string>
-    <string name="dev_speed">速度</string>
     <string name="dev_experiments">实验</string>
     <string name="dev_run_log">运行记录</string>
     <string name="dev_tools">工具</string>
-    <string name="dev_screen_tables">新屏幕元素表格</string>
-    <string name="dev_screen_tables_sub">第一次读屏时把重复字段写成表格</string>
     <string name="dev_device_files">导入手机文件</string>
 </resources>

@@ -130,4 +130,5 @@
     <string name="licenses_note_models_dev">Data model bawaan (konteks, penglihatan, panggilan alat, penalaran) dibuat dari datanya. %1$s</string>
     <string name="about_update_download_size">Unduh pembaruan · %1$s</string>
     <string name="about_update_wifi_hint">Diunduh otomatis saat terhubung Wi-Fi</string>
+    <string name="licenses_note_tailscale">Pustaka klien (tsnet) untuk akses jarak jauh “Pakai Tailscale”, disertakan dalam libmikats.so. %1$s</string>
 </resources>

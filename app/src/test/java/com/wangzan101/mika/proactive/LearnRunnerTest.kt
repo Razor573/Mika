@@ -1996,7 +1996,6 @@ class LearnRunnerTest {
         assertEquals("概述只给页面看", e.runner.digestDays.value.single().brief)
         val given = e.runner.digests(DigestLevel.Day)!!
         assertEquals(listOf("买的东西发货了"), given.digests.single().lines.map { it.text })
-        assertFalse("概述" in e.runner.observed().orEmpty())
         // 重做时模型没给:不留着上一份的
         e.model.dayReply = { """{"lines":[{"ids":["s1"],"text":"买的东西发货了"}]}""" }
         e.runner.digestToday()
@@ -2204,78 +2203,6 @@ class LearnRunnerTest {
     // ---- 带进任务的那一段:选了的 App 的 ----
 
     private fun ObservedTopic.on(vararg apps: Pair<String, List<Long>>) = copy(evidence = apps.toMap())
-
-    // 早该淡忘的话题、联系人(很久没有新归纳、也没开过内容页,还没被整理掉)不带进任务;用户自己定过关系的联系人照带
-    @Test fun observedLeavesOutWhatShouldAlreadyBeForgotten() = runTest {
-        val e = Env(this)
-        val long = start - 70L * LearnTuning.DAY_MS
-        val oldDays = listOf(19_928L, 19_929L, 19_930L)
-        e.store.data = TopicPoolData(topics = listOf(
-            ObservedTopic("old", TopicKind.Interest, "很久以前的话题", long, long).on("com.high" to oldDays),
-            ObservedTopic("new", TopicKind.Interest, "最近的话题", 1L, start).on("com.high" to listOf(20_000L, 19_999L)),
-        ))
-        e.contacts.data = ContactPoolData(contacts = listOf(
-            ObservedContact("c1", "com.high", "很久没联系的人", long, long, days = oldDays),
-            ObservedContact("c2", "com.high", "用户定过的人", long, long, days = oldDays, userRelation = ContactRelation.Friend),
-            ObservedContact("c3", "com.high", "最近的人", 1L, start, days = listOf(19_998L, 19_999L, 20_000L)),
-        ))
-        assertTrue(e.store.data.topics.first().retention(e.now()) < LearnTuning.FORGET_BELOW)
-        assertTrue(e.contacts.data.contacts.first().retention(e.now()) < LearnTuning.FORGET_BELOW)
-        val text = e.runner.observed()!!
-        for (yes in listOf("最近的话题", "最近的人", "用户定过的人")) assertTrue(yes, yes in text)
-        for (no in listOf("很久以前的话题", "很久没联系的人")) assertFalse(no, no in text)
-        // 只是不带:池里的没动,也没有为此存盘(整理照旧在收下新归纳、打开内容页时做)
-        assertEquals(2, e.store.data.topics.size)
-        assertEquals(0, e.store.saves)
-        // 只剩该淡忘的:整段没有
-        e.store.data = TopicPoolData(topics = e.store.data.topics.take(1))
-        e.contacts.data = ContactPoolData(contacts = e.contacts.data.contacts.take(1))
-        val alone = Env(this).also { it.store.data = e.store.data; it.contacts.data = e.contacts.data }
-        assertEquals(null, alone.runner.observed())
-    }
-
-    // 带进任务的:选了的 App 的都带(不再分档位);没选的不带;话题要够天数;敏感的在开关关着时不带
-    @Test fun observedCarriesEverySelectedApp() = runTest {
-        val e = Env(this)
-        e.digest = true
-        e.store.data = TopicPoolData(topics = listOf(
-            ObservedTopic("k1", TopicKind.Interest, "徒步", 1L, start).on("com.a" to listOf(20_000L, 19_999L)),
-            ObservedTopic("k2", TopicKind.Shopping, "跑鞋", 1L, start).on("com.b" to listOf(20_000L, 19_999L)),
-            ObservedTopic("k3", TopicKind.Follow, "只有一天", 1L, start).on("com.a" to listOf(20_000L)),
-            ObservedTopic("k4", TopicKind.Interest, "体检", 1L, start, sensitive = true).on("com.a" to listOf(20_000L, 19_999L)),
-            ObservedTopic("k5", TopicKind.Service, "没选的", 1L, start).on("com.off" to listOf(20_000L, 19_999L)),
-        ))
-        e.contacts.data = ContactPoolData(contacts = listOf(
-            ObservedContact("c1", "com.a", "张三", 1L, start, days = listOf(19_998L, 19_999L, 20_000L), userRelation = ContactRelation.Friend),
-            ObservedContact("c2", "com.b", "李四", 1L, start, days = listOf(19_998L, 19_999L, 20_000L)),
-            ObservedContact("c3", "com.a", "还没确立", 1L, start, days = listOf(20_000L)),
-            ObservedContact("c4", "com.off", "没选的人", 1L, start, days = listOf(19_998L, 19_999L, 20_000L)),
-        ))
-        e.digestStore.data = DigestData(days = listOf(
-            DayDigest(20_000, start, listOf(DigestLine("A 的一句", apps = listOf("com.a")), DigestLine("B 的一句", apps = listOf("com.b")),
-                DigestLine("带上没选的", apps = listOf("com.a", "com.off")))),
-            DayDigest(19_999, start, listOf(DigestLine("昨天 A 的", apps = listOf("com.a"))), leftOut = 9),
-        ))
-        e.optOut += "com.off"
-
-        val text = e.runner.observed()!!
-        for (yes in listOf("A 的一句", "B 的一句", "昨天 A 的", "徒步", "跑鞋", "张三 (friend, set by the user)", "李四")) assertTrue(yes, yes in text)
-        // 昨天那一份做的时候有 9 句放不下:标题里说出来
-        assertTrue("Yesterday (9 notes did not fit when this was written, so it is not everything):" in text)
-        for (no in listOf("带上没选的", "只有一天", "体检", "没选的", "还没确立")) assertFalse(no, no in text)
-
-        // 「敏感类推断」开着才带敏感的
-        e.sensitive = true
-        assertTrue("体检" in e.runner.observed()!!)
-
-        // 「任务里可以问通知」关着:不带归纳的句子,话题和联系人照带;总开关关着:什么都不带
-        e.digest = false
-        val noDigest = e.runner.observed()!!
-        assertFalse("A 的一句" in noDigest)
-        assertTrue("徒步" in noDigest)
-        e.on = false
-        assertEquals(null, e.runner.observed())
-    }
 
     // 任务读通知:选了的 App 都给;「当日消息归纳」关着时没有
     @Test fun noticesForTasksGiveEverySelectedApp() = runTest {
@@ -2587,34 +2514,6 @@ class LearnRunnerTest {
         assertFalse("week" in e.model.kinds || "month" in e.model.kinds)
     }
 
-    // 带进任务的那一段:刚过完的那一周、那个月的归纳(完整的那份)也带,同样只带依据的 App 都够格的句子;「到现在为止」的不当成上周
-    @Test fun observedCarriesLastWeekAndLastMonth() = runTest {
-        val e = Env(this)
-        e.digest = true
-        // 今天是 20000(2024-10-04 周五):上周从 19989(9-23)起,上个月是九月(管 8-26 到 9-29)
-        val lastWeek = 19_989L
-        val sept = java.time.LocalDate.of(2024, 9, 1).toEpochDay()
-        e.digestStore.data = DigestData(
-            weeks = listOf(
-                SpanDigest(lastWeek, start, listOf(DigestLine("上周高档的一句", apps = listOf("com.high")), DigestLine("上周中档的一句", apps = listOf("com.mid")))),
-                SpanDigest(19_996L, start, listOf(DigestLine("本周到现在的", apps = listOf("com.high"))), partial = true),
-            ),
-            months = listOf(SpanDigest(sept, start, listOf(DigestLine("九月高档的一句", apps = listOf("com.high"))))),
-        )
-        e.optOut += "com.mid"
-        val balanced = e.runner.observed()!!
-        assertTrue(balanced, "Last week (2024-09-23 to 2024-09-29):" in balanced && "上周高档的一句" in balanced)
-        assertTrue(balanced, "Last month (2024-08-26 to 2024-09-29):" in balanced && "九月高档的一句" in balanced)
-        for (no in listOf("上周中档的一句", "本周到现在的")) assertFalse(no, no in balanced)
-        e.optOut -= "com.mid"
-        assertTrue("上周中档的一句" in e.runner.observed()!!)
-        // 上周那份还只是「到现在为止」的(过完之后还没重做):不带
-        e.runner.clearAll()
-        e.digestStore.data = DigestData(weeks = listOf(SpanDigest(lastWeek, start, listOf(DigestLine("半截的", apps = listOf("com.high"))), partial = true)))
-        val f = Env(this).also { it.digest = true; it.digestStore.data = e.digestStore.data }
-        assertEquals(null, f.runner.observed())
-    }
-
     // 任务读存着的归纳:各级新的在前,选了的 App 的句子都给;条件和读通知原文一样
     @Test fun digestsForTasksGiveEverySelectedApp() = runTest {
         val e = Env(this)
@@ -2820,8 +2719,7 @@ class LearnRunnerTest {
         e.post(pkg = "com.shop", count = 20)
         nudge(e)
         assertEquals(calls, e.model.calls.size)
-        // 关着的时候也带不进任务、工具也读不到
-        assertEquals(null, e.runner.observed())
+        // 关着的时候工具也读不到
         assertEquals(null, e.runner.digests(DigestLevel.Day))
     }
 
@@ -3323,7 +3221,7 @@ class LearnRunnerTest {
                 SpanDigest(DigestPool.monthOf(DigestPool.monthOf(today) - 1), 1, line("上个月")),
             ),
         )
-        // 三条读的路,各自从一份没清过的文件开始
+        // 两条读的路,各自从一份没清过的文件开始
         run {
             val e = Env(this); e.digest = true; e.digestStore.data = data
             val days = e.runner.digests(DigestLevel.Day)!!
@@ -3342,13 +3240,6 @@ class LearnRunnerTest {
             val view = e.runner.notices(start - 30 * LearnTuning.DAY_MS, start + LearnTuning.DAY_MS)!!
             assertEquals(listOf("今天的一句"), view.notes.map { it.text })
             assertEquals(listOf("kept"), e.digestStore.data.notes.map { it.id })
-        }
-        run {
-            val e = Env(this); e.digest = true; e.digestStore.data = data
-            val carried = e.runner.observed()!!
-            assertTrue("昨天" in carried)
-            for (no in listOf("过期的一天", "过期的一周", "过期的一个月")) assertFalse(no, no in carried)
-            assertEquals(listOf(today - 1), e.digestStore.data.days.map { it.day })
         }
         // 没人读也一样:平常有事看一遍时就清
         run {

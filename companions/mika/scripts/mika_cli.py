@@ -24,8 +24,9 @@ import urllib.parse
 import urllib.request
 import uuid
 
-VERSION = "0.1.0"
+VERSION = "0.1.0"  # pyproject.toml reads its version from here
 API = "/api/v1"
+API_VERSION = 1
 DEFAULT_PACKAGE = "com.wangzan101.mika"
 # Stable entry point kept in the APK for the CLI; internal classes behind it may move.
 SCREEN_INSPECT = "com.wangzan101.mika.shell.ScreenInspectMain"
@@ -41,9 +42,10 @@ MAX_ATTACH_FILES = 9
 # 下载单个结果文件时 CLI 自己的上限。手机能导出更大的文件(任务共享额度 500 MiB),
 # 所以超过这里不是手机给的尺寸不合法,是 CLI 不肯读——报错要说清是哪一边的上限。
 DOWNLOAD_LIMIT = 100 * 1024 * 1024
+# Only the statuses that end a task or need a person are known here; any other status,
+# including ones a newer phone adds, means the task is still in progress.
 HANDOFF = {"waiting_for_answer", "waiting_on_phone"}
 TERMINAL = {"done", "failed", "cancelled"}
-STATUSES = TERMINAL | HANDOFF | {"starting", "queued", "running", "paused"}
 RETRY_HINT = "Unlock the phone, open Mika once, then retry connect."
 
 
@@ -155,10 +157,14 @@ class Client:
                 raise CliError("incompatible_api", "This Mika APK does not provide task API v1. Install a build with CLI support; no MCP fallback is used.") from None
             raise
         capabilities = info.get("capabilities")
-        if (type(info.get("api_version")) is not int or info["api_version"] != 1
+        if (not speaks_api(info)
                 or not isinstance(capabilities, list) or "tasks" not in capabilities):
             raise CliError("incompatible_api", "The phone does not advertise a compatible Mika task API v1.")
         return info
+
+
+def speaks_api(info):
+    return type(info.get("api_version")) is int and info["api_version"] == API_VERSION
 
 
 def adb_unavailable():
@@ -326,7 +332,7 @@ def connection(args, secrets):
     boot = adb.run("shell", "settings", "get", "global", "boot_count")
     if not boot.isdigit() or info.get("boot") != boot:
         raise CliError("stale_connection", "The phone has rebooted; run mika connect to obtain current connection information.")
-    if type(info.get("api_version")) is not int or info["api_version"] != 1:
+    if not speaks_api(info):
         raise CliError("incompatible_api", "This Mika APK does not advertise task API v1; install a build with CLI support.")
     port = info.get("port")
     if type(port) is not int or not 1 <= port <= 65535:
@@ -357,7 +363,7 @@ def text_input(text, filename, label):
 
 def task_snapshot(result, client, *, mutation=False, task_id=None):
     if (not isinstance(result.get("task_id"), str) or not result["task_id"]
-            or not isinstance(result.get("status"), str) or result["status"] not in STATUSES):
+            or not isinstance(result.get("status"), str) or not result["status"]):
         if mutation:
             client.unknown(task_id)
         raise CliError("protocol", "Mika returned an invalid task snapshot.")
@@ -738,7 +744,7 @@ def execute(args, secrets):
             return {"connected": True, **transport, "api_version": info["api_version"], "server_version": info.get("server_version")}
         if args.command == "doctor":
             device = client.request("GET", "/device") if "device_state" in info.get("capabilities", []) else {"status": "unsupported"}
-            return {"connection": "ok", **transport, "api_version": 1, "device_state": device, "model_configuration": "unverified"}
+            return {"connection": "ok", **transport, "api_version": API_VERSION, "device_state": device, "model_configuration": "unverified"}
         if tool_body is not None:
             return phone_tool(client, info, args, tool_body)
         action = args.action
@@ -1026,7 +1032,7 @@ def main(argv=None):
                 setattr(args, key, default)
         if hasattr(args, "mika_package"):
             if args.command in {"devices", "notification-doctor"}:
-                raise CliError("arguments", "Put the Mika --package option on connect, doctor, screen, task or ui.")
+                raise CliError("arguments", "Mika's --package selects the Mika build over ADB; devices only lists phones and has no build to pick, and notification-doctor's --package names the app to inspect.")
             if args.url:
                 raise CliError("arguments", "The Mika --package option cannot be used with --url.")
         if args.url and args.adb_server_port is not None:

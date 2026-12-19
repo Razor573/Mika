@@ -40,11 +40,7 @@
     <string name="miniapp_suggestion">Mika 제안: %1$s</string>
     <string name="miniapp_suggestion_yes">좋아요</string>
     <string name="miniapp_suggestion_no">괜찮아요</string>
-    <string name="miniapp_paused">Mika가 일시 중지됨. 여기서 보기와 기록은 그대로 할 수 있고, Mika나 AI에게 맡긴 일은 다시 시작한 뒤에 합니다.</string>
     <string name="miniapp_unavailable">이 미니 앱은 더 이상 없습니다</string>
-    <string name="dev_miniapp_samples">샘플 미니 앱 설치</string>
-    <string name="dev_miniapp_samples_sub">가계부, 가격 추적, 수령 코드</string>
-    <string name="dev_miniapp_samples_failed">설치하지 못했습니다: %1$s</string>
     <string name="miniapp_new">새로 만들기</string>
     <string name="miniapp_list_empty">아직 미니 앱이 없습니다. 원하는 것을 Mika에게 말하면 만들어 드립니다.</string>
     <string name="miniapp_new_draft">"미니 앱을 만들어 줘: "</string>

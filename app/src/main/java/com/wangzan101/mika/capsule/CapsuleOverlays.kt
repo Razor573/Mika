@@ -44,8 +44,7 @@ internal fun CapsuleController.CardOverlay() {
                 syncWindowVisibility()
             }) {
                 val fill = savedFill
-                if (quitConfirm) QuitCard(actions, height)
-                else if (fill != null) {
+                if (fill != null) {
                     FillCard(
                         fill, focusable = inputUi.open, onValue = { i, text -> savedFill = savedFill?.with(i, text) },
                         onFocus = ::openInput, onSend = ::sendFill, onClose = ::collapse, height = height,
@@ -107,7 +106,7 @@ internal fun CapsuleController.CapsuleOverlay() {
                 Modifier.size(CapsuleController.BALL_DP.dp),
                 contentAlignment = if (dock.side == DockSide.Right) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
-                CapsuleEdgeContent(dock.side, alpha) {
+                CapsuleEdgeContent(dock.side, alpha, running = CapsuleEdge.showsRunningGlow(v.kind, v.needCount)) {
                     wake()
                     place()
                 }

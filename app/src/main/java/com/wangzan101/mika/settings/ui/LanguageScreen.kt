@@ -6,6 +6,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -121,12 +123,20 @@ fun LanguageScreen(language: AppLanguage, onLanguage: (AppLanguage) -> Unit, onB
                     RowValue(stringResource(if (skin.active) R.string.skin_change else R.string.settings_not_set))
                     RowChevron()
                 }
-                if (skin.active) SkinControls(skin, flags::setSkin, onClear = { SkinImage.clear(context) })
+                // 换回纯色紧跟在「背景图片」下面,不夹在调节项后面
+                if (skin.active) {
+                    ListRow(null, stringResource(R.string.skin_clear), onClick = { SkinImage.clear(context) }, modifier = Modifier.testTag("skin-clear"))
+                    SkinControls(skin, flags::setSkin)
+                }
             }
+        }
+        // Logo 单独一组;组名和下面那一行重复,不加
+        Spacer(Modifier.height(12.dp))
+        GroupCard {
             Column(Modifier.fillMaxWidth().focusHighlightTarget(SettingsFocusKey.CUSTOM_LOGO)) {
                 // 悬浮胶囊和 App 内的 logo 换成用户的图;关于页和桌面图标不变
                 ListRow(
-                    null, stringResource(R.string.logo_group),
+                    null, stringResource(R.string.logo_group), first = true,
                     note = stringResource(R.string.logo_about),
                     onClick = { pickLogo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 ) {
@@ -219,6 +229,8 @@ fun languageLabel(l: AppLanguage): String = stringResource(
         AppLanguage.System -> R.string.language_system
         AppLanguage.SimplifiedChinese -> R.string.language_simplified_chinese
         AppLanguage.TraditionalChinese -> R.string.language_traditional_chinese
+        AppLanguage.Uyghur -> R.string.language_uyghur
+        AppLanguage.UyghurLatin -> R.string.language_uyghur_latin
         AppLanguage.Arabic -> R.string.language_arabic
         AppLanguage.Persian -> R.string.language_persian
         AppLanguage.English -> R.string.language_english

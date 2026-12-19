@@ -1,28 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dev_adaptive">Önce öğeleri oku, gerekince görüntüleri</string>
-    <string name="dev_adaptive_sub">Yalnızca belirsizse görüntü ekler</string>
-    <string name="dev_inline">Eylemlerden sonra ekran değişikliklerini döndür</string>
-    <string name="dev_inline_sub">Bir ekran okuması daha az</string>
-    <string name="dev_batch">Emin olunca birkaç adım yap</string>
-    <string name="dev_batch_sub">Arada modele sormak için durmaz</string>
     <string name="dev_deep_links">Hedef sayfayı doğrudan aç</string>
     <string name="dev_deep_links_sub">Bağlantıyla doğrudan gider</string>
-    <string name="dev_light">Kolay adımlar hafif modele gider</string>
-    <string name="dev_light_sub">Zor adımlar ana modelde kalır</string>
-    <string name="dev_replay">Geçen sefer işe yarayanı tekrarla</string>
-    <string name="dev_replay_sub">Uymazsa modele geri döner</string>
-    <string name="dev_group">Mika nasıl çalışır</string>
-    <string name="dev_autonomy">Otonom mod</string>
-    <string name="dev_autonomy_sub">Açıkken Mika ödemeden önce de sormaz</string>
-    <string name="dev_note">Genellikle varsayılanda bırakın.</string>
     <string name="dev_grounding">Görüntü konumlandırma doğrulandı</string>
     <string name="dev_grounding_sub">Görüntü modeli %1$s, şeyleri doğru konumlandırmak için test edildikten sonra bir kez açın; kapalıyken işaretlediği konumlar, Mika dokunmadan önce başka kanıt gerektirir.</string>
-    <string name="dev_speed">Hız</string>
     <string name="dev_experiments">Deneyler</string>
     <string name="dev_run_log">Çalıştırma kayıtları</string>
     <string name="dev_tools">Araçlar</string>
-    <string name="dev_screen_tables">Yeni ekran öğelerini sıkıştır</string>
-    <string name="dev_screen_tables_sub">İlk okumada tekrarlanan alanlar tabloya</string>
     <string name="dev_device_files">Cihaz dosyalarını içe aktar</string>
 </resources>

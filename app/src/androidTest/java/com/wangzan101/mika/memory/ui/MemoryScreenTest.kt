@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,7 +16,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.wangzan101.mika.core.learn.memory.MemoryItem
 import com.wangzan101.mika.core.learn.memory.MemoryKind
 import com.wangzan101.mika.core.learn.memory.MemoryPersistence
@@ -23,7 +23,6 @@ import com.wangzan101.mika.core.learn.memory.MemorySource
 import com.wangzan101.mika.core.learn.memory.MemoryStatus
 import com.wangzan101.mika.core.learn.memory.MemoryStore
 import com.wangzan101.mika.skills.PersonalSkillFiles
-import com.wangzan101.mika.settings.MemorySettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,7 +31,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 import com.wangzan101.mika.settings.ui.models.use
 
 @RunWith(AndroidJUnit4::class)
@@ -47,24 +45,22 @@ class MemoryScreenTest {
     }, System::currentTimeMillis, { java.util.UUID.randomUUID().toString() })
 
     private fun vm(skills: PersonalSkillFiles? = null): MemoryViewModel {
-        val dir = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
-        return MemoryViewModel(store, MemorySettings(File(dir, "memory-screen-test.json").apply { delete() }), skills,
-            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+        return MemoryViewModel(store, skills, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
     }
 
     /** 记忆页。 */
-    private fun show(opened: MutableList<String>? = null) {
+    private fun show() {
         val vm = vm()
         compose.setContent {
-            MemoryScreen(vm, onBack = {}, webSitesCount = opened?.let { 3 }, onOpenWebSites = { opened?.add("web") })
+            MemoryScreen(vm, onBack = {})
         }
     }
 
     /** 技能页。 */
-    private fun showSkills(opened: MutableList<String>? = null, skills: PersonalSkillFiles? = null) {
+    private fun showSkills(skills: PersonalSkillFiles? = null, onTeach: (() -> Unit)? = null) {
         val vm = vm(skills)
         compose.setContent {
-            SkillsScreen(vm, onBack = {}, routes = opened?.let { 8 }, onOpenRoutes = { opened?.add("routes") })
+            SkillsScreen(vm, onBack = {}, onTeach = onTeach)
         }
     }
 
@@ -99,7 +95,6 @@ class MemoryScreenTest {
         // 页面上不另弹提示:原因只在框里出现一次
         compose.onNodeWithTag("memory-problem").assertExists()
         compose.onNodeWithTag("memory-content").assertTextContains("字".repeat(205))
-        compose.onNodeWithTag("memory-keywords").performTextInput("家")
         assertTrue(store.items.value.isEmpty())
         // 删到 200 字以内再存:存进去、框关掉
         compose.onNodeWithTag("memory-content").performTextClearance()
@@ -107,7 +102,7 @@ class MemoryScreenTest {
         compose.onNodeWithTag("memory-save").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("memory-content").assertDoesNotExist()
-        assertEquals(listOf("家"), store.items.value.single().keywords)
+        assertEquals("用户住在张江", store.items.value.single().content)
     }
 
     /** 空白存不进去:框还开着、字不丢、原内容不动;用户自己手写的照存,不按敏感词拦。 */
@@ -132,76 +127,43 @@ class MemoryScreenTest {
         assertEquals("我的支付密码是123456", store.items.value.single().content)
     }
 
-    /** 待批准的做法在技能页最上面;收下后进技能页的「做法」,不出现在记忆页。 */
-    @Test fun approveProcedure() {
+    /** 做法是用户亲口要求的:直接记下,列在记忆页「做法」里,不等批准。 */
+    @Test fun procedureListedOnMemoryPageWithoutApproval() {
+        store.add(MemoryKind.procedure, "点外卖先比价", emptyList(), MemorySource("user_said", "以后点外卖先比价", atMs = 1)).getOrThrow()
+        show()
+        compose.onNodeWithText("做法").performScrollTo().assertExists()
+        compose.onNodeWithText("点外卖先比价").assertExists()
+        compose.onAllNodesWithText("好").assertCountEquals(0)
+    }
+
+    /** 技能页只有我的技能和导入;做法、App 知识、操作路线、等你确认都不在这里。 */
+    @Test fun skillsPageOnlyListsSkillsAndImport() {
         store.add(MemoryKind.procedure, "点外卖先比价", emptyList(), MemorySource("user_said", "以后点外卖先比价", atMs = 1)).getOrThrow()
         showSkills()
-        compose.onNodeWithText("好").performClick()
-        compose.waitForIdle()
-        assertEquals(MemoryStatus.active, store.items.value.single().status)
-        compose.onNodeWithText("好").assertDoesNotExist()
-        compose.onNodeWithText("做法").assertExists()
-        assertEquals(1, compose.onAllNodesWithTag("memory-row").fetchSemanticsNodes().size)
-    }
-
-    /** 记忆页只放关于你、偏好;做法在技能页。 */
-    @Test fun memoryPageLeavesProceduresToSkills() {
-        store.add(MemoryKind.fact, "用户住在张江", emptyList(), MemorySource("manual", atMs = 1)).getOrThrow()
-        store.add(MemoryKind.procedure, "点外卖先比价", emptyList(), MemorySource("manual", atMs = 1)).getOrThrow()
-        store.approve(store.items.value.first { it.kind == MemoryKind.procedure }.id)
-        show()
-        compose.onNodeWithText("用户住在张江").assertExists()
-        compose.onNodeWithText("点外卖先比价").assertDoesNotExist()
-    }
-
-    /** Explicit device smoke test: runs against the public sample repository only when requested. */
-    @Test fun liveMarketSkillGoesToTrial() {
-        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("liveSkillMarket") == "true")
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val files = PersonalSkillFiles(File(context.cacheDir, "market-test-" + java.util.UUID.randomUUID()))
-        fun capture(page: String) {
-            File(context.cacheDir, "market-$page.png").outputStream().use { output ->
-                compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)
-            }
+        compose.onNodeWithText("我的技能").assertExists()
+        compose.onNodeWithTag("skills-import").assertExists()
+        listOf("点外卖先比价", "做法", "App 知识", "记住的操作路线", "技能市场", "开关").forEach {
+            compose.onAllNodesWithText(it).assertCountEquals(0)
         }
-        showSkills(skills = files)
-        compose.onNodeWithText("导入技能").assertExists()
-        compose.onNodeWithText("技能市场").performScrollTo().performClick()
-        val title = "会议纪要转行动清单"
-        compose.waitUntil(30_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
-        capture("list")
-        compose.onNodeWithText(title).performScrollTo().performClick()
-        compose.waitUntil(30_000) { compose.onAllNodesWithText("加入试用").fetchSemanticsNodes().isNotEmpty() }
-        capture("preview")
-        compose.onNodeWithText("加入试用").performScrollTo().performClick()
-        // 市场来的技能和别的导入一样,点了加入就直接试用
-        compose.waitUntil(10_000) { files.list().size == 1 }
-        assertEquals("meeting-action-list", files.list().single().name)
-        assertEquals(com.wangzan101.mika.core.learn.skills.SkillStatus.trial, files.list().single().status)
     }
 
-    /** 网站登录从记忆页进。 */
-    @Test fun memoryPageOpensWebsiteSignIns() {
-        val opened = mutableListOf<String>()
-        show(opened)
-        compose.onNodeWithText("网站登录").performScrollTo().performClick()
-        assertEquals(listOf("web"), opened)
+    /** 「教 Mika」和「导入技能」都在我的技能卡里,点了打开教学页。 */
+    @Test fun skillsPageOffersTeach() {
+        var taught = 0
+        showSkills(onTeach = { taught++ })
+        compose.onNodeWithTag("skills-teach").performScrollTo().performClick()
+        compose.onNodeWithTag("skills-import").assertExists()
+        org.junit.Assert.assertEquals(1, taught)
     }
 
-    /** 操作路线从技能页进。 */
-    @Test fun skillsPageOpensRoutes() {
-        val opened = mutableListOf<String>()
-        showSkills(opened)
-        compose.onNodeWithText("记住的操作路线").performScrollTo().performClick()
-        assertEquals(listOf("routes"), opened)
-    }
-
-    /** 「清除记忆」的第一道确认要写清删掉哪几类、技能不动,第二道只说不能恢复。 */
-    @Test fun clearMemoryConfirmDisclosesWhatItDeletes() {
+    /** 记忆页只有三类记忆和手写一条:没有开关、全部清除、办过的任务、通知入口、网站登录;手写一条不填检索词。 */
+    @Test fun memoryPageHasOnlyMemoriesAndAdd() {
         show()
-        compose.onNodeWithText("清除记忆").performScrollTo().performClick()
-        compose.onNodeWithText("「关于你」「偏好」里的内容、做法和办过的任务都会删掉，技能不动。").assertExists()
-        compose.onNodeWithTag("confirm-clear").performClick()
-        compose.onNodeWithText("清除后不能恢复。").assertExists()
+        listOf("使用记忆", "自动记住我说过的事", "让 Mika 自己归纳着记", "记住办过的任务", "清除记忆", "办过的任务", "从通知里认识的", "网站登录").forEach {
+            compose.onAllNodesWithText(it).assertCountEquals(0)
+        }
+        compose.onNodeWithText("手写一条").performClick()
+        compose.onNodeWithTag("memory-content").assertExists()
+        compose.onNodeWithTag("memory-keywords").assertDoesNotExist()
     }
 }

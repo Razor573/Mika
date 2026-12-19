@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_pip_operate">Küçük görünümü doğrudan çalıştır</string>
-    <string name="settings_external_schedule">Betiklerin zamanlanmış görev oluşturmasına izin ver</string>
-    <string name="settings_external_schedule_sub">Diğer uygulamalar yayınla zamanlanmış görev oluşturabilir</string>
     <string name="self_notify_channel">Mika eylemleri</string>
     <string name="self_notify_channel_desc">Mika\'nın açtıkları veya görmenizi istedikleri</string>
     <string name="self_notify_open">Görüntüle</string>

@@ -26,24 +26,6 @@ internal class ChatNoteOps(private val vm: ChatViewModel, private val session: C
         }
     }
 
-    /** 做法:「好」批准。 */
-    fun approveNote(runId: String, note: MemoryNote) {
-        val id = note.pendingId ?: return
-        scope.launch {
-            learning?.approve(id)
-            editNotes(runId) { ex -> ex.copy(memoryNotes = ex.memoryNotes - note) }
-        }
-    }
-
-    /** 做法:「不要」拒绝这次改动:改已有条目的,原来批准过的那份留着;全新的一条删掉。 */
-    fun rejectNote(runId: String, note: MemoryNote) {
-        val id = note.pendingId ?: return
-        scope.launch {
-            learning?.reject(id, note.undoToken)
-            editNotes(runId) { ex -> ex.copy(memoryNotes = ex.memoryNotes - note) }
-        }
-    }
-
     /** 「用到 n 条记忆」点开时的内容;已删掉的不列。 */
     fun usedMemoryTexts(ids: List<String>): List<String> {
         val byId = memoryItems.value.associateBy { it.id }
@@ -64,22 +46,6 @@ internal class ChatNoteOps(private val vm: ChatViewModel, private val session: C
         val name = note.suspended ?: return
         scope.launch {
             learning?.deleteSkill(name)
-            editNotes(runId) { ex -> ex.copy(skillNotes = ex.skillNotes - note) }
-        }
-    }
-
-    fun restoreRoute(runId: String, note: SkillNote) {
-        val id = note.route ?: return
-        scope.launch {
-            learning?.restoreRoute(id)
-            editNotes(runId) { ex -> ex.copy(skillNotes = ex.skillNotes - note) }
-        }
-    }
-
-    fun deleteRoute(runId: String, note: SkillNote) {
-        val id = note.route ?: return
-        scope.launch {
-            learning?.deleteRoute(id)
             editNotes(runId) { ex -> ex.copy(skillNotes = ex.skillNotes - note) }
         }
     }

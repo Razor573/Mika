@@ -40,11 +40,7 @@
     <string name="miniapp_suggestion">Saran Mika: %1$s</string>
     <string name="miniapp_suggestion_yes">Oke</string>
     <string name="miniapp_suggestion_no">Tidak usah</string>
-    <string name="miniapp_paused">Mika dijeda. Di sini Anda tetap bisa melihat dan mencatat; tugas untuk Mika atau AI menunggu sampai dilanjutkan.</string>
     <string name="miniapp_unavailable">Aplikasi mini ini sudah tidak ada</string>
-    <string name="dev_miniapp_samples">Pasang aplikasi mini contoh</string>
-    <string name="dev_miniapp_samples_sub">Buku kas, pantau harga, kode ambil</string>
-    <string name="dev_miniapp_samples_failed">Gagal memasang: %1$s</string>
     <string name="miniapp_new">Baru</string>
     <string name="miniapp_list_empty">Belum ada aplikasi mini. Beri tahu Mika apa yang kamu perlukan, dan Mika akan membuatkannya.</string>
     <string name="miniapp_new_draft">"Buatkan aplikasi mini: "</string>

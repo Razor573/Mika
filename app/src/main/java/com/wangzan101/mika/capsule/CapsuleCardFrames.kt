@@ -95,7 +95,6 @@ internal fun Header(title: String, sub: String, actions: CardActions, handle: Mo
             Text(title, style = Title, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, style = Sub, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(MikaIcons.Power, tr(R.string.quit_title), actions::askQuit)
         IconButton(MikaIcons.Close, CardCopy.COLLAPSE, actions::collapse)
     }
 }
@@ -120,7 +119,6 @@ internal fun IdleHeader(card: CardView.Chat, actions: CardActions, handle: Modif
                 TextLink(if (continuing) CardCopy.NEW_CHAT else CardCopy.CONTINUE_LAST) { actions.freshChat(continuing) }
             }
         }
-        IconButton(MikaIcons.Power, tr(R.string.quit_title), actions::askQuit)
         IconButton(MikaIcons.Close, CardCopy.COLLAPSE, actions::collapse)
     }
 }
@@ -137,39 +135,7 @@ private fun IconButton(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 /**
- * 「完全退出」的确认:标题栏的电源按钮点过后替掉卡片内容。说清楚会发生什么:后台任务停下、胶囊和通知收起,
- * 下次打开 Mika 就回来。「取消」回到刚才那张卡片,「退出」交给 [CardActions.quit]。
- * 卡片按内容高,最矮和任务卡片一样,最高不超过 [height]。
- */
-@Composable
-internal fun QuitCard(actions: CardActions, height: Dp = Dp.Unspecified) {
-    val c = MikaTheme.colors
-    val quitLabel = tr(R.string.quit_title)
-    CardFrame(height, fixed = false) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MikaLogo(28.dp, corner = 14.dp)
-            Text(tr(R.string.quit_title), Modifier.weight(1f), style = Title, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            IconButton(MikaIcons.Close, CardCopy.COLLAPSE, actions::collapse)
-        }
-        Text(tr(R.string.quit_confirm_body), Modifier.padding(top = 10.dp), style = Body, color = c.ink2)
-        Row(Modifier.padding(top = 12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier.weight(1f).height(40.dp).testTag("capsule-quit-cancel").clip(MikaShapes.Pill).background(c.fill)
-                    .clickable(role = Role.Button, onClickLabel = tr(R.string.cancel)) { actions.cancelQuit() },
-                contentAlignment = Alignment.Center,
-            ) { Text(tr(R.string.cancel), style = Strong, color = c.ink) }
-            // 和「关闭网页」一样:淡红底、红字,和别的操作分开
-            Box(
-                Modifier.weight(1f).height(40.dp).testTag("capsule-quit").clip(MikaShapes.Pill).background(c.badSoft)
-                    .clickable(role = Role.Button, onClickLabel = quitLabel) { actions.quit() },
-                contentAlignment = Alignment.Center,
-            ) { Text(tr(R.string.quit_confirm_action), style = Strong, color = c.bad) }
-        }
-    }
-}
-
-/**
- * 常用任务的小列表(扇形里点了「常用任务」):和 [QuitCard] 一样替掉卡片内容,按内容高、最高 [height],放不下时列表自己滚。
+ * 常用任务的小列表(扇形里点了「常用任务」):替掉卡片内容,按内容高、最高 [height],放不下时列表自己滚。
  * 每行是任务标题,右边写点了会怎样(「直接发」或「先填再发」,见 [CapsuleLauncher.savedAction]),点一行交给 [onPick];
  * 一条都没有时说一句,给一个去 Mika 里添加的入口([onManage])。读屏下每行是一个按钮,读标题和右边那句。
  */

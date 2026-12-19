@@ -170,7 +170,7 @@ class GuideCatalog private constructor(
         }
         val body = personalEntries().find { it.info.name == info.name }?.body
             ?: return GuideView.Failed("personal_skill_invalid",
-                "The user's personal skill '${info.name}' is damaged and cannot be read; do not rely on it. The user can fix or delete it in Memory & skills.")
+                "The user's personal skill '${info.name}' is damaged and cannot be read; do not rely on it. The user can fix or delete it in Settings › Skills.")
         val text = if (info.imported && personal?.get(info.name)?.standardImport == true) {
             val s = personal.get(info.name)!!
             val meta = SkillMeta.of(s.markdown)

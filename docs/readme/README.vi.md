@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ eb7eb50f49c5 -->
+<!-- translated-from: README.md @ d60b87d92489 -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Mika" width="88" />
@@ -18,7 +18,7 @@ Nó điều khiển ứng dụng, duyệt web, chạy code, tạo ảnh và vide
 
 <img src="../media/readme/hero.webp" width="100%" alt="Hoạt ảnh giới thiệu Mika: mở đầu bằng logo Mika và câu &quot;trợ lý AI sống trong điện thoại của bạn&quot;; sau đó nói &quot;so sánh ba quán trà sữa gần đây và lập bảng&quot;, bạn vẫn lướt điện thoại trong khi Mika mở một ứng dụng giao đồ ăn trên màn hình nền, so sánh từng quán và trả lại một bảng; tiếp theo là ba đoạn quay màn hình thật: so sánh hai điện thoại trên web thành bảng, lưu ba quán cà phê thấy trên Xiaohongshu vào Dianping, và vẽ biểu đồ một hóa đơn; cuối cùng là tám loại việc nó làm được" />
 
-[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · Tiếng Việt · [Português](README.pt.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md) · [فارسی](README.fa.md)
+[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · Tiếng Việt · [Português](README.pt.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md) · [فارسی](README.fa.md) · [ئۇيغۇرچە](README.ug.md) · [Uyghurche](README.ug-Latn.md)
 
 <sub>Bản tiếng Việt này được dịch từ README.md tiếng Anh. Nếu thấy chỗ nào nghe chưa tự nhiên hoặc chưa khớp với bản gốc, rất mong bạn góp ý sửa qua một PR.</sub>
 
@@ -91,6 +91,20 @@ Bạn cũng có thể nói:
 </tr>
 </table>
 
+<table>
+<tr>
+<th colspan="2" align="center">🤖 Any AI product can call Mika</th>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-doubao.webp" width="360" alt="In Doubao, say &quot;use Mika MCP, open Settings and look up this phone's model&quot;; Mika opens Settings in the background and replies with the model, system, chip, memory and storage" /><br/><b>Doubao</b><br/><sub>"Open Settings and tell me this phone's model"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-workbuddy.webp" width="360" alt="In WorkBuddy, say &quot;use Mika MCP to open Xiaohongshu and see what's there&quot;; Mika opens the app and lists the posts on the feed" /><br/><b>WorkBuddy</b><br/><sub>"Open Xiaohongshu and see what's there"</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-today.webp" width="180" alt="In Today, say &quot;open the first three jobs and just say hi&quot;; Mika opens each job on the app, greets the recruiter and moves on, then reports all three as delivered" /><br/><b>Today</b><br/><sub>"Open the first three jobs and say hi"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-manus.webp" width="180" alt="In Manus, ask to send a message to a test group; Mika opens WeChat, finds the group, sends the message and confirms it appeared" /><br/><b>Manus</b><br/><sub>"Send a message to the test group on WeChat"</sub></td>
+</tr>
+</table>
+
 | Từ đâu | Cách dùng |
 |---|---|
 | **Viên nang nổi** | Trong bất kỳ ứng dụng nào, chạm vào viên nang và chọn **Hỏi về màn hình này** để gửi thứ bạn đang xem: "nên trả lời thế nào?", "lưu mấy địa điểm này"; bạn cũng có thể gõ hoặc nói |
@@ -125,7 +139,7 @@ Sau đó thử nói: "Đặt báo thức lúc 9:40 và 10:00 sáng mai".
 - **Mở rộng**: máy chủ MCP (Notion, GitHub và nhiều hơn nữa, có hướng dẫn thiết lập) và plugin; bot Feishu ([Feishu](../feishu.en.md)).
 - **Xem từng bước**: xem lại nó đã chạm và gõ gì ở mỗi bước; lượng token dùng theo ngày và theo nhà cung cấp.
 
-Mặc định Mika chạy ở **chế độ Ask (Hỏi)**: nó chỉ hỏi bạn trước khi tiêu tiền (đặt hàng, thanh toán) và tự làm mọi việc còn lại. Bạn cũng có thể chuyển sang **chế độ Autonomous (Tự chủ)** ([Ask và Autonomous](../modes.en.md)). Chi tiết từng tính năng có trong [tính năng chi tiết](../features.en.md).
+Mika chỉ hỏi bạn trước khi tiêu tiền (đặt hàng, thanh toán) và tự làm mọi việc còn lại ([những việc Mika hỏi trước](../modes.en.md)). Chi tiết từng tính năng có trong [tính năng chi tiết](../features.en.md).
 
 <details>
 <summary>Ứng dụng và trang web có sẵn kiến thức sử dụng tích hợp (không có trong danh sách vẫn dùng được)</summary>
@@ -145,7 +159,7 @@ Bạn cũng có thể bỏ qua khóa và đăng nhập bằng tài khoản ChatG
 
 ## Dùng được trên những điện thoại nào
 
-Trò chuyện, web và tệp chạy được từ Android 10; điều khiển ứng dụng cần Android 12, và **khuyến nghị Android 14+**. Không chắc điện thoại của bạn có đáp ứng được không? Chạy Settings › Advanced › **Compatibility self-check** (Cài đặt › Nâng cao › **Tự kiểm tra tương thích**): mất khoảng một phút, và bạn có thể [gửi kết quả cho chúng tôi](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) chỉ với một chạm.
+Trò chuyện, web và tệp chạy được từ Android 10; điều khiển ứng dụng cần Android 12, và **khuyến nghị Android 14+**. Không chắc điện thoại của bạn có đáp ứng được không? Chạy Settings › Advanced › **Compatibility self-check** (Cài đặt › Điều khiển điện thoại › **Tự kiểm tra tương thích**): mất khoảng một phút, và bạn có thể [gửi kết quả cho chúng tôi](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) chỉ với một chạm.
 
 <details>
 <summary>Yêu cầu chi tiết</summary>
@@ -163,7 +177,7 @@ Trò chuyện, web và tệp chạy được từ Android 10; điều khiển �
 
 - **Không có máy chủ Mika**: những gì bạn nói và những gì trên màn hình của bạn chỉ được gửi đến nhà cung cấp mô hình bạn đã thiết lập; khóa API được lưu mã hóa trên điện thoại; ký ức, các cuộc trò chuyện và bản ghi chạy tác vụ ở lại trên thiết bị (sao lưu và chuyển dữ liệu của Android mang chúng sang điện thoại mới, trừ khóa), và việc kiểm tra cập nhật chỉ liên hệ GitHub (và các máy chủ phản chiếu cập nhật liệt kê trong Giới thiệu; bật sẵn theo mặc định, bạn có thể sửa hoặc tắt).
 - Ký ức chỉ giữ những sở thích và cách làm việc mà bạn đã nói rõ, và bạn có thể xem, sửa hoặc xóa chúng; mật khẩu, mã và số thẻ chỉ được lưu khi bạn bảo nó ghi nhớ.
-- Tự động điều khiển ứng dụng và trang web của bên thứ ba có thể vi phạm điều khoản dịch vụ của họ, vì vậy hãy tự cân nhắc. Với việc quan trọng, hãy dùng chế độ Ask và kiểm tra kết quả ([tuyên bố miễn trừ](../disclaimer.en.md)). Các ứng dụng như WeChat có cơ chế kiểm soát rủi ro riêng và có thể hiện cảnh báo bảo mật hoặc hạn chế đăng nhập khi bị điều khiển tự động: hãy giữ tần suất vừa phải và cẩn thận với tài khoản quan trọng.
+- Tự động điều khiển ứng dụng và trang web của bên thứ ba có thể vi phạm điều khoản dịch vụ của họ, vì vậy hãy tự cân nhắc. Với việc quan trọng, hãy kiểm tra kết quả ([tuyên bố miễn trừ](../disclaimer.en.md)). Các ứng dụng như WeChat có cơ chế kiểm soát rủi ro riêng và có thể hiện cảnh báo bảo mật hoặc hạn chế đăng nhập khi bị điều khiển tự động: hãy giữ tần suất vừa phải và cẩn thận với tài khoản quan trọng.
 
 <details>
 <summary><b>Câu hỏi thường gặp</b></summary>

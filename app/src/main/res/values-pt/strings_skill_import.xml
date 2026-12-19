@@ -32,7 +32,6 @@
     <string name="skill_update_overwrites">Suas edições neste telefone serão substituídas.</string>
     <string name="skill_update_done">Atualizada. “Restaurar versão anterior” traz a antiga de volta.</string>
     <string name="skill_rewrite_prompt">Reescreva a habilidade abaixo no formato de habilidades do Mika e salve como uma nova habilidade pessoal. Mantenha os passos e as verificações; não altere a habilidade original.\n\n%1$s</string>
-    <string name="skill_share_zip">Compartilhar como zip</string>
     <string name="skill_fix_line_endings">Quebras de linha unificadas</string>
     <string name="skill_fix_skill_file_renamed">Arquivo principal usado como SKILL.md</string>
     <string name="skill_fix_name_from_path">Nome tirado da pasta</string>

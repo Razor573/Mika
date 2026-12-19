@@ -19,8 +19,8 @@ android {
         applicationId = "com.wangzan101.mika2"
         minSdk = 29
         targetSdk = 35
-        versionCode = 66
-        versionName = "0.1.61"
+        versionCode = 70
+        versionName = "0.1.69"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
         // 关于页版本号后的 Beta 标记;出正式版时改成 false
@@ -36,6 +36,10 @@ android {
             // 离线识别(sherpa-onnx AAR)只用 arm64-v8a;AAR 里另外几种架构的库不打进 APK,别的设备显示「此设备不支持离线识别」。
             // 按文件名前缀排除(以后版本多出的 sherpa/onnxruntime 库也排除);不整目录排除,ML Kit 等别的库这些架构照常带
             excludes += listOf("armeabi-v7a", "x86", "x86_64").flatMap { abi -> listOf("lib/$abi/libsherpa-onnx*.so", "lib/$abi/libonnxruntime*.so") }
+            // Tesseract4Android (Arabic-script screen reading) likewise ships arm64-v8a only
+            excludes += listOf("armeabi-v7a", "x86", "x86_64").flatMap { abi ->
+                listOf("libtesseract.so", "libleptonica.so", "libpngx.so", "libjpeg.so").map { "lib/$abi/$it" }
+            }
         }
     }
 
@@ -56,6 +60,8 @@ android {
     // 写了这一项就不再套 aapt 的缺省规则,前面几条照抄缺省(隐藏文件、版本库目录、备份文件)
     androidResources {
         noCompress += "xz"
+        // Tesseract assets.openFd() requires an uncompressed entry; traineddata is already compressed
+        noCompress += "traineddata"
         ignoreAssetsPatterns += listOf(
             "!.svn", "!.git", "!.ds_store", "!*.scc", ".*", "<dir>_*", "!CVS", "!thumbs.db", "!picasa.ini", "!*~",
             "!test.html",
@@ -69,6 +75,9 @@ android {
 
     // 评测任务集(仓库根目录 eval/tasks)打进测试包的 assets,真机评测跑器从那里读题
     sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("eval/tasks"))
+    // 「用 Tailscale」远程连接的子进程(companions/tailscale,Go 写的):构建时现编成 arm64 的 libmikats.so 放进 APK,
+    // 和沙箱程序一样从 nativeLibraryDir 直接执行。别的架构不带,远程页只给自建网关。
+    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/tailscale/jniLibs"))
 
     signingConfigs {
         create("release") {
@@ -134,6 +143,19 @@ kotlin {
     jvmToolchain(17)
 }
 
+val tailscaleBinary = tasks.register<Exec>("tailscaleBinary") {
+    description = "Cross-compiles companions/tailscale into jniLibs/arm64-v8a/libmikats.so (needs Go)"
+    val output = layout.buildDirectory.file("generated/tailscale/jniLibs/arm64-v8a/libmikats.so")
+    workingDir(rootProject.file("companions/tailscale"))
+    inputs.files(fileTree(rootProject.file("companions/tailscale")) { include("*.go", "go.mod", "go.sum"); exclude("*_test.go") })
+    outputs.file(output)
+    environment("GOOS", "android"); environment("GOARCH", "arm64"); environment("CGO_ENABLED", "0")
+    environment("GOCACHE", rootProject.layout.buildDirectory.dir("go-cache").get().asFile.absolutePath)
+    doFirst { output.get().asFile.parentFile.mkdirs() }
+    commandLine("go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", output.get().asFile.absolutePath, ".")
+}
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach { dependsOn(tailscaleBinary) }
+
 dependencies {
     implementation(project(":core"))
     implementation(libs.protobuf.lite)
@@ -160,6 +182,8 @@ dependencies {
     implementation(libs.shizuku.provider)
     // 离线语音识别:sherpa-onnx 2.0.3(静态链接 onnxruntime),不在 Maven 上,放在 app/libs,校验值见 app/libs/README.md
     implementation(files("libs/sherpa-onnx-2.0.3-static.aar"))
+    // 认屏上的阿拉伯字母维吾尔文(ML Kit 自带模型不认):Tesseract4Android 4.9.0,只在 JitPack 上,放在 app/libs
+    implementation(files("libs/tesseract4android-4.9.0.aar"))
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

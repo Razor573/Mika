@@ -7,7 +7,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wangzan101.mika.ChineseUi
 import org.junit.Assert.assertEquals
@@ -15,7 +14,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** 读哪些 App:两组、点了原地切换、全选只管眼前、全部取消先问。 */
+/** 读哪些 App:两组、点了原地切换、其他 App 没有全选、全部取消先问。 */
 @RunWith(AndroidJUnit4::class)
 class ProactiveAppsScreenTest {
     @get:Rule(order = Int.MIN_VALUE) val chinese = ChineseUi()
@@ -47,11 +46,11 @@ class ProactiveAppsScreenTest {
         assertEquals(listOf("a.sms" to false, "a.sms" to true), changes)
     }
 
-    @Test fun selectAllOnlyTouchesWhatTheSearchShows() {
+    @Test fun othersHaveNoSelectAll() {
         show()
-        compose.onNodeWithTag("proactive-search").performTextInput("邮箱")
-        compose.onNodeWithTag("proactive-apps-others-action").performClick()
-        assertEquals(listOf("a.qqmail" to true), changes)
+        compose.onNodeWithText("其他 App · 3").assertExists()
+        compose.onNodeWithTag("proactive-apps-others-action").assertDoesNotExist()
+        compose.onNodeWithText("全选").assertDoesNotExist()
     }
 
     @Test fun deselectAllAsksFirst() {

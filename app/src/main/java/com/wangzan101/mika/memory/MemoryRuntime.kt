@@ -1,7 +1,7 @@
 package com.wangzan101.mika.memory
 
+import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
-import android.util.Log
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.sandbox.SandboxState
 import com.wangzan101.mika.cap.sandbox.SkillsSync
@@ -14,7 +14,6 @@ import com.wangzan101.mika.core.learn.memory.ProfileStore
 import com.wangzan101.mika.core.learn.memory.TaskMemoryStore
 import com.wangzan101.mika.core.learn.skills.SkillNote
 import com.wangzan101.mika.backup.PlainData
-import com.wangzan101.mika.settings.MemorySettings
 import com.wangzan101.mika.skills.PersonalSkillFiles
 import com.wangzan101.mika.knowledge.AppKnowledgeFiles
 import com.wangzan101.mika.knowledge.FileScreenMapStore
@@ -55,7 +54,6 @@ class MemoryRuntime(context: Context) {
     private var file: EncryptedMemoryFile? = null
     private var store: MemoryStore? = null
     private var skills: PersonalSkillFiles? = null
-    private var settings: MemorySettings? = null
     private var profile: ProfileStore? = null
     private var appKnowledge: AppKnowledgeFiles? = null
     private var screenMaps: FileScreenMapStore? = null
@@ -92,8 +90,6 @@ class MemoryRuntime(context: Context) {
     @Synchronized fun store(): MemoryStore =
         store ?: MemoryStore(
             file(), System::currentTimeMillis, { UUID.randomUUID().toString() },
-            // 每次保存时现读开关:用户在页面上一改就生效
-            inferenceAllowed = { settings().switches.value.inferMemories },
         ).also { store = it }
 
     @Synchronized fun skills(): PersonalSkillFiles =
@@ -107,9 +103,6 @@ class MemoryRuntime(context: Context) {
 
     @Synchronized fun screenMaps(): FileScreenMapStore =
         screenMaps ?: FileScreenMapStore(app.filesDir).also { screenMaps = it }
-
-    @Synchronized fun settings(): MemorySettings =
-        settings ?: MemorySettings(File(app.filesDir, "memory_settings.json")).also { settings = it }
 
     @Synchronized fun taskMemoryFile(): TaskMemoryFile =
         taskMemoryFile ?: TaskMemoryFile(app.filesDir, PlainData.codec(KEY_ALIAS), System::currentTimeMillis).also { taskMemoryFile = it }
@@ -125,16 +118,7 @@ class MemoryRuntime(context: Context) {
         wipeFiles()
         // 不拿着本对象的锁去等:同步要排沙箱目录的许可,等的期间别的任务还要取记忆和个人技能
         runCatching { runBlocking { SkillsSync.sync(SandboxDirs(app)) { SandboxState.get(app).status.value is SandboxStatus.Ready } } }
-            .onFailure { Log.w(TAG, "skill sync after clearing everything failed", it) }
-    }
-
-    /** 记忆页的「清除记忆」:关于你、偏好、做法、办过的任务;技能、App 知识不动。 */
-    @Synchronized fun wipeMemory() {
-        store().clearAll()
-        file().wipe()
-        taskMemory().clearAll()
-        taskMemoryFile().wipe()
-        stripMemory(null)
+            .onFailure { MikaLog.w(TAG, "skill sync after clearing everything failed", it) }
     }
 
     @Synchronized private fun wipeFiles() {

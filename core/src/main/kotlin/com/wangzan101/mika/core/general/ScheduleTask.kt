@@ -118,8 +118,17 @@ internal object ScheduleTask : AgentTool {
                 val saved = edited.scheduled
                 return ToolExecution(committed = true, content = okObj {
                     put("changed", true); put("triggerId", id); put("enabled", updated.enabled)
-                    stillOffNote(a.o["enabled"]?.takeIf { it !is JsonNull }?.let { a.bool("enabled", updated.enabled) }, updated.enabled)
-                        ?.let { put("note", it) }
+                    // 报出实际存下的内容,让模型能核对「改好了」是不是真的落了盘,而不是凭自己的回执臆断
+                    put("goal", updated.goal)
+                    updated.reminderText?.let { put("reminder", it) }
+                    listOfNotNull(
+                        stillOffNote(a.o["enabled"]?.takeIf { it !is JsonNull }?.let { a.bool("enabled", updated.enabled) }, updated.enabled),
+                        // 固定提醒的卡片按 reminderText 显示:只改 goal、没改 reminder 时,用户看到的文字不会变
+                        if (updated.reminderText != null && a.o["goal"] != null && (a.o["reminder"] == null || a.o["reminder"] is JsonNull))
+                            "This plan is a fixed reminder, so the text the user sees is its reminder, which was not changed. " +
+                            "Pass reminder= to change what it delivers; goal alone does not change what the user sees."
+                        else null,
+                    ).joinToString(" ").ifEmpty { null }?.let { put("note", it) }
                     put("nextAt", Instant.ofEpochMilli(updated.nextAtMs).toString())
                     put("upcoming", buildJsonArray { upcoming(updated, System.currentTimeMillis(), 3).forEach { add(JsonPrimitive(Instant.ofEpochMilli(it).toString())) } })
                     if (!saved.onTime) { put("exactAlarm", false); put("userNotified", saved.userNotified)

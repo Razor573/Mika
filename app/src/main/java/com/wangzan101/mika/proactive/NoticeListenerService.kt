@@ -72,7 +72,7 @@ class NoticeListenerService : NotificationListenerService() {
 
         /**
          * 此刻连着的那一个(连上时记、断开时清)。主动能力的运行时晚于连上才建时从这里接过来;
-         * 「完全退出」时没有运行时也能经它请系统解绑。
+         * 关闭 Mika 时没有运行时也能经它请系统解绑。
          */
         @Volatile var current: NoticeListenerService? = null
             private set

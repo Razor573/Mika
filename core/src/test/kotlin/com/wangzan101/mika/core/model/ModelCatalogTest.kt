@@ -44,6 +44,42 @@ class ModelCatalogTest {
         assertNull(server.takeRequest().getHeader("Authorization"))
     }
 
+    @Test fun openAiCompatLeavesToolsUnknownForReasoningOnlyOrEmptyParameters() = runTest {
+        server.enqueue(ok("""{"data":[
+            {"id":"partial","supported_parameters":["reasoning","include_reasoning"],"supports_reasoning":true},
+            {"id":"effort","supported_parameters":["reasoning_effort"]},
+            {"id":"empty","supported_parameters":[]},
+            {"id":"full","supported_parameters":["temperature","max_tokens","reasoning"]}
+        ]}"""))
+        assertEquals(
+            listOf(
+                ListedModel("partial", reasoning = true),
+                ListedModel("effort", reasoning = true),
+                ListedModel("empty"),
+                ListedModel("full", toolCalls = false, reasoning = true),
+            ),
+            models(catalog.openAiCompat(base, null)),
+        )
+    }
+
+    @Test fun openAiCompatHonorsExplicitCapabilitiesWhenParametersOmitTools() = runTest {
+        server.enqueue(ok("""{"data":[
+            {"id":"partial","supported_parameters":["reasoning"],"capabilities":{"tools":{"supported":true}}},
+            {"id":"empty","supported_parameters":[],"capabilities":{"function_calling":true},"supports_reasoning":true},
+            {"id":"full","supported_parameters":["temperature"],"capabilities":{"tool_calls":true}},
+            {"id":"disabled","supported_parameters":["include_reasoning"],"capabilities":{"tools":false}}
+        ]}"""))
+        assertEquals(
+            listOf(
+                ListedModel("partial", toolCalls = true, reasoning = true),
+                ListedModel("empty", toolCalls = true, reasoning = true),
+                ListedModel("full", toolCalls = true, reasoning = false),
+                ListedModel("disabled", toolCalls = false, reasoning = true),
+            ),
+            models(catalog.openAiCompat(base, null)),
+        )
+    }
+
     @Test fun anthropicPagesAndReadsCapabilities() = runTest {
         server.enqueue(ok("""{"data":[{"type":"model","id":"claude-a","display_name":"A","max_input_tokens":1000000,
             "capabilities":{"image_input":{"supported":true},"thinking":{"supported":true}}}],"has_more":true,"last_id":"claude-a"}"""))

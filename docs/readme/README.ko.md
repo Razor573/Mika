@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ eb7eb50f49c5 -->
+<!-- translated-from: README.md @ d60b87d92489 -->
 
 <div align="center">
 
@@ -19,7 +19,7 @@
 
 <img src="../media/readme/hero.webp" width="100%" alt="Mika 소개 애니메이션: 먼저 Mika 아이콘과 &quot;휴대폰 속 AI 비서&quot;가 나오고, 이어서 &quot;근처 밀크티 가게 세 곳 비교해서 표로 만들어 줘&quot;라고 말하면, 내가 휴대폰을 계속 보는 동안 Mika가 백그라운드 화면에서 배달 앱을 열어 가게를 하나씩 비교하고 표를 돌려줍니다. 이어서 실제 화면 녹화 세 편: 웹에서 휴대폰 두 대를 비교해 표로 만들기, 샤오훙수에서 본 카페 세 곳을 다중뎬핑에 저장하기, 청구서로 차트 그리기. 마지막으로 할 수 있는 여덟 가지 일" />
 
-[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · 한국어 · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md) · [فارسی](README.fa.md)
+[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · 한국어 · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md) · [فارسی](README.fa.md) · [ئۇيغۇرچە](README.ug.md) · [Uyghurche](README.ug-Latn.md)
 
 <sub>이 한국어판은 영어판 README를 번역한 것입니다. 어색한 표현이나 원문과 다른 부분이 보이면 PR로 고쳐 주세요.</sub>
 
@@ -92,6 +92,20 @@
 </tr>
 </table>
 
+<table>
+<tr>
+<th colspan="2" align="center">🤖 Any AI product can call Mika</th>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-doubao.webp" width="360" alt="In Doubao, say &quot;use Mika MCP, open Settings and look up this phone's model&quot;; Mika opens Settings in the background and replies with the model, system, chip, memory and storage" /><br/><b>Doubao</b><br/><sub>"Open Settings and tell me this phone's model"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-workbuddy.webp" width="360" alt="In WorkBuddy, say &quot;use Mika MCP to open Xiaohongshu and see what's there&quot;; Mika opens the app and lists the posts on the feed" /><br/><b>WorkBuddy</b><br/><sub>"Open Xiaohongshu and see what's there"</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-today.webp" width="180" alt="In Today, say &quot;open the first three jobs and just say hi&quot;; Mika opens each job on the app, greets the recruiter and moves on, then reports all three as delivered" /><br/><b>Today</b><br/><sub>"Open the first three jobs and say hi"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-manus.webp" width="180" alt="In Manus, ask to send a message to a test group; Mika opens WeChat, finds the group, sends the message and confirms it appeared" /><br/><b>Manus</b><br/><sub>"Send a message to the test group on WeChat"</sub></td>
+</tr>
+</table>
+
 | 어디서 | 어떻게 |
 |---|---|
 | **플로팅 캡슐** | 어떤 앱에서든 캡슐을 탭하고 **이 화면에 대해 묻기**를 고르면 보고 있는 화면을 보냅니다: "이거 뭐라고 답하지?", "이 가게들 저장해 줘". 글로 쓰거나 말로 해도 됩니다 |
@@ -126,7 +140,7 @@
 - **확장**: MCP 서버(Notion, GitHub 등, 안내에 따라 설정)와 플러그인, Feishu 봇([Feishu](../feishu.en.md)).
 - **모든 단계를 확인**: 단계마다 무엇을 탭하고 입력했는지 다시 볼 수 있고, 토큰 사용량을 날짜별·제공업체별로 볼 수 있습니다.
 
-기본값은 **확인 모드**입니다. 돈이 드는 일(주문, 결제)만 먼저 물어보고 나머지는 그냥 해냅니다. **자율 모드**로 바꿀 수도 있습니다([확인 모드와 자율 모드](../modes.en.md)). 각 기능의 세부 사항은 [기능 자세히 보기](../features.en.md)에 있습니다.
+돈이 드는 일(주문, 결제)만 먼저 물어보고 나머지는 그냥 해냅니다([Mika가 먼저 묻는 일](../modes.en.md)). 각 기능의 세부 사항은 [기능 자세히 보기](../features.en.md)에 있습니다.
 
 <details>
 <summary>사용 지식이 준비된 앱과 사이트(목록에 없어도 그냥 쓸 수 있습니다)</summary>
@@ -146,7 +160,7 @@ API 키 없이 ChatGPT(Plus / Pro), xAI / Grok, OpenRouter 계정으로 로그�
 
 ## 지원하는 휴대폰
 
-채팅, 웹, 파일은 Android 10부터, 앱 조작은 Android 12부터 되며 **Android 14 이상을 권장**합니다. 내 휴대폰에서 될지 모르겠다면 설정 › 고급 › **호환성 자가 점검**을 실행해 보세요. 1분 정도 걸리고, 결과를 한 번에 [저희에게 보낼 수 있습니다](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml).
+채팅, 웹, 파일은 Android 10부터, 앱 조작은 Android 12부터 되며 **Android 14 이상을 권장**합니다. 내 휴대폰에서 될지 모르겠다면 설정 › 휴대전화 제어 › **호환성 자가 점검**을 실행해 보세요. 1분 정도 걸리고, 결과를 한 번에 [저희에게 보낼 수 있습니다](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml).
 
 <details>
 <summary>자세한 요구 사항</summary>
@@ -164,7 +178,7 @@ API 키 없이 ChatGPT(Plus / Pro), xAI / Grok, OpenRouter 계정으로 로그�
 
 - **Mika 서버는 없습니다**: 내가 한 말과 화면 내용은 직접 설정한 모델 제공업체에만 전송됩니다. API 키는 암호화되어 휴대폰에 저장되고, 기억·대화·실행 기록은 기기에만 남으며(휴대폰을 바꿀 때 Android 백업과 기기 이전으로 옮겨집니다. 키는 제외), 업데이트 확인은 GitHub와 「정보」에 있는 업데이트 미러에만 접속합니다(미러는 기본으로 켜져 있으며 수정하거나 끌 수 있습니다).
 - 기억에는 내가 분명히 말한 취향과 방식만 남고, 언제든 보고 고치고 지울 수 있습니다. 비밀번호, 인증 코드, 카드 번호는 기억해 달라고 할 때만 저장합니다.
-- 다른 회사의 앱이나 사이트를 자동으로 조작하면 이용 약관에 어긋날 수 있으니 스스로 판단하세요. 중요한 일은 확인 모드로 하고 결과를 확인하세요([면책 조항](../disclaimer.en.md)). WeChat 같은 앱은 자체 위험 관리가 있어서 자동으로 조작하면 보안 경고를 띄우거나 로그인을 제한할 수 있어요. 빈도를 조절하고 중요한 계정은 신중하게 사용하세요.
+- 다른 회사의 앱이나 사이트를 자동으로 조작하면 이용 약관에 어긋날 수 있으니 스스로 판단하세요. 중요한 일은 결과를 확인하세요([면책 조항](../disclaimer.en.md)). WeChat 같은 앱은 자체 위험 관리가 있어서 자동으로 조작하면 보안 경고를 띄우거나 로그인을 제한할 수 있어요. 빈도를 조절하고 중요한 계정은 신중하게 사용하세요.
 
 <details>
 <summary><b>자주 묻는 질문</b></summary>

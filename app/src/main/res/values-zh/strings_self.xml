@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_pip_operate">直接操作小画面</string>
-    <string name="settings_external_schedule">允许脚本创建定时任务</string>
-    <string name="settings_external_schedule_sub">其他 App 可以通过广播建定时任务</string>
     <string name="self_notify_channel">Mika 的操作</string>
     <string name="self_notify_channel_desc">Mika 打开或让你看的内容</string>
     <string name="self_notify_open">查看</string>

@@ -7,9 +7,6 @@
     <string name="parallel_low_ram">Este celular tem pouca memória, então opera um app por vez</string>
     <string name="skill_suspended">Esta habilidade não tem funcionado bem ultimamente, então foi pausada: %1$s</string>
     <string name="skill_verified">A habilidade funcionou e agora está em uso regular: %1$s</string>
-    <string name="skill_learned">O Mika aprendeu uma habilidade: %1$s</string>
-    <string name="skill_app_draft">O Mika anotou alguns fatos sobre %1$s para você revisar</string>
-    <string name="skill_app_revised">O Mika revisou as notas dele sobre %1$s para você revisar</string>
     <string name="recovered_result">Resultado de tarefa recuperado</string>
     <string name="recover_delivery_failed">A última tarefa terminou, mas a notificação do resultado falhou. Veja a conversa.</string>
     <string name="recover_maybe_delivered">O último resultado pode já ter sido entregue. Veja primeiro a conversa para não fazer duas vezes.</string>
@@ -43,7 +40,7 @@
     <string name="task_no_a11y">O serviço de acessibilidade do Mika está desativado. Ative o Mika em Acessibilidade nas configurações do sistema.</string>
     <string name="task_a11y_not_running">O serviço de acessibilidade do Mika está ativado, mas o Android ainda não se conectou a ele. Desative o Mika e ative-o novamente em Acessibilidade nas configurações do sistema. Se o Android impedir isso, permita primeiro as configurações restritas nas informações do Mika.</string>
     <string name="task_error">Erro na tarefa: %1$s</string>
-    <string name="task_app_blocked">“%1$s” está desativado, então o Mika não pode lê-lo nem operá-lo. Permita-o em Configurações › Acesso a apps e tente de novo.</string>
+    <string name="task_app_blocked">“%1$s” está desativado, então o Mika não pode lê-lo nem operá-lo. Permita-o em Configurações › Controle do celular › Acesso a apps e tente de novo.</string>
     <string name="task_app_this_app">Este app</string>
     <string name="task_app_protected">Esta tela precisa que você mesmo cuide dela; o Mika não pode automatizá-la.</string>
     <string name="task_app_unverified">Não foi possível confirmar qual app está na frente, então nada mais foi feito. Tente de novo ou abra primeiro o app desejado.</string>
@@ -83,11 +80,11 @@
     <string name="screens_hide_preview">Ocultar a tela ao vivo</string>
     <string name="screens_waiting">Aguardando</string>
     <string name="screens_needs_you">Precisa de você</string>
-    <string name="task_trigger_time_limit">A tarefa agendada passou de %1$d minutos e foi interrompida.</string>
     <string name="trigger_failed_streak">A tarefa agendada falhou %1$d vezes seguidas</string>
     <string name="trigger_failed_streak_hint">Você pode pausar ou alterar este plano na página de tarefas agendadas.</string>
     <string name="task_no_phone_helper_shizuku">O controle do telefone não está pronto. Inicie o Shizuku e conceda permissão ao Mika (ou verifique o Controle do telefone nas Configurações). Tarefas de web e arquivos não são afetadas.</string>
     <string name="task_video_submitted">Tarefa de vídeo enviada</string>
     <string name="task_video_queued">Tarefa de vídeo na fila</string>
     <string name="task_video_running">Gerando vídeo…</string>
+    <string name="skill_learned_trial">O Mika aprendeu uma habilidade, agora em teste: %1$s</string>
 </resources>

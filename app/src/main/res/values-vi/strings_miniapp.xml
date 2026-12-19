@@ -40,11 +40,7 @@
     <string name="miniapp_suggestion">Mika gợi ý: %1$s</string>
     <string name="miniapp_suggestion_yes">Đồng ý</string>
     <string name="miniapp_suggestion_no">Không cần</string>
-    <string name="miniapp_paused">Mika đang tạm dừng. Ở đây bạn vẫn xem và ghi như thường; việc giao cho Mika hoặc AI sẽ chờ đến khi bạn tiếp tục.</string>
     <string name="miniapp_unavailable">Ứng dụng mini này không còn nữa</string>
-    <string name="dev_miniapp_samples">Cài các ứng dụng mini mẫu</string>
-    <string name="dev_miniapp_samples_sub">Sổ chi tiêu, theo dõi giá, mã nhận hàng</string>
-    <string name="dev_miniapp_samples_failed">Không cài được: %1$s</string>
     <string name="miniapp_new">Tạo mới</string>
     <string name="miniapp_list_empty">Chưa có ứng dụng mini nào. Hãy nói với Mika bạn cần gì, Mika sẽ làm cho bạn.</string>
     <string name="miniapp_new_draft">"Làm cho tôi một ứng dụng mini: "</string>

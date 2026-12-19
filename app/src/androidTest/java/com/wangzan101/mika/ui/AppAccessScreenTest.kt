@@ -1,10 +1,10 @@
 package com.wangzan101.mika.ui
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,8 +15,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.wangzan101.mika.ChineseUi
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.cap.phone.a11y.launchableApps
-import com.wangzan101.mika.core.device.access.AppCategory
-import com.wangzan101.mika.core.device.access.AppClassification
 import com.wangzan101.mika.settings.AppAccessStore
 import com.wangzan101.mika.settings.ui.AppAccessScreen
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -41,18 +39,17 @@ class AppAccessScreenTest {
         return AppAccessStore(file)
     }
 
-    @Test fun appAccessLoadsWithoutModelAndRecommendedCanBeCancelled() {
-        compose.setContent { MikaTheme { AppAccessScreen(onBack = {}, classifyApps = false, store = tempStore()) } }
+    /** 只有说明、搜索和列表:刷新、推荐禁用、全部允许都没有了。 */
+    @Test fun pageHasOnlySearchAndList() {
+        compose.setContent { MikaTheme { AppAccessScreen(onBack = {}, store = tempStore()) } }
         compose.onNodeWithText("应用访问").assertIsDisplayed()
-        compose.onNodeWithText("推荐禁用", substring = true).performScrollTo().performClick()
-        compose.onNodeWithText("推荐禁用金融交易应用").assertIsDisplayed()
-        compose.onNodeWithText("取消").performClick()
-        compose.onNodeWithText("全部允许").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("appaccess-search").assertIsDisplayed()
+        for (gone in listOf("刷新应用列表", "推荐禁用", "全部允许")) compose.onAllNodesWithText(gone).assertCountEquals(0)
     }
 
     @Test fun searchZeroMatchesShowsEmptyStateAndClears() {
         val store = tempStore()
-        compose.setContent { MikaTheme { AppAccessScreen(onBack = {}, classifyApps = false, store = store) } }
+        compose.setContent { MikaTheme { AppAccessScreen(onBack = {}, store = store) } }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("appaccess-loading").fetchSemanticsNodes().isEmpty() }
 
         compose.onNodeWithTag("appaccess-search").performScrollTo().performTextInput("__no_match_xyz__")
@@ -63,20 +60,10 @@ class AppAccessScreenTest {
         compose.onNodeWithTag("appaccess-empty-search").assertDoesNotExist()
     }
 
-    @Test fun allowAllUnblocksImmediately() {
-        val store = tempStore()
-        store.setBlocked("com.example.bank", true)
-        compose.setContent { MikaTheme { AppAccessScreen(onBack = {}, classifyApps = false, store = store) } }
-
-        compose.onNodeWithTag("appaccess-allow-all").performScrollTo().performClick()
-        compose.waitForIdle()
-        assertTrue(store.current().blocked.isEmpty())
-    }
-
     @Test fun unavailableStoreResetsImmediately() {
         val store = tempStore(corrupt = true)
         assertFalse(store.current().available)
-        compose.setContent { MikaTheme { AppAccessScreen(onBack = {}, classifyApps = false, store = store) } }
+        compose.setContent { MikaTheme { AppAccessScreen(onBack = {}, store = store) } }
 
         compose.onNodeWithTag("appaccess-unavailable").assertIsDisplayed()
         compose.onNodeWithTag("appaccess-reset").performScrollTo().performClick()
@@ -84,20 +71,18 @@ class AppAccessScreenTest {
         assertTrue(store.current().available)
     }
 
-    @Test fun categoryPickerHighlightsCurrentCategoryAndUpdates() {
+    /** 禁用的 App 排到最上面「已禁用」一组;点整行切换,开回来后那一组消失。 */
+    @Test fun blockedAppsSitOnTopAndRowTogglesBack() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as MikaApp
         val (pkg, _) = launchableApps(app.packageManager, app.packageName).firstOrNull() ?: return
         val store = tempStore()
-        store.classify(mapOf(pkg to AppClassification(AppCategory.Finance, "Bank")))
-        compose.setContent { MikaTheme { AppAccessScreen(onBack = {}, classifyApps = false, store = store) } }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("appaccess-row-$pkg").fetchSemanticsNodes().isNotEmpty() }
-
+        store.setBlocked(pkg, true)
+        compose.setContent { MikaTheme { AppAccessScreen(onBack = {}, store = store) } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("appaccess-loading").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("已禁用 · 1").assertIsDisplayed()
         compose.onNodeWithTag("appaccess-row-$pkg").performScrollTo().performClick()
-        compose.onNodeWithTag("appaccess-category-list").assertIsDisplayed()
-        compose.onNodeWithTag("appaccess-category-finance").performScrollTo().assertIsSelected()
-        compose.onNodeWithTag("appaccess-category-productivity").performScrollTo().assertIsNotSelected().performClick()
-
-        assertEquals(AppCategory.Productivity, store.current().classifications[pkg]?.category)
-        assertEquals(true, store.current().classifications[pkg]?.manual)
+        compose.waitForIdle()
+        assertFalse(pkg in store.current().blocked)
+        compose.onAllNodesWithText("已禁用 · 1").assertCountEquals(0)
     }
 }

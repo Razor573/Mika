@@ -3,7 +3,7 @@ package com.wangzan101.mika.core.proactive
 import java.time.ZoneId
 
 /**
- * 任务读通知用的来源(只读):这两天的通知原文和分段归纳,以及存着的各天、各周、各月的归纳(留得比原文久,月归纳留两年)。由 App 给(见 ProactiveRuntime):只在主动能力、「任务里可以问通知」都开着时才有;
+ * 任务读通知用的来源(只读):这两天的通知原文和分段归纳,以及存着的各天、各周、各月的归纳(留得比原文久,月归纳留两年)。由 App 给(见 ProactiveRuntime):只在主动能力开着时才有;
  * 没给时读通知的工具不出现。给出来的只有用户选了的 App 的。
  */
 interface NoticeSource {

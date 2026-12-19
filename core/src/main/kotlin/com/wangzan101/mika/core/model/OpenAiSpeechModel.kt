@@ -75,7 +75,7 @@ class OpenAiSpeechModel(
         if (source.request(MAX_TTS_BYTES.toLong() + 1)) throw TtsError.TooLarge(source.buffer.size)
         val bytes = source.readByteArray()
         if (format == "pcm") {
-            return TtsResponse(wrapPcm16Wav(bytes, 24_000), "audio/wav", 24_000)
+            return TtsResponse(Pcm16.wav(bytes, 24_000), "audio/wav", 24_000)
         }
         val mime = audioMimeOrBad(bytes, header("Content-Type"))
         if (mime == "audio/wav") finalizeStreamingWavHeader(bytes)

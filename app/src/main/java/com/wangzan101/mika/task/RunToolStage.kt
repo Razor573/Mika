@@ -1,5 +1,7 @@
 package com.wangzan101.mika.task
 
+import com.wangzan101.mika.diag.MikaLog
+import com.wangzan101.mika.core.safety.gate.ConfirmationGate
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.core.screen.uistate.IdleScroll
@@ -7,6 +9,7 @@ import com.wangzan101.mika.core.screen.uistate.PlacePace
 import kotlin.random.Random
 import com.wangzan101.mika.settings.ui.StatusCopy
 import com.wangzan101.mika.cap.sandbox.GrantedFolderFiles
+import com.wangzan101.mika.core.cap.sandbox.SandboxStatus
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.phone.setup.RootShell
 import com.wangzan101.mika.cap.root.RootCommands
@@ -15,11 +18,10 @@ import com.wangzan101.mika.core.agent.AgentLoop
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.run.RunOrigin
-import com.wangzan101.mika.core.cap.sandbox.FolderFileImporter
+import com.wangzan101.mika.core.run.RunSpec
 import com.wangzan101.mika.channel.AndroidChannelOwnerPort
 import com.wangzan101.mika.core.run.ChildAgentRunner
 import com.wangzan101.mika.core.screen.vision.VisionService
-import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.media.BitmapImageOps
 import com.wangzan101.mika.cap.web.LazyWebPort
@@ -31,13 +33,24 @@ import com.wangzan101.mika.core.assembly.toolDispatcher
 import com.wangzan101.mika.core.assembly.pagePacing
 import com.wangzan101.mika.core.cap.web.WEB
 
+private const val DEVICE_FILES_CAPABILITY = "device_files"
+
+/** 与核心 TaskTools.phoneFiles 相同的条件:只有机主主任务能拿到设备文件,子任务、群聊、MCP、只读运行都不给。 */
+internal fun allowsDeviceFiles(runSpec: RunSpec): Boolean {
+    val capabilities = runSpec.capabilities
+    return runSpec.provenance.ownerTask && runSpec.provenance.origin != RunOrigin.Child &&
+        !runSpec.readOnly &&
+        (capabilities == null || DEVICE_FILES_CAPABILITY in capabilities)
+}
+
+internal fun allowsFolderGrants(status: SandboxStatus, runSpec: RunSpec) =
+    status !is SandboxStatus.Unsupported && allowsDeviceFiles(runSpec)
+
 // 运行装配:工具分发器
 internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: RunPhone, mem: RunMemory, rec: RunRecord, pr: RunPrompt, web: LazyWebPort?): RunTools {
     var webStack by a::webStack
     var dispatcher by a::dispatcher
-    var approval by a::approval
     val resources = a.resources
-    val approvalControl = a.approvalControl
     val side = a.side
     val model = m.model
     val vision = m.vision
@@ -75,8 +88,6 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     }
     // 各来源能拿到哪些能力统一查 OriginCapabilities;下面只再叠加本次运行的条件
     val allowed = OriginCapabilities.of(provenance)
-    // 对话里有通知提醒(第三方文字)时和电脑交来的任务一样:不管「自主模式」开没开,付款照样先问
-    val runApproval = approvalControl.start(alwaysAsk = allowed.alwaysAskPayments || noticeTainted).also { approval = it }
     // 插件:环境变量、工具规格、提示词钩子共用同一个脚本入口
     val pluginRunner = com.wangzan101.mika.plugin.PluginScriptRunner(
         envProvider = { com.wangzan101.mika.settings.EnvVarStore.get(service).all() })
@@ -84,14 +95,12 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     val promptHook = com.wangzan101.mika.plugin.PluginPromptHook(
         (service.application as MikaApp).plugins, pluginRunner, { model.name },
         { com.wangzan101.mika.settings.EnvVarStore.get(service).all() })
-    // 一个任务里沙箱命令累计时长上限(设置 › 干活时,默认 30 分钟);主任务和它派的子任务同档,各自独立累计
-    val sandboxBudgetMs = FeatureFlags.get(service).sandboxBudgetMinutes() * 60_000L
     // 小应用(设计稿 §10.1):不是条件检查就装上;存好、写进去之后对话里画卡片(run::addMiniApp)。
     // 子任务也拿这一份:它的 RunSpec 只读,只剩 miniapp_open、miniapp_query,范围跟着父任务。取不到就当没有,不挡任务
     val miniApps = runCatching {
         val apps = com.wangzan101.mika.miniapp.MiniApps
         if (apps.toolsWanted(conditionCheck)) apps.get(service).taskPort(this::addMiniApp) else null
-    }.onFailure { android.util.Log.w(TaskRun.TAG, "mini apps unavailable for this task", it) }.getOrNull()
+    }.onFailure { MikaLog.w(TaskRun.TAG, "mini apps unavailable for this task", it) }.getOrNull()
     val searchSettings = com.wangzan101.mika.settings.WebSearchSettings.get(service)
     // 看图模型主任务和子代理共用一份:子代理也能看图,发给模型的图也按同一编码
     val visionService = vision?.let {
@@ -115,15 +124,14 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
                 sandbox = sandbox, workspace = { workspaceKey.wire }, runSpec = childSpec,
                 conversationId = conversationId, inlineScreen = speed.inlineScreen,
                 stableRefs = speed.inlineScreen, deepLinks = speed.deepLinks,
-                sandboxBudgetMs = sandboxBudgetMs,
                 adaptiveVision = speed.adaptiveVision,
                 // 子代理也能搜、能不开浏览器读网页:并行查资料时不必都退回浏览器
                 webSearch = searchSettings.service(), webFetch = searchSettings.fetch(),
                 miniapps = miniApps)
             childTools.manualControl = manualControl
             AgentLoop(model, childTools, basePrompt, maxSteps = childSpec.stepBudget ?: AgentLoop.UNLIMITED_STEPS,
-                // 子任务跟着询问 / 自主;询问时它也过关卡,子任务里花钱的一步一律不做
-                confirmations = runApproval.gate(), approvals = runApproval, autonomous = runApproval.startedAutonomous,
+                // 子任务也过付款关卡,子任务里花钱的一步一律不做
+                confirmations = ConfirmationGate(),
                 promptTransform = { promptHook.transform(it) },
                 // 子任务也操作手机(一次只派一个时,见 SpawnAgent):和主任务同一道每步关卡,也不碰 Mika 自己的界面
                 gate = gate?.let { g -> stepGate(ph, g) { childTools.surface } } ?: {}, selfPackage = service.packageName,
@@ -139,15 +147,13 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     } else null
     val deviceImports = if (allowed.deviceImports && !runSpec.readOnly) {
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
-            resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId },
-            limits = { FeatureFlags.get(service).attachmentLimits() }) // 每次导入现取档位,与聊天附件同一套
+            resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
     } else null
-    val folders = sandbox.folderFiles as? GrantedFolderFiles
+    val folders = if (allowsFolderGrants(sandbox.status(), runSpec)) sandbox.folderFiles as? GrantedFolderFiles else null
     // 相册里找到的文件复制进工作区:读媒体同一项权限,定时、渠道任务也能用
     val mediaImports = deviceImports ?: if (!runSpec.readOnly) {
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
-            resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId },
-            limits = { FeatureFlags.get(service).attachmentLimits() })
+            resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
     } else null
     val tools = toolDispatcher(accessedPhone, model.capabilities.vision, catalog, recordFrames = true,
         vision = visionService,
@@ -186,13 +192,9 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         workspacePath = web?.let { { p: String -> sandbox.uploadCheck(workspaceKey, p) } },
         // 同项目对话共用 p:<projectId>,其余按对话隔离
         sandbox = sandbox, workspace = { workspaceKey.wire },
-        sandboxBudgetMs = sandboxBudgetMs,
-        deviceFiles = if (deviceImports != null) {
-            AndroidDeviceFiles(phoneServices.hub, com.wangzan101.mika.settings.DeviceDirectoryStore.get(service), deviceImports, folders)
-        } else null,
-        folderFileImporter = if (deviceImports != null && folders != null) {
-            FolderFileImporter { path, workspace -> deviceImports.fromFolder(path, workspace, folders::openForImport) }
-        } else null,
+        deviceFiles = deviceImports?.takeIf { allowsDeviceFiles(runSpec) }?.let { imports ->
+            AndroidDeviceFiles(phoneServices.hub, com.wangzan101.mika.settings.DeviceDirectoryStore.get(service), imports, folders)
+        },
         audio = audioPort,
         image = imagePort,
         // 存相册由用户在对话里说，不另外确认；张数内部固定
@@ -207,8 +209,9 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         videoAspect = com.wangzan101.mika.settings.VideoSettingsState.DEFAULT_ASPECT,
         videoResolution = com.wangzan101.mika.settings.VideoSettingsState.DEFAULT_RESOLUTION,
         transcribeProvider = ::transcribePort,
-        audioSaveEnabled = audioSettings.state.value.saveEnabled,
-        audioAskBeforeSave = audioSettings.state.value.askBeforeSave,
+        // 存音频和存图片一样:用户在对话里叫存就存,不另外确认
+        audioSaveEnabled = true,
+        audioAskBeforeSave = false,
         audioSpeakTool = audioSettings.state.value.speakTool,
         onSandboxCommand = { phoneRuntime.sandboxNote(StatusCopy.sandboxCommand(it, phoneRuntime.sandboxOnline())) },
         onSandboxProgress = { phoneRuntime.sandboxNote(StatusCopy.sandboxProgress(it, phoneRuntime.sandboxOnline())) },
@@ -229,7 +232,7 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         // 用户在对话里给链接时导入别人的技能(进待确认)
         skillFetch = com.wangzan101.mika.skills.SkillSources.fetch,
         // 这个对话之前几轮的运行记录(只读;history_read 只认 runSpec 里这个对话的轮次)
-        runRecords = RunStore(service).reader(),
+        runRecords = (service.application as MikaApp).runRecords.reader(),
         // 这两天的通知原文和存着的各天、各周、各月的归纳(主动能力攒下的):给机主自己的任务;主动能力没开时不去碰它
         notices = if (allowed.notices && !conditionCheck && FeatureFlags.get(service).proactive()) {
             (service.application as MikaApp).proactive.noticeSource()
@@ -270,5 +273,5 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         }
     }
     side.launch { manualControl.state.collect { loop?.state?.value?.let(::publish) } }
-    return RunTools(runApproval, promptHook, tools)
+    return RunTools(promptHook, tools)
 }

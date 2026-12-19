@@ -125,7 +125,7 @@ class AndroidSandboxRunTest {
         var fail: Exception? = null
         val sb = AndroidSandbox(dirs, { SandboxStatus.Ready(false) }, { emptyList() }, exporter = { g, n ->
             // 交给导出的是过了关口的句柄:内容从它读
-            calls += String(g.read(0, 100)) to n; fail?.let { throw it }; com.wangzan101.mika.chat.SharedFile(n, g.size, "Download/Mika/$n", "content://x")
+            calls += String(g.read(0, 100)) to n; fail?.let { throw it }; com.wangzan101.mika.cap.sandbox.SharedFile(n, g.size, "Download/Mika/$n", "content://x")
         })
         val f = sb.hostPath("c1", "out/a.txt", forWrite = true)!!.apply { parentFile?.mkdirs(); writeText("a") }
         assertEquals("Download/Mika/a.txt", sb.share(f, "a.txt"))

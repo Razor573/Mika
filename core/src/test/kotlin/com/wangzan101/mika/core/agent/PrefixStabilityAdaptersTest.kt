@@ -88,8 +88,8 @@ class PrefixStabilityAdaptersTest {
         )
         override val keys = setOf("instructions", "tools", "input")
         override val replay = "ENC"
-        // 工具定义算进估算的上下文,沙箱一组展开后多了几个工具,压缩各提前两次
-        override val compactions = listOf(10, 18, 27)
+        // 工具定义算进估算的上下文,沙箱一组展开后多了几个工具(share_file 还多一个 download 参数),第一次压缩再提前一步
+        override val compactions = listOf(9, 18, 27)
         override fun zone0(body: JsonObject) = body["instructions"].toString() + body["tools"]
         override fun messages(body: JsonObject) = body["input"]!!.jsonArray.map { it.toString() }
         override fun tools(body: JsonObject) = body["tools"]!!.jsonArray.map { it.toString() to it.jsonObject.str("name")!! }

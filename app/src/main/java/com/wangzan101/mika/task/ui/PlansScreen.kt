@@ -10,6 +10,8 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,53 +22,39 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.wangzan101.mika.core.trigger.CONDITION_COOLDOWN
-import com.wangzan101.mika.core.run.PauseFlag
 import com.wangzan101.mika.core.trigger.CONDITION_NOT_MET
 import com.wangzan101.mika.core.trigger.CONDITION_PLAN_DISABLED
 import com.wangzan101.mika.core.trigger.CONDITION_PLAN_EDITED
 import com.wangzan101.mika.core.trigger.ConditionNotify
 import com.wangzan101.mika.core.trigger.TriggerDefinition
-import com.wangzan101.mika.core.trigger.TriggerSource
 import com.wangzan101.mika.core.trigger.TriggerSnapshot
 import com.wangzan101.mika.core.trigger.TriggerWindow
 import com.wangzan101.mika.core.trigger.TriggerWindowState
 import com.wangzan101.mika.core.trigger.canToggle
 import com.wangzan101.mika.core.trigger.toCopyPlanDraft
 import com.wangzan101.mika.core.trigger.upcoming
-import com.wangzan101.mika.task.ExactAlarmGuide
 import com.wangzan101.mika.task.TriggerRuntime
 import com.wangzan101.mika.ui.components.ActionSheet
 import com.wangzan101.mika.ui.components.BarIconButton
-import com.wangzan101.mika.ui.components.ButtonKind
-import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.EmptyNote
 import com.wangzan101.mika.ui.components.FooterNote
 import com.wangzan101.mika.ui.components.GroupCard
-import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.ListRow
-import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.MikaSwitch
-import com.wangzan101.mika.ui.components.SegmentedControl
 import com.wangzan101.mika.ui.components.SheetAction
-import com.wangzan101.mika.ui.components.StateCard
 import com.wangzan101.mika.ui.components.SubPage
-import com.wangzan101.mika.ui.components.TileTone
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 import java.time.Instant
 import com.wangzan101.mika.i18n.uiLocale
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import com.wangzan101.mika.chat.ui.draft
 import com.wangzan101.mika.settings.ui.models.refresh
 
@@ -75,7 +63,11 @@ import com.wangzan101.mika.settings.ui.models.refresh
  * 点一行升起操作面板，可查看执行记录。右上角可手动新建；保存后让调度器重新布置系统闹钟。
  */
 @Composable
-fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (String) -> Unit) {
+fun PlansScreen(
+    context: Context, onBack: () -> Unit, onOpenConversation: (String) -> Unit,
+    /** 页底「熄屏时可能不准时」:跳到设置 › 手机操作的「熄屏和锁屏时」一组。 */
+    onOpenScreenOff: () -> Unit = {},
+) {
     BackHandler(onBack = onBack)
     var snapshot by remember { mutableStateOf(TriggerRuntime.snapshot(context)) }
     var creating by remember { mutableStateOf<String?>(null) }
@@ -85,14 +77,11 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
     var acting by remember { mutableStateOf<TriggerDefinition?>(null) }
     var viewingHistory by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var segment by rememberSaveable { mutableIntStateOf(0) }
     val deviceAccess = remember(context) {
         (context.applicationContext as? com.wangzan101.mika.MikaApp)?.deviceAccess?.settings
     }
-    // 从系统设置回来时重读:刚开了权限,提示就该消失
-    var exact by remember { mutableStateOf(TriggerRuntime.canScheduleExactly(context)) }
+    // 从系统设置回来时重读
     LifecycleResumeEffect(Unit) {
-        exact = TriggerRuntime.canScheduleExactly(context)
         snapshot = TriggerRuntime.snapshot(context)
         onPauseOrDispose {}
     }
@@ -110,17 +99,11 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
             .onFailure { error = it.message ?: tr(R.string.op_failed) }
             .isSuccess
 
-    // 分三段见 [planSection]:有在途窗口的计划即便 enabled 已置 false（一次性计划被认领时）也算运行中。
+    // 开着的(含正在跑的)在上一张卡,关着的和跑完没成功的一次性任务在下一张;拨开关只在原地变,不跳走。分法见 [planSection]
     val nowMs = System.currentTimeMillis()
-    val bySection = snapshot.triggers.sortedBy { it.nextAtMs }.groupBy { planSection(it, snapshot.windows, nowMs) }
-    val running = bySection[PlanSection.Running].orEmpty()
-    val completed = bySection[PlanSection.Completed].orEmpty()
-    val stopped = bySection[PlanSection.Stopped].orEmpty()
-    val shown = when (segment) {
-        0 -> running
-        2 -> completed
-        else -> stopped
-    }
+    val sorted = snapshot.triggers.sortedBy { it.nextAtMs }
+    val on = sorted.filter { planSection(it, snapshot.windows, nowMs) == PlanSection.Running }
+    val off = sorted.filter { planSection(it, snapshot.windows, nowMs) != PlanSection.Running }
     // 小应用数据来源的计划标「属于 <名字>」:名字按 miniappId 现查(改名后也对),查不到用 id
     val miniAppNames = remember(snapshot) { miniAppNames(context, snapshot.triggers) }
     val feedTitles = remember(snapshot) { feedPlanTitles(context, snapshot.triggers) }
@@ -133,39 +116,16 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
             })
         },
     ) {
-        if (!exact) {
-            StateCard(
-                MikaIcons.Alarm, ExactAlarmGuide.TITLE, tr(R.string.plans_alarm_body),
-                tone = TileTone.Warn,
-            ) { MikaButton(tr(R.string.turn_on_go), { act { context.startActivity(TriggerRuntime.exactAlarmSettings(context)) } }, kind = ButtonKind.Primary, size = ButtonSize.Small) }
+        error?.let { Text(it, Modifier.padding(bottom = 8.dp), style = MikaType.Caption, color = MikaTheme.colors.bad) }
+        if (snapshot.triggers.isEmpty()) {
+            EmptyNote(tr(R.string.plans_empty))
         }
-        // 一个定时任务都没有时,三个「0」的分段没有意义,只留下面的空状态
-        if (snapshot.triggers.isNotEmpty()) SegmentedControl(
-            listOf(
-                tr(R.string.plans_running_n, running.size),
-                tr(R.string.plans_stopped_n, stopped.size),
-                tr(R.string.plans_completed_n, completed.size),
-            ),
-            segment, { segment = it },
-            tags = listOf("plans-segment-running", "plans-segment-stopped", "plans-segment-completed"),
-        )
-        error?.let { Text(it, Modifier.padding(top = 8.dp), style = MikaType.Caption, color = MikaTheme.colors.bad) }
-        if (shown.isEmpty()) {
-            GroupLabel("")
-            EmptyNote(
-                when {
-                    snapshot.triggers.isEmpty() -> tr(R.string.plans_empty)
-                    segment == 0 -> tr(R.string.plans_none_running)
-                    segment == 2 -> tr(R.string.plans_none_completed)
-                    else -> tr(R.string.plans_none_stopped)
-                },
-            )
-        } else {
-            GroupLabel(trPlural(R.plurals.settings_count_tasks, shown.size))
-            GroupCard(note = tr(R.string.plans_footer)) {
-                shown.forEachIndexed { i, plan ->
+        listOf(on, off).filter { it.isNotEmpty() }.forEachIndexed { k, plans ->
+            if (k > 0) Spacer(Modifier.height(12.dp))
+            GroupCard {
+                plans.forEachIndexed { i, plan ->
                     val last = latestPlanWindow(snapshot.windows, plan.id)
-                    // 过期的一次性计划不能拨开(见 [canTogglePlan]):用户应改用「复制为新计划」重排时间。
+                    // 过期的一次性计划不能拨开(见 [canTogglePlan]):用户应改用「复制一份」重排时间。
                     val canToggleHere = canTogglePlan(plan, snapshot.windows, nowMs)
                     PlanRow(plan, feedTitles[plan.id] ?: plan.reminderText ?: plan.goal, last, first = i == 0, canToggle = canToggleHere,
                         miniApp = plan.miniappId?.let { miniAppNames[it] ?: it },
@@ -173,19 +133,9 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
                 }
             }
         }
-        // 定时任务跑完后退出 Mika(#962):默认关,闹钟照排
-        var exitAfter by remember { mutableStateOf(com.wangzan101.mika.settings.FeatureFlags.get(context).exitAfterScheduled()) }
-        GroupLabel("")
-        GroupCard {
-            ListRow(null, tr(R.string.plans_exit_after_title), tr(R.string.plans_exit_after_sub), first = true) {
-                MikaSwitch(exitAfter, { on ->
-                    com.wangzan101.mika.settings.FeatureFlags.get(context).setExitAfterScheduled(on)
-                    exitAfter = on
-                })
-            }
-        }
-        // 精确闹钟没开时顶上已有提示卡,这里只列电池和解锁
-        if (deviceAccess != null) ScreenOffSetupCard(deviceAccess, showAlarm = false)
+        // 熄屏、锁屏时有要处理的(精确闹钟、电池、自动解锁)才放一行,点了去手机操作处理
+        if (deviceAccess != null) ScreenOffSummaryRow(deviceAccess, onOpenScreenOff)
+        if (snapshot.triggers.isNotEmpty()) FooterNote(tr(R.string.plans_footer))
     }
 
     acting?.let { plan ->
@@ -232,10 +182,7 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
             newThreadId = plan.threadId,
             onDismiss = { copying = null },
             onSave = { copy ->
-                if (act { TriggerRuntime.schedule(context, copy) }) {
-                    segment = if (copy.enabled) 0 else 1
-                    copying = null
-                }
+                if (act { TriggerRuntime.schedule(context, copy) }) copying = null
             },
             initialDraft = draft,
             deviceAccess = deviceAccess,
@@ -301,34 +248,27 @@ private fun PlanRow(plan: TriggerDefinition, title: String, last: TriggerWindow?
         PlanRowStatus.ResultPending -> tr(R.string.plans_result_pending)
         PlanRowStatus.Paused -> tr(R.string.chat_paused)
     }
-    val repeat = when {
-        plan.calendarTime != null -> {
-            val days = if (plan.calendarDays.isEmpty()) tr(R.string.plans_every_day) else plan.calendarDays.joinToString(tr(R.string.list_sep)) {
-                if (it in 1..7) java.time.DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.SHORT, uiLocale()) else "?"
-            }
-            "$days ${plan.calendarClocks().joinToString(tr(R.string.list_sep))} (${plan.calendarZone})"
-        }
-        plan.intervalMs != null -> trPlural(R.plurals.plans_every_minutes, (plan.intervalMs!! / 60_000).toInt())
-        else -> tr(R.string.plans_once)
-    }
     val is24Hour = systemUses24Hour()
-    val nextMs = upcoming(plan, System.currentTimeMillis(), 1).firstOrNull() ?: plan.nextAtMs
-    val when_ = if (plan.enabled) tr(R.string.plans_next, repeat, formatPlanTime(nextMs, is24Hour)) else "$repeat · $status"
+    val repeat = planRepeatText(plan, is24Hour)
     val subtitle = plan.conditionGoal?.let {
-        tr(if (plan.notifyWhen == ConditionNotify.EachTimeMet) R.string.plans_condition_each else R.string.plans_condition, it, when_)
-    } ?: when_
-    val sourceSubtitle = listOfNotNull(planSourceLabel(plan.source), miniApp?.let { tr(R.string.miniapp_plan_belongs, it) }, subtitle)
-        .joinToString(" · ")
+        tr(if (plan.notifyWhen == ConditionNotify.EachTimeMet) R.string.plans_condition_each else R.string.plans_condition, it, repeat)
+    } ?: repeat
+    val shownSubtitle = listOfNotNull(miniApp?.let { tr(R.string.miniapp_plan_belongs, it) }, subtitle).joinToString(" · ")
     val c = MikaTheme.colors
     val detailColor = when {
         last?.state == TriggerWindowState.Delivered -> c.ok
-        !plan.enabled && last?.state == TriggerWindowState.Failed -> c.bad
+        last?.state == TriggerWindowState.Failed -> c.bad
         !plan.enabled && last?.state == TriggerWindowState.Unknown -> c.warn
         else -> c.ink3
     }
+    val detail = when {
+        last != null -> lastResult(plan, last, is24Hour)
+        !plan.enabled -> status
+        else -> tr(R.string.plans_never_run)
+    }
     ListRow(
-        null, title, sourceSubtitle, first = first,
-        detail = last?.let { lastResult(plan, it, is24Hour) } ?: tr(R.string.plans_never_run),
+        null, title, shownSubtitle, first = first, titleMaxLines = 2,
+        detail = detail,
         detailColor = detailColor,
         onClick = onClick,
     ) { MikaSwitch(plan.enabled, onToggle, enabled = canToggle) }
@@ -391,10 +331,10 @@ internal fun canTogglePlan(plan: TriggerDefinition, windows: List<TriggerWindow>
     if (!plan.enabled && plan.intervalMs == null && plan.calendarTime == null && plan.nextAtMs <= nowMs) false
     else plan.canToggle(windows)
 
-/** 列表里的时间:日期用界面语言的中等格式,钟点跟系统的 12/24 小时制。 */
+/** 列表里的时间:今天、明天直接写,其余日期用界面语言的中等格式;钟点跟系统的 12/24 小时制。 */
 internal fun formatPlanTime(ms: Long, use24Hour: Boolean): String {
     val zdt = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
-    val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(uiLocale()).format(zdt)
+    val date = PlanTimeFormat.formatFriendlyDate(zdt.toLocalDate(), java.time.LocalDate.now(zdt.zone), tr(R.string.plans_today), tr(R.string.plans_tomorrow), uiLocale())
     return "$date ${ClockFormat.formatTime(zdt.toLocalTime(), use24Hour, uiLocale())}"
 }
 
@@ -419,12 +359,25 @@ private fun feedPlanTitles(context: Context, plans: List<TriggerDefinition>): Ma
     }.toMap()
 }
 
-/** 计划是谁建的,列表里标出来源好追溯。 */
-private fun planSourceLabel(source: TriggerSource): String = when (source) {
-    TriggerSource.User -> tr(R.string.plans_source_user)
-    TriggerSource.Model -> tr(R.string.plans_source_model)
-    TriggerSource.External -> tr(R.string.plans_source_external)
+/**
+ * 什么时候跑,用人话写:「每天 08:00」「周一、周三 08:00」「每 30 分钟」「12月15日 09:00」。
+ * 时区和手机不同时才在后面写上;一次性的写日期和时刻,不再另写「下次」。
+ */
+internal fun planRepeatText(plan: TriggerDefinition, use24Hour: Boolean): String {
+    val zone = plan.calendarZone.takeIf { plan.calendarTime != null && it != ZoneId.systemDefault().id }?.let { " ($it)" }.orEmpty()
+    return when {
+        plan.calendarTime != null -> {
+            val days = if (plan.calendarDays.isEmpty()) tr(R.string.plans_every_day) else plan.calendarDays.joinToString(tr(R.string.list_sep)) {
+                if (it in 1..7) java.time.DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.SHORT, uiLocale()) else "?"
+            }
+            "$days ${plan.calendarClocks().joinToString(tr(R.string.list_sep))}$zone"
+        }
+        plan.intervalMs != null -> trPlural(R.plurals.plans_every_minutes, (plan.intervalMs!! / 60_000).toInt())
+        // 实际会跑的时刻:被「只在这段时间运行」推后的照推后的写,已到点的写现在
+        else -> tr(R.string.plans_once_at, formatPlanTime(upcoming(plan, System.currentTimeMillis(), 1).firstOrNull() ?: plan.nextAtMs, use24Hour))
+    }
 }
+
 /** 上次结果:时间、结果;那次检查记下了值时一起显示(检查失败、结果未知的那一次没有值,不拿更早的充数)。 */
 private fun lastResult(plan: TriggerDefinition, w: TriggerWindow, use24Hour: Boolean): String {
     val value = plan.lastValue?.takeIf { w.state in setOf(TriggerWindowState.Skipped, TriggerWindowState.ActionDispatched, TriggerWindowState.Delivered) }
@@ -439,7 +392,6 @@ private fun windowLabel(w: TriggerWindow): String = when (w.state) {
         CONDITION_COOLDOWN -> tr(R.string.plans_cooldown)
         CONDITION_PLAN_EDITED -> tr(R.string.trace_cancelled)
         CONDITION_PLAN_DISABLED -> tr(R.string.trace_cancelled)
-        PauseFlag.REASON -> tr(R.string.plans_skipped_paused)
         else -> tr(R.string.plans_unchanged)
     }
     TriggerWindowState.Failed -> failedReason(w)?.let { tr(R.string.plans_failed_reason, it) } ?: tr(R.string.step_failed)

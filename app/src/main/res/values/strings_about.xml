@@ -130,4 +130,5 @@
     <string name="licenses_note_models_dev">The built-in model facts (context, vision, tool calls, reasoning) are generated from its data. %1$s</string>
     <string name="about_update_download_size">Download update · %1$s</string>
     <string name="about_update_wifi_hint">Downloads automatically on Wi-Fi</string>
+    <string name="licenses_note_tailscale">Client library (tsnet) for “Use Tailscale” remote access, built into libmikats.so. %1$s</string>
 </resources>

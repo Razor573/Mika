@@ -20,9 +20,6 @@ data class IndexApp(
  * 端口自己办不了、要宿主（App）办的事。核心只认这个接口，App 侧实现；测试里用假的。
  */
 interface MiniAppHost {
-    /** 「暂停 Mika」开着：ask_mika、ai、script 都不跑（设计稿 §13）。 */
-    fun paused(): Boolean
-
     /** 这台手机能不能跑脚本动作（沙箱装好、是 arm64）。 */
     fun scriptsAvailable(): Boolean
 

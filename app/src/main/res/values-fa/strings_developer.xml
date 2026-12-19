@@ -1,28 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dev_adaptive">ابتدا خواندن عناصر، استفاده از تصویر در صورت نیاز</string>
-    <string name="dev_adaptive_sub">فقط وقتی نامشخص است تصویر می‌افزاید</string>
-    <string name="dev_inline">دریافت تغییرات صفحه پس از اقدامات</string>
-    <string name="dev_inline_sub">یک بار خواندن صفحه کمتر</string>
-    <string name="dev_batch">انجام چند مرحله در صورت اطمینان</string>
-    <string name="dev_batch_sub">بدون توقف برای پرسیدن از مدل</string>
     <string name="dev_deep_links">باز کردن مستقیم صفحهٔ مقصد</string>
     <string name="dev_deep_links_sub">مستقیم با پیوند می‌رود</string>
-    <string name="dev_light">سپردن مراحل ساده به مدل سبک</string>
-    <string name="dev_light_sub">مراحل سخت با مدل اصلی است</string>
-    <string name="dev_replay">تکرار روشی که دفعهٔ قبل موفق بود</string>
-    <string name="dev_replay_sub">اگر جور نشد به مدل برمی‌گردد</string>
-    <string name="dev_group">نحوهٔ کار میکا</string>
-    <string name="dev_autonomy">حالت خودکار</string>
-    <string name="dev_autonomy_sub">وقتی روشن است، Mika پیش از پرداخت هم نمی‌پرسد</string>
-    <string name="dev_note">معمولاً پیش‌فرض بماند.</string>
     <string name="dev_grounding">مکان‌یابی تصویری تأیید شده است</string>
     <string name="dev_grounding_sub">پس از آزمایش دقت مدل تصویری %1$s در مکان‌یابی، این گزینه را روشن کنید؛ در حالت خاموش، میکا پیش از لمس نقاط مشخص‌شده به شواهد دیگری نیاز دارد.</string>
-    <string name="dev_speed">سرعت</string>
     <string name="dev_experiments">آزمایش‌ها</string>
     <string name="dev_run_log">سوابق اجرا</string>
     <string name="dev_tools">ابزارها</string>
-    <string name="dev_screen_tables">جدول عناصر صفحهٔ جدید</string>
-    <string name="dev_screen_tables_sub">در اولین خواندن، فیلدهای تکراری جدول می‌شوند</string>
     <string name="dev_device_files">وارد کردن فایل‌های دستگاه</string>
 </resources>

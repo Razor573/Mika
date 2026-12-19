@@ -17,32 +17,22 @@ interface TaskActions {
     /** 打开这个对话时,把排在它下面、又没任务在跑的下一件取出来开始。 */
     fun drainFollowUps(conversationId: String) {}
     fun withdrawSteer(conversationId: String, messageId: String): Boolean = false
-    fun cancel()
-    fun resume()
-    fun takeOver()
-    fun handBack()
-    fun finishedMyself()
-    fun skip()
-    fun answer(text: String)
-    /** [key] 是卡片所属的那次申报。 */
-    fun approve(key: Int)
-    fun decline(key: Int)
-    /** 同意,并且这次任务内同类的不再问;默认同 [approve]。 */
-    fun approveForTask(key: Int) = approve(key)
     /** 并行任务时让服务显示这个对话的任务(只管显示:对外的状态流跟着它)。 */
     fun show(conversationId: String) {}
 
-    // 并行任务时应用内的按钮带着屏上的对话,只作用于该对话的任务;它已经没有任务就作废。默认同不带对话的版本。
-    fun cancelIn(conversationId: String) = cancel()
-    fun resumeIn(conversationId: String) = resume()
-    fun takeOverIn(conversationId: String) = takeOver()
-    fun handBackIn(conversationId: String) = handBack()
-    fun finishedMyselfIn(conversationId: String) = finishedMyself()
-    fun skipIn(conversationId: String) = skip()
-    fun answerIn(conversationId: String, text: String) = answer(text)
-    fun approveIn(conversationId: String, key: Int) = approve(key)
-    fun approveForTaskIn(conversationId: String, key: Int) = approveForTask(key)
-    fun declineIn(conversationId: String, key: Int) = decline(key)
+    // 应用内的按钮带着屏上的对话,只作用于该对话的任务;它已经没有任务就作废。
+    fun cancelIn(conversationId: String)
+    fun resumeIn(conversationId: String)
+    fun takeOverIn(conversationId: String)
+    fun handBackIn(conversationId: String)
+    fun finishedMyselfIn(conversationId: String)
+    fun skipIn(conversationId: String)
+    fun answerIn(conversationId: String, text: String)
+    /** [key] 是卡片所属的那次申报。 */
+    fun approveIn(conversationId: String, key: Int)
+    fun declineIn(conversationId: String, key: Int)
+    /** 同意,并且这次任务内同类的不再问;默认同 [approveIn]。 */
+    fun approveForTaskIn(conversationId: String, key: Int) = approveIn(conversationId, key)
     /** 切换这个对话任务当前 App 的声音(恢复/再静上);没有任务就不动。 */
     fun togglePipSoundIn(conversationId: String) {}
 }
@@ -50,18 +40,9 @@ interface TaskActions {
 /** 结果卡片上记忆与技能提示的按钮;真机上由记忆存储与个人技能实现(读写在后台线程),测试里换成记录调用。 */
 interface LearningActions {
     suspend fun undo(token: String): Boolean
-    suspend fun approve(pendingId: String): Boolean
-    /**
-     * 结果卡片上对一条待批准的做法点「不要」:它改的是已有条目时恢复原来那份并保持生效,只有全新的条目才删除。
-     * [token] 是当初那次新增或修改的撤销令牌,还有效(没重启过)就撤销它;失效了再按条目现在有没有旧内容处理。
-     */
-    suspend fun reject(memoryId: String, token: String?): Boolean
     fun viewSkill(draftId: String)
     suspend fun restoreSkill(name: String)
     suspend fun deleteSkill(name: String)
-    /** 重新启用一条停用的操作路线([id] 是路线编号);默认不做,测试里按需要换成记录调用。 */
-    suspend fun restoreRoute(id: String) {}
-    suspend fun deleteRoute(id: String) {}
     /** 提示改了(撤销、批准后去掉那一行):存进对话并通知界面。 */
     suspend fun save(notes: RunNotes)
 }

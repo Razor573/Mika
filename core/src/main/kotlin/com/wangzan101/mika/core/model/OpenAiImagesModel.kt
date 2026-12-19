@@ -134,38 +134,7 @@ class OpenAiImagesModel(
         return ImageResponse(images, usageOf(rootJson["usage"] as? JsonObject))
     }
 
-    /** 有的服务商返回链接：按 http(s)、大小、文件头校验后读进内存。 */
-    private suspend fun downloadImage(url: String, revisedPrompt: String?): GeneratedImage {
-        val parsed = url.toHttpUrlOrNull() ?: throw ImageError.BadImage("image url is not http(s)")
-        if (parsed.scheme != "http" && parsed.scheme != "https") throw ImageError.BadImage("image url is not http(s)")
-        val req = Request.Builder().url(parsed).get().build()
-        return try {
-            withContext(Dispatchers.IO) {
-                http.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) throw ModelError.Server(resp.code)
-                    val body = resp.body ?: throw ImageError.BadImage("empty image response")
-                    val declared = body.contentLength()
-                    if (declared > MAX_IMAGE_BYTES) throw ImageError.TooLarge(declared)
-                    val out = ByteArrayOutputStream()
-                    body.byteStream().use { input ->
-                        val buf = ByteArray(64 * 1024)
-                        var total = 0L
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            total += n
-                            if (total > MAX_IMAGE_BYTES) throw ImageError.TooLarge(total)
-                            out.write(buf, 0, n)
-                        }
-                    }
-                    decodeImage(out.toByteArray(), revisedPrompt)
-                }
-            }
-        } catch (e: IOException) {
-            throw HttpSupport.networkError(http, req, e)
-        }
-    }
+    private suspend fun downloadImage(url: String, revisedPrompt: String?): GeneratedImage = downloadImageUrl(http, url, revisedPrompt)
 
     /** 服务商报的用量口径不完全一样：OpenAI 是 input/output_tokens，兼容服务有时用 prompt/completion_tokens。 */
     private fun usageOf(el: JsonObject?): Usage? {

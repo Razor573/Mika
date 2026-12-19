@@ -32,7 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.frontdesk.DeskTaskView
-import com.wangzan101.mika.ui.components.GlassBackdrop
+import dev.chrisbanes.haze.HazeState
 import com.wangzan101.mika.ui.components.GlassSurface
 import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.theme.MikaIcons
@@ -44,7 +44,7 @@ import com.wangzan101.mika.ui.theme.MikaType
 /** 聊天页右上角 ⋯:通话记录、这个对话里的事、通话设置、导出对话(对话里有消息时才有)。新对话在顶栏的笔和侧栏里,这里不重复。 */
 @Composable
 internal fun ChatMoreMenu(
-    backdrop: GlassBackdrop?,
+    haze: HazeState?,
     onRecords: () -> Unit,
     onTasks: () -> Unit,
     onCallSettings: () -> Unit,
@@ -58,7 +58,7 @@ internal fun ChatMoreMenu(
     Box {
         if (bare) {
             TopBarIcon(MikaIcons.More, label, "chat-more") { open = true }
-        } else GlassSurface(modifier = Modifier.size(MikaSize.IconButton), backdrop = backdrop, shape = CircleShape) {
+        } else GlassSurface(modifier = Modifier.size(MikaSize.IconButton), haze = haze, shape = CircleShape) {
             Box(
                 Modifier.fillMaxSize().clip(CircleShape).clickable(onClickLabel = label) { open = true }.testTag("chat-more"),
                 contentAlignment = Alignment.Center,

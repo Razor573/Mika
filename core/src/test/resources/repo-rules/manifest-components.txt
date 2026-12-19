@@ -21,7 +21,6 @@ receiver	com.wangzan101.mika.calls.CallNotificationAction
 receiver	com.wangzan101.mika.calls.OwnerReplyReceiver
 receiver	com.wangzan101.mika.setup.BootRestoreReceiver
 receiver	com.wangzan101.mika.setup.PairingCodeReceiver
-receiver	com.wangzan101.mika.task.ExternalScheduleReceiver
 receiver	com.wangzan101.mika.task.TriggerAlarmReceiver
 receiver	com.wangzan101.mika.teach.TeachReceiver
 service	com.wangzan101.mika.a11y.MikaAccessibilityService

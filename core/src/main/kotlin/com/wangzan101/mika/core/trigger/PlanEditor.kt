@@ -140,7 +140,8 @@ fun TriggerDefinition.toPlanDraft(): PlanDraft {
 }
 
 fun TriggerDefinition.toCopyPlanDraft(nowMs: Long): PlanDraft {
-    val draft = toPlanDraft().copy(enabled = false)
+    // 编辑页没有启用开关:复制出来的新任务和新建的一样是开着的
+    val draft = toPlanDraft().copy(enabled = true)
     return when {
         draft.repeat == PlanRepeat.Daily || draft.repeat == PlanRepeat.Weekly -> draft
         nextAtMs > nowMs -> draft.withCopiedFirstAt(nextAtMs)
@@ -253,9 +254,14 @@ fun editedTrigger(
             } catch (e: Exception) {
                 invalid(PlanValidation.InvalidClock)
             }
-            // 对话可以把日历计划的首次时段设在将来；钟点、时区和星期未变时沿用这个时段。
+            // 日历计划认领时才推进排期。等空闲可能跨过执行窗口，仍要保留原钟点给这次执行记账。
             val originalStart = original?.takeIf {
-                preserveFutureCalendarStart && it.nextAtMs > nowMs && it.matchesCalendarRule(clocks, zone.id, days)
+                preserveFutureCalendarStart && it.matchesCalendarRule(clocks, zone.id, days)
+            }?.takeIf {
+                // 时段没变(「随时」两侧都是空时段),而且在等什么才没被认领:有执行时段,或随时但只在空闲时执行
+                it.nextAtMs > nowMs || (it.enabled && draft.enabled &&
+                    it.executionWindowZone == execution?.first && it.executionWindows == execution?.second.orEmpty() &&
+                    (execution != null || (it.idleOnly && draft.whenIdle)))
             }?.nextAtMs
             nextAt = originalStart ?: nextCalendarAt(clocks, zone.id, days, nowMs)
             calendarTime = clocks.first()

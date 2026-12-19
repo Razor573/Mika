@@ -62,7 +62,7 @@ internal fun CapsuleController.zoom(on: Boolean) {
  * Mika 问你时作为回答,办完后在同一个对话里接着说,空闲时接着最近的对话或开新对话;后两种之后卡片跟着那个对话的任务看回答。
  */
 internal fun CapsuleController.send() {
-    // 暂停了 Mika:输入框里的话原样留着,不清掉、不发,恢复后还能接着发
+    // 在教 Mika:输入框里的话原样留着,不清掉、不发
     if (sendBlocked()) return
     val text = inputUi.draft.trim()
     val shot = inputUi.screen?.shot
@@ -76,13 +76,9 @@ internal fun CapsuleController.send() {
     refresh()
 }
 
-/** 暂停了 Mika、或在教 Mika 时不发:提示一句,返回 true。 */
+/** 在教 Mika 时不发:提示一句,返回 true。 */
 internal fun CapsuleController.sendBlocked(): Boolean {
     val app = context.applicationContext as? com.wangzan101.mika.MikaApp
-    if (com.wangzan101.mika.settings.MikaPause.get(context).paused()) {
-        android.widget.Toast.makeText(context, com.wangzan101.mika.i18n.tr(com.wangzan101.mika.R.string.pause_blocked_task), android.widget.Toast.LENGTH_LONG).show()
-        return true
-    }
     if (app != null && app.teachReady && app.teach.blocksTasks()) {
         android.widget.Toast.makeText(context, com.wangzan101.mika.i18n.tr(com.wangzan101.mika.R.string.teach_blocked_task), android.widget.Toast.LENGTH_LONG).show()
         return true

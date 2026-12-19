@@ -1,28 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dev_adaptive">Read elements first, images when needed</string>
-    <string name="dev_adaptive_sub">Adds a screenshot only when unclear</string>
-    <string name="dev_inline">Return screen changes after actions</string>
-    <string name="dev_inline_sub">One fewer separate screen read</string>
-    <string name="dev_batch">Do several steps when sure</string>
-    <string name="dev_batch_sub">No stopping to ask the model midway</string>
     <string name="dev_deep_links">Open the target page directly</string>
     <string name="dev_deep_links_sub">Jump straight there via a link</string>
-    <string name="dev_light">Easy steps go to the light model</string>
-    <string name="dev_light_sub">Hard steps still go to the main model</string>
-    <string name="dev_replay">Repeat what worked last time</string>
-    <string name="dev_replay_sub">Hands back to the model if it doesn\'t match</string>
-    <string name="dev_group">How Mika works</string>
-    <string name="dev_autonomy">Autonomous mode</string>
-    <string name="dev_autonomy_sub">When on, Mika doesn\'t ask before paying either</string>
-    <string name="dev_note">Usually leave as default.</string>
     <string name="dev_grounding">Vision grounding verified</string>
     <string name="dev_grounding_sub">Turn on once vision model %1$s has been tested to locate things accurately; when off, the positions it marks need other evidence before Mika taps them.</string>
-    <string name="dev_speed">Speed</string>
     <string name="dev_experiments">Experiments</string>
     <string name="dev_run_log">Run records</string>
     <string name="dev_tools">Tools</string>
-    <string name="dev_screen_tables">Compact new screen elements</string>
-    <string name="dev_screen_tables_sub">Repeated fields become a table on the first read</string>
     <string name="dev_device_files">Import device files</string>
 </resources>

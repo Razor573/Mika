@@ -393,6 +393,19 @@ else:
             self.assertEqual(("POST", "/api/v1/tasks/t1/wait", {"timeout_s": 1}), server.calls[-1])
             self.assertFalse(any(c[1].endswith("/cancel") for c in server.calls))
 
+    def test_unknown_status_from_a_newer_phone_counts_as_in_progress(self):
+        def handler(method, path, body):
+            if path.endswith("/t1"):
+                return 200, {**SNAPSHOT, "status": "warming_up"}, {}
+            if path.endswith("/wait"):
+                return 200, {**SNAPSHOT, "status": "warming_up", "changed": False}, {}
+            return None
+        with api(handler) as server:
+            result, body = self.invoke("task", "wait", "t1", "--timeout", "1", server=server)
+            self.assertEqual(0, result.returncode)
+            self.assertEqual("warming_up", body["status"])
+            self.assertEqual(("POST", "/api/v1/tasks/t1/wait", {"timeout_s": 1}), server.calls[-1])
+
     def test_cancel_acknowledgement_is_not_a_terminal_state(self):
         with api(lambda method, path, body: (202, {"task_id": "t1", "accepted": True}, {}) if path.endswith("/cancel") else None) as server:
             result, body = self.invoke("task", "cancel", "t1", server=server)
@@ -495,6 +508,31 @@ else:
             self.assertEqual("arguments", body["error"]["code"])
             self.assertIn("cannot be used with --url", body["error"]["message"])
             self.assertEqual([], server.calls)
+
+    def test_mika_package_rejection_names_the_reason_not_a_command_list(self):
+        # devices is the only command with no build to pick, and notification-doctor's own
+        # --package names the app to inspect; both messages must say so instead of listing
+        # the commands that accept the option, which the parser grows on its own.
+        for command, expected in (("devices", "no build to pick"),
+                                  ("notification-doctor --package com.example.app", "names the app to inspect")):
+            with self.subTest(command=command):
+                result, body = self.invoke("--package", "com.wangzan101.mika.dev", *command.split())
+                self.assertEqual(2, result.returncode, body)
+                self.assertEqual("arguments", body["error"]["code"])
+                self.assertIn(expected, body["error"]["message"])
+
+    def test_mika_package_is_accepted_by_every_adb_command_like_device(self):
+        cli = load_cli()
+        for argv in (["--package", "com.a", "device", "state"],
+                     ["device", "state", "--package", "com.a"],
+                     ["--package", "com.a", "call", "state"],
+                     ["--package", "com.a", "miniapp", "list"],
+                     ["--package", "com.a", "screen"],
+                     ["--package", "com.a", "task", "list"],
+                     ["--package", "com.a", "ui"]):
+            with self.subTest(argv=argv):
+                args = cli.parser().parse_args(argv)
+                self.assertEqual("com.a", args.mika_package)
 
     def test_notification_doctor_package_still_targets_the_app_to_inspect(self):
         cli = load_cli()

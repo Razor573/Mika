@@ -130,4 +130,5 @@
     <string name="licenses_note_models_dev">Los datos de modelos integrados (contexto, visión, llamadas a herramientas, razonamiento) se generan a partir de sus datos. %1$s</string>
     <string name="about_update_download_size">Descargar actualización · %1$s</string>
     <string name="about_update_wifi_hint">Se descarga automáticamente con Wi-Fi</string>
+    <string name="licenses_note_tailscale">Biblioteca cliente (tsnet) para el acceso remoto “Usar Tailscale”, incluida en libmikats.so. %1$s</string>
 </resources>

@@ -16,7 +16,7 @@
     <string name="hide">숨기기</string>
     <string name="show">표시</string>
     <string name="model_setup_title">모델 설정</string>
-    <string name="model_setup_lead">Mika는 직접 연결한 모델 서비스로 생각해요. 먼저 제공업체를 연결한 다음, 역할마다 모델을 고르세요.</string>
+    <string name="model_setup_lead">Mika는 직접 연결한 모델 서비스로 생각해요. 먼저 제공업체를 연결하세요. 연결하면 기본 모델이 자동으로 정해져요.</string>
     <string name="model_setup_onboarding_note">메인 모델만 필수예요. 비전 모델은 나중에 해도 돼요.</string>
     <string name="model_kind">API 유형</string>
     <string name="model_base_url">기본 URL</string>
@@ -31,7 +31,6 @@
     <string name="model_key_website">API 키 발급받기</string>
     <string name="model_test_save">테스트 후 저장</string>
     <string name="model_testing">테스트 중…</string>
-    <string name="model_test_catalog_note">이 제공업체의 모델 목록을 가져와 저장해요. 아직 메인 모델이 없으면 추천 모델에게 테스트 도구를 한 번 호출하게 하고, 성공할 때만 메인 모델로 지정해요.</string>
     <string name="next">다음</string>
     <string name="model_failed">연결에 실패했어요: %1$s</string>
     <string name="model_list_fail_auth">API 키가 유효하지 않거나 권한이 없어요</string>

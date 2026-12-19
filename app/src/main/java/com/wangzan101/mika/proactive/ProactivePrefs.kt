@@ -1,7 +1,6 @@
 package com.wangzan101.mika.proactive
 
 import android.content.SharedPreferences
-import com.wangzan101.mika.core.proactive.TriageConsent
 
 /**
  * 主动能力的几项小状态:打开功能的时间、上次锁屏的时间、去重表(只有通知键的哈希和时间,不含通知内容,也没有原始的键)、
@@ -26,40 +25,8 @@ class ProactivePrefs(private val prefs: SharedPreferences) : LearnPurges, AllowR
 
     fun clearDedup() { prefs.edit().remove(DEDUP).apply() }
 
-    /**
-     * 用户同意把通知文字发给哪一家的哪个模型(判定、归纳都用它);没同意过、或关掉总开关之后为 null。
-     * 没有它,什么都不发。
-     */
-    var consent: TriageConsent?
-        get() {
-            val provider = prefs.getString(CONSENT_PROVIDER, null) ?: return null
-            val model = prefs.getString(CONSENT_MODEL, null) ?: return null
-            return TriageConsent(provider, model)
-        }
-        set(v) {
-            val e = prefs.edit()
-            if (v == null) e.remove(CONSENT_PROVIDER).remove(CONSENT_MODEL)
-            else e.putString(CONSENT_PROVIDER, v.providerId).putString(CONSENT_MODEL, v.model)
-            e.commit()
-        }
-
-    /** 「敏感类推断」(健康、财务、宗教、政治、性取向);默认关。 */
-    var learnSensitive: Boolean
-        get() = prefs.getBoolean(LEARN_SENSITIVE, false)
-        set(v) { prefs.edit().putBoolean(LEARN_SENSITIVE, v).commit() }
-
-    /**
-     * 「任务里可以问通知」(以前叫「当日消息归纳」,键名没改):默认开(任务读通知靠它存的原文)。开着时归纳的 App 的通知原文会加密存在本机(最多两天,见 [NoticeJournalFile]);
-     * 关掉时存着的原文一并删掉(已经归纳出的句子和各级归纳留着)。
-     */
-    var learnDigest: Boolean
-        get() = prefs.getBoolean(LEARN_DIGEST, true)
-        set(v) { prefs.edit().putBoolean(LEARN_DIGEST, v).commit() }
-
-    /** 「自动把今天的消息带进任务」:默认关。开着时选了的 App 归纳出的东西(见 LearnRunner.observed)带进任务。 */
-    var learnCarry: Boolean
-        get() = prefs.getBoolean(LEARN_CARRY, false)
-        set(v) { prefs.edit().putBoolean(LEARN_CARRY, v).commit() }
+    /** 以前打开时要确认发给哪个模型,记在这两项里;现在开着就用选好的模型,旧记录动开关时删掉。 */
+    fun clearOldConsent() { prefs.edit().remove(CONSENT_PROVIDER).remove(CONSENT_MODEL).apply() }
 
     /** 用户自己改过「读取这些 App」没有;改过就不再自动选。 */
     var appsEdited: Boolean
@@ -137,9 +104,6 @@ class ProactivePrefs(private val prefs: SharedPreferences) : LearnPurges, AllowR
         // 键名里只写着判定,存的是判定和归纳共用的那一份同意
         private const val CONSENT_PROVIDER = "triage_consent_provider"
         private const val CONSENT_MODEL = "triage_consent_model"
-        private const val LEARN_SENSITIVE = "learn_sensitive"
-        private const val LEARN_DIGEST = "learn_digest"
-        private const val LEARN_CARRY = "learn_carry"
         private const val APPS_EDITED = "apps_edited"
         private const val APPS_AUTO = "apps_auto"
         private const val LEARN_PURGE_TOPICS = "learn_purge_topics"

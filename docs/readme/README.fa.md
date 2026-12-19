@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ eb7eb50f49c5 -->
+<!-- translated-from: README.md @ d60b87d92489 -->
 
 <div dir="rtl">
 
@@ -21,7 +21,7 @@
 
 <img src="../media/readme/hero.webp" width="100%" alt="انیمیشن معرفی Mika: با لوگوی Mika و جملهٔ «دستیار هوش مصنوعی‌ای که در گوشی شما زندگی می‌کند» شروع می‌شود؛ سپس می‌گویید «سه مغازهٔ چای‌شیر همین نزدیکی را مقایسه کن و یک جدول بساز» و همچنان در گوشی‌تان می‌گردید، در حالی که Mika یک برنامهٔ سفارش غذا را روی صفحهٔ پس‌زمینه‌اش باز می‌کند، مغازه‌ها را یکی‌یکی مقایسه می‌کند و یک جدول تحویل می‌دهد؛ سپس سه ضبط واقعی از صفحه: مقایسهٔ دو گوشی در وب به شکل جدول، ذخیرهٔ سه کافه‌ای که در Xiaohongshu دیده شده در Dianping، و رسم نمودار یک صورت‌حساب؛ و در پایان هشت نوع کاری که از پسش برمی‌آید" />
 
-[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md) · فارسی
+[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · [العربية](README.ar.md) · فارسی · [ئۇيغۇرچە](README.ug.md) · [Uyghurche](README.ug-Latn.md)
 
 <sub>این نسخه از README انگلیسی ترجمه شده است؛ اگر جایی نامأنوس به نظر می‌رسد یا با متن اصلی نمی‌خواند، از PR شما استقبال می‌کنیم.</sub>
 
@@ -94,6 +94,20 @@
 </tr>
 </table>
 
+<table>
+<tr>
+<th colspan="2" align="center">🤖 Any AI product can call Mika</th>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-doubao.webp" width="360" alt="In Doubao, say &quot;use Mika MCP, open Settings and look up this phone's model&quot;; Mika opens Settings in the background and replies with the model, system, chip, memory and storage" /><br/><b>Doubao</b><br/><sub>"Open Settings and tell me this phone's model"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-workbuddy.webp" width="360" alt="In WorkBuddy, say &quot;use Mika MCP to open Xiaohongshu and see what's there&quot;; Mika opens the app and lists the posts on the feed" /><br/><b>WorkBuddy</b><br/><sub>"Open Xiaohongshu and see what's there"</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-today.webp" width="180" alt="In Today, say &quot;open the first three jobs and just say hi&quot;; Mika opens each job on the app, greets the recruiter and moves on, then reports all three as delivered" /><br/><b>Today</b><br/><sub>"Open the first three jobs and say hi"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-manus.webp" width="180" alt="In Manus, ask to send a message to a test group; Mika opens WeChat, finds the group, sends the message and confirms it appeared" /><br/><b>Manus</b><br/><sub>"Send a message to the test group on WeChat"</sub></td>
+</tr>
+</table>
+
 | از کجا | چطور |
 |---|---|
 | **کپسول شناور** | در هر برنامه‌ای روی کپسول بزنید و **پرسیدن درباره این صفحه** را انتخاب کنید تا آنچه می‌بینید برایش فرستاده شود: «چه جوابی بدهم؟»، «این جاها را ذخیره کن»؛ تایپ کردن یا حرف زدن هم ممکن است |
@@ -128,7 +142,7 @@
 - **افزونه‌ها**: سرورهای MCP (Notion، GitHub و موارد دیگر، با راه‌اندازی راهنمایی‌شده) و پلاگین‌ها؛ یک ربات Feishu ([Feishu](../feishu.en.md)).
 - **دیدن همهٔ مراحل**: ببینید در هر مرحله روی چه چیزی زده و چه تایپ کرده است؛ مصرف توکن به تفکیک روز و ارائه‌دهنده.
 
-Mika به‌طور پیش‌فرض در **حالت پرسش** کار می‌کند: فقط پیش از خرج کردن پول (ثبت سفارش، پرداخت) از شما می‌پرسد و بقیهٔ کارها را خودش انجام می‌دهد. می‌توانید به‌جای آن به **حالت خودکار** بروید ([حالت پرسش و حالت خودکار](../modes.en.md)). برای جزئیات هر قابلیت، [قابلیت‌ها به تفصیل](../features.en.md) را ببینید.
+Mika فقط پیش از خرج کردن پول (ثبت سفارش، پرداخت) از شما می‌پرسد و بقیهٔ کارها را خودش انجام می‌دهد ([Mika پیش از چه کارهایی می‌پرسد](../modes.en.md)). برای جزئیات هر قابلیت، [قابلیت‌ها به تفصیل](../features.en.md) را ببینید.
 
 <details>
 <summary>برنامه‌ها و وب‌سایت‌هایی که دانش استفاده از آن‌ها از پیش در Mika هست (هر چیزی که در فهرست نیست هم کار می‌کند)</summary>
@@ -148,7 +162,7 @@ Mika به‌طور پیش‌فرض در **حالت پرسش** کار می‌کن
 
 ## روی کدام گوشی‌ها
 
-گفتگو، وب و فایل‌ها از Android 10 کار می‌کنند؛ کار با برنامه‌ها به Android 12 نیاز دارد و **Android 14 به بالا توصیه می‌شود**. مطمئن نیستید گوشی‌تان از پسش برمی‌آید؟ تنظیمات › پیشرفته › **بررسی سازگاری** را اجرا کنید: حدود یک دقیقه طول می‌کشد و می‌توانید با یک ضربه [نتیجه را برای ما بفرستید](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml).
+گفتگو، وب و فایل‌ها از Android 10 کار می‌کنند؛ کار با برنامه‌ها به Android 12 نیاز دارد و **Android 14 به بالا توصیه می‌شود**. مطمئن نیستید گوشی‌تان از پسش برمی‌آید؟ تنظیمات › کنترل گوشی › **بررسی سازگاری** را اجرا کنید: حدود یک دقیقه طول می‌کشد و می‌توانید با یک ضربه [نتیجه را برای ما بفرستید](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml).
 
 <details>
 <summary>الزامات با جزئیات</summary>
@@ -166,7 +180,7 @@ Mika به‌طور پیش‌فرض در **حالت پرسش** کار می‌کن
 
 - **Mika هیچ سروری ندارد**: آنچه می‌گویید و آنچه روی صفحه‌تان است فقط به ارائه‌دهندهٔ مدلی که تنظیم کرده‌اید می‌رود؛ کلیدهای API به‌صورت رمزنگاری‌شده روی گوشی ذخیره می‌شوند؛ حافظه، گفتگوها و سوابق اجرا روی دستگاه می‌مانند (پشتیبان‌گیری و انتقال اندروید آن‌ها را بدون کلیدها به گوشی جدید می‌برد)، و بررسی به‌روزرسانی فقط با GitHub ارتباط می‌گیرد (و با آینه‌های به‌روزرسانی فهرست‌شده در «درباره»؛ به‌طور پیش‌فرض روشن‌اند و می‌توانید آن‌ها را ویرایش یا خاموش کنید).
 - حافظه فقط ترجیحات و روش‌های انجام کار را که صریحاً به آن گفته‌اید نگه می‌دارد و می‌توانید آن‌ها را ببینید، ویرایش یا حذف کنید؛ رمزهای عبور، کدها و شماره‌کارت‌ها فقط وقتی نگه داشته می‌شوند که از آن بخواهید به خاطر بسپارد.
-- کار خودکار با برنامه‌ها و وب‌سایت‌های شخص ثالث ممکن است شرایط استفادهٔ آن‌ها را نقض کند، پس خودتان قضاوت کنید. برای کارهای مهم از حالت پرسش استفاده کنید و نتیجه را بررسی کنید ([سلب مسئولیت](../disclaimer.en.md)). برنامه‌هایی مثل WeChat سامانهٔ کنترل ریسک خودشان را دارند و ممکن است هنگام کار خودکار هشدار امنیتی نشان دهند یا ورود را محدود کنند: سرعت را کم نگه دارید و با حساب‌های مهم محتاط باشید.
+- کار خودکار با برنامه‌ها و وب‌سایت‌های شخص ثالث ممکن است شرایط استفادهٔ آن‌ها را نقض کند، پس خودتان قضاوت کنید. برای کارهای مهم نتیجه را بررسی کنید ([سلب مسئولیت](../disclaimer.en.md)). برنامه‌هایی مثل WeChat سامانهٔ کنترل ریسک خودشان را دارند و ممکن است هنگام کار خودکار هشدار امنیتی نشان دهند یا ورود را محدود کنند: سرعت را کم نگه دارید و با حساب‌های مهم محتاط باشید.
 
 <details>
 <summary><b>پرسش‌های رایج</b></summary>

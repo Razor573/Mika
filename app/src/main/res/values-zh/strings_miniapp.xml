@@ -40,11 +40,7 @@
     <string name="miniapp_suggestion">Mika 建议：%1$s</string>
     <string name="miniapp_suggestion_yes">好的</string>
     <string name="miniapp_suggestion_no">不用</string>
-    <string name="miniapp_paused">Mika 已暂停：这里照常能看、能记，交给 Mika 和 AI 的事等恢复后再做。</string>
     <string name="miniapp_unavailable">这个小应用已经不在了</string>
-    <string name="dev_miniapp_samples">装入样板小应用</string>
-    <string name="dev_miniapp_samples_sub">账本、价格盯梢、取件码</string>
-    <string name="dev_miniapp_samples_failed">没装上：%1$s</string>
     <string name="miniapp_new">新建</string>
     <string name="miniapp_list_empty">还没有小应用。跟 Mika 说你想要什么，它会帮你做一个。</string>
     <string name="miniapp_new_draft">帮我做一个小应用：</string>

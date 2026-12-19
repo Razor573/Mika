@@ -11,6 +11,7 @@ import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.accountSession
 import com.wangzan101.mika.settings.addProviderKey
 import com.wangzan101.mika.settings.chatGptSession
+import com.wangzan101.mika.settings.configById
 import com.wangzan101.mika.settings.hasKey
 import com.wangzan101.mika.settings.listModels
 import com.wangzan101.mika.settings.rememberModels
@@ -169,7 +170,7 @@ fun ModelSetupViewModel.removeProvider(providerId: String) {
             }
             // OpenRouter 授权来的 Key 随服务商一起删;OpenRouter 那边的 Key 要用户自己到 Keys 页面删
             store.removeProvider(providerId)
-            voiceAccounts?.deleteProviderWithVoiceUsage(providerId)
+            voiceAccounts?.deleteProviderWithVoiceUsage(providerId) { store.configById(it) != null }
         }
         _state.update { snapshot(it.copy(listing = it.listing - providerId)) }
     }

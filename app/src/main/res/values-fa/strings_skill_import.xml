@@ -32,7 +32,6 @@
     <string name="skill_update_overwrites">ویرایش‌های شما در این گوشی جایگزین می‌شوند.</string>
     <string name="skill_update_done">به‌روز شد. «بازگرداندن نسخهٔ قبلی» نسخهٔ قدیمی را برمی‌گرداند.</string>
     <string name="skill_rewrite_prompt">مهارت زیر را در قالب مهارت‌های Mika بازنویسی کن و به‌صورت یک مهارت شخصی جدید ذخیره کن. مراحل و بررسی‌هایش را نگه دار و مهارت اصلی را تغییر نده.\n\n%1$s</string>
-    <string name="skill_share_zip">اشتراک‌گذاری به‌صورت zip</string>
     <string name="skill_fix_line_endings">پایان خطوط یکسان شد</string>
     <string name="skill_fix_skill_file_renamed">فایل اصلی به‌عنوان SKILL.md استفاده شد</string>
     <string name="skill_fix_name_from_path">نام از پوشه گرفته شد</string>

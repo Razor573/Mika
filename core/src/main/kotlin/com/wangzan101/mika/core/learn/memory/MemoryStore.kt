@@ -55,8 +55,9 @@ class MemoryStore(
         true
     }
 
+    // 做法(用户亲口要求「以后都这样做」)不再等批准:以前存成待批准的读进来就按生效处理
     private fun tryLoad(): List<MemoryItem>? = try {
-        persistence.load().also { loaded = true }
+        persistence.load().map { if (it.status == MemoryStatus.pending) it.copy(status = MemoryStatus.active) else it }.also { loaded = true }
     } catch (e: Exception) {
         null
     }
@@ -75,7 +76,7 @@ class MemoryStore(
         if (_items.value.any { it.id == id }) return Result.failure(MemoryRejected("duplicate_id"))
         val item = MemoryItem(
             id = id, kind = kind, content = text, keywords = kws, source = source,
-            status = if (kind == MemoryKind.procedure) MemoryStatus.pending else MemoryStatus.active,
+            status = MemoryStatus.active,
             createdAt = now, updatedAt = now,
         )
         commit(_items.value + item)
@@ -83,8 +84,7 @@ class MemoryStore(
     }
 
     /**
-     * [keywords]/[source] 为 null 时沿用原值。做法的内容被新的非手写来源(模型提取、memory_save / memory_edit)改动后要重新批准;
-     * 只改关键词不算。用户在设置里改(manual)或不带来源的改动保持原状态。[userAsked] 同 [add]。
+     * [keywords]/[source] 为 null 时沿用原值;改了内容时 [MemoryItem.replaces] 记下改之前那份。[userAsked] 同 [add]。
      */
     fun update(id: String, content: String, keywords: List<String>?, source: MemorySource?, userAsked: Boolean = false): Result<Change.Updated> = synchronized(lock) {
         if (!reloadIfNeeded()) return Result.failure(MemoryRejected("unavailable"))
@@ -95,7 +95,6 @@ class MemoryStore(
         val kws = keywords?.let(::cleanKeywords) ?: before.keywords
         val src = source ?: before.source
         check(text, kws, src, userAsked)?.let { return Result.failure(it) }
-        val reapprove = before.kind == MemoryKind.procedure && source != null && source.type != "manual" && text != before.content
         val item = before.copy(
             content = text, keywords = kws, source = src, updatedAt = clock(),
             // 还在待批准时再改,replaces 仍是上一次批准过的那份(新条目没有,为 null):「不要」只回到批准过的内容
@@ -104,7 +103,6 @@ class MemoryStore(
                 text != before.content -> before.content
                 else -> before.replaces
             },
-            status = if (reapprove) MemoryStatus.pending else before.status,
         )
         commit(_items.value.map { if (it.id == id) item else it })
         Result.success(remember { Change.Updated(item, before, it) })
@@ -146,42 +144,6 @@ class MemoryStore(
         commit(next)
         undos.remove(token)
         true
-    }
-
-    fun approve(id: String): Boolean = synchronized(lock) {
-        if (!loaded) return false
-        val cur = _items.value
-        if (cur.none { it.id == id && it.status == MemoryStatus.pending }) return false
-        commit(cur.map { if (it.id == id) it.copy(status = MemoryStatus.active) else it })
-        true
-    }
-
-    /**
-     * 用户拒绝一条待批准的修改:把内容恢复成 [MemoryItem.replaces] 里那份并保持生效,而不是删掉整条。
-     * 只对待批准的已有条目(有 replaces)有效;新的待批准条目没有旧内容,返回 false。
-     */
-    fun revertPending(id: String): Boolean = synchronized(lock) {
-        if (!loaded) return false
-        val cur = _items.value
-        val item = cur.singleOrNull { it.id == id } ?: return false
-        if (item.status != MemoryStatus.pending) return false
-        val previous = item.replaces?.takeIf { it.isNotBlank() } ?: return false
-        commit(cur.map {
-            if (it.id == id) it.copy(content = previous, replaces = null, status = MemoryStatus.active, updatedAt = clock()) else it
-        })
-        true
-    }
-
-    /**
-     * 对一条待批准的做法点「不要」(结果卡片和设置页「待确认」共用)。条目已经不是待批准的(在别处批准过):不动它,
-     * 撤销令牌还有效也不撤。[token] 是当初那次新增或修改的撤销令牌:还有效(没重启过)就撤销它;
-     * 失效后(令牌只在内存里)按条目有没有旧内容处理:改的是已有条目就恢复原来那份并保持生效([revertPending]),全新的一条才删掉。
-     * 令牌那一次变更之后条目又被改过时(新增的做法批准后又被改成待批准),[undo] 不撤,同样按有没有旧内容处理,和重启过后一样。
-     */
-    fun rejectPending(id: String, token: String?): Boolean = synchronized(lock) {
-        if (_items.value.none { it.id == id && it.status == MemoryStatus.pending }) return false
-        if (token != null && undo(token)) return true
-        revertPending(id) || forget(id).isSuccess
     }
 
     fun setPinned(id: String, pinned: Boolean): Unit = synchronized(lock) {

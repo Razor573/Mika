@@ -105,8 +105,9 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
         val st = status()
         val devPageMissing = DeveloperSettings.developerOptionsPageMissing(app.packageManager)
         val wirelessMissing = DeveloperSettings.wirelessDebuggingMissing(app.contentResolver)
+        val d = com.wangzan101.mika.device.DeviceProfiles.identity
         DeviceFacts(
-            Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.SUPPORTED_ABIS.toList(),
+            d.manufacturer, d.model, d.androidRelease, d.sdk, d.abis,
             mem.totalMem, m.widthPixels, m.heightPixels,
             wirelessDebugging = !wirelessMissing,
             appVersion = BuildConfig.VERSION_NAME, appBuild = BuildConfig.GIT_HASH,

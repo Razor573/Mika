@@ -1,5 +1,6 @@
 package com.wangzan101.mika.miniapp
 
+import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.util.Log
 import com.wangzan101.mika.MikaApp
@@ -33,7 +34,6 @@ import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.memory.MemoryRuntime
 import com.wangzan101.mika.settings.FeatureFlags
-import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.modelFor
 import com.wangzan101.mika.voice.SpeechChoice
@@ -134,8 +134,8 @@ class MiniApps private constructor(context: Context) {
     /** 开着的数据来源按当前版本重排、当前版本没有的关掉；失败只记日志。 */
     private fun resyncFeeds(id: String) {
         runCatching { MiniAppFeeds.resync(app, id) }
-            .onSuccess { if (it.isNotEmpty()) Log.w(TAG, "feeds of $id not re-planned for the new version: $it") }
-            .onFailure { Log.w(TAG, "re-plan feeds of $id", it) }
+            .onSuccess { if (it.isNotEmpty()) MikaLog.w(TAG, "feeds of $id not re-planned for the new version: $it") }
+            .onFailure { MikaLog.w(TAG, "re-plan feeds of $id", it) }
     }
 
     /**
@@ -155,13 +155,13 @@ class MiniApps private constructor(context: Context) {
                 if (next != slots) flags.setCapsuleSlots(next)
             },
             deleteStore = { store.delete(id) },
-        )?.let { Log.w(TAG, "unpin $id from the capsule", it) }
+        )?.let { MikaLog.w(TAG, "unpin $id from the capsule", it) }
     }
 
     /** 把每个小应用库的 WAL 写回主库（备份、导出前）；一个失败不挡别的。 */
     fun checkpointAll() {
         store.list().forEach { e ->
-            runCatching { store.db(e.id).checkpoint() }.onFailure { Log.w(TAG, "checkpoint ${e.id} failed", it) }
+            runCatching { store.db(e.id).checkpoint() }.onFailure { MikaLog.w(TAG, "checkpoint ${e.id} failed", it) }
         }
     }
 
@@ -202,18 +202,18 @@ class MiniApps private constructor(context: Context) {
     private val deskApps by lazy { DeskApps(store) }
 
     /**
-     * 改进信号（设计稿 §11.5）：交出回答之后在后台起草一条建议。暂停着不做；失败只记日志。
+     * 改进信号（设计稿 §11.5）：交出回答之后在后台起草一条建议。失败只记日志。
      * 信号里没带用户这次的话，提示里用户的话给空（核心的 [com.wangzan101.mika.core.miniapp.MiniAppPort.signals] 只传 id 和信号）。
      */
     private fun onSignals(id: String, signals: Set<String>) {
-        if (signals.isEmpty() || MikaPause.get(app).paused()) return
+        if (signals.isEmpty()) return
         MemoryRuntime.of(app).scope.launch(Dispatchers.IO) {
             try {
                 drafting.withLock { draft(id, signals) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "drafting a suggestion for $id failed", e)
+                MikaLog.w(TAG, "drafting a suggestion for $id failed", e)
             }
         }
     }
@@ -231,14 +231,14 @@ class MiniApps private constructor(context: Context) {
             // 提示里已经把名片和用户的话包好了，整段当一条消息发
             model.complete("", listOf(Message(Role.User, listOf(Part.Text(prompt)), Author.Mika)), emptyList())
         } ?: run {
-            Log.w(TAG, "drafting a suggestion for $id timed out")
+            MikaLog.w(TAG, "drafting a suggestion for $id timed out")
             return
         }
         val text = reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
         val primary = PRIMARY.firstOrNull { it in todo } ?: todo.first()
         val suggestion = Suggestions.parse(text, primary, now, "s-" + UUID.randomUUID().toString().take(8))
             ?: run {
-                Log.w(TAG, "the suggestion reply for $id was unusable")
+                MikaLog.w(TAG, "the suggestion reply for $id was unusable")
                 return
             }
         store.update(id) { e ->
@@ -249,44 +249,6 @@ class MiniApps private constructor(context: Context) {
 
     /** 真机上对 [AndroidSqlOpener] 跑一遍库契约 [SqlDbChecks]（开发者菜单「小应用库自检」）；返回失败项。 */
     internal fun selfTest(): List<String> = SqlDbChecks.run(AndroidSqlOpener, File(app.cacheDir, SELF_TEST_DIR))
-
-    /**
-     * 开发者菜单「装入样板小应用」：把技能里的三个例子（core 资源 `skills/miniapp-authoring/examples/`）经 [port] 存进来，
-     * 同名的已有就跳过；新建的账本放几行不同来源的数据（Mika 记的、自动记的、导入的），行上的来源标记和「撤销这条」才看得到。
-     * 返回账本的 id；存不进去抛出，消息是保存结果的原话。
-     */
-    internal suspend fun installSamples(): String {
-        val existing = store.list().associateBy { it.name }
-        var ledger: String? = null
-        SAMPLES.forEach { name ->
-            val path = "$SAMPLES_DIR/$name.json"
-            val text = MiniApps::class.java.classLoader?.getResourceAsStream(path)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                ?: error("missing resource $path")
-            val example = Json.parseToJsonElement(text).jsonObject
-            val manifest = example.getValue("manifest").jsonObject
-            val appName = manifest.getValue("name").jsonPrimitive.content
-            val id = existing[appName]?.id ?: run {
-                val files = example.getValue("files").jsonArray.map { MiniAppJson.decodeFromJsonElement(FileChange.serializer(), it) }
-                val note = (example["note"] as? JsonPrimitive)?.content.orEmpty()
-                val req = SaveRequest(null, null, manifest, null, files, note, confirmDestructive = false, conversationId = null)
-                when (val r = port.save(req)) {
-                    is SaveOutcome.Saved -> r.entry.id.also { if (name == LEDGER) seedLedger(it) }
-                    else -> error("$name: $r")
-                }
-            }
-            if (name == LEDGER) ledger = id
-        }
-        return ledger ?: error("no ledger sample")
-    }
-
-    private fun seedLedger(id: String) {
-        val engine = store.engine(id, zone)
-        listOf(
-            "mika:ask" to """{"amount": 18.5, "category": "吃饭", "note": "午饭"}""",
-            "feed:bank" to """{"amount": 42, "category": "购物", "note": "银行扣款"}""",
-            "import" to """{"amount": 6, "category": "交通", "note": "地铁"}""",
-        ).forEach { (source, params) -> engine.run("add", Json.parseToJsonElement(params).jsonObject, source) }
-    }
 
     /**
      * 试跑自检：一页带一条 console.error、一个引用了不存在的列的表单、没声明 net 却要联网的一张图和一个 WebSocket，
@@ -420,9 +382,6 @@ class MiniApps private constructor(context: Context) {
         private const val TAMPER_THREW = "tampered case threw"
         private const val MOVE_THREW = "moved case threw"
         private const val DRAFT_TIMEOUT_MS = 60_000L
-        private const val SAMPLES_DIR = "skills/miniapp-authoring/examples"
-        private const val LEDGER = "ledger"
-        private val SAMPLES = listOf(LEDGER, "price-watch", "parcel-codes")
 
         /** 起草时当起因记下的信号：参数被拒优先于用了只读 SQL。 */
         private val PRIMARY = listOf("rejected_params", "raw_sql")

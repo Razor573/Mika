@@ -1,21 +1,15 @@
 package com.wangzan101.mika.proactive
 
-import com.wangzan101.mika.core.proactive.TriageConsent
 import com.wangzan101.mika.settings.FeatureFlagsCapsuleTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LearnPrefsTest {
-    // 没同意过;敏感类推断默认关;任务里可以问通知默认开;自动带进任务默认关;名单没改过、不是自动选的
+    // 名单没改过、不是自动选的
     @Test fun defaults() {
         val p = ProactivePrefs(FeatureFlagsCapsuleTest.MemoryPrefs())
-        assertNull(p.consent)
-        assertFalse(p.learnSensitive)
-        assertTrue(p.learnDigest)
-        assertFalse(p.learnCarry)
         assertFalse(p.appsEdited)
         assertFalse(p.appsAuto)
     }
@@ -23,23 +17,9 @@ class LearnPrefsTest {
     @Test fun switchesSurvive() {
         val raw = FeatureFlagsCapsuleTest.MemoryPrefs()
         val p = ProactivePrefs(raw)
-        p.learnSensitive = true
-        p.learnCarry = true
         p.appsAuto = true
         val back = ProactivePrefs(raw)
-        assertTrue(back.learnSensitive)
-        assertTrue(back.learnCarry)
         assertTrue(back.appsAuto)
-    }
-
-    // 判定和归纳共用的那一份同意:记下、读回、清掉
-    @Test fun consentSurvivesAndCanBeCleared() {
-        val raw = FeatureFlagsCapsuleTest.MemoryPrefs()
-        val p = ProactivePrefs(raw)
-        p.consent = TriageConsent("p1", "m1")
-        assertEquals(TriageConsent("p1", "m1"), ProactivePrefs(raw).consent)
-        p.consent = null
-        assertNull(ProactivePrefs(raw).consent)
     }
 
     // 没做成的删除要记到下一次进程里

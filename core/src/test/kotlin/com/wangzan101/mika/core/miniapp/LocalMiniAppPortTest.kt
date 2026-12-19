@@ -41,7 +41,6 @@ class LocalMiniAppPortTest {
 
     /** 假宿主：记下每次调用，按设好的回复答。 */
     private class FakeHost : MiniAppHost {
-        var paused = false
         var scripts = true
         var aiReply = ""
         /** 不为 null 时 ai 等它完成才答（模型还在想）。 */
@@ -58,7 +57,6 @@ class LocalMiniAppPortTest {
         val prompts = mutableListOf<String>()
         val scriptRuns = mutableListOf<Pair<File, String>>()
 
-        override fun paused() = paused
         override fun scriptsAvailable() = scripts
         override suspend fun askMika(appId: String, goal: String): String = "started".also { asked += goal }
         override suspend fun ai(appId: String, prompt: String): String {
@@ -370,16 +368,6 @@ class LocalMiniAppPortTest {
         // 值里的 {{…}} 不会再被替换
         port.run(id, "look_up", obj("""{"what":"{{what}}"}"""), "user", true)
         assertEquals(listOf("帮我查 " + PageValues.mark("{{what}}") + " 的价格"), host.asked)
-    }
-
-    @Test fun pausedBlocksDeferredOnly() = runTest {
-        val id = create()
-        host.paused = true
-        assertTrue(port.run(id, "add", obj("""{"amount":5}"""), "user", true) is ActionResult.Wrote)
-        listOf("look_up" to obj("""{"what":"a"}"""), "classify" to obj("""{"text":"a"}"""), "categorize" to none).forEach { (action, params) ->
-            assertEquals(action, "paused", (port.run(id, action, params, "user", true) as ActionResult.Rejected).code)
-        }
-        assertTrue(host.asked.isEmpty() && host.prompts.isEmpty() && host.scriptRuns.isEmpty())
     }
 
     // ---- 查询 ----

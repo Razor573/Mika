@@ -1,8 +1,4 @@
 <resources>
-    <string name="pocket_guard_title">Perlindungan sentuhan di saku</string>
-    <string name="pocket_guard_summary">Layar hitam saat tertutup dan gelap; geser untuk keluar</string>
-    <string name="pocket_guard_unavailable">Memerlukan sensor jarak dan cahaya.</string>
+    <string name="pocket_mode_summary">Di saku, layar menjadi hitam agar tidak tersentuh dan terkunci saat tugas selesai</string>
     <string name="pocket_guard_exit">Geser ke kanan untuk keluar</string>
-    <string name="pocket_completion_lock_title">Kunci setelah tugas selesai</string>
-    <string name="pocket_completion_lock_summary">Jika masih di saku</string>
 </resources>

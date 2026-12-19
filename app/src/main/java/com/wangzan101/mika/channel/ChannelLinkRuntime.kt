@@ -1,8 +1,8 @@
 package com.wangzan101.mika.channel
 
+import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.Delivery
@@ -116,7 +116,6 @@ abstract class ChannelLinkRuntime(protected val context: Context) : ChannelRunti
     protected fun setState(value: ChannelConnectionState) { mutableState.value = value }
 
     @Synchronized override fun sync(): Boolean {
-        if (FeatureFlags.get(context).quitRequested()) return false
         if (!isBound() || !isEnabled()) {
             setState(if (isBound()) ChannelConnectionState.Off else ChannelConnectionState.NeedsBinding)
             return false
@@ -142,7 +141,7 @@ abstract class ChannelLinkRuntime(protected val context: Context) : ChannelRunti
     }
 
     @Synchronized override fun ensureRunning() {
-        if (FeatureFlags.get(context).quitRequested() || !isBound() || !isEnabled()) return
+        if (!isBound() || !isEnabled()) return
         // 已经连着就别再拉一遍:回前台每次都会走到这里,别把已连接的状态打回「正在连接」
         if (monitor?.isActive == true && registration != null) return
         context.startChannelService(service) { setState(ChannelConnectionState.Failed(it.message ?: it::class.simpleName.orEmpty())) }
@@ -195,13 +194,13 @@ abstract class ChannelLinkRuntime(protected val context: Context) : ChannelRunti
             } catch (e: Exception) {
                 if (isRevoked(e)) {
                     // 凭证被撤销、作废:重试不会好。关掉接收、改成「需要重新绑定」、停掉保活服务
-                    Log.w(tag, "Credentials rejected: ${e.message}")
+                    MikaLog.w(tag, "Credentials rejected: ${e.message}")
                     saveEnabled(false)
                     setState(ChannelConnectionState.NeedsBinding)
                     context.stopService(Intent(context, service))
                     return
                 }
-                Log.w(tag, "Connection failed", e)
+                MikaLog.w(tag, "Connection failed", e)
                 onSessionFailure(e)
                 setState(ChannelConnectionState.Failed(failureMessage(e)))
                 delay(backoff.nextDelay())

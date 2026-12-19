@@ -38,6 +38,7 @@ import java.net.UnknownHostException
 object OpenAiVideos : VideoBackend {
     override val id = "openai-videos"
     override val modelHint = "sora-2"
+    override val models = listOf("sora-2", "sora-2-pro")
 
     /** 文档只收这三个时长;工具给的秒数按最近的一档发。 */
     internal val SECONDS = listOf(4, 8, 12)

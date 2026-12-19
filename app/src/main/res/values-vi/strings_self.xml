@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_pip_operate">Thao tác trực tiếp trên khung xem nhỏ</string>
-    <string name="settings_external_schedule">Cho phép script tạo tác vụ theo lịch</string>
-    <string name="settings_external_schedule_sub">Ứng dụng khác có thể tạo tác vụ hẹn giờ qua broadcast</string>
     <string name="self_notify_channel">Hành động của Mika</string>
     <string name="self_notify_channel_desc">Những gì Mika mở hoặc yêu cầu bạn xem</string>
     <string name="self_notify_open">Xem</string>

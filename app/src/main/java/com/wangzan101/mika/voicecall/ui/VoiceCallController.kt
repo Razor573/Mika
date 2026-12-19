@@ -368,7 +368,7 @@ class VoiceCallController(
                     startedTask(result)?.let(transcript::onTask)
                     typedDeskResult(result).let {
                         transcript.onAssistant(it)
-                        feed.onAssistant(it, isFinal = true)
+                        feed.onAssistant(it)
                     }
                     session.onLocalReply()
                 }
@@ -378,7 +378,7 @@ class VoiceCallController(
                 if (isFinal) transcript.onUser(text)
             },
             onAssistantTranscript = { text, isFinal ->
-                feed.onAssistant(text, isFinal)
+                feed.onAssistant(text)
                 if (isFinal) transcript.onAssistant(text)
             },
             onAssistantDraft = feed::onAssistantDraft,

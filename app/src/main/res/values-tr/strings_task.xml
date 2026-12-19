@@ -7,9 +7,6 @@
     <string name="parallel_low_ram">Bu telefonda az bellek var, bu yüzden aynı anda tek bir uygulama kullanılır</string>
     <string name="skill_suspended">Bu beceri son zamanlarda çalışmıyor, bu yüzden duraklatıldı: %1$s</string>
     <string name="skill_verified">Beceri işe yaradı, artık normal kullanımda: %1$s</string>
-    <string name="skill_learned">Mika bir beceri öğrendi: %1$s</string>
-    <string name="skill_app_draft">Mika, %1$s hakkında incelemeniz için birkaç olgu not etti</string>
-    <string name="skill_app_revised">Mika, %1$s hakkındaki notlarını incelemeniz için düzeltti</string>
     <string name="recovered_result">Kurtarılan görev sonucu</string>
     <string name="recover_delivery_failed">Son görev bitti, ancak sonuç bildirimi başarısız oldu. Sohbeti kontrol edin.</string>
     <string name="recover_maybe_delivered">Son sonuç zaten teslim edilmiş olabilir. İki kez yapmamak için önce sohbeti kontrol edin.</string>
@@ -41,7 +38,7 @@
     <string name="task_no_a11y">Mika\'nın erişilebilirlik hizmeti kapalı. Sistem ayarlarında Erişilebilirlik altında Mika\'yı açın.</string>
     <string name="task_a11y_not_running">Mika\'nın erişilebilirlik hizmeti etkin, ancak Android onu bağlamadı. Sistem ayarlarında Erişilebilirlik altında Mika\'yı kapatıp yeniden açın. Android engelliyorsa, önce Mika\'nın uygulama bilgisinde kısıtlı ayarlara izin verin.</string>
     <string name="task_error">Görev hatası: %1$s</string>
-    <string name="task_app_blocked">\“%1$s\” devre dışı, bu yüzden Mika onu okuyamıyor veya çalıştıramıyor. Ayarlar › Uygulama erişimi\'nde izin verin ve tekrar deneyin.</string>
+    <string name="task_app_blocked">\“%1$s\” devre dışı, bu yüzden Mika onu okuyamıyor veya çalıştıramıyor. Ayarlar › Telefon kontrolü › Uygulama erişimi\'nde izin verin ve tekrar deneyin.</string>
     <string name="task_app_this_app">Bu uygulama</string>
     <string name="task_app_protected">Bu ekranı kendiniz halletmeniz gerekiyor; Mika onu otomatikleştiremez.</string>
     <string name="task_app_unverified">Hangi uygulamanın önde olduğu doğrulanamadı, bu yüzden daha fazla işlem yapılmadı. Tekrar deneyin ya da önce hedef uygulamayı açın.</string>
@@ -77,7 +74,6 @@
     <string name="screens_hide_preview">Canlı ekranı gizle</string>
     <string name="screens_waiting">Bekleniyor</string>
     <string name="screens_needs_you">Size ihtiyaç duyuyor</string>
-    <string name="task_trigger_time_limit">Zamanlanmış görev %1$d dakikadan uzun sürdü, bu yüzden durdu.</string>
     <string name="trigger_failed_streak">Zamanlanmış görev art arda %1$d kez başarısız oldu</string>
     <string name="trigger_failed_streak_hint">Bu planı Zamanlanmış görevler sayfasından duraklatabilir veya değiştirebilirsiniz.</string>
     <string name="chip_thinking">Düşünüyor</string>
@@ -86,4 +82,5 @@
     <string name="task_video_submitted">Video işi gönderildi</string>
     <string name="task_video_queued">Video işi sırada</string>
     <string name="task_video_running">Video oluşturuluyor…</string>
+    <string name="skill_learned_trial">Mika bir beceri öğrendi, şimdi deneniyor: %1$s</string>
 </resources>

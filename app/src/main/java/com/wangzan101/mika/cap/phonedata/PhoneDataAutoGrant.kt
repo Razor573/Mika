@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * 平时用到某类数据时照旧先补再读([ShellBroker.ensure]),这里只是提前做完;补不上的不管,原来经界面的路照样走。
  */
 internal object PhoneDataAutoGrant {
-    suspend fun watch(status: Flow<BuiltinShellStatus>, active: () -> Boolean, grant: suspend () -> Unit) {
+    suspend fun watch(status: Flow<BuiltinShellStatus>, grant: suspend () -> Unit) {
         status.distinctUntilChanged().collect { s ->
-            if (s == BuiltinShellStatus.Running && active()) runCatching { grant() }
+            if (s == BuiltinShellStatus.Running) runCatching { grant() }
         }
     }
 }

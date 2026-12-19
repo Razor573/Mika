@@ -1,26 +1,20 @@
 package com.wangzan101.mika.settings.ui
 
 import androidx.compose.foundation.background
-import com.wangzan101.mika.ui.components.LoadingNote
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +25,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,23 +37,18 @@ import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.cap.phone.a11y.launchableApps
 import com.wangzan101.mika.core.cap.phone.OperatingPace
+import com.wangzan101.mika.proactive.LazyPage
+import com.wangzan101.mika.proactive.card
+import com.wangzan101.mika.proactive.label
 import com.wangzan101.mika.settings.FeatureFlags
-import com.wangzan101.mika.ui.components.EmptyNote
-import com.wangzan101.mika.ui.components.GroupCard
-import com.wangzan101.mika.ui.components.GroupLabel
-import com.wangzan101.mika.ui.components.Hairline
-import com.wangzan101.mika.ui.components.ListRow
-import com.wangzan101.mika.ui.components.LocalPlainList
+import com.wangzan101.mika.ui.components.AppIcon
+import com.wangzan101.mika.ui.components.LoadingNote
 import com.wangzan101.mika.ui.components.MikaDialog
-import com.wangzan101.mika.ui.components.PageIntro
-import com.wangzan101.mika.ui.components.PageScaffold
 import com.wangzan101.mika.ui.components.RadioRow
 import com.wangzan101.mika.ui.components.RowChevron
-import com.wangzan101.mika.ui.components.RowValue
 import com.wangzan101.mika.ui.components.SearchField
-import com.wangzan101.mika.ui.components.TileTone
-import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaShapes
+import com.wangzan101.mika.ui.theme.MikaSize
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 import kotlinx.coroutines.CancellationException
@@ -72,57 +64,29 @@ import kotlinx.coroutines.sync.withLock
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
-internal enum class AppPaceListMode { Loading, Empty, Content }
-
+/** 列表里的一个 App;[pace] 为 null 是跟随全局。 */
 internal data class AppPaceItem(
     val packageName: String,
     val label: String,
-    val pace: OperatingPace,
+    val pace: OperatingPace?,
 )
 
-internal fun resolveAppPaceListMode(overrides: Map<String, OperatingPace>?): AppPaceListMode = when {
-    overrides == null -> AppPaceListMode.Loading
-    overrides.isEmpty() -> AppPaceListMode.Empty
-    else -> AppPaceListMode.Content
-}
-
-internal fun sortedAppPaceItems(
+/**
+ * 手机上装着的 App 分两组:进页面时已单独设置过的([pinned])在上,其余在下,都按名字排;
+ * [query] 按名字或包名筛。没装的 App 即使在覆盖表里也不列(表里照旧留着,装上后就生效)。
+ */
+internal fun appPaceGroups(
+    installed: List<Pair<String, String>>,
     overrides: Map<String, OperatingPace>,
-    installed: List<Pair<String, String>>,
-): List<AppPaceItem> {
-    val labels = installed.toMap()
-    return overrides.entries
-        .map { (pkg, pace) ->
-            val label = labels[pkg]?.takeIf { it.isNotBlank() } ?: pkg
-            AppPaceItem(pkg, label, pace)
-        }
-        .sortedWith(
-            compareBy<AppPaceItem>(
-                { it.label.lowercase(Locale.ROOT) },
-                { it.label },
-                { it.packageName.lowercase(Locale.ROOT) },
-                { it.packageName },
-            ),
-        )
-}
-
-internal fun filterAppPaceCandidates(
-    installed: List<Pair<String, String>>,
-    already: Set<String>,
+    pinned: Set<String>,
     query: String,
-): List<Pair<String, String>> {
+): Pair<List<AppPaceItem>, List<AppPaceItem>> {
     val needle = query.trim()
-    return installed
-        .filter { (pkg, label) ->
-            pkg !in already && (needle.isEmpty() || pkg.contains(needle, ignoreCase = true) || label.contains(needle, ignoreCase = true))
-        }
-        .sortedWith(
-            compareBy<Pair<String, String>>(
-                { it.second.lowercase(Locale.ROOT) },
-                { it.second },
-                { it.first },
-            ),
-        )
+    val items = installed
+        .filter { (pkg, label) -> needle.isEmpty() || pkg.contains(needle, true) || label.contains(needle, true) }
+        .map { (pkg, label) -> AppPaceItem(pkg, label.takeIf { it.isNotBlank() } ?: pkg, overrides[pkg]) }
+        .sortedWith(compareBy<AppPaceItem>({ it.label.lowercase(Locale.ROOT) }, { it.label }, { it.packageName }))
+    return items.partition { it.packageName in pinned }
 }
 
 /**
@@ -150,24 +114,27 @@ internal class AppPaceSaver(
 }
 
 /**
- * 设置 › 干活时 › 操作节奏 › 按应用设置:列表里每个 App 单独一档(快/标准/像人),可增可改可删;
- * 没列入的跟随全局档位。第一次打开时内置 careful App 已预置为「像人」(见 [FeatureFlags.appPaceOverrides])。
+ * 设置 › 手机操作 › 操作节奏:上面是所有 App 的全局三档,下面按应用设置:列出手机上装着的 App(图标、名字、档位),点一行选
+ * 跟随全局 / 快 / 标准 / 像人。单独设置过的在上面一组;内置 careful App 装了的话第一次打开时已是「像人」
+ * (见 [FeatureFlags.appPaceOverrides])。分组按进来时定,改了不当场挪位置。
  */
 @Composable
 fun AppPaceScreen(
     global: OperatingPace,
+    onGlobal: (OperatingPace) -> Unit,
     flags: FeatureFlags,
     onBack: () -> Unit,
     loadApps: (suspend () -> List<Pair<String, String>>)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val c = MikaTheme.colors
     val saver = remember(flags) { AppPaceSaver(persist = flags::setAppPaceOverrides) }
     var overrides by remember { mutableStateOf<Map<String, OperatingPace>?>(null) }
+    var pinned by remember { mutableStateOf<Set<String>>(emptySet()) }
     var apps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var adding by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<String?>(null) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var editing by remember { mutableStateOf<AppPaceItem?>(null) }
+    val state = rememberLazyListState()
 
     // 打开页面就并行读一次(没初始化过会把内置 careful App 预置进去);本机应用清单只本地用,不发给任何模型
     LaunchedEffect(flags) {
@@ -193,103 +160,66 @@ fun AppPaceScreen(
             overridesDeferred.await() to appsDeferred.await()
         }
         apps = loadedApps
+        pinned = loadedOverrides.keys
         overrides = loadedOverrides
     }
 
-    fun apply(next: Map<String, OperatingPace>) {
-        overrides = next
-        saver.enqueue(scope, next)
+    val current = overrides
+    val (custom, others) = remember(current, pinned, apps, search) {
+        current?.let { appPaceGroups(apps, it, pinned, search) } ?: (emptyList<AppPaceItem>() to emptyList())
     }
+    val globalName = paceName(global)
+    val followName = stringResource(R.string.settings_pace_follow_global)
 
-    val items = remember(overrides, apps) {
-        overrides?.let { sortedAppPaceItems(it, apps) }.orEmpty()
-    }
-
-    PageScaffold(stringResource(R.string.settings_pace_per_app), onBack) {
-        PageIntro(stringResource(R.string.settings_pace_per_app_intro, paceName(global)))
-        when (resolveAppPaceListMode(overrides)) {
-            AppPaceListMode.Loading -> {
-                GroupCard {
-                    LoadingNote(
-                        stringResource(R.string.appaccess_loading),
-                        Modifier.testTag("app-pace-loading"),
-                    )
-                }
-            }
-            AppPaceListMode.Empty -> {
-                GroupCard {
-                    EmptyNote(
-                        stringResource(R.string.settings_pace_per_app_empty),
-                        Modifier.testTag("app-pace-empty"),
-                    )
-                    Hairline(start = 16.dp)
-                    ListRow(
-                        icon = MikaIcons.Plus,
-                        title = stringResource(R.string.settings_pace_per_app_add),
-                        first = true,
-                        titleColor = c.ink,
-                        tone = TileTone.Accent,
-                        onClick = { adding = true },
-                        modifier = Modifier.testTag("app-pace-add"),
-                    )
-                }
-            }
-            AppPaceListMode.Content -> {
-                GroupLabel("${stringResource(R.string.settings_pace_per_app)} · ${items.size}")
-                GroupCard {
-                    items.forEachIndexed { i, item ->
-                        ListRow(
-                            icon = null,
-                            title = item.label,
-                            subtitle = item.packageName.takeIf { it != item.label },
-                            first = i == 0,
-                            titleMaxLines = 1,
-                            onClick = { editing = item.packageName },
-                            modifier = Modifier.testTag("app-pace-row-${item.packageName}"),
-                        ) {
-                            RowValue(paceName(item.pace))
-                            RowChevron()
-                        }
-                    }
-                }
-                GroupCard {
-                    ListRow(
-                        icon = MikaIcons.Plus,
-                        title = stringResource(R.string.settings_pace_per_app_add),
-                        first = true,
-                        titleColor = c.ink,
-                        tone = TileTone.Accent,
-                        onClick = { adding = true },
-                        modifier = Modifier.testTag("app-pace-add"),
-                    )
+    LazyPage(stringResource(R.string.settings_pace), onBack, state) {
+        // 上面是所有 App 的全局档,下面按应用单独设;没单独设的跟着全局
+        label("global") { stringResource(R.string.settings_pace_all_apps) }
+        card("global") {
+            OperatingPace.entries.forEach { p ->
+                row(p.name) { first ->
+                    RadioRow(paceLabel(p), selected = p == global, onClick = { onGlobal(p) }, subtitle = paceDetail(p), first = first,
+                        modifier = Modifier.testTag("pace-global-${p.name.lowercase(Locale.ROOT)}"))
                 }
             }
         }
+        label("per-app") { stringResource(R.string.settings_pace_per_app) }
+        item(key = "search", contentType = 3) {
+            Column {
+            Text(stringResource(R.string.settings_pace_per_app_sub), Modifier.padding(start = 4.dp, bottom = 8.dp), style = MikaType.Caption, color = MikaTheme.colors.ink3)
+            SearchField(
+                search, { search = it }, stringResource(R.string.settings_pace_per_app_search),
+                Modifier.testTag("app-pace-search"),
+            )
+            Spacer(Modifier.height(12.dp))
+            }
+        }
+        if (current == null) {
+            item(key = "loading") { LoadingNote(stringResource(R.string.appaccess_loading), Modifier.testTag("app-pace-loading")) }
+            return@LazyPage
+        }
+        if (custom.isNotEmpty()) {
+            label("custom") { "${stringResource(R.string.settings_pace_per_app_custom)} · ${custom.size}" }
+            card("custom") { custom.forEach { item -> row(item.packageName) { first -> AppPaceRow(item, item.pace?.let { paceName(it) } ?: followName, first) { editing = item } } } }
+        }
+        if (others.isNotEmpty()) {
+            label("others") { stringResource(R.string.settings_pace_per_app_others, globalName) }
+            card("others") { others.forEach { item -> row(item.packageName) { first -> AppPaceRow(item, item.pace?.let { paceName(it) } ?: followName, first) { editing = item } } } }
+        }
     }
 
-    if (adding) AppPacePickerDialog(
-        installed = apps,
-        already = overrides.orEmpty().keys,
-        onDismiss = { adding = false },
-        onPick = { pkg ->
-            adding = false
-            editing = pkg
-        },
-    )
-
-    editing?.let { pkg ->
-        val current = overrides.orEmpty()[pkg]
-        val label = apps.firstOrNull { it.first == pkg }?.second?.takeIf { it.isNotBlank() } ?: pkg
+    editing?.let { item ->
+        val now = current.orEmpty()[item.packageName]
         AppPaceEditDialog(
-            pkg = pkg,
-            label = label,
-            current = current,
+            item = item,
+            current = now,
+            globalName = globalName,
             onSelect = { pace ->
-                if (pace != current) apply(overrides.orEmpty() + (pkg to pace))
-                editing = null
-            },
-            onRemove = {
-                apply(overrides.orEmpty() - pkg)
+                val base = overrides.orEmpty()
+                val next = if (pace == null) base - item.packageName else base + (item.packageName to pace)
+                if (next != base) {
+                    overrides = next
+                    saver.enqueue(scope, next)
+                }
                 editing = null
             },
             onDismiss = { editing = null },
@@ -297,53 +227,68 @@ fun AppPaceScreen(
     }
 }
 
+/** 一个 App:图标、名字,右边是它的档位;点整行改。 */
+@Composable
+private fun AppPaceRow(item: AppPaceItem, value: String, first: Boolean, onClick: () -> Unit) {
+    val c = MikaTheme.colors
+    val hairStart = with(LocalDensity.current) { 60.dp.toPx() }
+    Row(
+        Modifier.fillMaxWidth()
+            .drawBehind { if (!first) drawLine(c.hair, Offset(hairStart, 0f), Offset(size.width, 0f), strokeWidth = 1f) }
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = MikaSize.RowMin)
+            .padding(horizontal = 16.dp)
+            .testTag("app-pace-row-${item.packageName}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppIcon(item.packageName)
+        Spacer(Modifier.width(14.dp))
+        Text(item.label, Modifier.weight(1f).padding(vertical = 11.dp), style = MikaType.Body, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(12.dp))
+        // 名字占满剩下的宽度,档位贴右边(RowValue 自己也带 weight,会和名字平分);和箭头的间距照 ListRow 行尾
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(value, style = MikaType.Value, color = c.ink3, maxLines = 1)
+            RowChevron()
+        }
+    }
+}
+
+/** 改一个 App 的档位:顶上是它的图标和名字,四选一(跟随全局 / 快 / 标准 / 像人),点了就存。 */
 @Composable
 private fun AppPaceEditDialog(
-    pkg: String,
-    label: String,
+    item: AppPaceItem,
     current: OperatingPace?,
-    onSelect: (OperatingPace) -> Unit,
-    onRemove: () -> Unit,
+    globalName: String,
+    onSelect: (OperatingPace?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val c = MikaTheme.colors
     MikaDialog(
         onDismissRequest = onDismiss,
-        title = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(item.packageName)
+                Spacer(Modifier.width(12.dp))
+                Text(item.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        },
         text = {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (pkg != label) {
-                    Text(
-                        pkg,
-                        style = MikaType.Caption,
-                        color = c.ink3,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.fillMaxWidth().clip(MikaShapes.Button).background(c.fill)) {
-                    OperatingPace.entries.forEachIndexed { index, pace ->
+                    RadioRow(
+                        title = stringResource(R.string.settings_pace_follow_global_now, globalName),
+                        selected = current == null,
+                        onClick = { onSelect(null) },
+                        first = true,
+                        modifier = Modifier.testTag("app-pace-option-global"),
+                    )
+                    OperatingPace.entries.forEach { pace ->
                         RadioRow(
                             title = paceName(pace),
                             selected = pace == current,
                             onClick = { onSelect(pace) },
-                            first = index == 0,
+                            first = false,
                             modifier = Modifier.testTag("app-pace-option-${pace.name.lowercase(Locale.ROOT)}"),
-                        )
-                    }
-                }
-                if (current != null) {
-                    Column(Modifier.fillMaxWidth().clip(MikaShapes.Button).background(c.fill)) {
-                        ListRow(
-                            icon = null,
-                            title = stringResource(R.string.settings_pace_per_app_remove),
-                            first = true,
-                            titleColor = c.bad,
-                            onClick = onRemove,
-                            modifier = Modifier.testTag("app-pace-remove"),
                         )
                     }
                 }
@@ -357,113 +302,31 @@ private fun AppPaceEditDialog(
     )
 }
 
-/** 添加 App:本机装了的 App 里搜一个(包名或名字),已设置过的不再出现。 */
+/** 档位的短名字(「快」不带「(默认)」);手机操作页那一行右边和单个 App 的档位都用它。 */
 @Composable
-private fun AppPacePickerDialog(
-    installed: List<Pair<String, String>>,
-    already: Set<String>,
-    onDismiss: () -> Unit,
-    onPick: (String) -> Unit,
-) {
-    val c = MikaTheme.colors
-    var search by rememberSaveable { mutableStateOf("") }
-    val candidates = remember(installed, already, search) {
-        filterAppPaceCandidates(installed, already, search)
-    }
-    val pickLabel = stringResource(R.string.settings_pace_per_app_pick)
-    MikaDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.imePadding(),
-        title = { Text(stringResource(R.string.settings_pace_per_app_add)) },
-        text = {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val listMaxHeight = if (constraints.hasBoundedHeight) {
-                    (maxHeight * 0.52f).coerceIn(140.dp, 360.dp)
-                } else {
-                    320.dp
-                }
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // 列表在 MikaDialog 的 surface 上,需要回退到 fill 才看得出搜索框轮廓
-                    CompositionLocalProvider(LocalPlainList provides false) {
-                        SearchField(
-                            value = search,
-                            onValueChange = { search = it },
-                            placeholder = stringResource(R.string.settings_pace_per_app_search),
-                            modifier = Modifier.testTag("app-pace-search"),
-                            onClear = { search = "" },
-                            clearTag = "app-pace-search-clear",
-                        )
-                    }
-                    if (candidates.isEmpty()) {
-                        EmptyNote(
-                            stringResource(R.string.settings_pace_per_app_none),
-                            Modifier.testTag("app-pace-picker-empty"),
-                        )
-                    } else {
-                        LazyColumn(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = listMaxHeight)
-                                .clip(MikaShapes.Button)
-                                .background(c.fill)
-                                .testTag("app-pace-picker-list"),
-                        ) {
-                            itemsIndexed(candidates, key = { _, item -> item.first }) { index, (pkg, label) ->
-                                if (index > 0) Hairline(start = 14.dp)
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable(role = Role.Button, onClickLabel = pickLabel) { onPick(pkg) }
-                                        .testTag("app-pace-pick-$pkg")
-                                        .heightIn(min = 52.dp)
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            label,
-                                            style = MikaType.Body,
-                                            color = c.ink,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (pkg != label) {
-                                            Text(
-                                                pkg,
-                                                style = MikaType.Caption,
-                                                color = c.ink3,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                    Icon(
-                                        MikaIcons.Plus,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = c.accent,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag("app-pace-picker-cancel")) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-    )
-}
+internal fun paceName(p: OperatingPace): String = stringResource(
+    when (p) {
+        OperatingPace.FAST -> R.string.settings_pace_fast_short
+        OperatingPace.STANDARD -> R.string.settings_pace_standard
+        OperatingPace.HUMAN -> R.string.settings_pace_human
+    },
+)
 
+/** 全局档位的名字和说明(「快」带「(默认)」)。 */
 @Composable
-private fun paceName(p: OperatingPace): String = stringResource(
+private fun paceLabel(p: OperatingPace): String = stringResource(
     when (p) {
         OperatingPace.FAST -> R.string.settings_pace_fast
         OperatingPace.STANDARD -> R.string.settings_pace_standard
         OperatingPace.HUMAN -> R.string.settings_pace_human
+    },
+)
+
+@Composable
+private fun paceDetail(p: OperatingPace): String = stringResource(
+    when (p) {
+        OperatingPace.FAST -> R.string.settings_pace_fast_detail
+        OperatingPace.STANDARD -> R.string.settings_pace_standard_detail
+        OperatingPace.HUMAN -> R.string.settings_pace_human_detail
     },
 )

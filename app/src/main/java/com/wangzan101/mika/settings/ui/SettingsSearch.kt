@@ -17,9 +17,7 @@ internal sealed interface SettingsDestination {
     data object Personas : SettingsDestination
     data object Memory : SettingsDestination
     data object Skills : SettingsDestination
-    data object AutoArchive : SettingsDestination
     data object Proxy : SettingsDestination
-    data object Quit : SettingsDestination
     data object About : SettingsDestination
 }
 
@@ -41,8 +39,6 @@ internal enum class SettingsRequirement {
     Memory,
     /** 接入了模型下的子页路由。 */
     ModelSubPages,
-    /** Android 16+ 的实时任务通知。 */
-    LiveTaskUpdates,
 }
 
 /**
@@ -58,7 +54,7 @@ internal data class SettingsSearchEntry(
     val aliases: List<Int> = emptyList(),
 )
 
-/** 一条条目换成当前语言后的样子:[path] 是「组 › 上级页」连起来的一行。 */
+/** 一条条目换成当前语言后的样子:[path] 是上级页连起来的一行(首页不写组名,首页上的一行没有路径)。 */
 internal data class SettingsSearchItem(
     val entry: SettingsSearchEntry,
     val title: String,

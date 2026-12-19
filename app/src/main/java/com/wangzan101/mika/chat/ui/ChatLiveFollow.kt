@@ -1,5 +1,5 @@
 package com.wangzan101.mika.chat.ui
-import com.wangzan101.mika.chat.SharedFile
+import com.wangzan101.mika.cap.sandbox.SharedFile
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.task.SteerNote
@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.wangzan101.mika.chat.ui.ChatReduce.actionsOf
 import com.wangzan101.mika.chat.ui.ChatReduce.active
 import com.wangzan101.mika.chat.ui.ChatReduce.needsUser
 import com.wangzan101.mika.chat.ui.ChatReduce.reduce
@@ -94,10 +93,7 @@ internal class ChatLiveFollow(private val vm: ChatViewModel, private val session
             val exchanges = ui.exchanges.toMutableList()
             if (liveIndex in exchanges.indices) {
                 val ex = exchanges[liveIndex].copy(activities = list)
-                exchanges[liveIndex] = ex.copy(
-                    steps = rows(ex, toolLabels::label, appLabel),
-                    stepActions = actionsOf(list, appLabel, toolLabels::label),
-                )
+                exchanges[liveIndex] = ex.copy(steps = rows(ex, toolLabels::label, appLabel))
             }
             ui.copy(exchanges = exchanges)
         }

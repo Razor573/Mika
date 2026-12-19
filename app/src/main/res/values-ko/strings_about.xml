@@ -130,4 +130,5 @@
     <string name="licenses_note_models_dev">내장 모델 정보(컨텍스트, 이미지 이해, 도구 호출, 추론)는 이 데이터로 생성합니다. %1$s</string>
     <string name="about_update_download_size">업데이트 다운로드 · %1$s</string>
     <string name="about_update_wifi_hint">Wi-Fi에 연결되면 자동으로 다운로드됩니다</string>
+    <string name="licenses_note_tailscale">“Tailscale 사용” 원격 연결용 클라이언트 라이브러리(tsnet), libmikats.so에 포함. %1$s</string>
 </resources>

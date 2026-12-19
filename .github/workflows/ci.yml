@@ -88,6 +88,12 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-36 build-tools;35.0.0"
+      # 调试包里带「用 Tailscale」的子进程（companions/tailscale），构建时用 Go 现编。
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: companions/tailscale/go.mod
+          cache: true
+          cache-dependency-path: companions/tailscale/go.sum
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic

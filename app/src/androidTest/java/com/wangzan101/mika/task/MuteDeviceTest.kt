@@ -34,7 +34,6 @@ class MuteDeviceTest {
     private lateinit var shell: IMikaShell
     private val model = ScriptedModel()
     private lateinit var clock: String
-    private var muteWas = true
 
     @Before
     fun setUp() {
@@ -44,8 +43,6 @@ class MuteDeviceTest {
             ?: error("no clock app handles ACTION_SHOW_ALARMS")
         DeviceSupport.resetScreens(SETTINGS, clock)
         shell.setAudioMode(clock, "allow")
-        muteWas = FeatureFlags.get(context).muteTarget()
-        FeatureFlags.get(context).setMuteTarget(true)
         testTasks.modelFactory = { _, _ -> model }
         testTasks.lightModelFactory = { _, _ -> null }
         testTasks.visionModelFactory = { _, _ -> null }
@@ -55,7 +52,6 @@ class MuteDeviceTest {
     fun tearDown() {
         DeviceTaskState.runs.value.forEach { it.cancel() }
         pollUntil(15_000) { DeviceTaskState.busy.value.takeIf { !it } }
-        FeatureFlags.get(context).setMuteTarget(muteWas)
         testTasks.modelFactory = TaskEnvironment.defaultModelFactory
         testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
         testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory

@@ -30,12 +30,12 @@ import com.wangzan101.mika.core.tool.ToolDispatcher
 import com.wangzan101.mika.core.tool.ToolIndex
 import com.wangzan101.mika.memory.MemoryRuntime
 import com.wangzan101.mika.knowledge.FileRouteStore
-import com.wangzan101.mika.record.RunStore
+import com.wangzan101.mika.record.RunRecordStore
 import com.wangzan101.mika.settings.MemorySwitches
 import com.wangzan101.mika.ui.ToolLabels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -43,7 +43,7 @@ import java.util.UUID
 internal class LearnKit(
     val switches: MemorySwitches, val memory: MemoryStore?, val utterances: UserUtterances?, val dispatcher: ToolDispatcher,
     val agent: AgentLoop, val catalog: GuideCatalog, val knowledge: KnowledgeStore,
-    val model: ChatModel, val light: ChatModel?, val runStore: RunStore?,
+    val model: ChatModel, val light: ChatModel?, val runRecords: RunRecordStore?,
     val routesOn: Boolean, val priorTurns: List<Turn>,
 )
 
@@ -61,7 +61,6 @@ internal class RunTeardown(
     private val memoryRuntime: MemoryRuntime,
     private val snapshot: () -> TaskModelSnapshot?,
     private val routeStore: FileRouteStore,
-    private val workflowAttemptId: () -> String?,
     private val noticeTainted: () -> Boolean,
     private val provenance: () -> RunProvenance,
 ) {
@@ -71,7 +70,7 @@ internal class RunTeardown(
         val runId = state._runId.value
         val recorded = withContext(Dispatchers.IO) {
             try {
-                runId?.let { id -> k?.runStore?.events(id) }
+                runId?.let { id -> k?.runRecords?.events(id) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -94,7 +93,7 @@ internal class RunTeardown(
     suspend fun stopSummary(draft: String?): String? {
         val k = kit()
         val runId = state._runId.value
-        val recorded = withContext(Dispatchers.IO) { runId?.let { id -> runCatching { k?.runStore?.events(id) }.getOrNull() } }
+        val recorded = withContext(Dispatchers.IO) { runId?.let { id -> runCatching { k?.runRecords?.events(id) }.getOrNull() } }
         val events = recorded?.takeIf { e -> e.any { it is RunEvent.Activity } } ?: synchronized(state.activityLog) { state.activityLog.toList() }
         if (!StopSummary.worthSaying(events, draft)) return null
         // 还没完成装配就停下的也用开局快照，绝不在收尾时重读已经改变的设置。
@@ -110,22 +109,22 @@ internal class RunTeardown(
      * 结果交给用户之后调用(不拖慢、不改交出的回答):回答按用户的要求判结局([OutcomeJudge],轻量模型优先),
      * 记进运行记录和这一轮对话;只有办成的([LearnGate])才记路线、给回放的路线记成功。
      * 放弃、失败、取消的直接返回 null。普通任务没动过手(见 [AgentLoop.handsOn])时也跳过。
-     * 工作流要靠结局决定能否交接结果，纯文字步骤也要判。判不成是 [RunOutcome.Unknown]。
+     * 判不成是 [RunOutcome.Unknown]。
      */
     suspend fun settleOutcome(end: TaskState, conversations: ConversationStore): JudgedOutcome? {
         val k = kit() ?: return null
-        if (end !is TaskState.Succeeded || !shouldJudgeOutcome(end, k.agent.handsOn, workflowAttemptId())) return null
+        if (end !is TaskState.Succeeded || !k.agent.handsOn) return null
         val judged = OutcomeJudge(k.light ?: k.model, k.model).judge(k.agent.taskText ?: goal, end.answer, k.priorTurns)
         val runId = state._runId.value
         if (runId != null) withContext(Dispatchers.IO) {
-            k.runStore?.append(runId, judged.event(System.currentTimeMillis()))
-            if (BuildConfig.DEBUG) k.runStore?.mirrorToExternal(runId)
+            k.runRecords?.append(runId, judged.event(System.currentTimeMillis()))
+            if (BuildConfig.DEBUG) k.runRecords?.mirrorToExternal(runId)
             runCatching { conversations.updateTurn(conversationId, runId) { it.copy(result = judged.outcome.wire) } }
                 .onFailure { MikaLog.w(TAG, "could not save run outcome", it) }
         }
         k.agent.noteOutcome(judged.outcome)
         // 只有办成的才记成路线;从落盘的运行事件里取
-        if (workflowAttemptId() == null && runId != null && LearnGate.shouldSaveRoute(k.routesOn, end, judged.outcome, runId, goal)) k.runStore?.let { s ->
+        if (runId != null && LearnGate.shouldSaveRoute(k.routesOn, end, judged.outcome, runId, goal)) k.runRecords?.let { s ->
             saveRoute(goal, withContext(Dispatchers.IO) { s.events(runId) }, k.dispatcher.index)
         }
         return judged
@@ -148,13 +147,13 @@ internal class RunTeardown(
             screenMaps = memoryRuntime.screenMaps(),
             routes = routeStore,
             ids = { UUID.randomUUID().toString() },
-            autoApprove = env.evalHooks.autoApproveSkillDrafts,
-            yieldToForeground = { while (service.hasActiveRuns()) delay(500) },
+            // 等手上没有在跑的任务再学:任务名单一变就看一眼(排队的不算,和 hasActiveRuns 同一个口径)
+            yieldToForeground = { service.taskState.runs.first { !service.hasActiveRuns() } },
         )
         val notes = learning.learn(RunAftermath(
             conversationId, runId, k.agent.taskText ?: goal, end, k.utterances.takeIf { k.memory != null }?.all.orEmpty(), k.dispatcher.savedChanges, k.agent.usedMemoryIds,
             k.dispatcher.definitions().map { it.name }.toSet(), k.dispatcher.index,
-            events = { withContext(Dispatchers.IO) { runId?.let { k.runStore?.events(it) }.orEmpty() } },
+            events = { withContext(Dispatchers.IO) { runId?.let { k.runRecords?.events(it) }.orEmpty() } },
             origin = provenance().origin,
             knowledge = k.knowledge,
             outcome = outcome ?: RunOutcome.Unknown,
@@ -174,17 +173,15 @@ internal class RunTeardown(
      */
     private suspend fun rememberTask() {
         val runId = state._runId.value ?: return
-        val settings = memoryRuntime.settings()
-        // 这一轮开跑时定下的开关也要开着:不是主人在说话的那一轮(TaskRun.guest)开跑时就关了,不进主人的任务摘要
-        if (kit()?.switches?.taskMemoryEnabled == false || !settings.switches.value.taskMemoryEnabled) return
-        val events = withContext(Dispatchers.IO) { runCatching { kit()?.runStore?.events(runId) }.getOrNull() } ?: return
+        // 这一轮开跑时定下的开关要开着:不是主人在说话的那一轮(TaskRun.guest)开跑时就关了,不进主人的任务摘要
+        if (kit()?.switches?.taskMemoryEnabled == false) return
+        val events = withContext(Dispatchers.IO) { runCatching { kit()?.runRecords?.events(runId) }.getOrNull() } ?: return
         val labels = ToolLabels()
         val recorded = TaskMemoryRecorder.record(goal, events, System.currentTimeMillis(), UUID.randomUUID().toString(), labels::label) {
             ConfirmationNotifier.appLabel(service, it)
         } ?: return
         val task = NoticeRuns.summary(recorded, events, noticeTurnInContext = noticeTainted())
         withContext(Dispatchers.IO) {
-            if (!settings.switches.value.taskMemoryEnabled) return@withContext
             runCatching { memoryRuntime.taskMemory().add(task) }
                 .onFailure { MikaLog.w(TAG, "task memory not saved", it) }
         }
@@ -205,6 +202,3 @@ internal class RunTeardown(
         const val TAG = "MikaTask"
     }
 }
-
-internal fun shouldJudgeOutcome(end: TaskState, handsOn: Boolean, workflowAttemptId: String?): Boolean =
-    end is TaskState.Succeeded && (handsOn || workflowAttemptId != null)

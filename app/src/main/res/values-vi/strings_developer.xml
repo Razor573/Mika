@@ -1,28 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="dev_adaptive">Đọc phần tử trước, hình ảnh khi cần</string>
-    <string name="dev_adaptive_sub">Chỉ thêm ảnh khi đọc không rõ</string>
-    <string name="dev_inline">Trả về thay đổi màn hình sau mỗi thao tác</string>
-    <string name="dev_inline_sub">Bớt một lần đọc màn hình</string>
-    <string name="dev_batch">Thực hiện nhiều bước khi chắc chắn</string>
-    <string name="dev_batch_sub">Không dừng giữa chừng để hỏi mô hình</string>
     <string name="dev_deep_links">Mở trực tiếp trang đích</string>
     <string name="dev_deep_links_sub">Đi thẳng bằng liên kết</string>
-    <string name="dev_light">Bước dễ giao cho mô hình nhẹ</string>
-    <string name="dev_light_sub">Bước khó vẫn do mô hình chính làm</string>
-    <string name="dev_replay">Lặp lại cách đã hiệu quả lần trước</string>
-    <string name="dev_replay_sub">Không khớp thì trả lại mô hình</string>
-    <string name="dev_group">Cách Mika hoạt động</string>
-    <string name="dev_autonomy">Chế độ tự chủ</string>
-    <string name="dev_autonomy_sub">Khi bật, Mika không hỏi cả trước khi thanh toán</string>
-    <string name="dev_note">Thường cứ để mặc định.</string>
     <string name="dev_grounding">Đã xác minh định vị bằng thị giác</string>
     <string name="dev_grounding_sub">Bật khi mô hình thị giác %1$s đã được kiểm tra là xác định vị trí chính xác; khi tắt, các vị trí nó đánh dấu cần bằng chứng khác trước khi Mika nhấn vào.</string>
-    <string name="dev_speed">Tốc độ</string>
     <string name="dev_experiments">Thử nghiệm</string>
     <string name="dev_run_log">Bản ghi lần chạy</string>
     <string name="dev_tools">Công cụ</string>
-    <string name="dev_screen_tables">Thu gọn phần tử màn hình mới</string>
-    <string name="dev_screen_tables_sub">Lần đọc đầu gom trường lặp thành bảng</string>
     <string name="dev_device_files">Nhập tệp từ thiết bị</string>
 </resources>

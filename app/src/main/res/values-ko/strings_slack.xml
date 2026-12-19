@@ -42,8 +42,6 @@
     <string name="slack_workspace_label">워크스페이스</string>
     <string name="slack_owner_label">페어링된 소유자</string>
     <string name="slack_receive_title">Slack 메시지 수신</string>
-    <string name="slack_unlock_title">원격 화면 잠금 해제</string>
-    <string name="slack_unlock_subtitle">기본값은 꺼짐입니다. Slack DM으로 요청했을 때 화면이 잠겨 있으면 저장된 PIN 또는 비밀번호로 잠금을 해제합니다.</string>
     <string name="slack_actions_section">작업</string>
     <string name="slack_send_test">테스트 메시지 보내기</string>
     <string name="slack_sending_test">전송 중…</string>

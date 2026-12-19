@@ -82,27 +82,6 @@ class CapsuleControlsTest {
         assertEquals(1000 - 10, 1000 - CapsuleEdge.tuckedOffset(DockSide.Right, area, 8, extra) - extra)
     }
 
-    @Test fun fullscreenNeedsHiddenStatusBarAndAFullWidthForegroundApp() {
-        val full = CapsuleAppBounds(0, 0, 1080, 2400)
-        assertTrue(CapsuleFullscreen.matches(1080, 2400, false, full))
-        assertFalse(CapsuleFullscreen.matches(1080, 2400, true, full))
-        assertFalse(CapsuleFullscreen.matches(1080, 2400, null, full))
-        assertFalse(CapsuleFullscreen.matches(1080, 2400, false, null))
-        assertFalse(CapsuleFullscreen.matches(1080, 2400, false, CapsuleAppBounds(0, 0, 540, 2400)))
-        assertFalse(CapsuleFullscreen.matches(1080, 2400, false, CapsuleAppBounds(0, 0, 1080, 1200)))
-        assertFalse(CapsuleFullscreen.matches(1080, 2400, false, CapsuleAppBounds(0, 90, 1080, 2400)))
-        assertTrue(CapsuleFullscreen.matches(1080, 2400, false, CapsuleAppBounds(0, 0, 1080, 2300), 100))
-    }
-
-    @Test fun fullscreenAllowsLandscapeNavigationBarsAndDisplayCutouts() {
-        val landscape = CapsuleAppBounds(0, 0, 2300, 1080)
-        assertFalse(CapsuleFullscreen.matches(2400, 1080, false, landscape))
-        assertTrue(CapsuleFullscreen.matches(2400, 1080, false, landscape, rightInset = 100))
-        val cutout = CapsuleAppBounds(80, 0, 2400, 1080)
-        assertTrue(CapsuleFullscreen.matches(2400, 1080, false, cutout, leftInset = 80))
-        assertFalse(CapsuleFullscreen.matches(2400, 1080, true, cutout, leftInset = 80))
-    }
-
     @Test fun fullscreenHideAndExitRestoreTheExistingModel() {
         val model = CapsuleModel()
         val input = CapsuleInputs(emptyList(), CapsuleMode.Always, false, true, true)
@@ -112,11 +91,10 @@ class CapsuleControlsTest {
         assertEquals(CapsuleView.Hidden, model.update(input.copy(mode = CapsuleMode.Off), 3))
     }
 
-    @Test fun tileCanTurnOffButDoesNotEnableWithoutAccessibilityOrAfterQuit() {
-        assertEquals(CapsuleTileAction.TurnOff, CapsuleTilePolicy.action(CapsuleMode.Always, false, true))
-        assertEquals(CapsuleTileAction.OpenApp, CapsuleTilePolicy.action(CapsuleMode.Off, false, false))
-        assertEquals(CapsuleTileAction.OpenApp, CapsuleTilePolicy.action(CapsuleMode.Off, true, true))
-        assertEquals(CapsuleTileAction.TurnOn, CapsuleTilePolicy.action(CapsuleMode.Off, true, false))
+    @Test fun tileCanTurnOffButDoesNotEnableWithoutAccessibility() {
+        assertEquals(CapsuleTileAction.TurnOff, CapsuleTilePolicy.action(CapsuleMode.Always, false))
+        assertEquals(CapsuleTileAction.OpenApp, CapsuleTilePolicy.action(CapsuleMode.Off, false))
+        assertEquals(CapsuleTileAction.TurnOn, CapsuleTilePolicy.action(CapsuleMode.Off, true))
     }
 
     @Test fun enablingCapsuleRequestsAccessibilityOnlyWhenItIsMissing() {
@@ -171,5 +149,13 @@ class CapsuleControlsTest {
         // Run A ended and run B started while the capsule was hidden: show it.
         assertTrue(CapsuleEdge.shouldWake(hideAtEdge = true, visible = false, previous = runA, current = runB))
         assertTrue(CapsuleEdge.shouldWake(hideAtEdge = true, visible = true, previous = runA, current = runB))
+    }
+
+    @Test fun hiddenEdgeGlowShowsOnlyWhileRunningWithoutPendingNeeds() {
+        assertTrue(CapsuleEdge.showsRunningGlow(CapsuleKind.Running))
+        assertFalse(CapsuleEdge.showsRunningGlow(CapsuleKind.Running, needs = 1))
+        for (kind in CapsuleKind.entries.filter { it != CapsuleKind.Running }) {
+            assertFalse("expected no running edge glow for $kind", CapsuleEdge.showsRunningGlow(kind))
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.miniapp
 
+import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.os.Build
 import android.service.notification.NotificationListenerService
@@ -12,7 +13,7 @@ import com.wangzan101.mika.settings.FeatureFlags
 /**
  * 通知数据来源要不要通知监听连着（设计稿 §9.2「不看主动能力开没开；通知使用权是同一个」）。
  *
- * 要：没在「完全退出」、有一条开着的通知类数据来源。这时启用监听组件（[ListenerComponent]，
+ * 要：有一条开着的通知类数据来源。这时启用监听组件（[ListenerComponent]，
  * 不经主动能力的运行时）、请系统绑上；主动能力那边问 [keepBound]，为真时不请系统解绑（它关着、锁屏时本来会解绑），
  * 它自己照旧不读（关着不收、锁屏时略过）。
  * 不要了：主动能力关着时请系统解绑（Android 14 起有按组件名解绑的接口，更早的系统等下次连上时由主动能力解绑）；
@@ -31,14 +32,13 @@ object NoticeFeedListener {
     /** 此刻要不要通知监听连着（主动能力解绑前问）。第一次问时读一次登记。 */
     fun keepBound(context: Context): Boolean {
         val app = context.applicationContext
-        if (FeatureFlags.get(app).quitRequested()) return false
         return feedsOn ?: recompute(app)
     }
 
     /**
      * 重算并对齐监听：要了就启用组件、请系统绑上（已经绑着时这个请求什么都不做）；
      * 从要变成不要、主动能力又关着时请系统解绑。读盘，后台调；什么错都不往外抛。
-     * 开关数据来源、退出回来可能同时调，一次只办一个（[wanted] 的先读后写不能交错）。
+     * 开关数据来源、启动时可能同时调，一次只办一个（[wanted] 的先读后写不能交错）。
      */
     @Synchronized
     fun sync(context: Context) {
@@ -56,12 +56,12 @@ object NoticeFeedListener {
                 runCatching { NotificationListenerService.requestUnbind(ListenerComponent.of(app)) }
                     .onFailure { Log.i(TAG, "unbind refused: ${it.javaClass.simpleName}") }
             }
-        }.onFailure { Log.w(TAG, "could not sync the notification listener", it) }
+        }.onFailure { MikaLog.w(TAG, "could not sync the notification listener", it) }
     }
 
     /**
-     * 「完全退出」时调（这时 [keepBound] 已经为假）：主动能力关着、监听又为数据来源连着时请系统解绑——
-     * 主动能力开着时由它自己解绑。不读盘；什么错都不往外抛。回来时 [sync] 照常重新绑上。
+     * 导入备份后关闭 Mika 时调（[com.wangzan101.mika.MikaRestart]）：主动能力关着、监听又为数据来源连着时请系统解绑——
+     * 主动能力开着时由它自己解绑。不读盘；什么错都不往外抛。下次启动时 [sync] 照常重新绑上。
      */
     @Synchronized
     fun release(context: Context) {
@@ -73,7 +73,7 @@ object NoticeFeedListener {
                 runCatching { NotificationListenerService.requestUnbind(ListenerComponent.of(app)) }
                     .onFailure { Log.i(TAG, "unbind refused: ${it.javaClass.simpleName}") }
             }
-        }.onFailure { Log.w(TAG, "could not release the notification listener", it) }
+        }.onFailure { MikaLog.w(TAG, "could not release the notification listener", it) }
     }
 
     private fun recompute(app: Context): Boolean =

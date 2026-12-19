@@ -1,5 +1,6 @@
 package com.wangzan101.mika.task
 
+import com.wangzan101.mika.core.safety.guard.GuardCode
 import com.wangzan101.mika.core.agent.ChainLink
 import com.wangzan101.mika.core.agent.FailKind
 import com.wangzan101.mika.core.agent.FailureCode
@@ -33,8 +34,6 @@ class TaskFailureCopyTest {
         FailureCode.ModelAuth to emptyList(),
         FailureCode.IllegalHeader to emptyList(),
         FailureCode.QuotaExceeded to emptyList(),
-        FailureCode.TaskBudget(9001) to listOf("9001"),
-        FailureCode.DailyBudget("ProvZ", 7777) to listOf("ProvZ", "7777"),
         FailureCode.ProactiveBudget to emptyList(),
         FailureCode.ModelNotFound("", "") to emptyList(),
         FailureCode.ModelNotFound("modelQ", "") to listOf("modelQ"),
@@ -71,7 +70,7 @@ class TaskFailureCopyTest {
         FailureCode.GroupExhausted("grpG", "saidW") to listOf("grpG", "saidW"),
         FailureCode.Cancelled to emptyList(),
         FailureCode.Aborted to emptyList(),
-    ) + GuardWhy.entries.map { FailureCode.GuardStop("codeC", it) to listOf("codeC") }
+    ) + GuardWhy.entries.map { FailureCode.GuardStop(GuardCode.SandboxLoop, it) to listOf("sandbox_loop") }
 
     @Test fun everyFailureCodeHasTextWithItsArgumentsInEveryLanguage() {
         val previous = UiText.source

@@ -11,18 +11,8 @@
     <string name="settings_model">模型</string>
     <string name="settings_not_set">未設定</string>
     <string name="settings_phone_ops">手機操作</string>
-    <string name="settings_during_work">任務運行</string>
-    <string name="settings_saved_data">儲存的資料</string>
-    <string name="settings_web_logins">網站登入</string>
-    <plurals name="settings_count_sites">
-        <item quantity="other">%1$d 個</item>
-    </plurals>
     <string name="settings_advanced">進階</string>
-    <string name="settings_sandbox">檔案與計算環境</string>
-    <string name="settings_routes">記住的操作路線</string>
-    <plurals name="settings_count_routes">
-        <item quantity="other">%1$d 條</item>
-    </plurals>
+    <string name="settings_sandbox">執行環境</string>
     <string name="settings_developer">開發人員選項</string>
     <string name="settings_about">關於 Mika</string>
     <string name="pill_unsupported">不支援</string>
@@ -31,19 +21,11 @@
     <string name="sandbox_ready">已就緒</string>
     <string name="sandbox_preparing">準備中</string>
     <string name="sandbox_not_prepared">未準備</string>
-    <string name="settings_status">狀態</string>
     <string name="settings_a11y">無障礙服務</string>
-    <string name="settings_notif_master">允許通知</string>
-    <string name="settings_notif_off_note">開啟後，需要你確認、回答或任務完成時會提醒你。</string>
-    <string name="settings_task_notifs">任務通知</string>
-    <string name="settings_live_task_updates">即時任務通知</string>
-    <string name="settings_live_task_updates_detail">在系統設定中選擇是否在狀態列顯示進行中的任務</string>
-    <string name="settings_keep_on">螢幕保持常亮</string>
-    <string name="settings_mute">被操作的 App 靜音</string>
-    <string name="settings_animations_off">關掉系統動畫</string>
-    <string name="settings_animations_off_summary">整台手機生效，做完還原</string>
     <string name="settings_pace">操作節奏</string>
+    <string name="settings_pace_all_apps">所有 App</string>
     <string name="settings_pace_fast">快（預設）</string>
+    <string name="settings_pace_fast_short">快</string>
     <string name="settings_pace_fast_detail">步與步之間不停</string>
     <string name="settings_pace_standard">標準</string>
     <string name="settings_pace_standard_detail">像人打字，稍作停頓</string>
@@ -51,19 +33,12 @@
     <string name="settings_pace_human_detail">每一屏先看一會兒再點</string>
     <string name="settings_pace_per_app">按應用設定</string>
     <string name="settings_pace_per_app_sub">給操作太快會要求驗證的 App 單獨放慢</string>
-    <string name="settings_pace_per_app_intro">列表裡的 App 按自己的檔位執行；未列入的跟隨全域檔位（現在是 %1$s）。</string>
-    <string name="settings_pace_per_app_empty">還沒有按應用設定的 App。</string>
-    <string name="settings_pace_per_app_add">新增 App</string>
     <string name="settings_pace_per_app_search">搜尋 App</string>
-    <string name="settings_pace_per_app_none">沒有相符的 App</string>
-    <string name="settings_pace_per_app_pick">選它</string>
-    <string name="settings_pace_per_app_remove">刪除（跟隨全域檔位）</string>
-    <string name="settings_parallel">同時操作手機</string>
-    <plurals name="settings_count_tasks">
-        <item quantity="other">%1$d 個</item>
-    </plurals>
+    <string name="settings_pace_per_app_custom">單獨設定</string>
+    <string name="settings_pace_per_app_others">其他 App · 跟隨全域（%1$s）</string>
+    <string name="settings_pace_follow_global">跟隨全域</string>
+    <string name="settings_pace_follow_global_now">跟隨全域（%1$s）</string>
     <string name="capsule_settings_title">浮動膠囊</string>
-    <string name="capsule_settings_sub">用別的 App 時，在螢幕上看任務進展</string>
     <string name="capsule_settings_background">有的手機會關掉背景的 App；膠囊不見了的話，請在系統設定裡允許 Mika 在背景執行、自動啟動。</string>
     <string name="capsule_mode_off">關閉</string>
     <string name="capsule_mode_tasks">有任務時顯示</string>
@@ -72,33 +47,19 @@
     <string name="capsule_mode_tasks_detail">有任務在跑或等你時出現，做完幾秒後消失</string>
     <string name="capsule_mode_always_detail">沒有任務時也留一顆 Mika 圖示</string>
     <string name="capsule_idle_opacity">靜置不透明度</string>
-    <string name="capsule_idle_opacity_detail">幾秒沒碰後的顯示程度；需要你處理時始終完整顯示</string>
     <string name="capsule_card_size">卡片大小</string>
-    <string name="capsule_card_size_detail">展開的膠囊卡片與文字整體縮放；收起的一顆不變</string>
     <string name="capsule_card_size_small">小</string>
     <string name="capsule_card_size_normal">標準</string>
     <string name="capsule_card_size_large">大</string>
     <string name="capsule_card_size_xlarge">特大</string>
-    <string name="routes_saved">已記住的操作路線</string>
     <string name="loading">正在讀取</string>
-    <plurals name="routes_count">
-        <item quantity="other">%1$d 條 · 做過的事下次照著做，更快</item>
-    </plurals>
-    <string name="routes_clear_all">全部清除</string>
-    <string name="routes_clear_title">清除全部已記住的操作路線？</string>
-    <string name="routes_clear_body">清除後，做過的事下次會重新一步步來做，不影響別的設定。</string>
-    <string name="routes_disabled_note">多次對不上，已自動停用。重新啟用前不會自己照著做。</string>
-    <string name="route_disabled">這條操作路線多次對不上，已自動停用：%1$s</string>
-    <string name="routes_enable">重新啟用</string>
-    <string name="routes_delete_title">刪除這條路線？</string>
-    <string name="routes_delete_body">「%1$s」會被刪除，其他路線不受影響；下次這件事會重新一步步來做。</string>
     <string name="clear">清除</string>
     <string name="net_proxy">網路代理</string>
-    <string name="net_proxy_hint">Mika 呼叫模型（對話、模型清單、帳號登入）、在 App 裡下載更新、內建瀏覽器，以及「檔案與計算環境」裡的指令（那裡允許連網時）都走這個代理。這台手機和區域網路裡的位址（localhost、192.168.x.x、10.x.x.x、以 .local 結尾的名稱）一律直連，本機模型照常能用。可以帶「使用者:密碼@」，加密保存在這台手機上。留空表示直連。</string>
+    <string name="net_proxy_hint">Mika 呼叫模型（對話、模型清單、帳號登入）、在 App 裡下載更新、內建瀏覽器，以及「執行環境」裡的指令（那裡允許連網時）都走這個代理。這台手機和區域網路裡的位址（localhost、192.168.x.x、10.x.x.x、以 .local 結尾的名稱）一律直連，本機模型照常能用。可以帶「使用者:密碼@」，加密保存在這台手機上。留空表示直連。</string>
     <string name="net_proxy_summary">模型請求、更新、內建瀏覽器和檔案環境的命令走這個代理</string>
     <string name="details">詳情</string>
     <string name="net_proxy_invalid">寫成 http://主機:連接埠 的樣子（也可以是 socks5、socks5h、https），主機前面可以帶「使用者:密碼@」。</string>
-    <string name="net_proxy_container_only">https:// 代理只給「檔案與計算環境」裡的指令用，Mika 自己的連線照舊直連。想全部走代理，請用 http:// 或 socks5://。</string>
+    <string name="net_proxy_container_only">https:// 代理只給「執行環境」裡的指令用，Mika 自己的連線照舊直連。想全部走代理，請用 http:// 或 socks5://。</string>
     <string name="net_proxy_browser_unsupported">這台手機的 WebView 不支援單獨設定代理，內建瀏覽器直連。</string>
     <string name="net_proxy_browser_socks_auth">內建瀏覽器用不了需要帳號密碼的 SOCKS 代理，它直連。</string>
     <string name="net_proxy_unreachable">連不上網路代理，或代理沒有轉送這個請求。請檢查代理是否開著、設定 › 進階 › 網路代理 裡的位址是否正確。</string>
@@ -130,7 +91,6 @@
     <string name="accent_teal">青色</string>
     <string name="accent_graphite">石墨</string>
     <string name="skin_group">背景圖片</string>
-    <string name="skin_pick">從相簿選一張</string>
     <string name="skin_clear">換回純色背景</string>
     <string name="skin_failed">這張圖片讀不出來</string>
     <string name="skin_change">換一張</string>
@@ -145,19 +105,7 @@
     <string name="skin_blur_strong">較強</string>
     <string name="skin_accent_follow">強調色跟隨圖片</string>
     <string name="skin_accent_follow_sub">用圖上的主色代替上面選的強調色；圖上沒有明顯顏色時照舊</string>
-    <string name="settings_work_group_operating">操作時</string>
-    <string name="settings_work_group_more">更多</string>
-    <string name="settings_work_advanced_sub">操作時的亮屏和靜音、操作節奏等</string>
-    <string name="settings_usage_limits">用量和上限</string>
-    <string name="settings_usage_limits_sub">步數、時長、Token、檔案大小</string>
-    <string name="settings_step_limit">每個任務的步數上限</string>
-    <string name="settings_step_limit_sub">關著表示不限制。到達上限時任務會停下，並說明停在哪一步。</string>
-    <string name="settings_step_limit_off">不限制</string>
-    <string name="settings_step_limit_custom">自訂（1–500）</string>
-    <string name="settings_step_limit_custom_apply">使用</string>
-    <string name="settings_step_limit_invalid">請輸入 1 到 500 的整數。</string>
     <string name="mcp_servers_title">MCP 伺服器</string>
-    <string name="mcp_servers_empty">還沒有 MCP 伺服器</string>
     <string name="mcp_servers_empty_sub">新增外部 MCP 伺服器，把它的工具交給 Mika。</string>
     <string name="mcp_servers_name">名稱</string>
     <string name="mcp_servers_url">伺服器位址</string>
@@ -184,7 +132,6 @@
     <string name="mcp_servers_run_failed">MCP 伺服器連線失敗：%1$s</string>
     <string name="mcp_servers_status_ok">可用 · %1$d 個工具</string>
     <string name="mcp_servers_status_fail">連線失敗：%1$s</string>
-    <string name="mcp_servers_refresh_all">測試全部</string>
     <string name="mcp_servers_allowlist">允許的工具（英文逗號分隔，留空為全部）</string>
     <string name="mcp_category_all">全部</string>
     <string name="mcp_category_ai">AI</string>
@@ -197,12 +144,10 @@
     <string name="mcp_category_web">搜尋與網頁</string>
     <string name="mcp_category_maps">地圖</string>
     <string name="mcp_category_local">在本機執行</string>
-    <string name="mcp_catalog_title">MCP 服務</string>
     <string name="mcp_catalog_search_hint">搜尋服務</string>
     <string name="mcp_catalog_no_results">沒有相符的服務</string>
     <string name="mcp_catalog_no_results_sub">換個關鍵字或分類試試，或設定自訂伺服器。</string>
     <string name="mcp_catalog_custom">自訂 MCP 伺服器</string>
-    <string name="mcp_catalog_browse">瀏覽服務目錄</string>
     <string name="mcp_catalog_custom_server">自訂伺服器</string>
     <string name="mcp_connect_auth_oauth">使用帳號登入</string>
     <string name="mcp_connect_auth_fields">API 金鑰</string>
@@ -242,71 +187,27 @@
     <string name="mcp_custom_timeout">連線逾時（秒）</string>
     <string name="mcp_custom_preview">結果預覽長度</string>
     <string name="mcp_custom_budget">單次任務成本預算</string>
-    <string name="settings_show_task_cost">顯示任務費用</string>
-    <string name="quit_title">完全結束 Mika</string>
-    <string name="quit_row_sub">停下任務、收起浮動膠囊；下次打開就回來</string>
-    <string name="pause_quit_label">只是現在退出</string>
-    <string name="quit_confirm_body">正在進行的任務會停止，浮動膠囊和通知都會收起。下次開啟 Mika 就回來。</string>
-    <string name="quit_confirm_action">結束</string>
-    <string name="settings_task_token_budget">每個任務的 Token 預算</string>
-    <string name="settings_task_token_budget_sub">只統計服務商回報的輸入與輸出 Token。達到預算後不再發起下一次請求；進行中的請求可能讓用量超過預算，未回報用量的請求按 0 計。</string>
-    <string name="settings_token_budget_unlimited">不限制</string>
-    <string name="settings_token_budget_custom">自訂 Token 預算</string>
-    <string name="settings_token_budget_apply">使用</string>
-    <string name="settings_token_budget_invalid">請輸入 %1$s 到 %2$s 的整數。</string>
-    <string name="settings_auto_archive">自動歸檔對話</string>
-    <string name="settings_auto_archive_hint">超過選定的時間沒有新訊息的對話會收進歸檔。</string>
-    <plurals name="settings_auto_archive_days">
-        <item quantity="other">%1$d 天</item>
-    </plurals>
-    <string name="settings_scheduled_quiet">定時任務勿擾時段</string>
-    <string name="settings_scheduled_quiet_start">開始時間</string>
-    <string name="settings_scheduled_quiet_end">結束時間</string>
-    <string name="settings_scheduled_quiet_equal">請設定不同的開始與結束時間，通知才會靜音。</string>
-    <string name="settings_preferences">偏好</string>
-    <string name="settings_capabilities">能力</string>
-    <string name="settings_remote">遠端</string>
-    <string name="settings_data_privacy">資料與隱私</string>
-    <string name="settings_system">系統</string>
     <string name="settings_path_sidebar">側欄</string>
-    <string name="settings_keep_run_screens">儲存操作截圖</string>
     <string name="settings_extensions">擴充</string>
     <string name="settings_advanced_other">其他</string>
-    <string name="settings_trigger_run_limit">定時任務最長執行時間</string>
-    <string name="settings_trigger_run_limit_sub">定時任務執行時沒人看著。關著表示不限制；到時間任務會停下，並說明是逾時。</string>
-    <plurals name="settings_trigger_run_minutes_n">
-        <item quantity="other">%1$d 分鐘</item>
-    </plurals>
 
-    <string name="settings_sandbox_budget">每個任務的沙箱時間上限</string>
-    <string name="settings_sandbox_budget_sub">一個任務裡沙箱命令累計最多能跑多久（裝依賴、編譯這類活）。預設 30 分鐘；改了之後下一個任務起生效。</string>
-    <plurals name="settings_sandbox_budget_minutes_n">
-        <item quantity="other">%1$d 分鐘</item>
-    </plurals>
-    <string name="settings_attachment_file_limit">單一上傳檔案上限</string>
-    <string name="settings_attachment_file_limit_sub">聊天附件與裝置檔案匯入接受的單一檔案最大體積；微信圖片與電腦傳輸仍為固定限額。預設 200 MB。</string>
     <plurals name="settings_attachment_file_limit_mb_n">
         <item quantity="other">%1$d MB</item>
-    </plurals>
-    <string name="settings_workspace_size_limit">單一工作區上限</string>
-    <string name="settings_workspace_size_limit_sub">每個工作區可用的空間，存進去的都算：沙盒裡產生的檔案、聊天附件、裝置檔案匯入、聊天管道傳來的圖片與電腦傳來的檔案；預設 4 GB。</string>
-    <plurals name="settings_workspace_size_limit_gb_n">
-        <item quantity="other">%1$d GB</item>
     </plurals>
     <string name="settings_search_hint">搜尋設定</string>
     <string name="settings_search_empty">沒有符合的設定項目</string>
     <string name="settings_splash_skip">自動跳過開屏廣告</string>
     <string name="settings_splash_skip_sub">你自己開 App 時替你點「跳過」</string>
-    <string name="settings_pip_operate_sub">在對話裡的小窗上點、滑</string>
-    <string name="settings_work_group_pocket">放在口袋裡</string>
     <plurals name="settings_memory_count">
         <item quantity="other">%1$d 條</item>
     </plurals>
     <plurals name="settings_skills_count">
         <item quantity="other">%1$d 個</item>
     </plurals>
-    <plurals name="settings_skills_pending">
-        <item quantity="other">%1$d 條待確認</item>
-    </plurals>
     <string name="appearance_images_group">圖片</string>
+    <string name="mcp_servers_added">已新增 · %1$d</string>
+    <string name="mcp_catalog_section">服務目錄 · %1$d</string>
+    <string name="mcp_catalog_added">已新增</string>
+    <string name="settings_sandbox_sub">Mika 處理檔案、執行腳本的地方</string>
+    <string name="settings_sandbox_aliases">沙盒 計算環境 檔案與計算環境</string>
 </resources>

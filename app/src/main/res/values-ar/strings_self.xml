@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_pip_operate">التحكم المباشر في العرض المصغّر</string>
-    <string name="settings_external_schedule">اسمح للسكربتات بإنشاء مهام مجدولة</string>
-    <string name="settings_external_schedule_sub">يمكن لتطبيقات أخرى إنشاء مهام مجدولة عبر البث</string>
     <string name="self_notify_channel">إجراءات Mika</string>
     <string name="self_notify_channel_desc">ما يفتحه Mika أو يطلب منك رؤيته</string>
     <string name="self_notify_open">عرض</string>

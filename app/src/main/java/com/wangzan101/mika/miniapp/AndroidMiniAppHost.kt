@@ -15,7 +15,6 @@ import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.workspace.SandboxPaths
-import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.modelFor
 import com.wangzan101.mika.settings.readTimeoutMsFor
@@ -25,13 +24,11 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 小应用端口要 App 办的事（设计稿 §7.5、§13）：暂停看 [MikaPause]；ask_mika 派进小应用绑定的对话
+ * 小应用端口要 App 办的事（设计稿 §7.5）：ask_mika 派进小应用绑定的对话
  * （没绑过就新开一个并绑上）；ai 调轻量模型（没配用主模型）；script 在小应用专用的沙箱工作区 `miniapp-<id>` 里跑，限 60 秒。
  */
 class AndroidMiniAppHost(context: Context) : MiniAppHost {
     private val app = context.applicationContext
-
-    override fun paused(): Boolean = MikaPause.get(app).paused()
 
     override fun scriptsAvailable(): Boolean = SandboxState.get(app).status.value !is SandboxStatus.Unsupported
 

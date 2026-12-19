@@ -1,5 +1,6 @@
 package com.wangzan101.mika.cap.phone.setup
 
+import com.wangzan101.mika.device.SystemPackages
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -13,7 +14,6 @@ import android.view.accessibility.AccessibilityWindowInfo
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.cap.phone.a11y.breadthFirst
 import com.wangzan101.mika.cap.phone.a11y.selfAndAncestors
-import com.wangzan101.mika.settings.MikaPause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -36,7 +36,7 @@ internal object DeveloperOptionsNavigator {
     )
     private val developerTitles = setOf("Developer options", "开发者选项", "开发人员选项", "開發人員選項", "開發者選項")
     private val usbDebuggingTitles = setOf("USB debugging", "USB 调试", "USB 偵錯", "USB 除錯", "USB 調試")
-    private val systemPromptPackages = setOf("android", "com.android.systemui")
+    private val systemPromptPackages = setOf("android", SystemPackages.SYSTEM_UI)
     private val modalIds = setOf("alertTitle", "button1", "button2", "password_entry", "pinEntry", "lockPattern", "lockPatternView", "lock_password")
 
     /** Package-pin the given intent to the system Settings app. Keep the wizard's manual fallback when resolution fails. */
@@ -76,7 +76,7 @@ internal object DeveloperOptionsNavigator {
     }
 
     fun hasForegroundSettings(service: ScreenAccessibility): Boolean {
-        if (MikaPause.get(service).paused() || ScreenAccessibility.instance.value !== service) return false
+        if (ScreenAccessibility.instance.value !== service) return false
         val settings = settingsPackage(service.packageManager) ?: return false
         val frame = focusedApplication(service) ?: return false
         return frame.settingsPage(settings) != null
@@ -102,7 +102,6 @@ internal object DeveloperOptionsNavigator {
         val developerLabels = developerTitles + settingsResources.strings(settings, "development_settings_title")
         val targetLabels = profile.targetLabels + settingsResources.strings(settings, *profile.targetResourceNames.toTypedArray())
         val targetIds = profile.targetResourceNames.mapTo(mutableSetOf()) { "$settings:id/$it" }
-        val pause = MikaPause.get(context)
         val resolver = context.contentResolver
         val mayScrollOn = if (profile.start == DeveloperOptionsStart.DeveloperOptions) developerLabels else aboutLabels
         var onIntermediatePage = false
@@ -114,7 +113,7 @@ internal object DeveloperOptionsNavigator {
 
         withTimeoutOrNull(TIMEOUT_MS) {
             delay(WINDOW_DELAY_MS)
-            while (!pause.paused() && ScreenAccessibility.instance.value === service) {
+            while (ScreenAccessibility.instance.value === service) {
                 val enabled = runCatching { DeveloperSettings.developerOptions(resolver) }.getOrNull()
                     ?: return@withTimeoutOrNull false
                 val frame = focusedApplication(service)
@@ -187,11 +186,10 @@ internal object DeveloperOptionsNavigator {
         onConfirmation: (Boolean) -> Unit = {},
         ready: suspend (SettingsPage) -> Boolean,
     ): ScreenAccessibility? = withContext(Dispatchers.Main.immediate) {
-        val pause = MikaPause.get(context)
         var settingsSeen = alreadyInSettings
         withTimeoutOrNull(timeoutMs) {
             delay(WINDOW_DELAY_MS)
-            while (!pause.paused()) {
+            while (true) {
                 val connected = service()
                 if (connected != null) {
                     if (ScreenAccessibility.instance.value !== connected) return@withTimeoutOrNull null

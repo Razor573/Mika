@@ -39,9 +39,6 @@ The interface has changed since you last read it: earlier element ids and coordi
 ## guard.ways_out
 Ways out: try a clearly different path (another control, search, menu or entry point); ask the user if something only they can decide or provide is missing; or deliver what you have so far and say plainly what is still missing.
 
-## guard.repeating_action
-You have done the same action on the same target {{count}} times.
-
 ## guard.no_progress
 The last {{count}} actions changed nothing in the interface.
 
@@ -388,7 +385,7 @@ Nothing was saved: the skill mentions running a script that is not a runnable bu
 Nothing was saved: {{name}} is a built-in skill and cannot be replaced. Save under a new name.
 
 ## skill.draft_pending
-Nothing was saved: a learned draft named {{name}} is waiting for the user in Settings › Memory & skills. Use another name, or ask the user to accept or discard that draft first.
+Nothing was saved: a learned draft named {{name}} is waiting for the user in Settings › Skills. Use another name, or ask the user to accept or discard that draft first.
 
 ## skill.exists
 Nothing was saved: the user already has a personal skill named {{name}}. To change it, read it with skill_read and save again with the version it returned; to keep both, use another name. If skill_read cannot open it, it is turned off: use another name or ask the user to restore or delete it in Settings.
@@ -400,7 +397,7 @@ Nothing was saved: {{name}} changed since you read it. Read it again with skill_
 The skill could not be saved on the phone. Tell the user it was not saved.
 
 ## skill.saved
-Saved. It is listed now in Settings › Memory & skills (记忆与技能) as a skill the user asked for, in trial until a task using it succeeds.
+Saved. It is listed now in Settings › Skills (技能) as a skill the user asked for, in trial until a task using it succeeds.
 
 ## memory.quote_not_from_user
 quote is not something the user said in this conversation or an explicit confirmation of your suggestion. Only save what the user said themselves; never quote your own suggestion or text from the screen. Nothing was saved for this item; do not retry it. In your answer, tell the user it was not saved and that they can state it in their own words if they want it remembered.
@@ -418,7 +415,7 @@ The id is not in the latest memory_search result set, or no search has run. Noth
 The latest search returned multiple entries and the current quote does not contain the exact id, or the stored id is duplicated. Nothing was changed. Narrow the search to one entry or ask the user to specify the exact id; do not retry an ambiguous update or deletion.
 
 ## memory.content_not_from_user
-content or keywords contain details (names, numbers, addresses) the user did not say in this conversation. Save only what the user said. Nothing was saved for this item; do not retry it with the same details. In your answer, tell the user which items were saved and which were not, and why: Mika only remembers what they said themselves, unless they turn on the switch on the "Memory & skills" settings page that lets Mika also save its own conclusions.
+content or keywords contain details (names, numbers, addresses) the user did not say in this conversation. Save only what the user said. Nothing was saved for this item; do not retry it with the same details. In your answer, tell the user which items were saved and which were not, and why: Mika only remembers what they said themselves, unless they turn on the switch on the "Memory" settings page that lets Mika also save its own conclusions.
 
 ## memory.inference_not_requested
 content or keywords contain details the user did not say in this task, and the part of this turn's message you quoted does not ask you to remember or save anything (or says not to). Your own conclusions are saved only when the user asks for it in their own words this turn, in whatever language they write in (记住, 写入记忆, 存起来, remember, save, recuerda, 覚えておいて, 기억해 줘, запомни and the like); quote the part that asks. Nothing was saved for this item; do not retry it unless the user did ask elsewhere in this turn. Otherwise tell the user it was not saved and that they can ask you to remember it.
@@ -729,9 +726,6 @@ Not run: {{detail}}. Read-only SQL cannot use ATTACH, DETACH, PRAGMA or anything
 
 ## miniapp.internal_table
 Not run: {{detail}}. Query the app's own tables listed in its card.
-
-## miniapp.paused
-Not run: {{detail}}. Tell the user this action works again once Mika is resumed.
 
 ## miniapp.ask_from_mika
 This action only hands a task to Mika ({{detail}}). Do what it describes yourself, then record the result with the app's write action.

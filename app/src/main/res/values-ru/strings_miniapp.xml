@@ -40,11 +40,7 @@
     <string name="miniapp_suggestion">Mika предлагает: %1$s</string>
     <string name="miniapp_suggestion_yes">Да</string>
     <string name="miniapp_suggestion_no">Не надо</string>
-    <string name="miniapp_paused">Mika на паузе. Здесь можно смотреть и записывать как обычно; то, что поручено Mika или ИИ, подождёт до возобновления.</string>
     <string name="miniapp_unavailable">Этого мини-приложения больше нет</string>
-    <string name="dev_miniapp_samples">Установить примеры мини-приложений</string>
-    <string name="dev_miniapp_samples_sub">Учёт, цены, коды получения</string>
-    <string name="dev_miniapp_samples_failed">Не удалось установить: %1$s</string>
     <string name="miniapp_new">Создать</string>
     <string name="miniapp_list_empty">Мини-приложений пока нет. Расскажите Mika, что вам нужно, и он его сделает.</string>
     <string name="miniapp_new_draft">"Сделай мне мини-приложение: "</string>

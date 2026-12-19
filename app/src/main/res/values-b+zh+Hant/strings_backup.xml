@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="backup_title">備份與資料</string>
-    <string name="backup_warning_title">匯出的備份不加密</string>
-    <string name="backup_warning_body">裡面有你的 API 金鑰和登入權杖。別分享，匯入後刪掉。</string>
     <string name="backup_included_label">包含哪些內容</string>
     <string name="backup_included_body">服務商與金鑰、聊天、人格、技能、記憶、工作流程、任務執行記錄、小應用及其資料和設定。</string>
     <string name="backup_excluded_body">不包含：無線偵錯配對（匯入後需重新配對）、無障礙服務開關（需在 Android 設定裡重新開啟）、沙箱工作區和檔案庫附件。語音包體積大，不備份，還原後重新下載。本機的通話錄音不在備份裡。任務執行存下的截圖和個人模式的回放畫面也不備份。</string>
     <string name="backup_export">匯出備份</string>
+    <string name="backup_export_sub">不加密，含 API 金鑰，別分享</string>
     <string name="backup_import">匯入備份</string>
     <string name="backup_exported">備份已儲存：%1$d 個檔案。</string>
     <string name="backup_exported_skipped">備份已儲存：%1$d 個檔案。有 %2$d 個金鑰無法解密，已略過。</string>
@@ -32,12 +31,10 @@
     <string name="storage_conversations">對話</string>
     <string name="storage_runs">執行記錄</string>
     <string name="storage_workspaces">對話工作區</string>
-    <string name="storage_workspaces_sub">每個工作區最多 %1$s</string>
     <string name="storage_voice_packs">離線語音包</string>
     <string name="storage_mini_apps">小應用</string>
     <string name="storage_webview">網頁資料</string>
     <string name="storage_traces">詳細 Trace</string>
-    <string name="storage_cache">快取</string>
     <string name="storage_sandbox">沙箱執行環境</string>
     <string name="storage_other">其他</string>
     <string name="storage_clear_screens">刪除截圖</string>

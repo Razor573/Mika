@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat
 
+import com.wangzan101.mika.cap.sandbox.SharedFile
 import android.content.Context
 import com.wangzan101.mika.core.agent.NoticeTurn
 import com.wangzan101.mika.core.run.record.RunMetricsStore
@@ -195,7 +196,8 @@ class ConversationStore(
                     // 前台派活开的子对话在前台对话里看,前台对话没了就单独列。
                     if (hiddenIn(idx, id)) return@mapNotNull null
                     if (!includeArchived && m.archivedAt != null) return@mapNotNull null
-                    ConversationSummary(id, m.title ?: m.first!!, m.updatedAt, m.pinnedAt, m.page, m.branch, m.archivedAt, m.restoredAt, m.projectId)
+                    ConversationSummary(id, m.title ?: m.first!!, m.updatedAt, m.pinnedAt, m.page, m.branch, m.archivedAt, m.restoredAt, m.projectId,
+                        via = m.firstVia)
                 }
             return (unsaved + saved).drop(offset).take(limit).toList()
         }
@@ -228,6 +230,8 @@ class ConversationStore(
         val projectId: String? = null,
         val deskParent: String? = null,
         val mainConfigId: String? = null,
+        /** 第一句是经哪个 AI 说的([Turn.via]);读过正文才有。 */
+        val firstVia: String? = null,
     )
 
     /** 摘要表;null 表示还没加载。只在本类的锁内读写。 */
@@ -236,7 +240,8 @@ class ConversationStore(
     private var touchedWhileLoading: MutableSet<String>? = null
 
     private fun Meta.withRecords(records: List<Pair<Turn, List<SharedFile>>>?, modified: Long) = copy(
-        saved = true, bodyKnown = true, first = records?.firstOrNull()?.first?.userText, turnCount = records?.size ?: 0, updatedAt = modified,
+        saved = true, bodyKnown = true, first = records?.firstOrNull()?.first?.userText, firstVia = records?.firstOrNull()?.first?.via,
+        turnCount = records?.size ?: 0, updatedAt = modified,
         memoryIds = records.orEmpty().flatMapTo(mutableSetOf()) { (t, _) -> t.memoryNotes.map { it.memoryId } + t.usedMemory },
     )
 
@@ -411,29 +416,6 @@ class ConversationStore(
     @Synchronized
     fun titleByModel(conversationId: String): Boolean = autoTitleFile(conversationId).isFile
 
-    /**
-     * 一次性清掉以前起坏的标题:以前模型的回复超长时被截到正好上限存下([shouldDrop] 认这种),名字成了半句回答。
-     * 只看分开记之前的旧标题(没有模型标记的);删掉后界面退回第一句话。做过一次就记下,之后不再扫。返回清掉几个。
-     */
-    @Synchronized
-    fun dropOldCutTitles(shouldDrop: (String) -> Boolean): Int {
-        val done = File(dir, TITLES_CHECKED)
-        if (done.isFile) return 0
-        var dropped = 0
-        dir.listFiles { f -> f.name.endsWith(".title") }?.forEach { f ->
-            val id = f.name.removeSuffix(".title")
-            val title = runCatching { f.readText().trim() }.getOrNull() ?: return@forEach
-            if (autoTitleFile(id).isFile || !shouldDrop(title)) return@forEach
-            if (f.delete()) {
-                dropped++
-                touch(id) { it.copy(title = null) }
-                _changes.tryEmit(id)
-            }
-        }
-        if (dir.isDirectory) runCatching { done.writeText("1") }
-        return dropped
-    }
-
     private fun writeTitle(conversationId: String, title: String): Boolean {
         val t = title.trim()
         if (t.isEmpty() || safe(conversationId) in deleted) return false
@@ -488,7 +470,7 @@ class ConversationStore(
             runCatching { f.writeText(at.toString()) }.isSuccess
         } else {
             val removed = !f.exists() || f.delete()
-            // 手动恢复的时间单独记着:自动归档看到它,会给这个对话一段宽限
+            // 手动恢复的时间单独记着
             if (removed && dir.isDirectory) runCatching { restoreFile(conversationId).writeText(at.toString()) }
             removed
         }
@@ -501,49 +483,6 @@ class ConversationStore(
     private fun lastMessageAt(f: File): Long? {
         val records = read(f)?.takeIf { it.isNotEmpty() } ?: return null
         return records.maxOf { it.first.atMs ?: f.lastModified() }
-    }
-
-    internal data class ArchiveCandidate(val id: String, val version: Long)
-
-    /** 仅快照文件名和版本，不持锁读取所有对话正文。 */
-    internal fun autoArchiveCandidates(): List<ArchiveCandidate> {
-        ensureIndex()
-        return synchronized(this) {
-            metas!!.filter { it.value.saved }.keys.sorted().map { id -> ArchiveCandidate(id, archiveVersions[id] ?: 0L) }
-        }
-    }
-
-    /** 正文在锁外读取，写入前再次检查状态和文件是否变化。 */
-    internal fun archiveIfStillEligible(
-        candidate: ArchiveCandidate,
-        cutoff: Long,
-        at: Long,
-        isRunning: (String) -> Boolean = { false },
-    ): Boolean {
-        val id = candidate.id
-        val f = file(id)
-        fun eligible(): Boolean = !isRunning(id) &&
-            (archiveVersions[id] ?: 0L) == candidate.version &&
-            pinnedAt(id) == null && archivedAt(id) == null &&
-            (restoredAt(id)?.let { it >= cutoff } != true) &&
-            currentChat() != CurrentChat.Open(id)
-
-        val snapshot = synchronized(this) {
-            if (!eligible() || !f.isFile) return false
-            val modified = f.lastModified()
-            val size = f.length()
-            val cached = messageTimes[f.name]?.takeIf { it.modified == modified && it.size == size }
-            (cached ?: MessageTime(modified, size, null)) to (cached != null)
-        }
-        val (fileState, cached) = snapshot
-        val time = if (cached) fileState.time else runCatching { lastMessageAt(f) }.getOrNull()
-        return synchronized(this) {
-            if (!eligible() || !f.isFile || f.lastModified() != fileState.modified || f.length() != fileState.size) return false
-            if (time == null) return false
-            messageTimes[f.name] = fileState.copy(time = time)
-            if (time >= cutoff) return false
-            setArchived(id, archived = true, at = at)
-        }
     }
 
     /**
@@ -981,13 +920,15 @@ class ConversationStore(
      * 往对话里存进一轮。有新的一轮就是又有动静了,归档的对话自动取消归档(和主流聊天软件一致);
      * 只改已有那一轮的 [updateTurn] 不算。
      *
-     * [runEpoch] 非空时是任务运行的写回:带着运行创建/入队时记下的对话代次,在这里(同一把锁内)和当前代次核对。
-     * 对不上说明对话在运行中途被删过,静默丢弃这一轮,不解除墓碑,也不把对话文件重新写出来。
-     * 删掉之后新触发的计划取到的是新代次,照旧写入;[runEpoch] 为空的是对话页、提醒等写入,不受影响。
+     * 前台回话和任务运行带着发送或入队时记下的对话代次 [runEpoch],在这里(同一把锁内)和当前代次核对。
+     * 对不上说明对话在运行中途被删过,静默丢弃这一轮,不解除墓碑,也不把对话文件重新写出来,返回 false。
+     * 删掉之后新触发的计划取到的是新代次,照旧写入;提醒等没传 [runEpoch] 的写入不受影响。
+     *
+     * 返回是否真的把这一轮写进去了;调用方需要知道是否被代次检查丢掉时看返回值。
      */
     @Synchronized
-    fun append(conversationId: String, turn: Turn, files: List<SharedFile> = emptyList(), runEpoch: Long? = null) {
-        if (runEpoch != null && runEpoch != readEpoch(conversationId)) return
+    fun append(conversationId: String, turn: Turn, files: List<SharedFile> = emptyList(), runEpoch: Long? = null): Boolean {
+        if (runEpoch != null && runEpoch != readEpoch(conversationId)) return false
         bumpArchiveVersion(conversationId)
         deleted -= safe(conversationId)
         // 先解除归档再写:write 发出的 changes 里读到的就是取消归档后的状态
@@ -1006,6 +947,7 @@ class ConversationStore(
         } else turn
         val stored = if (withEdit.atMs == null) withEdit.copy(atMs = clock()) else withEdit
         write(conversationId, insertByTime(prior.orEmpty(), stored to files))
+        return true
     }
 
     private val pendingEditMetadata = java.util.concurrent.ConcurrentHashMap<String, Pair<String, List<String>>>()
@@ -1118,8 +1060,6 @@ class ConversationStore(
         /** 对话自己的运行设置；不是一轮对话，不进入列表、归档或导出。 */
         private const val SETTINGS_SUFFIX = ".settings.json"
         private const val DESK_PARENT_SUFFIX = ".desk_parent"
-        /** 旧标题清理做过的标记(见 [dropOldCutTitles])。 */
-        private const val TITLES_CHECKED = "titles-checked"
     }
 
     // id 来自 newConversation 或外部传入,只留安全字符,免得拼出目录外的路径
@@ -1156,7 +1096,18 @@ data class ConversationSummary(
     val projectId: String? = null,
     /** 这个对话已有的轮数;只读控制台查询时填,普通列表为 0。 */
     val turnCount: Int = 0,
-)
+    /** 第一句是经哪个 AI 说的(别的 AI 开的对话);在 Mika 里开的为 null。 */
+    val via: String? = null,
+) {
+    /** 侧栏副标题、「别的 AI 的对话」里写的来源:别的 AI 开的写「经 …」,CLI 开的(`mcp-` 对话)写「电脑交来」;都不是为 null。 */
+    val origin: Origin? get() = via?.takeIf { it.isNotBlank() }?.let { Origin.Via(it) }
+        ?: Origin.Computer.takeIf { com.wangzan101.mika.core.remote.RemoteTaskService.isConversation(id) }
+
+    sealed interface Origin {
+        data class Via(val name: String) : Origin
+        data object Computer : Origin
+    }
+}
 
 /** 对话用的人格和切换记录;人格本身在 PersonaStore 里,这里只存 id。 */
 data class PersonaBinding(val personaId: String, val history: List<PersonaSwitch> = emptyList())

@@ -13,7 +13,7 @@ class PlanEditorTest {
 
     private fun draft() = newPlanDraft(now, java.time.ZoneId.of(zone)).copy(content = "check the weather")
 
-    @Test fun copyingWeeklyPlanKeepsRulesButStartsPausedWithFreshHistory() {
+    @Test fun copyingWeeklyPlanKeepsRulesAndStartsEnabledWithFreshHistory() {
         val original = TriggerDefinition(
             "plan", "thread", "goal", now, conditionGoal = "condition", idleOnly = true,
             calendarTime = "08:00", calendarTimes = listOf("08:00", "20:00"),
@@ -34,7 +34,7 @@ class PlanEditorTest {
         assertEquals(original.cooldownMs, copy.cooldownMs)
         assertEquals(TriggerSource.User, copy.source)
         assertTrue(copy.idleOnly)
-        assertFalse(copy.enabled)
+        assertTrue(copy.enabled)
         assertNull(copy.lastConditionMet)
         assertNull(copy.lastValue)
         assertNull(copy.baselineValue)
@@ -48,7 +48,7 @@ class PlanEditorTest {
 
         assertTrue(copy.nextAtMs > now)
         assertEquals(original.reminderText, copy.reminderText)
-        assertFalse(copy.enabled)
+        assertTrue(copy.enabled)
     }
 
     @Test fun copyingAFutureIntervalKeepsItsFirstTimeAndCadence() {
@@ -57,7 +57,7 @@ class PlanEditorTest {
 
         assertEquals(original.nextAtMs, copy.nextAtMs)
         assertEquals(original.intervalMs, copy.intervalMs)
-        assertFalse(copy.enabled)
+        assertTrue(copy.enabled)
     }
 
     /** 复制页面的「首次执行」要显示成当地时间,不能把 UTC 的 ISO 字符串塞进 yyyy-MM-dd HH:mm 输入框。 */
@@ -114,7 +114,7 @@ class PlanEditorTest {
         assertEquals(original.intervalMs, copy.intervalMs)
         assertEquals(original.executionWindows, copy.executionWindows)
         assertEquals(original.executionWindowZone, copy.executionWindowZone)
-        assertFalse(copy.enabled)
+        assertTrue(copy.enabled)
     }
 
     @Test fun copyingAnExpiredIntervalKeepsTheLaterOccurrenceOfARepeatedClockTime() {
@@ -145,7 +145,7 @@ class PlanEditorTest {
         assertEquals(original.intervalMs, saved.intervalMs)
         assertEquals(original.executionWindows, saved.executionWindows)
         assertEquals(original.executionWindowZone, saved.executionWindowZone)
-        assertFalse(saved.enabled)
+        assertTrue(saved.enabled)
     }
 
     /** 下一次还在将来的固定间隔计划：它恰好是回拨后重复的钟点时，同样按后一次的偏移保存，不早一小时，也不被判成「时间不在将来」。 */
@@ -263,6 +263,27 @@ class PlanEditorTest {
 
         val edited = editedTrigger(draft.copy(content = "new goal"), original, "unused", "unused", first)
         assertEquals(Instant.parse("2026-11-27T01:00:00Z").toEpochMilli(), edited.nextAtMs)
+    }
+
+    @Test fun contentEditsKeepTheIdleWaitOfPlansWithoutAnExecutionWindow() {
+        // 随时执行、只在空闲时执行:到点时忙,没被认领,排期停在今天 08:00
+        val due = Instant.parse("2026-11-20T00:00:00Z").toEpochMilli()
+        val savedAt = due + 30 * 60_000
+        val original = TriggerDefinition(
+            "plan", "thread", "goal", due, idleOnly = true,
+            calendarTime = "08:00", calendarZone = zone,
+        )
+        assertNull(original.executionWindowZone)
+
+        val edited = editedTrigger(original.toPlanDraft().copy(content = "new goal"), original, "plan", "thread", savedAt)
+        assertEquals(due, edited.nextAtMs)
+        assertTrue(edited.idleOnly)
+
+        // 明确改了时段(随时 → 低价时段)仍按新规则重算到明天
+        val windowed = editedTrigger(original.toPlanDraft().copy(
+            content = "new goal", executionWindow = PlanExecutionWindow.DeepSeekOffPeak,
+        ), original, "plan", "thread", savedAt)
+        assertEquals(Instant.parse("2026-11-21T00:00:00Z").toEpochMilli(), windowed.nextAtMs)
     }
 
     @Test fun editsWithoutChangingOwnershipOrUnrelatedConditionHistory() {

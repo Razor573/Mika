@@ -25,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -100,7 +101,7 @@ class SlackStoreAndChannelTest {
         files = if (image) listOf(SlackFile("F$id", "photo.png", "image/png", 10L, "https://files.slack.com/photo.png")) else emptyList(),
     )
 
-    @Test fun storePersistsAccountUnlockGrantAndDeduplicatesMessages() {
+    @Test fun storePersistsAccountUnlockChecksAndDeduplicatesMessages() {
         val dir = tmp.newFolder()
         val store = SlackStore(dir, passthroughCipher)
         assertNull(store.current())
@@ -110,8 +111,11 @@ class SlackStoreAndChannelTest {
         assertTrue(store.isOwner("U_OWNER", "D_DM"))
         assertFalse(store.isOwner("U_OTHER", "D_DM"))
 
-        store.setUnlockAllowed(true)
         assertTrue(store.canUnlock(peer))
+        assertFalse(store.canUnlock(null))
+        assertFalse(store.canUnlock(ChannelPeer(SlackChannel.ID, "U_OWNER", "other_dm")))
+        // 群里的消息不能解锁，主人本人发的也不行
+        assertFalse(store.canUnlock(ChannelPeer(SlackChannel.ID, "U_OWNER", "D_DM", group = "G1")))
         assertFalse(store.canUnlock(ChannelPeer(SlackChannel.ID, "U_OTHER", "D_DM")))
         assertFalse(store.canUnlock(ChannelPeer("wechat", "U_OWNER", "D_DM")))
 
@@ -130,6 +134,16 @@ class SlackStoreAndChannelTest {
         // 关掉接收后不再解锁
         reloaded.setEnabled(false)
         assertFalse(reloaded.canUnlock(peer))
+
+        reloaded.clear()
+        assertFalse(reloaded.canUnlock(peer))
+    }
+
+    @Test fun leftoverPerChannelGrantFileIsRemovedOnOpen() {
+        val dir = tmp.newFolder()
+        val grantFile = File(dir, "unlock.json").apply { writeText("""{"allowed":true}""") }
+        SlackStore(dir, passthroughCipher)
+        assertFalse(grantFile.exists())
     }
 
     @Test fun channelFiltersNonOwnerAndRoutesStopAndText() = runTest {

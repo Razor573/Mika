@@ -126,12 +126,6 @@ interface CardActions {
     fun voiceChat() {}
     /** 胶囊卡片里切换「引导 / 排队」。 */
     fun setFollowUpMode(mode: FollowUpMode) {}
-    /** 标题栏的电源按钮:在卡片里换成「完全退出」的确认,不马上退。 */
-    fun askQuit() {}
-    /** 退出确认里的「取消」:回到刚才那张卡片。 */
-    fun cancelQuit() {}
-    /** 退出确认里的「退出」:真正完全退出 Mika。 */
-    fun quit() {}
 }
 
 /** 截下来、挂在输入框上面等着发的一屏:[thumb] 是缩略图(不让截图的页面没有)。 */

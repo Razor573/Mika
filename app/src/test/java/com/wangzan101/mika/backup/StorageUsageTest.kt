@@ -57,4 +57,21 @@ class StorageUsageTest {
             root.deleteRecursively()
         }
     }
+
+    /** 页面只列有内容、看得懂的:缓存并进其他,正式版的详细 Trace 也并进去,0 字节不列,从大到小。 */
+    @Test
+    fun shownFoldsCacheAndReleaseTracesIntoOtherAndDropsEmptyRows() {
+        val all = listOf(
+            StorageEntry(StorageItem.SANDBOX, 900), StorageEntry(StorageItem.WEBVIEW, 40), StorageEntry(StorageItem.CACHE, 30),
+            StorageEntry(StorageItem.OTHER, 20), StorageEntry(StorageItem.TRACES, 60), StorageEntry(StorageItem.CONVERSATIONS, 0),
+        )
+        assertEquals(
+            listOf(StorageEntry(StorageItem.SANDBOX, 900), StorageEntry(StorageItem.OTHER, 110), StorageEntry(StorageItem.WEBVIEW, 40)),
+            StorageUsage.shown(all, showTraces = false),
+        )
+        assertEquals(
+            listOf(StorageEntry(StorageItem.SANDBOX, 900), StorageEntry(StorageItem.TRACES, 60), StorageEntry(StorageItem.OTHER, 50), StorageEntry(StorageItem.WEBVIEW, 40)),
+            StorageUsage.shown(all, showTraces = true),
+        )
+    }
 }

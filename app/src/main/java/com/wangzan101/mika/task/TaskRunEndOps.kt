@@ -1,8 +1,6 @@
 package com.wangzan101.mika.task
 
 import com.wangzan101.mika.diag.MikaLog
-import com.wangzan101.mika.core.run.RunOrigin
-import com.wangzan101.mika.core.trigger.TriggerWindowState
 import android.app.Service.STOP_FOREGROUND_REMOVE
 
 import com.wangzan101.mika.i18n.tr
@@ -14,7 +12,7 @@ import android.util.Log
 import com.wangzan101.mika.R
 import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.memory.MemoryRuntime
-import com.wangzan101.mika.chat.SharedFile
+import com.wangzan101.mika.cap.sandbox.SharedFile
 import com.wangzan101.mika.core.agent.Conversation
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.agent.Turn
@@ -100,22 +98,11 @@ internal fun TaskService.onRunEnded(run: TaskRun, store: ConversationStore) {
             taskState._busy.value = false
             return
         }
-        if (workflowStarts.get() > 0) {
-            foreground = null
-            taskState._busy.value = false
-            keepForeground()
-            return
-        }
         stopForeground(STOP_FOREGROUND_REMOVE)
         // 先取编号再放开:放开之后才到的新任务会带来更新的编号,这里的 stopSelf 就不会把它停掉
         val id = lastStartId
         taskState._busy.value = false
         stopSelf(id)
-        // 定时任务跑完、没别的任务、Mika 界面也不在前台:用户开了「跑完后退出」就退(闹钟照排,#962);条件检查派出了动作的等动作跑完
-        val app = application as com.wangzan101.mika.MikaApp
-        val flags = com.wangzan101.mika.settings.FeatureFlags.get(app)
-        if (exitsAfterScheduledRun(run.provenance.origin, run.conditionCheck, flags.exitAfterScheduled(), flags.quitRequested(),
-                app.foreground.visible.value) { windowState(app, run.triggerWindowKey) }) com.wangzan101.mika.MikaQuit.exitAfterSchedule(app)
         return
     }
     // 先换成「正在准备」:放出来的任务可能正好接过前台,通知不能还写着排队
@@ -135,19 +122,6 @@ internal fun TaskService.onRunEnded(run: TaskRun, store: ConversationStore) {
 }
 
 /**
- * 定时任务跑完后是否自动退出(#962)。条件检查办完、刚派出动作时(它那一次记成 [TriggerWindowState.ActionDispatched])不退:
- * 动作的启动请求可能还没到服务,这时退出会把动作拦掉;等动作那一轮跑完再按这里判断。条件不满足、检查出错的照常退。
- * [windowState] 只在条件检查、且前面几项都允许退出时才读(要读定时账本)。
- */
-internal fun exitsAfterScheduledRun(origin: RunOrigin, conditionCheck: Boolean, exitAfterScheduled: Boolean, quitRequested: Boolean,
-    visible: Boolean, windowState: () -> TriggerWindowState?): Boolean =
-    origin == RunOrigin.Trigger && exitAfterScheduled && !quitRequested && !visible &&
-        !(conditionCheck && windowState() == TriggerWindowState.ActionDispatched)
-
-private fun windowState(app: com.wangzan101.mika.MikaApp, key: String?): TriggerWindowState? =
-    key?.let { k -> TriggerRuntime.snapshot(app).windows.firstOrNull { it.key == k }?.state }
-
-/**
  * 留着的那一页变了:还留着就发(或换)它的常驻通知——没有任务在跑时它就是前台通知;关掉了就撤掉通知,
  * 这时没有任务就退出前台、停掉服务。
  */
@@ -160,7 +134,7 @@ internal fun TaskService.onKeptPage(page: com.wangzan101.mika.cap.web.KeptPage?)
             return
         }
         nm.cancel(ID_KEPT)
-        if (!idle || taskState._busy.value || workflowStarts.get() > 0) return
+        if (!idle || taskState._busy.value) return
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf(lastStartId)
     }

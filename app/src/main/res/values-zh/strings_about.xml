@@ -130,4 +130,5 @@
     <string name="licenses_note_models_dev">内置的模型资料（上下文、看图、工具调用、思考）由它的数据生成。%1$s</string>
     <string name="about_update_download_size">下载更新 · %1$s</string>
     <string name="about_update_wifi_hint">连上 Wi-Fi 会自动下载</string>
+    <string name="licenses_note_tailscale">「用 Tailscale」远程连接用的客户端库（tsnet），编进 libmikats.so。%1$s</string>
 </resources>

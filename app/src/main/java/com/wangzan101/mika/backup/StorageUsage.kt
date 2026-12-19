@@ -50,6 +50,18 @@ object StorageUsage {
         return (listed + other).sortedByDescending { it.bytes }
     }
 
+    /**
+     * 页面上列哪几行:缓存并进「其他」,[showTraces] 为假(正式版)时详细 Trace 也并进去;0 字节的不列;从大到小。
+     * 并进去的只是不单列,合计照旧是全部之和。
+     */
+    fun shown(entries: List<StorageEntry>, showTraces: Boolean): List<StorageEntry> {
+        val folded = setOfNotNull(StorageItem.CACHE, StorageItem.TRACES.takeUnless { showTraces })
+        val other = entries.filter { it.item == StorageItem.OTHER || it.item in folded }.sumOf { it.bytes }
+        return (entries.filter { it.item != StorageItem.OTHER && it.item !in folded } + StorageEntry(StorageItem.OTHER, other))
+            .filter { it.bytes > 0 }
+            .sortedByDescending { it.bytes }
+    }
+
     /** 目录树里普通文件的大小之和,不跟进链接。 */
     fun treeBytes(root: Path): Long = when {
         root.isRegularFile(LinkOption.NOFOLLOW_LINKS) -> runCatching { Files.size(root) }.getOrDefault(0L)

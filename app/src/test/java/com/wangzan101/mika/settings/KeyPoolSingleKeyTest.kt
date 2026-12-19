@@ -77,7 +77,7 @@ class KeyPoolSingleKeyTest {
         pool.keyLedger.rejected("k1", null, 401)
         pool.keyLedger.rejected("k2", 60_000L, 429)
         assertEquals("k3", pool.nextKey())
-        assertEquals(1, KeyPoolManager.shared.activeKeyCount(p.id))
+        assertEquals(setOf("k3"), (1..4).mapNotNull { KeyPoolManager.shared.getActiveKey(p.id) }.toSet())
     }
 
     @Test fun keyRotationIsNullWithoutAStoredKey() {
@@ -148,7 +148,7 @@ class KeyPoolSingleKeyTest {
             assertTrue("请求头里出现了连起来的整串:$sent", sent.all { it == "gk1" || it == "gk2" })
             assertEquals("两次请求用了同一把:$sent", 2, sent.distinct().size)
             // 429 是限流:被拒的那把进冷却,池里只剩另一把
-            assertEquals(1, KeyPoolManager.shared.activeKeyCount(p.id))
+            assertEquals(1, (1..4).mapNotNull { KeyPoolManager.shared.getActiveKey(p.id) }.toSet().size)
         } finally { server.shutdown() }
     }
 

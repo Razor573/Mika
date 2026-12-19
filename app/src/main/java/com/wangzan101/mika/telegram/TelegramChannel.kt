@@ -9,6 +9,7 @@ import com.wangzan101.mika.core.cap.telegram.TelegramAccount
 import com.wangzan101.mika.core.cap.telegram.TelegramApi
 import com.wangzan101.mika.core.cap.telegram.TelegramMessage
 import com.wangzan101.mika.core.cap.telegram.TelegramUpdate
+import com.wangzan101.mika.core.run.ChannelPairing
 import com.wangzan101.mika.core.run.Channel
 import com.wangzan101.mika.core.run.ChannelInputSink
 import com.wangzan101.mika.core.run.ChannelPeer
@@ -262,7 +263,7 @@ class TelegramChannel(
         } else if (images.isEmpty()) {
             if (rawText.isBlank()) return true
             // Skip bare `/start` pairing echoes once already paired.
-            if (TelegramApi.extractStartPayload(rawText) != null || rawText == "/start") return true
+            if (ChannelPairing.isStartCommand(rawText)) return true
             val replyTo = inbox.textReplyTo(askId, rawText, quotesMessage = quotesMessage)
             store.journal(
                 messageId, peer, rawText, replyTo,

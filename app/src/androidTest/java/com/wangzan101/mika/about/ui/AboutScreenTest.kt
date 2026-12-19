@@ -297,21 +297,6 @@ class AboutScreenTest {
         assertEquals(listOf("update", "settings"), calls)
     }
 
-    /** 有等确认的技能:齿轮带小红点。 */
-    @Test
-    fun drawerSettingsShowsDotForPendingWork() {
-        compose.setContent {
-            MikaTheme {
-                ChatDrawer(
-                    Prerequisites.Check(emptyList()), DrawerSections(emptyList(), emptyList()),
-                    onNew = {}, onSettings = {}, onOpen = {}, aboutDot = true,
-                )
-            }
-        }
-        compose.onNodeWithTag("drawer-settings-dot", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithTag("drawer-update").assertCountEquals(0)
-    }
-
     @Test
     fun drawerSettingsNoDotWhenAllReady() {
         compose.setContent {

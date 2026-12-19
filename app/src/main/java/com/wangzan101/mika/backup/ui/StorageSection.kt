@@ -20,13 +20,15 @@ import com.wangzan101.mika.backup.StorageUsage
 import com.wangzan101.mika.browser.UserBrowser
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.sandbox.SandboxUsageReader
+import com.wangzan101.mika.cap.sandbox.WorkspaceConversation
+import com.wangzan101.mika.cap.sandbox.WorkspaceProject
 import com.wangzan101.mika.chat.WorkspaceResolver
-import com.wangzan101.mika.record.RunStore
-import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.settings.ui.SandboxCopy
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.ListRow
+import com.wangzan101.mika.ui.components.RowValue
+import com.wangzan101.mika.record.DetailedTraces
 import com.wangzan101.mika.ui.components.MikaDialog
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
@@ -46,9 +48,9 @@ fun StorageSection() {
     val workspaces = remember {
         SandboxUsageReader(
             SandboxDirs(context),
-            { app.conversations.list(includeArchived = true) },
+            { app.conversations.list(includeArchived = true).map { WorkspaceConversation(it.id, it.title, it.projectId) } },
             { app.taskState.activeConversations.value },
-            { app.projects.projects.value },
+            { app.projects.projects.value.map { WorkspaceProject(it.id, it.name) } },
             WorkspaceResolver.resolver(context),
         )
     }
@@ -65,7 +67,7 @@ fun StorageSection() {
             runCatching {
                 when (item) {
                     StorageItem.WORKSPACES -> workspaces.clearAll()
-                    StorageItem.RUNS -> withContext(Dispatchers.IO) { RunStore(context).clearScreens() }
+                    StorageItem.RUNS -> withContext(Dispatchers.IO) { (context.applicationContext as com.wangzan101.mika.MikaApp).runRecords.clearScreens() }
                     StorageItem.WEBVIEW -> UserBrowser.of(context).clearBrowsingData(history = false, siteData = true, cache = true)
                     else -> Unit
                 }
@@ -76,21 +78,17 @@ fun StorageSection() {
 
     GroupLabel(stringResource(R.string.storage_label))
     val list = entries
+    // 合计是全部占用;列出来的只是有内容、看得懂的几项(见 StorageUsage.shown)
     GroupCard(note = list?.let { stringResource(R.string.storage_total, SandboxCopy.size(it.sumOf { e -> e.bytes })) }) {
         if (list == null) {
             ListRow(null, stringResource(R.string.storage_measuring), first = true) { }
         } else {
-            list.forEachIndexed { i, e ->
+            StorageUsage.shown(list, showTraces = DetailedTraces.supportedBuild).forEachIndexed { i, e ->
                 val action = clearAction(e.item)
-                ListRow(
-                    null, stringResource(titleOf(e.item)),
-                    subtitle = if (e.item == StorageItem.WORKSPACES) {
-                        stringResource(R.string.storage_workspaces_sub, SandboxCopy.size(FeatureFlags.get(context).workspaceMaxBytes()))
-                    } else null,
-                    first = i == 0,
-                    detail = SandboxCopy.size(e.bytes),
-                ) {
-                    if (action != null && e.bytes > 0) {
+                ListRow(null, stringResource(titleOf(e.item)), first = i == 0) {
+                    // 大小写在右边,和别的设置页一样;能清的在大小后面跟一个按钮
+                    RowValue(SandboxCopy.size(e.bytes))
+                    if (action != null) {
                         TextButton({ confirm = e.item }) { Text(stringResource(action), style = MikaType.Caption, color = MikaTheme.colors.ink) }
                     }
                 }
@@ -121,8 +119,7 @@ private fun titleOf(item: StorageItem): Int = when (item) {
     StorageItem.MINI_APPS -> R.string.storage_mini_apps
     StorageItem.WEBVIEW -> R.string.storage_webview
     StorageItem.TRACES -> R.string.storage_traces
-    StorageItem.CACHE -> R.string.storage_cache
-    StorageItem.OTHER -> R.string.storage_other
+    StorageItem.CACHE, StorageItem.OTHER -> R.string.storage_other
 }
 
 /** 有现成清理动作的项给按钮文字;没有的返回 null,只显示大小。 */

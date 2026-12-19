@@ -1,5 +1,6 @@
 package com.wangzan101.mika.miniapp
 
+import com.wangzan101.mika.diag.MikaLog
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -63,7 +64,6 @@ import com.wangzan101.mika.miniapp.ui.MiniAppMenuItem
 import com.wangzan101.mika.miniapp.ui.MiniAppScaffold
 import com.wangzan101.mika.miniapp.ui.MiniAppVersionsSheet
 import com.wangzan101.mika.settings.FeatureFlags
-import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.task.TaskService
 import com.wangzan101.mika.ui.MainActivity
 import com.wangzan101.mika.ui.components.ActionSheet
@@ -155,11 +155,9 @@ class MiniAppActivity : ComponentActivity() {
             if (now == null) gone() else entry = now
         }
         LaunchedEffect(entry.name) { setTaskDescription(ActivityManager.TaskDescription(entry.name)) }
-        val paused by MikaPause.get(this).state.collectAsState()
         val look = look()
         MiniAppScaffold(
             title = entry.name,
-            paused = paused,
             suggestion = entry.suggestions.firstOrNull(),
             menu = menuItems(entry),
             onBack = ::finish,
@@ -235,7 +233,7 @@ class MiniAppActivity : ComponentActivity() {
     private fun delete(name: String) {
         lifecycleScope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { mini.delete(appId) }.onFailure { Log.w(TAG, "delete $appId", it) }.isSuccess
+                runCatching { mini.delete(appId) }.onFailure { MikaLog.w(TAG, "delete $appId", it) }.isSuccess
             }
             manage = null
             if (!ok) {
@@ -259,7 +257,7 @@ class MiniAppActivity : ComponentActivity() {
         manage = null
         lifecycleScope.launch {
             val rows = withContext(Dispatchers.IO) {
-                runCatching { MiniAppTransfer.dataRows(this@MiniAppActivity, appId) }.onFailure { Log.w(TAG, "count rows of $appId", it) }.getOrNull()
+                runCatching { MiniAppTransfer.dataRows(this@MiniAppActivity, appId) }.onFailure { MikaLog.w(TAG, "count rows of $appId", it) }.getOrNull()
             }
             if (rows == null) Toast.makeText(this@MiniAppActivity, R.string.miniapp_export_failed, Toast.LENGTH_SHORT).show()
             else exportRows = rows
@@ -295,7 +293,7 @@ class MiniAppActivity : ComponentActivity() {
                 val self = listOf(ComponentName(this@MiniAppActivity, MiniAppImportActivity::class.java))
                 FileViewer.share(this@MiniAppActivity, uri, uri.lastPathSegment.orEmpty(), exclude = self)
             }.onFailure { e ->
-                Log.w(TAG, "export $appId", e)
+                MikaLog.w(TAG, "export $appId", e)
                 val text = if (e is MiniAppTransfer.TooLarge) R.string.miniapp_export_too_large else R.string.miniapp_export_failed
                 Toast.makeText(this@MiniAppActivity, text, Toast.LENGTH_LONG).show()
             }
@@ -386,7 +384,7 @@ class MiniAppActivity : ComponentActivity() {
     @Composable
     private fun Page(version: Int, dark: Boolean, look: MiniAppWebSetup.Look) {
         var generation by remember { mutableIntStateOf(0) }
-        val manifest = remember(version) { runCatching { mini.store.manifest(appId) }.onFailure { Log.w(TAG, "manifest of $appId", it) }.getOrNull() }
+        val manifest = remember(version) { runCatching { mini.store.manifest(appId) }.onFailure { MikaLog.w(TAG, "manifest of $appId", it) }.getOrNull() }
         if (manifest == null) {
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(getString(R.string.miniapp_ui_load_failed), style = MikaType.Body, color = MikaTheme.colors.ink2)
@@ -508,9 +506,8 @@ class MiniAppActivity : ComponentActivity() {
         }
     }
 
-    /** 建议的「好的」：在绑定的对话里把建议的目标当用户的话发出去，再打开那个对话；这条建议处理掉了。暂停时不发。 */
+    /** 建议的「好的」：在绑定的对话里把建议的目标当用户的话发出去，再打开那个对话；这条建议处理掉了。 */
     private fun acceptSuggestion(s: Suggestion) {
-        if (MikaPause.get(this).paused()) return
         lifecycleScope.launch {
             val conversation = withContext(Dispatchers.IO) {
                 mini.conversationFor(appId)?.also { removeSuggestion(s) }
@@ -688,7 +685,7 @@ class MiniAppActivity : ComponentActivity() {
         fun open(context: Context, appId: String) {
             val intent = intent(context, appId)
             if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { context.startActivity(intent) }.onFailure { Log.w(TAG, "open $appId", it) }
+            runCatching { context.startActivity(intent) }.onFailure { MikaLog.w(TAG, "open $appId", it) }
         }
 
         /** 颜色写成 CSS 能认的 `#rrggbb` 或 `rgba(…)`。 */

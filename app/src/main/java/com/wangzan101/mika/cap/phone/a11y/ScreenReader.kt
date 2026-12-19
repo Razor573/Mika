@@ -310,7 +310,11 @@ internal object ScreenReader {
                 val child = c.getChild(i) ?: continue
                 if (!child.isVisibleToUser) continue
                 ownLabel(child)?.let { if (it !in parts) parts += it }
-                walk(child, depth + 1)
+                // 可交互的子孙会自己成为一个元素(带自己的名字),不往下递归:否则外层可点容器会把它整段文字再抢一遍,
+                // 同一行变成 FrameLayout/ViewGroup/TextView 三个同名元素
+                if (!child.isClickable && !child.isLongClickable && !child.isEditable && !child.isScrollable) {
+                    walk(child, depth + 1)
+                }
             }
         }
         walk(n, 0)

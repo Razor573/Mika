@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ eb7eb50f49c5 -->
+<!-- translated-from: README.md @ d60b87d92489 -->
 
 <div dir="rtl">
 
@@ -21,7 +21,7 @@
 
 <img src="../media/readme/hero.webp" width="100%" alt="رسم متحرك تعريفي بـ Mika: يبدأ بشعار Mika وعبارة «مساعد الذكاء الاصطناعي الذي يعيش في هاتفك»؛ ثم تقول «قارن بين ثلاثة محلات شاي بالحليب قريبة وأعدّ جدولًا»، وتواصل تصفح هاتفك بينما يفتح Mika تطبيق توصيل طعام على شاشته الخلفية، ويقارن المحلات واحدًا تلو الآخر ويعيد إليك جدولًا؛ ثم ثلاثة تسجيلات شاشة حقيقية: مقارنة هاتفين على الويب في جدول، وحفظ ثلاثة مقاهٍ ظهرت على Xiaohongshu في Dianping، ورسم مخطط لفاتورة؛ وأخيرًا الأنواع الثمانية من الأشياء التي يستطيع فعلها" />
 
-[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · العربية · [فارسی](README.fa.md)
+[English](../../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-Hant.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Türkçe](README.tr.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Русский](README.ru.md) · [Bahasa Indonesia](README.id.md) · العربية · [فارسی](README.fa.md) · [ئۇيغۇرچە](README.ug.md) · [Uyghurche](README.ug-Latn.md)
 
 <sub>هذه النسخة مترجمة من ملف README الإنجليزي؛ إن بدا لك شيء غير مألوف في الصياغة أو غير مطابق للأصل، فطلبات الدمج (PR) مرحَّب بها.</sub>
 
@@ -94,6 +94,20 @@
 </tr>
 </table>
 
+<table>
+<tr>
+<th colspan="2" align="center">🤖 Any AI product can call Mika</th>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-doubao.webp" width="360" alt="In Doubao, say &quot;use Mika MCP, open Settings and look up this phone's model&quot;; Mika opens Settings in the background and replies with the model, system, chip, memory and storage" /><br/><b>Doubao</b><br/><sub>"Open Settings and tell me this phone's model"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-workbuddy.webp" width="360" alt="In WorkBuddy, say &quot;use Mika MCP to open Xiaohongshu and see what's there&quot;; Mika opens the app and lists the posts on the feed" /><br/><b>WorkBuddy</b><br/><sub>"Open Xiaohongshu and see what's there"</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-today.webp" width="180" alt="In Today, say &quot;open the first three jobs and just say hi&quot;; Mika opens each job on the app, greets the recruiter and moves on, then reports all three as delivered" /><br/><b>Today</b><br/><sub>"Open the first three jobs and say hi"</sub></td>
+<td align="center" valign="top" width="50%"><img src="../media/readme/remote-manus.webp" width="180" alt="In Manus, ask to send a message to a test group; Mika opens WeChat, finds the group, sends the message and confirms it appeared" /><br/><b>Manus</b><br/><sub>"Send a message to the test group on WeChat"</sub></td>
+</tr>
+</table>
+
 | من أين | كيف |
 |---|---|
 | **الكبسولة العائمة** | في أي تطبيق، انقر على الكبسولة واختر **اسأل عن هذه الشاشة** لترسل إليه ما تنظر إليه: «كيف أرد؟»، «احفظ هذه الأماكن»؛ ويمكنك أيضًا الكتابة أو التحدث |
@@ -128,7 +142,7 @@
 - **الإضافات**: خوادم MCP ‏(Notion و GitHub وغيرها، مع إعداد موجَّه) والإضافات البرمجية (plugins)؛ وبوت Feishu ‏([Feishu](../feishu.en.md)).
 - **شاهد كل خطوة**: أعد عرض ما نقر عليه وما كتبه في كل خطوة؛ واطّلع على استهلاك الرموز (tokens) حسب اليوم وحسب المزوّد.
 
-يعمل Mika افتراضيًا في **وضع السؤال**: لا يرجع إليك إلا قبل إنفاق المال (تقديم الطلبات، الدفع) وينجز كل ما عدا ذلك مباشرة. ويمكنك التبديل إلى **الوضع المستقل** بدلًا من ذلك ([وضع السؤال والوضع المستقل](../modes.en.md)). ولتفاصيل كل ميزة، راجع [الميزات بالتفصيل](../features.en.md).
+لا يرجع إليك Mika إلا قبل إنفاق المال (تقديم الطلبات، الدفع) وينجز كل ما عدا ذلك مباشرة ([ما يسألك عنه Mika أولًا](../modes.en.md)). ولتفاصيل كل ميزة، راجع [الميزات بالتفصيل](../features.en.md).
 
 <details>
 <summary>التطبيقات والمواقع التي يملك Mika معرفة مدمجة باستخدامها (وما ليس في القائمة يعمل أيضًا)</summary>
@@ -148,7 +162,7 @@
 
 ## الهواتف المدعومة
 
-تعمل المحادثة والويب والملفات بدءًا من Android 10؛ ويتطلب التحكم في التطبيقات Android 12، و**يُنصح بـ Android 14 أو أحدث**. لست متأكدًا من أن هاتفك مناسب؟ شغّل الإعدادات › متقدم › **فحص التوافق الذاتي**: يستغرق نحو دقيقة، ويمكنك [إرسال النتائج إلينا](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) بنقرة واحدة.
+تعمل المحادثة والويب والملفات بدءًا من Android 10؛ ويتطلب التحكم في التطبيقات Android 12، و**يُنصح بـ Android 14 أو أحدث**. لست متأكدًا من أن هاتفك مناسب؟ شغّل الإعدادات › التحكم بالهاتف › **فحص التوافق الذاتي**: يستغرق نحو دقيقة، ويمكنك [إرسال النتائج إلينا](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) بنقرة واحدة.
 
 <details>
 <summary>المتطلبات بالتفصيل</summary>
@@ -166,7 +180,7 @@
 
 - **لا يوجد خادم لـ Mika**: ما تقوله وما يظهر على شاشتك لا يذهب إلا إلى مزوّد النموذج الذي أعددته؛ وتُخزَّن مفاتيح API مشفّرة على الهاتف، وتبقى الذكريات والمحادثات وسجلات التنفيذ على الجهاز (وينقلها النسخ الاحتياطي ونقل البيانات في Android إلى هاتف جديد، من دون المفاتيح)، ولا يتصل التحقق من التحديثات إلا بـ GitHub (وبمرايا التحديث المدرجة في «حول»؛ وهي مفعّلة افتراضيًا ويمكنك تعديلها أو إيقافها).
 - لا تحتفظ الذاكرة إلا بالتفضيلات وطرق إنجاز الأمور التي أخبرته بها صراحة، ويمكنك عرضها أو تعديلها أو حذفها؛ ولا تُحفظ كلمات المرور والرموز وأرقام البطاقات إلا إذا طلبت منه تذكّرها.
-- قد يخالف التحكم الآلي في تطبيقات ومواقع الجهات الخارجية شروط خدمتها، فاستخدم تقديرك. وفي الأمور المهمة، استخدم وضع السؤال وراجع النتائج ([إخلاء المسؤولية](../disclaimer.en.md)). تطبيقات مثل WeChat لديها أنظمة خاصة لكشف المخاطر، وقد تعرض تحذيرًا أمنيًا أو تقيّد تسجيل الدخول عند تشغيلها آليًا: خفّف الوتيرة وكن حذرًا مع الحسابات المهمة.
+- قد يخالف التحكم الآلي في تطبيقات ومواقع الجهات الخارجية شروط خدمتها، فاستخدم تقديرك. وفي الأمور المهمة، راجع النتائج ([إخلاء المسؤولية](../disclaimer.en.md)). تطبيقات مثل WeChat لديها أنظمة خاصة لكشف المخاطر، وقد تعرض تحذيرًا أمنيًا أو تقيّد تسجيل الدخول عند تشغيلها آليًا: خفّف الوتيرة وكن حذرًا مع الحسابات المهمة.
 
 <details>
 <summary><b>الأسئلة الشائعة</b></summary>

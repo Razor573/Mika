@@ -1,5 +1,6 @@
 package com.wangzan101.mika.proactive
 
+import com.wangzan101.mika.diag.MikaLog
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
@@ -13,6 +14,7 @@ import android.service.notification.StatusBarNotification
 import android.text.format.DateUtils
 import android.util.Log
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.model.usage.ProactiveBudget
 import com.wangzan101.mika.core.proactive.CatchUp
 import com.wangzan101.mika.device.MainScreen
 import com.wangzan101.mika.core.proactive.GrantResult
@@ -35,7 +37,6 @@ import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.backup.PlainData
 import com.wangzan101.mika.settings.KeystoreKeyCipher
-import com.wangzan101.mika.settings.ui.classifierLanguage
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -99,50 +100,42 @@ class ProactiveRuntime(
     private val policy = ProactiveLockPolicy(prefs.lastLockedAtMs)
 
     private val _enabled = MutableStateFlow(false)
-    /** 总开关(在这个版本上能用、并且开着)。判定和归纳都只看它和 [consent]。 */
+    /** 总开关(在这个版本上能用、并且开着)。判定和归纳都只看它。 */
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
-    private val _consent = MutableStateFlow(prefs.consent)
-    /** 用户同意把通知文字发给的那个服务商和模型(判定、归纳共用);没有它什么都不发。 */
-    val consent: StateFlow<TriageConsent?> = _consent.asStateFlow()
-    private val _triageLimit = MutableStateFlow(flags.proactiveDailyTokenBudget())
-    /** 主动能力每天的 Token 上限。 */
-    val triageLimit: StateFlow<Long> = _triageLimit.asStateFlow()
+
+    /** 开着就发给模型页里选好的那一家那个模型(有轻量模型用轻量模型),不另外问;关着什么都不发。 */
+    private fun consentNow(): TriageConsent? = if (_enabled.value) triageHooks.target()?.let(TriageConsent::of) else null
+    /** 主动能力每天的 Token 上限:Mika 内部定,不给用户调。 */
+    val triageLimit: StateFlow<Long> = MutableStateFlow(ProactiveBudget.DEFAULT_DAILY_LIMIT).asStateFlow()
     /** 判定和归纳共用:主动能力的后台请求一次只发一个。 */
     private val requests = RequestSlot()
     private val triage = TriageRunner(
         inbox, triageHooks,
         on = { _enabled.value },
-        consent = { _consent.value },
-        budgetLimit = flags::proactiveDailyTokenBudget,
+        consent = ::consentNow,
+        budgetLimit = { ProactiveBudget.DEFAULT_DAILY_LIMIT },
         language = ::triageLanguage,
         log = { Log.i(TAG, it) },
         slot = requests,
     )
     val triageState = triage.state
 
-    private val _learnSensitive = MutableStateFlow(prefs.learnSensitive)
-    /** 「敏感类推断」开关;默认关。 */
-    val learnSensitive: StateFlow<Boolean> = _learnSensitive.asStateFlow()
-    private val _learnCarry = MutableStateFlow(prefs.learnCarry)
-    /** 「自动把今天的消息带进任务」(默认关)。 */
-    val learnCarry: StateFlow<Boolean> = _learnCarry.asStateFlow()
     private val _appsAuto = MutableStateFlow(prefs.appsAuto)
     /** 「读取这些 App」是打开时自动选的、用户还没改过。 */
     val appsAuto: StateFlow<Boolean> = _appsAuto.asStateFlow()
-    private val _learnDigest = MutableStateFlow(prefs.learnDigest)
-    /** 「任务里可以问通知」开关(默认开):开着时通知原文加密存在本机,最多两天。 */
-    val learnDigest: StateFlow<Boolean> = _learnDigest.asStateFlow()
     private val learn = LearnRunner(
         triageHooks,
         on = { _enabled.value },
-        consent = { _consent.value },
-        budgetLimit = flags::proactiveDailyTokenBudget,
+        consent = ::consentNow,
+        budgetLimit = { ProactiveBudget.DEFAULT_DAILY_LIMIT },
         language = ::triageLanguage,
         eligible = { pkg -> BlockedApps.learnEligible(pkg, allowed.current(), access().blocked) },
         slot = requests,
-        sensitive = { _learnSensitive.value },
+        // 敏感类推断不做:健康、财务、宗教、政治、性取向、伴侣关系一概不留
+        sensitive = { false },
         store = TopicPoolFile(app.filesDir, PlainData.codec(TopicPoolFile.KEY_ALIAS)),
-        digest = { _learnDigest.value },
+        // 任务里一直可以问通知:原文加密存在本机,最多两天
+        digest = { true },
         journalStore = NoticeJournalFile(app.filesDir, KeystoreKeyCipher(NoticeJournalFile.KEY_ALIAS)),
         digestStore = DigestFile(app.filesDir, PlainData.codec(DigestFile.KEY_ALIAS)),
         appLabel = { com.wangzan101.mika.task.ConfirmationNotifier.appLabel(app, it) },
@@ -151,17 +144,7 @@ class ProactiveRuntime(
         log = { Log.i(TAG, it) },
     )
     val learnState = learn.state
-    val learnTopics = learn.topics
-    val learnTopicsBlocked = learn.topicsBlocked
-    val learnDigestRemoved = learn.digestRemoved
-    val learnDigestRemovedDays = learn.digestRemovedDays
     val learnContactsView = learn.contactsView
-    /** 当日消息归纳攒下的句子(分段归纳)。 */
-    val learnDigestNotes = learn.digestNotes
-    /** 各天的当日归纳,新的在前。 */
-    val learnDigestDays = learn.digestDays
-    val learnDigestWeeks = learn.digestWeeks
-    val learnDigestMonths = learn.digestMonths
 
     @Volatile private var service: NoticeListenerService? = null
 
@@ -179,7 +162,7 @@ class ProactiveRuntime(
         }
     }
 
-    /** 在跑(功能开着,且不在「完全退出」期间)时才有的看守:锁屏广播与状态收集。 */
+    /** 在跑(功能开着)时才有的看守:锁屏广播与状态收集。 */
     private var watching: Job? = null
     private var receiver: BroadcastReceiver? = null
     /** 别的显示组醒着时主屏灭了没有 SCREEN_OFF:看主屏自己的状态变化补上。 */
@@ -190,20 +173,16 @@ class ProactiveRuntime(
     /** 总开关:入口在设置首页,每个版本都看得到、关得掉。 */
     private fun wanted(): Boolean = flags.proactive()
 
-    /**
-     * 功能开着时,进程起来、或用户从「完全退出」回来时调一次(MikaApp 只在开关开着时调)。
-     * [paused] 为 true(完全退出期间)时只把组件状态对齐开关,不开始看守。
-     */
-    fun start(paused: Boolean) {
+    /** 功能开着时,进程起来时调一次(MikaApp 只在开关开着时调)。 */
+    fun start() {
         val on = wanted()
         _enabled.value = on
         if (on) enableComponent()
-        if (on && !paused) scope.launch { begin() }
+        if (on) scope.launch { begin() }
     }
 
     /**
-     * 「完全退出」时调:停下看守并请系统解绑,开关和白名单都不动。之后系统为别的服务把进程拉起来、
-     * 又把监听绑上时,[onConnected] 看到没在看守会再解绑;用户重新打开 Mika 时由 [start] 恢复。
+     * 导入备份后关闭 Mika 时调([com.wangzan101.mika.MikaRestart]):停下看守并请系统解绑,开关和白名单都不动。
      */
     fun pause() {
         scope.launch {
@@ -213,13 +192,12 @@ class ProactiveRuntime(
     }
 
     /**
-     * 设置页的总开关:唯一改开关的入口。打开时 [target] 是确认框里给用户看过的那一家那个模型,同意就对着它记
-     * (没配模型时为 null:先开着收,不发任何东西,配好模型后在页面上确认)。关掉时同意一并清掉:再打开要重新确认。
-     * 关掉不删已经归纳出的东西(话题、联系人、各级归纳):那些由用户自己清;通知原文和内存里没处理完的清掉。
+     * 设置页的总开关:唯一改开关的入口。打开就用模型页里选好的模型(没配模型时先开着收,不发任何东西)。
+     * 关掉时读过的都不留:通知原文、内存里没处理完的,和归纳出的话题、联系人、各级归纳一起删。
      */
-    fun setEnabled(on: Boolean, target: TriageTarget? = null) {
+    fun setEnabled(on: Boolean) {
         flags.setProactive(on)
-        setConsent(TriageConsent.afterSwitch(on, target, _consent.value))
+        prefs.clearOldConsent()
         if (on) preselectApps()
         _enabled.value = on
         scope.launch {
@@ -236,6 +214,7 @@ class ProactiveRuntime(
                 inbox.clear()
                 triage.clear()
                 learn.clear()
+                learn.clearAll()
                 dedup.clear()
                 live.clear()
                 prefs.clearDedup()
@@ -285,20 +264,6 @@ class ProactiveRuntime(
     fun triageTarget(): TriageTarget? = triageHooks.target()
 
     /**
-     * 用户在确认框里同意了把通知发给 [target](总开关开着、但还没同意过,或服务商、模型变了之后):对着它记,
-     * 判定和归纳接着跑。
-     */
-    fun confirmModel(target: TriageTarget) {
-        setConsent(TriageConsent.of(target))
-        scope.launch { triage.poke(); learn.poke() }
-    }
-
-    private fun setConsent(consent: TriageConsent?) {
-        prefs.consent = consent
-        _consent.value = consent
-    }
-
-    /**
      * 用户在页面上勾选、取消勾选一个 App:选了的读它的通知,也从它归纳。取消时它已收的事件、存着的原文、
      * 各级归纳里依据过它的句子一并去掉——总开关关着时也照做。改过之后名单不再自动选。
      *
@@ -330,29 +295,11 @@ class ProactiveRuntime(
         if (AppAutoPick.adds(true, pkg, allowed.current(), NoticeMapper.isMessage(sbn))) allowed.setAllowed(pkg, true)
     }
 
-    /** 「敏感类推断」开关;关掉时 [deleteExisting] 为 true 就删掉已存的敏感话题(否则保留,但不再增加)。 */
-    fun setLearnSensitive(on: Boolean, deleteExisting: Boolean = false) {
-        prefs.learnSensitive = on
-        _learnSensitive.value = on
-        scope.launch { if (!on && deleteExisting) learn.deleteSensitive() }
-    }
-
     /**
-     * 这次任务要带的「从通知里得来的」那一段(当日归纳、对用户的认识里够格的);主动能力关着、
-     * 「自动把今天的消息带进任务」关着、什么都不够格时为 null。读的是攒下的东西,不调模型;在串行协程上读。
-     */
-    suspend fun observedForTasks(): String? {
-        if (!FeatureFlags.get(app).proactive() || !_learnCarry.value) return null
-        // 任务开工不能被主动能力那条串行协程拖住:它忙着的话(读写文件)等一小会儿,等不到这次就不带
-        return kotlinx.coroutines.withTimeoutOrNull(OBSERVED_WAIT_MS) { scope.async { learn.observed() }.await() }
-    }
-
-    /**
-     * 任务读这两天通知用的来源(notices_read 工具)。主动能力、「任务里可以问通知」有一样没开:null,
-     * 工具就不出现。读的时候再按那一刻的开关和选了的 App 过滤一遍(任务跑着的时候用户可能改了设置)。
+     * 任务读这两天通知用的来源(notices_read 工具)。主动能力没开:null,工具就不出现。读的时候再按那一刻的开关和选了的 App 过滤一遍(任务跑着的时候用户可能改了设置)。
      */
     fun noticeSource(): NoticeSource? {
-        if (!tasksMayReadNotices(_enabled.value && FeatureFlags.get(app).proactive(), _learnDigest.value)) return null
+        if (!(_enabled.value && FeatureFlags.get(app).proactive())) return null
         return object : NoticeSource {
             override val zone: java.time.ZoneId get() = java.time.ZoneId.systemDefault()
             override fun appLabel(packageName: String) = com.wangzan101.mika.task.ConfirmationNotifier.appLabel(app, packageName)
@@ -368,36 +315,8 @@ class ProactiveRuntime(
         }
     }
 
-    /** 「自动把今天的消息带进任务」开关:只管下一个任务开工时带不带,攒下的东西不动。 */
-    fun setLearnCarry(on: Boolean) {
-        prefs.learnCarry = on
-        _learnCarry.value = on
-    }
-
-    /** 「任务里可以问通知」开关;关掉时存着的通知原文一并删掉(已经归纳出的句子和各级归纳留着);在串行协程上做。 */
-    fun setLearnDigest(on: Boolean) {
-        prefs.learnDigest = on
-        _learnDigest.value = on
-        scope.launch { learn.poke() }
-    }
-
-    /** 归纳页上的操作(读话题池、删话题之类)丢到串行协程上做。 */
-    internal fun onLearn(block: LearnRunner.() -> Unit) {
-        scope.launch { learn.block() }
-    }
-
-    /** 页面用:一句分段归纳是照着哪些通知写的。等太久(串行协程正忙着读写文件)算读不出来。 */
-    internal suspend fun learnRaw(note: com.wangzan101.mika.core.proactive.DigestNote): RawNotices =
-        kotlinx.coroutines.withTimeoutOrNull(NOTICES_WAIT_MS) { scope.async { learn.rawFor(note) }.await() } ?: RawNotices.Unavailable
-
     fun retryTriage() {
         scope.launch { triage.retryFailed() }
-    }
-
-    fun setTriageBudget(limit: Long) {
-        flags.setProactiveDailyTokenBudget(limit)
-        _triageLimit.value = flags.proactiveDailyTokenBudget()
-        scope.launch { triage.budgetChanged(); learn.budgetChanged() }
     }
 
     /** 主动能力今天已用的 Token 和请求数。 */
@@ -405,7 +324,7 @@ class ProactiveRuntime(
 
     fun usageVersion(): StateFlow<Long> = triageHooks.usageVersion()
 
-    /** 理由用界面的语言写(和应用分类同一个说法)。 */
+    /** 理由用界面的语言写。 */
     private fun triageLanguage(): String {
         val tag = runCatching { AppLanguage.current(app).tag }.getOrNull()
         val locale = tag?.let(java.util.Locale::forLanguageTag) ?: app.resources.configuration.locales[0]
@@ -418,7 +337,7 @@ class ProactiveRuntime(
         service = s
         connected.value = true
         if (watching == null) {
-            // 功能关着,或在完全退出期间被系统拉起:不读,请系统解绑
+            // 功能关着,或没在看守:不读,请系统解绑
             unbind()
             return@launch
         }
@@ -657,7 +576,7 @@ class ProactiveRuntime(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "could not open the notice talk: ${e.javaClass.simpleName}")
+            MikaLog.w(TAG, "could not open the notice talk: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -685,13 +604,9 @@ class ProactiveRuntime(
     }
 
     companion object {
-        /** 任务开工时等「从通知里得来的」那一段最多等多久。 */
-        private const val OBSERVED_WAIT_MS = 2_000L
         /** 任务读通知时最多等多久(读文件、解密在主动能力那条协程上)。 */
         private const val NOTICES_WAIT_MS = 5_000L
 
-        /** 任务能不能有读通知的工具:主动能力、「任务里可以问通知」(默认开)都开着。 */
-        internal fun tasksMayReadNotices(proactive: Boolean, digest: Boolean): Boolean = proactive && digest
         private const val TAG = "MikaProactive"
         private const val CATCH_UP_SLACK_MS = 5_000L
 
@@ -705,4 +620,15 @@ class ProactiveRuntime(
             keepBound,
         )
     }
+}
+
+/**
+ * 让模型用界面的语言写理由:中文按文字体系分,和资源目录(values-zh / values-b+zh+Hant)一致;
+ * 没写文字体系时台湾、香港、澳门按繁体。其他语言不看地区(如 en-HK 仍是英文)。
+ */
+internal fun classifierLanguage(locale: java.util.Locale): String = when {
+    locale.language == "zh" && (locale.script == "Hant" || (locale.script.isEmpty() && locale.country in setOf("TW", "HK", "MO"))) ->
+        "Traditional Chinese"
+    locale.language == "zh" -> "Simplified Chinese"
+    else -> locale.getDisplayLanguage(java.util.Locale.ENGLISH)
 }

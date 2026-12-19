@@ -14,8 +14,6 @@ import com.wangzan101.mika.core.learn.knowledge.AppKnowledgeDrafter
 import com.wangzan101.mika.core.learn.knowledge.AppKnowledgeDraftStore
 import com.wangzan101.mika.core.learn.knowledge.AppKnowledgeStage
 import com.wangzan101.mika.core.learn.knowledge.AppRunInput
-import com.wangzan101.mika.core.learn.replay.ROUTE_DISABLED_STATE
-import com.wangzan101.mika.core.learn.replay.RouteImport
 import com.wangzan101.mika.core.learn.replay.RouteStore
 import com.wangzan101.mika.core.learn.memory.Change
 import com.wangzan101.mika.core.learn.memory.MemoryExtractor
@@ -93,8 +91,6 @@ class RunLearning(
     private val extractor: MemoryExtractor?,
     private val drafter: SkillDrafter?,
     private val ids: () -> String,
-    /** 评测钩子:草稿起好直接收下(训练轮)。 */
-    private val autoApprove: Boolean = false,
     private val yieldToForeground: suspend () -> Unit = {},
     private val appDrafter: AppKnowledgeDrafter? = null,
     private val appDrafts: AppKnowledgeDraftStore? = null,
@@ -140,15 +136,7 @@ class RunLearning(
         val done = learnable && LearnGate.done(a.end, a.outcome)
         if (done) draft(a, events, followed.toList())?.let(skillNotes::add)
         // App 知识也从没办成、磕磕绊绊的运行里学(值不值得由 AppKnowledgeDrafter 按经过判)
-        if (a.origin == RunOrigin.Ui) skillNotes += draftApps(a, events)
-        // 这次回放时路线被停用了:结果卡片上说一声,并给重新启用的入口(按路线编号找它此刻的名字)
-        val disabled = events.filterIsInstance<RunEvent.State>().filter { it.name == ROUTE_DISABLED_STATE }
-        if (disabled.isNotEmpty()) skillNotes += withContext(Dispatchers.IO) {
-            val saved = routes?.all().orEmpty()
-            disabled.mapNotNull { e -> saved.firstOrNull { it.id == e.detail }?.let { r ->
-                SkillNote(tr(R.string.route_disabled, RouteImport.displayName(r)), route = r.id)
-            } }
-        }
+        if (a.origin == RunOrigin.Ui) draftApps(a, events)
         return RunNotes(a.conversationId, a.runId.orEmpty(), MemoryExtractor.notes(changes), a.usedMemory, skillNotes)
     }
 
@@ -189,31 +177,31 @@ class RunLearning(
         // 是对一份待确认草稿的更新:写回那份草稿,不另起一份
         val id = draft.replacesPending ?: ids()
         guarded(Unit) { skills.putPending(id, draft.skill) }
-        if (autoApprove) {
-            guarded(null) { skills.approve(id) }
-            return null
-        }
+        // 起草好直接收下进试用,不等用户确认:用它办成就转正式,不灵就自动停用(SkillOutcomes)
+        guarded(null) { skills.approve(id) } ?: return null
         val description = FrontMatter.parse(draft.skill.markdown).first["description"] as? String ?: draft.skill.name
-        return SkillNote(tr(R.string.skill_learned, description), draftId = id)
+        return SkillNote(tr(R.string.skill_learned_trial, description), draftId = id)
     }
 
-    /** 这次动过手、有知识条目的每个 App 各判一次;同一个 App 已有待确认的修订就不再起草。 */
-    private suspend fun draftApps(a: RunAftermath, events: List<RunEvent>): List<SkillNote> {
-        val drafter = appDrafter ?: return emptyList()
-        val drafts = appDrafts ?: return emptyList()
-        val knowledge = a.knowledge ?: return emptyList()
-        val runId = a.runId ?: return emptyList()
-        if (!switches.learnSkills) return emptyList()
+    /**
+     * 这次动过手、有知识条目的每个 App 各判一次;同一个 App 已有待确认的修订就不再起草。
+     * 起草好直接进试用(Mika 自己管:用它办成转正、办砸归档,见 AppKnowledgeTrial),不在界面上问用户,也不写进结果卡片。
+     */
+    private suspend fun draftApps(a: RunAftermath, events: List<RunEvent>) {
+        val drafter = appDrafter ?: return
+        val drafts = appDrafts ?: return
+        val knowledge = a.knowledge ?: return
+        val runId = a.runId ?: return
+        if (!switches.learnSkills) return
         val run = AppRunInput(runId, a.goal, a.end, a.outcome, events, a.tools)
-        return AppKnowledgeDrafter.touched(events, a.tools, knowledge).mapNotNull { app ->
-            if (guarded(true) { drafts.all().any { it.appName == app.name && it.stage == AppKnowledgeStage.Draft } }) return@mapNotNull null
+        AppKnowledgeDrafter.touched(events, a.tools, knowledge).forEach { app ->
+            if (guarded(true) { drafts.all().any { it.appName == app.name && it.stage == AppKnowledgeStage.Draft } }) return@forEach
             val current = guarded(null) { drafts.inUse(app.name) }
             val draft = guarded(null) {
                 yieldToForeground()
                 drafter.draft(run, app, knowledge.builtIn(app.name), current, ids(), events.lastOrNull()?.atMs ?: 0L)
-            } ?: return@mapNotNull null
-            if (!guarded(false) { drafts.putPending(draft) }) return@mapNotNull null
-            SkillNote(tr(if (draft.revises != null) R.string.skill_app_revised else R.string.skill_app_draft, app.display))
+            } ?: return@forEach
+            if (guarded(false) { drafts.putPending(draft) }) guarded(false) { drafts.approve(draft.id) }
         }
     }
 

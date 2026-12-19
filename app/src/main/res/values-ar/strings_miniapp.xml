@@ -40,11 +40,7 @@
     <string name="miniapp_suggestion">يقترح Mika: %1$s</string>
     <string name="miniapp_suggestion_yes">حسنًا</string>
     <string name="miniapp_suggestion_no">لا، شكرًا</string>
-    <string name="miniapp_paused">Mika متوقف مؤقتًا. يمكنك هنا العرض والتسجيل كالمعتاد؛ ما يُسند إلى Mika أو الذكاء الاصطناعي ينتظر حتى الاستئناف.</string>
     <string name="miniapp_unavailable">لم يعد هذا التطبيق المصغّر موجودًا</string>
-    <string name="dev_miniapp_samples">تثبيت تطبيقات مصغّرة نموذجية</string>
-    <string name="dev_miniapp_samples_sub">الدفتر، مراقبة الأسعار، رموز الاستلام</string>
-    <string name="dev_miniapp_samples_failed">تعذّر التثبيت: %1$s</string>
     <string name="miniapp_new">جديد</string>
     <string name="miniapp_list_empty">لا توجد تطبيقات مصغّرة بعد. أخبر Mika بما تحتاجه وسيصنع لك واحدًا.</string>
     <string name="miniapp_new_draft">"اصنع لي تطبيقًا مصغّرًا: "</string>

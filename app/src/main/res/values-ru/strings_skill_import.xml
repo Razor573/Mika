@@ -32,7 +32,6 @@
     <string name="skill_update_overwrites">Ваши правки на этом телефоне будут заменены.</string>
     <string name="skill_update_done">Обновлено. «Восстановить предыдущую версию» вернёт старую.</string>
     <string name="skill_rewrite_prompt">Перепиши навык ниже в формате навыков Mika и сохрани его как новый личный навык. Сохрани шаги и проверки; исходный навык не меняй.\n\n%1$s</string>
-    <string name="skill_share_zip">Поделиться как zip</string>
     <string name="skill_fix_line_endings">Переводы строк приведены к одному виду</string>
     <string name="skill_fix_skill_file_renamed">Основной файл использован как SKILL.md</string>
     <string name="skill_fix_name_from_path">Имя взято из названия папки</string>

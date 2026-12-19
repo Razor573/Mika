@@ -83,7 +83,6 @@ class LocalMiniAppPort(
         ManifestCheck.KIND_USES[r.decl.kind]?.takeIf { it !in store.manifest(id).uses }?.let { use ->
             return ActionResult.Rejected("not_declared", "\"$action\" is ${r.decl.kind.name}; the manifest does not declare uses \"$use\"")
         }
-        if (host.paused()) return ActionResult.Rejected("paused", "Mika is paused: ask_mika, ai and script actions do not run")
         return try {
             when (r.decl.kind) {
                 ActionKind.ask_mika -> ask(id, r, allowAsk, page)

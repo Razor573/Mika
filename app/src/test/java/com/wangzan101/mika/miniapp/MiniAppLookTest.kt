@@ -36,8 +36,7 @@ class MiniAppLookTest {
     @Test fun screenTextsAreTranslatedEverywhere() {
         val screen = MiniAppActivity.STRINGS.values.map { names.getValue(it) } + listOf(
             "miniapp_ask_mika", "miniapp_edit", "miniapp_ask_about", "miniapp_suggestion", "miniapp_suggestion_yes",
-            "miniapp_suggestion_no", "miniapp_paused", "miniapp_unavailable",
-            "dev_miniapp_samples", "dev_miniapp_samples_sub", "dev_miniapp_samples_failed",
+            "miniapp_suggestion_no", "miniapp_unavailable",
             // 入口:设置、列表页、对话卡片、桌面快捷方式、胶囊
             "miniapp_flag_title", "miniapp_new", "miniapp_list_empty", "miniapp_new_draft",
             "miniapp_add_to_home", "miniapp_shortcut_failed", "miniapp_pin_capsule", "miniapp_capsule_pick",

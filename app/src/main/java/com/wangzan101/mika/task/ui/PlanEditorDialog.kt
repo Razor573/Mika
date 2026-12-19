@@ -10,9 +10,7 @@ import kotlinx.coroutines.withContext
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -29,7 +27,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -44,8 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -178,7 +173,8 @@ fun PlanEditorDialog(
             currentZoneId = pickerZone.id,
             onDismiss = { pickingZone = false },
             onPicked = { zoneId ->
-                draft = draft.copy(zone = zoneId)
+                // 自定义运行时段跟着任务自己的时区
+                draft = draft.copy(zone = zoneId, executionZone = if (draft.executionWindow == PlanExecutionWindow.Custom) zoneId else draft.executionZone)
                 pickingZone = false
             },
         )
@@ -407,62 +403,44 @@ fun PlanEditorDialog(
                             }
                         }
 
-                        if (!draft.reminder && deviceAccess != null) {
-                            ScreenOffSetupCard(deviceAccess)
-                        }
-
-                        if (!draft.reminder) {
-                            var callPreauthExpanded by remember(original) { mutableStateOf(draft.preauthorizedCallNumber.isNotBlank()) }
-                            GroupLabel(tr(R.string.plans_preauth_call_title))
-                            GroupCard {
-                                ListRow(
-                                    icon = MikaIcons.Phone,
-                                    title = tr(R.string.plans_preauth_call_title),
-                                    subtitle = tr(R.string.plans_preauth_call_sub),
-                                    first = true,
-                                    onClick = {
-                                        callPreauthExpanded = !callPreauthExpanded
-                                        if (!callPreauthExpanded) draft = draft.copy(preauthorizedCallNumber = "")
-                                    },
-                                ) {
-                                    MikaSwitch(
-                                        checked = callPreauthExpanded,
-                                        onCheckedChange = { on ->
-                                            callPreauthExpanded = on
-                                            if (!on) draft = draft.copy(preauthorizedCallNumber = "")
-                                        },
-                                        modifier = Modifier.testTag("plan-editor-preauth-call-toggle"),
-                                    )
-                                }
-                                if (callPreauthExpanded) {
-                                    HorizontalDivider()
-                                    InputRow(
-                                        label = tr(R.string.plans_preauth_call_number),
-                                        value = draft.preauthorizedCallNumber,
-                                        onChange = { draft = draft.copy(preauthorizedCallNumber = it.take(32)) },
-                                        placeholder = tr(R.string.plans_preauth_call_number_hint),
-                                        keyboard = KeyboardType.Phone,
-                                        modifier = Modifier.testTag("plan-editor-preauth-call-number"),
-                                    )
-                                }
-                            }
-                            if (callPreauthExpanded) {
-                                FooterNote(tr(R.string.plans_preauth_call_foot))
+                        // 什么时候运行:一句话,紧跟在时间下面
+                        preview?.let { plan ->
+                            upcoming(plan, nowMs, 1).firstOrNull()?.let { firstAtMs ->
+                                val firstZdt = Instant.ofEpochMilli(firstAtMs).atZone(pickerZone)
+                                val friendly = "${PlanTimeFormat.formatFriendlyDate(firstZdt.toLocalDate(), todayInZone, tr(R.string.plans_today), tr(R.string.plans_tomorrow), locale)} ${ClockFormat.formatTime(firstZdt.toLocalTime(), use24Hour, locale)}"
+                                Text(
+                                    tr(R.string.plans_next_in, friendly, formatDuration(firstAtMs - nowMs, locale)),
+                                    Modifier.padding(start = 16.dp, top = 2.dp, bottom = 10.dp).testTag("plan-editor-next"),
+                                    style = MikaType.Caption,
+                                    color = MikaTheme.colors.ink2,
+                                )
                             }
                         }
 
-                        if (!draft.reminder) {
-                            val onConditionChange: (Boolean) -> Unit = { on ->
-                                conditionExpanded = on
-                                if (!on) draft = draft.copy(condition = "", cooldownMinutes = "")
-                            }
-                            GroupLabel(tr(R.string.plans_smart_condition))
-                            GroupCard {
+                        // 少用的都收进「更多」:条件、运行时段、时区、空闲时再运行、允许直接拨打一个号码。用过的打开时直接展开
+                        var callPreauthExpanded by remember(original) { mutableStateOf(draft.preauthorizedCallNumber.isNotBlank()) }
+                        var moreOpen by remember(original?.id) {
+                            mutableStateOf(conditionExpanded || callPreauthExpanded || draft.whenIdle ||
+                                draft.executionWindow != PlanExecutionWindow.Anytime || pickerZone.id != ZoneId.systemDefault().id)
+                        }
+                        GroupCard {
+                            ListRow(
+                                icon = null,
+                                title = tr(R.string.plans_more_options),
+                                subtitle = if (moreOpen) null else tr(if (draft.reminder) R.string.plans_more_sub_reminder else R.string.plans_more_sub),
+                                first = true,
+                                onClick = { moreOpen = !moreOpen },
+                                modifier = Modifier.testTag("plan-editor-more"),
+                            ) { Icon(if (moreOpen) MikaIcons.Up else MikaIcons.Down, null, Modifier.size(18.dp), tint = MikaTheme.colors.ink3) }
+                            if (moreOpen && !draft.reminder) {
+                                val onConditionChange: (Boolean) -> Unit = { on ->
+                                    conditionExpanded = on
+                                    if (!on) draft = draft.copy(condition = "", cooldownMinutes = "")
+                                }
                                 ListRow(
-                                    icon = MikaIcons.Search,
+                                    icon = null,
                                     title = tr(R.string.plans_smart_condition),
-                                    subtitle = tr(R.string.plans_smart_condition_sub),
-                                    first = true,
+                                    subtitle = tr(R.string.plans_condition_placeholder),
                                     onClick = { onConditionChange(!conditionExpanded) },
                                 ) {
                                     MikaSwitch(
@@ -506,155 +484,104 @@ fun PlanEditorDialog(
                                         }
                                     }
                                 }
-                            }
-                        }
-
-                        if (!draft.reminder) {
-                            GroupLabel(tr(R.string.plans_execution_window))
-                            GroupCard {
-                                Column(Modifier.padding(14.dp)) {
+                                // 运行时段:任意时间或自定义;自定义按这条任务自己的时区。半价时段只留给以前设过的任务显示
+                                val legacyOffPeak = draft.executionWindow == PlanExecutionWindow.DeepSeekOffPeak
+                                val windows = listOfNotNull(
+                                    PlanExecutionWindow.Anytime,
+                                    PlanExecutionWindow.DeepSeekOffPeak.takeIf { legacyOffPeak },
+                                    PlanExecutionWindow.Custom,
+                                )
+                                ListRow(icon = null, title = tr(R.string.plans_execution_window))
+                                Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
                                     SegmentedControl(
-                                        listOf(
-                                            tr(R.string.plans_window_anytime),
-                                            tr(R.string.plans_window_off_peak),
-                                            tr(R.string.plans_window_custom),
-                                        ),
-                                        draft.executionWindow.ordinal,
-                                        onSelect = { draft = draft.copy(executionWindow = PlanExecutionWindow.entries[it]) },
-                                        tags = listOf("plan-editor-window-anytime", "plan-editor-window-off-peak", "plan-editor-window-custom"),
+                                        windows.map {
+                                            tr(when (it) {
+                                                PlanExecutionWindow.Anytime -> R.string.plans_window_anytime
+                                                PlanExecutionWindow.DeepSeekOffPeak -> R.string.plans_window_off_peak
+                                                PlanExecutionWindow.Custom -> R.string.plans_window_custom
+                                            })
+                                        },
+                                        windows.indexOf(draft.executionWindow),
+                                        onSelect = { draft = draft.copy(executionWindow = windows[it], executionZone = pickerZone.id) },
+                                        tags = windows.map {
+                                            when (it) {
+                                                PlanExecutionWindow.Anytime -> "plan-editor-window-anytime"
+                                                PlanExecutionWindow.DeepSeekOffPeak -> "plan-editor-window-off-peak"
+                                                PlanExecutionWindow.Custom -> "plan-editor-window-custom"
+                                            }
+                                        },
                                     )
-                                    when (draft.executionWindow) {
-                                        PlanExecutionWindow.DeepSeekOffPeak -> {
-                                            Spacer(Modifier.height(8.dp))
-                                            Text(
-                                                tr(R.string.plans_window_off_peak_hint),
-                                                style = MikaType.Caption,
-                                                color = MikaTheme.colors.ink3,
+                                    if (draft.executionWindow == PlanExecutionWindow.Custom) {
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            fun clockText(text: String) = runCatching { ClockFormat.formatTime(LocalTime.parse(text.trim()), use24Hour, locale) }.getOrDefault(text)
+                                            PickerTapTile(
+                                                icon = MikaIcons.Clock, label = tr(R.string.plans_window_from), value = clockText(draft.windowStart),
+                                                tag = "plan-editor-window-start-pick", modifier = Modifier.weight(1f),
+                                                onClick = { pickingTime = TimeTarget.WindowStart },
+                                            )
+                                            PickerTapTile(
+                                                icon = MikaIcons.Clock, label = tr(R.string.plans_window_to), value = clockText(draft.windowEnd),
+                                                tag = "plan-editor-window-end-pick", modifier = Modifier.weight(1f),
+                                                onClick = { pickingTime = TimeTarget.WindowEnd },
                                             )
                                         }
-                                        PlanExecutionWindow.Custom -> {
-                                            Spacer(Modifier.height(10.dp))
-                                            MikaTextField(
-                                                value = draft.executionZone,
-                                                onValueChange = { draft = draft.copy(executionZone = it) },
-                                                modifier = Modifier.fillMaxWidth().testTag("plan-editor-window-zone").keepsKeyboard(),
-                                                label = { Text(tr(R.string.plans_zone)) },
-                                                singleLine = true,
-                                            )
-                                            Spacer(Modifier.height(10.dp))
-                                            MikaTextField(
-                                                value = draft.windowStart,
-                                                onValueChange = { draft = draft.copy(windowStart = it) },
-                                                modifier = Modifier.fillMaxWidth().testTag("plan-editor-window-start").keepsKeyboard(),
-                                                label = { Text(tr(R.string.plans_window_start)) },
-                                                singleLine = true,
-                                                trailingIcon = {
-                                                    Box(
-                                                        Modifier.size(48.dp).clip(CircleShape)
-                                                            .clickable(role = Role.Button) { pickingTime = TimeTarget.WindowStart }
-                                                            .testTag("plan-editor-window-start-pick"),
-                                                        contentAlignment = Alignment.Center,
-                                                    ) {
-                                                        Icon(MikaIcons.Clock, tr(R.string.plans_pick_time), Modifier.size(20.dp), tint = MikaTheme.colors.ink3)
-                                                    }
-                                                },
-                                            )
-                                            Spacer(Modifier.height(10.dp))
-                                            MikaTextField(
-                                                value = draft.windowEnd,
-                                                onValueChange = { draft = draft.copy(windowEnd = it) },
-                                                modifier = Modifier.fillMaxWidth().testTag("plan-editor-window-end").keepsKeyboard(),
-                                                label = { Text(tr(R.string.plans_window_end)) },
-                                                singleLine = true,
-                                                trailingIcon = {
-                                                    Box(
-                                                        Modifier.size(48.dp).clip(CircleShape)
-                                                            .clickable(role = Role.Button) { pickingTime = TimeTarget.WindowEnd }
-                                                            .testTag("plan-editor-window-end-pick"),
-                                                        contentAlignment = Alignment.Center,
-                                                    ) {
-                                                        Icon(MikaIcons.Clock, tr(R.string.plans_pick_time), Modifier.size(20.dp), tint = MikaTheme.colors.ink3)
-                                                    }
-                                                },
-                                            )
-                                            Spacer(Modifier.height(6.dp))
-                                            Text(
-                                                tr(R.string.plans_window_custom_hint, draft.executionZone),
-                                                style = MikaType.Caption,
-                                                color = MikaTheme.colors.ink3,
-                                            )
-                                        }
-                                        PlanExecutionWindow.Anytime -> Unit
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(tr(R.string.plans_window_custom_hint, draft.executionZone), style = MikaType.Caption, color = MikaTheme.colors.ink3)
                                     }
                                 }
                             }
-                        }
-
-                        GroupLabel(tr(R.string.plans_more_options))
-                        GroupCard {
-                            val zoneLabel = remember(pickerZone.id, locale) { zoneSummary(pickerZone.id, locale) }
-                            ListRow(
-                                icon = MikaIcons.Globe,
-                                title = tr(R.string.plans_timezone),
-                                subtitle = zoneLabel,
-                                first = true,
-                                onClick = { pickingZone = true },
-                                modifier = Modifier.testTag("plan-editor-zone"),
-                            ) { RowChevron() }
-                            ListRow(
-                                icon = null,
-                                title = tr(R.string.plans_when_idle),
-                                subtitle = tr(R.string.plans_when_idle_sub),
-                                onClick = { draft = draft.copy(whenIdle = !draft.whenIdle) },
-                            ) {
-                                MikaSwitch(draft.whenIdle, { draft = draft.copy(whenIdle = it) }, Modifier.testTag("plan-editor-idle"))
+                            if (moreOpen) {
+                                val zoneLabel = remember(pickerZone.id, locale) { zoneSummary(pickerZone.id, locale) }
+                                ListRow(
+                                    icon = null,
+                                    title = tr(R.string.plans_timezone),
+                                    subtitle = zoneLabel,
+                                    onClick = { pickingZone = true },
+                                    modifier = Modifier.testTag("plan-editor-zone"),
+                                ) { RowChevron() }
+                                ListRow(
+                                    icon = null,
+                                    title = tr(R.string.plans_when_idle),
+                                    subtitle = tr(R.string.plans_when_idle_sub),
+                                    onClick = { draft = draft.copy(whenIdle = !draft.whenIdle) },
+                                ) {
+                                    MikaSwitch(draft.whenIdle, { draft = draft.copy(whenIdle = it) }, Modifier.testTag("plan-editor-idle"))
+                                }
                             }
-                        }
-
-                        Spacer(Modifier.height(MikaSpace.S12))
-                        GroupCard {
-                            ListRow(
-                                icon = null,
-                                title = tr(R.string.plans_enabled),
-                                subtitle = tr(R.string.plans_enabled_sub),
-                                first = true,
-                                onClick = { draft = draft.copy(enabled = !draft.enabled) },
-                            ) {
-                                MikaSwitch(draft.enabled, { draft = draft.copy(enabled = it) }, Modifier.testTag("plan-editor-enabled"))
-                            }
-                        }
-
-                        preview?.let { plan ->
-                            Spacer(Modifier.height(MikaSpace.S12))
-                            val upcomingRuns = upcoming(plan, nowMs, 3)
-                            GroupCard {
-                                Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                    upcomingRuns.firstOrNull()?.let { firstAtMs ->
-                                        val firstZdt = Instant.ofEpochMilli(firstAtMs).atZone(pickerZone)
-                                        val friendly = "${PlanTimeFormat.formatFriendlyDate(firstZdt.toLocalDate(), todayInZone, tr(R.string.plans_today), tr(R.string.plans_tomorrow), locale)} · ${ClockFormat.formatTime(firstZdt.toLocalTime(), use24Hour, locale)}"
-                                        val rel = formatDuration(firstAtMs - nowMs, locale)
-                                        Text(
-                                            tr(R.string.plans_next_in, friendly, rel),
-                                            style = MikaType.Body,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MikaTheme.colors.ink,
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-                                    }
-                                    Text(tr(R.string.plans_preview), style = MikaType.Caption, color = MikaTheme.colors.ink3)
-                                    upcomingRuns.forEachIndexed { index, at ->
-                                        val zdt = Instant.ofEpochMilli(at).atZone(pickerZone)
-                                        val formatted = "${PlanTimeFormat.formatFriendlyDate(zdt.toLocalDate(), todayInZone, tr(R.string.plans_today), tr(R.string.plans_tomorrow), locale)} ${ClockFormat.formatTime(zdt.toLocalTime(), use24Hour, locale)}"
-                                        Text(
-                                            "${index + 1}  $formatted (${pickerZone.id})",
-                                            Modifier.testTag("plan-editor-preview-$index"),
-                                            style = MikaType.Caption,
-                                            color = MikaTheme.colors.ink3,
-                                        )
-                                    }
+                            if (moreOpen && !draft.reminder) {
+                                ListRow(
+                                    icon = null,
+                                    title = tr(R.string.plans_preauth_call_title),
+                                    subtitle = tr(R.string.plans_preauth_call_sub),
+                                    onClick = {
+                                        callPreauthExpanded = !callPreauthExpanded
+                                        if (!callPreauthExpanded) draft = draft.copy(preauthorizedCallNumber = "")
+                                    },
+                                ) {
+                                    MikaSwitch(
+                                        checked = callPreauthExpanded,
+                                        onCheckedChange = { on ->
+                                            callPreauthExpanded = on
+                                            if (!on) draft = draft.copy(preauthorizedCallNumber = "")
+                                        },
+                                        modifier = Modifier.testTag("plan-editor-preauth-call-toggle"),
+                                    )
+                                }
+                                if (callPreauthExpanded) {
+                                    HorizontalDivider()
+                                    InputRow(
+                                        label = tr(R.string.plans_preauth_call_number),
+                                        value = draft.preauthorizedCallNumber,
+                                        onChange = { draft = draft.copy(preauthorizedCallNumber = it.take(32)) },
+                                        placeholder = tr(R.string.plans_preauth_call_number_hint),
+                                        keyboard = KeyboardType.Phone,
+                                        modifier = Modifier.testTag("plan-editor-preauth-call-number"),
+                                    )
                                 }
                             }
                         }
+                        if (moreOpen && !draft.reminder && callPreauthExpanded) FooterNote(tr(R.string.plans_preauth_call_foot))
 
                         if (attempted && preview == null) {
                             val reason = (candidate.exceptionOrNull() as? PlanValidationException)?.reason

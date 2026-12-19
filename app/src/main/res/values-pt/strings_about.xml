@@ -130,4 +130,5 @@
     <string name="licenses_note_models_dev">Os dados de modelos embutidos (contexto, visão, chamadas de ferramentas, raciocínio) são gerados a partir dos dados dele. %1$s</string>
     <string name="about_update_download_size">Baixar atualização · %1$s</string>
     <string name="about_update_wifi_hint">Baixa automaticamente no Wi-Fi</string>
+    <string name="licenses_note_tailscale">Biblioteca cliente (tsnet) para o acesso remoto “Usar Tailscale”, incluída em libmikats.so. %1$s</string>
 </resources>

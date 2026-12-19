@@ -1,7 +1,7 @@
 package com.wangzan101.mika.slack
 
+import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
-import android.util.Log
 import com.wangzan101.mika.channel.ChannelGroups
 import com.wangzan101.mika.channel.PendingChannelMessage
 import com.wangzan101.mika.core.cap.slack.SlackMessage
@@ -47,14 +47,7 @@ private data class SlackState(
     val dmHistoryCursor: String? = null,
 )
 
-@Serializable
-private data class SlackUnlockGrant(
-    val allowed: Boolean = false,
-    val ownerUserId: String = "",
-    val dmChannelId: String = "",
-)
-
-/** Slack 账号(加密)、收件箱记录(待处理 + 已确认的事件 id)和远程解锁授权。 */
+/** Slack 账号(加密)和收件箱记录(待处理 + 已确认的事件 id)。 */
 class SlackStore internal constructor(
     private val dir: File,
     private val cipher: KeyCipher,
@@ -64,15 +57,16 @@ class SlackStore internal constructor(
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val accountFile get() = File(dir, "account.enc")
     private val stateFile get() = File(dir, "state.json")
-    private val unlockFile get() = File(dir, "unlock.json")
 
     private val _account = MutableStateFlow(readAccount())
     val account: StateFlow<SlackAccount?> = _account.asStateFlow()
 
-    private val _unlockAllowed = MutableStateFlow(readUnlock()?.allowed == true)
-    val unlockAllowed: StateFlow<Boolean> = _unlockAllowed.asStateFlow()
-
     private var state = readState()
+
+    init {
+        // 解锁改由「手机操作」统一开关管，旧版单渠道授权文件不再使用
+        runCatching { File(dir, "unlock.json").delete() }
+    }
 
     /** 群里 @Mika 的开关;主人是绑定的那个用户。 */
     val groups = ChannelGroups(File(dir, "group_policy.json")) { _account.value?.ownerUserId }
@@ -84,7 +78,6 @@ class SlackStore internal constructor(
         val previous = _account.value
         if (previous == null || previous.ownerUserId != account.ownerUserId || previous.botUserId != account.botUserId) {
             writeState(SlackState())
-            setUnlockAllowed(false)
         }
         dir.mkdirs()
         val raw = json.encodeToString(SlackAccount.serializer(), account).encodeToByteArray()
@@ -113,22 +106,10 @@ class SlackStore internal constructor(
         }
     }
 
-    @Synchronized fun setUnlockAllowed(allowed: Boolean) {
-        dir.mkdirs()
-        val acc = _account.value
-        val grant = if (allowed && acc != null) {
-            SlackUnlockGrant(allowed = true, ownerUserId = acc.ownerUserId, dmChannelId = acc.dmChannelId)
-        } else {
-            SlackUnlockGrant(allowed = false)
-        }
-        AtomicFiles.write(unlockFile, json.encodeToString(SlackUnlockGrant.serializer(), grant), durable = true)
-        _unlockAllowed.value = grant.allowed
-    }
-
+    /** 只有已绑定的主人在自己的私信对话里才行，群里的消息不算。 */
     @Synchronized fun canUnlock(peer: ChannelPeer?): Boolean {
-        if (peer == null || !accepts(peer)) return false
-        val grant = readUnlock()?.takeIf { it.allowed } ?: return false
-        return peer.peerId == grant.ownerUserId && peer.threadId == grant.dmChannelId
+        if (peer == null || peer.group != null || !accepts(peer)) return false
+        return isOwner(peer.peerId, peer.threadId)
     }
 
     @Synchronized fun hasMessage(messageId: String): Boolean =
@@ -189,16 +170,14 @@ class SlackStore internal constructor(
     @Synchronized fun clear() {
         accountFile.delete()
         stateFile.delete()
-        unlockFile.delete()
         state = SlackState()
         _account.value = null
-        _unlockAllowed.value = false
     }
 
     private fun readAccount(): SlackAccount? = runCatching {
         if (!accountFile.isFile) return@runCatching null
         json.decodeFromString(SlackAccount.serializer(), cipher.decrypt(accountFile.readBytes()).decodeToString())
-    }.onFailure { Log.w(TAG, "Failed to read slack account", it) }.getOrNull()
+    }.onFailure { MikaLog.w(TAG, "Failed to read slack account", it) }.getOrNull()
 
     private fun readState(): SlackState = runCatching {
         if (!stateFile.isFile) return@runCatching SlackState()
@@ -217,11 +196,6 @@ class SlackStore internal constructor(
         AtomicFiles.write(stateFile, json.encodeToString(SlackState.serializer(), next), durable = true)
         state = next
     }
-
-    private fun readUnlock(): SlackUnlockGrant? = runCatching {
-        if (!unlockFile.isFile) return@runCatching null
-        json.decodeFromString(SlackUnlockGrant.serializer(), unlockFile.readText())
-    }.getOrNull()
 
     private fun peerKey(peer: ChannelPeer) = "${peer.peerId}:${peer.threadId}"
 

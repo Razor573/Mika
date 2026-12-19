@@ -32,7 +32,6 @@
     <string name="skill_update_overwrites">Bu telefondaki düzenlemeleriniz değiştirilecek.</string>
     <string name="skill_update_done">Güncellendi. “Önceki sürümü geri yükle” eskisini geri getirir.</string>
     <string name="skill_rewrite_prompt">Aşağıdaki beceriyi Mika\'nın beceri biçiminde yeniden yaz ve yeni bir kişisel beceri olarak kaydet. Adımlarını ve kontrollerini koru; asıl beceriyi değiştirme.\n\n%1$s</string>
-    <string name="skill_share_zip">Zip olarak paylaş</string>
     <string name="skill_fix_line_endings">Satır sonları birleştirildi</string>
     <string name="skill_fix_skill_file_renamed">Ana dosya SKILL.md olarak kullanıldı</string>
     <string name="skill_fix_name_from_path">Ad klasörden alındı</string>

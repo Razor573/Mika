@@ -21,7 +21,7 @@ enum class NoteKind { added, updated, forgot, pending }
 
 /**
  * 结果卡片下的一行。只带种类和编号,不带记忆内容:对话文件是明文,内容每次从加密的记忆里现取([text])。
- * [undoToken] 交给 [MemoryStore.undo];[pendingId] 是待批准的做法(「好」= approve,「不要」= 撤销这次改动:改已有条目的原来那份留着,新加的删掉)。
+ * [undoToken] 交给 [MemoryStore.undo]。[NoteKind.pending] 和 [pendingId] 是以前做法要批准时存下的,只为读旧对话留着,现在不再产生。
  */
 @kotlinx.serialization.Serializable
 data class MemoryNote(val kind: NoteKind, val memoryId: String, val undoToken: String?, val pendingId: String?) {
@@ -116,12 +116,8 @@ class MemoryExtractor(private val model: ChatModel) {
         /** 变更翻成结果卡片下的提示行。 */
         fun notes(changes: List<Change>): List<MemoryNote> = changes.map { c ->
             when (c) {
-                is Change.Added ->
-                    if (c.item.status == MemoryStatus.pending) MemoryNote(NoteKind.pending, c.item.id, c.undoToken, c.item.id)
-                    else MemoryNote(NoteKind.added, c.item.id, c.undoToken, null)
-                is Change.Updated ->
-                    if (c.item.status == MemoryStatus.pending) MemoryNote(NoteKind.pending, c.item.id, c.undoToken, c.item.id)
-                    else MemoryNote(NoteKind.updated, c.item.id, c.undoToken, null)
+                is Change.Added -> MemoryNote(NoteKind.added, c.item.id, c.undoToken, null)
+                is Change.Updated -> MemoryNote(NoteKind.updated, c.item.id, c.undoToken, null)
                 is Change.Forgot -> MemoryNote(NoteKind.forgot, c.before.id, c.undoToken, null)
             }
         }

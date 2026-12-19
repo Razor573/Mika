@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +51,8 @@ import com.wangzan101.mika.ui.theme.MikaType
 /**
  * 读取通知 › 读哪些 App:上面搜索,下面「在读」「其他 App」两组,每行 App 图标、名字和圆圈勾选。
  * 分组按进这一页时的名单定:点一行只切换勾选,这一行原地不动(点错了马上点回来),下次进来才重新归组。
- * 组名右边是这一组的「全部取消」「全选」,只管眼前这一组(搜索时只管搜出来的);一次取消一整组会删掉从它们学到的东西,先问一句。
+ * 「在读」组名右边是「全部取消」,只管眼前这一组(搜索时只管搜出来的);一次取消一整组会删掉从它们学到的东西,先问一句。
+ * 「其他 App」不给全选:一下勾上所有 App,所有通知都会发给模型,没人真想这样。
  * [apps] 是可选的 App(包名 → 名字),读出来之前是 null,列表先不画,免得闪一屏包名。
  */
 @Composable
@@ -82,7 +81,6 @@ internal fun ProactiveAppsScreen(
     val readingTitle = stringResource(R.string.proactive_apps_reading, inReading.size)
     val othersTitle = stringResource(R.string.proactive_apps_others, others.size)
     val noneLabel = stringResource(R.string.proactive_apps_none)
-    val allLabel = stringResource(R.string.proactive_apps_all)
     val searchHint = stringResource(R.string.proactive_apps_search)
     val unreadableNote = stringResource(R.string.proactive_apps_unreadable)
     val unsavedNote = stringResource(R.string.proactive_apps_unsaved)
@@ -101,11 +99,7 @@ internal fun ProactiveAppsScreen(
             allowed = allowed, onReading = onReading,
         )
         if (auto && inReading.isNotEmpty() && search.isBlank()) item(key = "auto") { FooterNote(autoNote) }
-        section("others", othersTitle, others,
-            action = allLabel.takeIf { others.any { it.first !in allowed } },
-            onAction = { others.forEach { (pkg, _) -> if (pkg !in allowed) onReading(pkg, true) } },
-            allowed = allowed, onReading = onReading,
-        )
+        section("others", othersTitle, others, action = null, onAction = {}, allowed = allowed, onReading = onReading)
     }
 
     confirmOff?.let { pkgs ->

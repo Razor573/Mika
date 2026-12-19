@@ -202,7 +202,8 @@ fun drawerSections(
     }
     val runningIds = running.mapNotNull { it.id }.toSet()
     fun entry(s: ConversationSummary): DrawerConversation =
-        drawerEntry(s, current.id, running = s.id in runningIds, time = timeOf(s.id), projectName = s.projectId?.let(projectNames::get))
+        drawerEntry(s, current.id, running = s.id in runningIds, time = timeOf(s.id), subtitle = originLabel(s.origin).orEmpty(),
+            projectName = s.projectId?.let(projectNames::get))
     // 归档的对话不在主列表里;当前正在看的那个例外,不然打开归档对话后不知道自己在哪
     val rest = all.filter { it.id !in runningIds && (it.archivedAt == null || it.id == current.id) }
     val grouped = rest.filter { it.projectId != null && it.projectId in projectNames }.groupBy { it.projectId!! }
@@ -219,6 +220,13 @@ fun drawerSections(
 }
 
 /** 一条对话在侧栏里的样子:侧栏列表和搜索结果共用，免得两处规则走岔。 */
+/** 对话从哪来的那几个字(「经 Claude」「电脑交来」);在 Mika 里开的为 null。 */
+internal fun originLabel(origin: ConversationSummary.Origin?): String? = when (origin) {
+    is ConversationSummary.Origin.Via -> tr(R.string.chat_source_via, origin.name)
+    ConversationSummary.Origin.Computer -> tr(R.string.chat_source_mcp)
+    null -> null
+}
+
 internal fun drawerEntry(
     s: ConversationSummary,
     currentId: String?,

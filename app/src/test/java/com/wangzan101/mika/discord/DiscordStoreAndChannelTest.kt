@@ -26,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -104,7 +105,7 @@ class DiscordStoreAndChannelTest {
         referencedMessage = quote?.let { DiscordReferencedMessage("q$id", it) },
     )
 
-    @Test fun storePersistsAccountUnlockGrantAndDeduplicatesMessages() {
+    @Test fun storePersistsAccountUnlockChecksAndDeduplicatesMessages() {
         val dir = tmp.newFolder()
         val store = DiscordStore(dir, passthroughCipher)
         assertNull(store.current())
@@ -115,8 +116,11 @@ class DiscordStoreAndChannelTest {
         assertFalse(store.isOwner("other", "dm1"))
         assertFalse(store.isOwner("owner1", "other_dm"))
 
-        store.setUnlockAllowed(true)
         assertTrue(store.canUnlock(peer))
+        assertFalse(store.canUnlock(null))
+        assertFalse(store.canUnlock(ChannelPeer(DiscordChannel.ID, "owner1", "other_dm")))
+        // 群里的消息不能解锁，主人本人发的也不行
+        assertFalse(store.canUnlock(ChannelPeer(DiscordChannel.ID, "owner1", "dm1", group = "G1")))
         assertFalse(store.canUnlock(ChannelPeer(DiscordChannel.ID, "other", "dm1")))
         assertFalse(store.canUnlock(ChannelPeer("wechat", "owner1", "dm1")))
 
@@ -133,6 +137,16 @@ class DiscordStoreAndChannelTest {
         // 关掉接收后不再解锁
         reloaded.setEnabled(false)
         assertFalse(reloaded.canUnlock(peer))
+
+        reloaded.clear()
+        assertFalse(reloaded.canUnlock(peer))
+    }
+
+    @Test fun leftoverPerChannelGrantFileIsRemovedOnOpen() {
+        val dir = tmp.newFolder()
+        val grantFile = File(dir, "unlock.json").apply { writeText("""{"allowed":true}""") }
+        DiscordStore(dir, passthroughCipher)
+        assertFalse(grantFile.exists())
     }
 
     @Test fun channelFiltersNonOwnerAndRoutesQuotedAndStopMessages() = runTest {

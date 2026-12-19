@@ -12,7 +12,6 @@
     <string name="calls_sim">발신에 사용할 SIM</string>
     <string name="calls_default">기본값</string>
     <string name="calls_key_missing">설정되지 않음</string>
-    <string name="calls_profile">인사말과 통화 목적</string>
     <string name="calls_auto_answer">수신 전화 자동으로 받기</string>
     <string name="calls_all_incoming">모든 수신 전화 받기</string>
     <string name="calls_all_note">목록에 없는 번호와 발신 번호가 표시되지 않는 전화도 포함됩니다</string>
@@ -33,8 +32,7 @@
     <string name="calls_save">저장</string>
     <string name="calls_cancel">취소</string>
     <string name="calls_greeting">첫인사</string>
-    <string name="calls_instructions">통화 목적 및 지시</string>
-    <string name="calls_duration">최대 AI 응대 시간(0 = 무제한, 15~600초)</string>
+    <string name="calls_greeting_empty">인사말 없이 상대가 먼저 말하기를 기다림</string>
     <string name="calls_speaker">음성 ID</string>
     <string name="calls_audio_route">통화 오디오 경로</string>
     <string name="calls_tool_state">통화 상태</string>
@@ -88,6 +86,9 @@
     <string name="calls_history_search">번호, 결과 또는 대화 검색</string>
     <string name="calls_history_write_failed">이 전화에 통화 기록을 저장하지 못했습니다. 최근 변경 사항이 남지 않을 수 있습니다.</string>
     <string name="calls_instructions_entry">AI에게 지시사항 전달</string>
+    <string name="calls_notes_moved_situation">모든 전화</string>
+    <string name="calls_notes_moved_title">통화 안내</string>
+    <string name="calls_instructions_count">%1$d개</string>
     <string name="calls_live_transcript">실시간 대화 기록</string>
     <string name="calls_live_waiting">대화를 기다리는 중…</string>
     <string name="calls_cancel_ai_answer">AI 받기 취소</string>
@@ -135,6 +136,7 @@
     <string name="calls_closing_line">시간이 다 되어 이만 마무리하겠습니다. 안녕히 계세요.</string>
     <string name="calls_audio_probe_ready">오디오 경로가 준비되었습니다</string>
     <string name="calls_audio_probe_unavailable">내장 도우미가 통화 오디오를 감지하지 못했습니다</string>
+    <string name="calls_audio_needs_shell">통화 오디오는 shell로 실행되어야 하는데 도우미가 root로 실행 중입니다. Shizuku를 root 대신 무선 디버깅으로 시작하거나, Mika에서 「연결 방식」을 「무선 디버깅」으로 바꾸세요.</string>
     <string name="calls_history_summary_updated">요약이 업데이트되었습니다</string>
     <string name="calls_voice_briefing_left_foreground">포그라운드를 벗어나 전화를 걸지 않았습니다</string>
     <string name="calls_voice_briefing_greeting">이 전화로 처리할 일을 말씀해 주세요. 듣고 있어요.</string>

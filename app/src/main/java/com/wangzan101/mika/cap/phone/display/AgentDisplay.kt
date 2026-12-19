@@ -1,5 +1,6 @@
 package com.wangzan101.mika.cap.phone.display
 
+import com.wangzan101.mika.diag.MikaLog
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.PixelFormat
@@ -8,7 +9,6 @@ import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
-import android.util.Log
 import android.view.Surface
 import com.wangzan101.mika.media.copyStridedFrame
 import com.wangzan101.mika.shell.IMikaShell
@@ -155,7 +155,7 @@ class AgentDisplay(
             reader.acquireLatestImage()
         } catch (t: Throwable) {
             // 没拿到新帧时沿用现有null/新鲜度保护;留下取帧失败证据,不把旧帧当新帧。
-            Log.w(TAG, "acquireLatestImage failed: ${t.javaClass.simpleName}", t)
+            MikaLog.w(TAG, "acquireLatestImage failed: ${t.javaClass.simpleName}", t)
             null
         } ?: return
         try {

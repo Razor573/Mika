@@ -7,9 +7,6 @@
     <string name="parallel_low_ram">這臺手機記憶體較小，一次只操作一個 App</string>
     <string name="skill_suspended">這項技能最近不靈，先停用了：%1$s</string>
     <string name="skill_verified">這項技能用它辦成了事，轉為正式：%1$s</string>
-    <string name="skill_learned">Mika 學會了一項技能：%1$s</string>
-    <string name="skill_app_draft">Mika 記下了幾條關於%1$s的知識，等你確認</string>
-    <string name="skill_app_revised">Mika 修訂了%1$s的知識，等你確認</string>
     <string name="recovered_result">恢復的任務結果</string>
     <string name="recover_delivery_failed">上次任務已完成，但結果通知送達失敗；請在對話裡檢視</string>
     <string name="recover_maybe_delivered">上次結果可能已送達，請先在對話裡檢視，避免重複處理</string>
@@ -39,7 +36,7 @@
     <string name="task_no_a11y">Mika 的無障礙服務沒有開啟：請在系統設定的無障礙裡開啟 Mika。</string>
     <string name="task_a11y_not_running">Mika 的無障礙服務已開啟，但 Android 尚未連接它。請在系統設定的無障礙裡將 Mika 關閉後重新開啟；如果 Android 阻止開啟，請先在 Mika 的應用程式資訊裡允許受限制的設定。</string>
     <string name="task_error">任務出錯：%1$s</string>
-    <string name="task_app_blocked">「%1$s」已被設為禁用，Mika 不能自動讀取或操作它。到 設定 › 應用程式存取 裡允許後再試。</string>
+    <string name="task_app_blocked">「%1$s」已被設為禁用，Mika 不能自動讀取或操作它。到 設定 › 手機操作 › 應用程式存取 裡允許後再試。</string>
     <string name="task_app_this_app">該應用</string>
     <string name="task_app_protected">這個介面需要你親自操作，Mika 不能自動處理。</string>
     <string name="task_app_unverified">沒能確認目前是哪個應用，這次沒有繼續操作。請重試，或先開啟目標應用。</string>
@@ -75,11 +72,11 @@
     <string name="screens_hide_preview">收起畫面</string>
     <string name="screens_waiting">等待中</string>
     <string name="screens_needs_you">等你處理</string>
-    <string name="task_trigger_time_limit">定時任務執行超過 %1$d 分鐘，已停下。</string>
     <string name="trigger_failed_streak">定時任務已連續失敗 %1$d 次</string>
     <string name="trigger_failed_streak_hint">可以在定時任務頁暫停或修改這個計畫。</string>
     <string name="task_no_phone_helper_shizuku">手機控制尚未就緒。請先啟動 Shizuku 並給 Mika 授權（或到「設定 › 手機操作」裡檢查）。網頁和檔案任務不受影響。</string>
     <string name="task_video_submitted">影片任務已提交</string>
     <string name="task_video_queued">影片任務排隊中</string>
     <string name="task_video_running">正在生成影片…</string>
+    <string name="skill_learned_trial">Mika 學會了一項技能，先試用：%1$s</string>
 </resources>
