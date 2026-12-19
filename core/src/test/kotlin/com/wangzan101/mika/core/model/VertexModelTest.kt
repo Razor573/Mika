@@ -226,6 +226,92 @@ class VertexModelTest {
     }
 
     @Test
+    fun sanitizesUnsupportedVertexSchemaKeywordsAndJsonSchemaEdgeCases() = runTest {
+        server.enqueue(ok(cand("""[{"text":"ok"}]""")))
+        val schema = """
+            {
+              "type": "object",
+              "${'$'}schema": "https://json-schema.org/draft/2020-12/schema",
+              "additionalProperties": false,
+              "properties": {
+                "score": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "exclusiveMaximum": 100,
+                  "multipleOf": 0.5
+                },
+                "nested": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "exclusiveMinimum": 1,
+                      "exclusiveMaximum": 10,
+                      "multipleOf": 2
+                    }
+                  },
+                  "required": ["count", "missing"]
+                },
+                "nullableText": {"type": ["string", "null"], "minLength": 1},
+                "choice": {"oneOf": [{"type": "string"}, {"type": "integer"}]},
+                "nullableOneOf": {"oneOf": [{"type": "number", "exclusiveMinimum": 0}, {"type": "null"}]},
+                "tuple": {"type": "array", "items": [{"type": "integer", "multipleOf": 2}, {"type": "string"}]},
+                "mixedEnum": {"type": "string", "enum": [1, "ok", true]},
+                "intEnum": {"type": "integer", "enum": [1, 2, 3]},
+                "kind": {"const": "page"},
+                "refOnly": {"${'$'}ref": "#/${'$'}defs/Target"},
+                "freeForm": {"type": "object", "description": "arbitrary map"}
+              },
+              "required": ["score", "nested"]
+            }
+        """.trimIndent()
+
+        model().complete("SYS", user, listOf(ToolSpec("strict_tool", "desc", schema)))
+        val rawBody = server.takeRequest().body.readUtf8()
+        val body = Json.parseToJsonElement(rawBody).jsonObject
+
+        for (forbidden in listOf("exclusiveMinimum", "exclusiveMaximum", "multipleOf", "additionalProperties", "oneOf", "\$schema", "\$ref")) {
+            assertFalse("Payload must not contain '$forbidden': $rawBody", rawBody.contains("\"$forbidden\""))
+        }
+
+        val params = body.arr("tools")[0].jsonObject.arr("functionDeclarations")[0].jsonObject.obj("parameters")
+        val props = params.obj("properties")
+
+        assertEquals("number", props.obj("score").str("type"))
+        val nested = props.obj("nested")
+        assertEquals("integer", nested.obj("properties").obj("count").str("type"))
+        assertEquals(listOf("count"), nested.arr("required").map { it.jsonPrimitive.content })
+
+        val nullableText = props.obj("nullableText")
+        assertEquals("string", nullableText.str("type"))
+        assertEquals("true", nullableText["nullable"]!!.jsonPrimitive.content)
+        assertEquals("1", nullableText["minLength"]!!.jsonPrimitive.content)
+
+        val choice = props.obj("choice")
+        assertEquals(listOf("string", "integer"), choice.arr("anyOf").map { it.jsonObject.str("type") })
+
+        val nullableOneOf = props.obj("nullableOneOf")
+        assertEquals("number", nullableOneOf.str("type"))
+        assertEquals("true", nullableOneOf["nullable"]!!.jsonPrimitive.content)
+        assertFalse(nullableOneOf.containsKey("anyOf"))
+
+        val tuple = props.obj("tuple")
+        assertEquals("array", tuple.str("type"))
+        assertEquals("integer", tuple.obj("items").str("type"))
+
+        assertEquals(listOf("ok"), props.obj("mixedEnum").arr("enum").map { it.jsonPrimitive.content })
+        assertFalse(props.obj("intEnum").containsKey("enum"))
+
+        val kind = props.obj("kind")
+        assertEquals("string", kind.str("type"))
+        assertEquals(listOf("page"), kind.arr("enum").map { it.jsonPrimitive.content })
+
+        assertEquals("string", props.obj("refOnly").str("type"))
+        assertEquals("object", props.obj("freeForm").str("type"))
+    }
+
+    @Test
     fun verifiesHttpsUrlsAndRejectsNonLoopbackHttp() {
         assertEquals(
             "https://aiplatform.googleapis.com/v1/projects/p1/locations/global/publishers/google/models/gemini-4-argon:generateContent",
