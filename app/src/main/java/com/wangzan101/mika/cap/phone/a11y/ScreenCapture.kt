@@ -3,6 +3,7 @@ package com.wangzan101.mika.cap.phone.a11y
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.uistate.OpenedElsewhere
 import com.wangzan101.mika.core.screen.uistate.ScreenCheck
 import com.wangzan101.mika.core.screen.uistate.ScreenDiagnosis
@@ -11,6 +12,7 @@ import com.wangzan101.mika.core.screen.uistate.ScreenFacts
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
 import com.wangzan101.mika.core.screen.uistate.VisibleTextLine
 import com.wangzan101.mika.core.screen.visual.FrameGrid
+import com.wangzan101.mika.shell.shellCall
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -70,11 +72,16 @@ internal class ScreenCapture(private val screen: AndroidScreen) {
         val foreground = if (r.topPackage == null) foregroundTaskPackage() else null
         val snap = NodeSnapshot(snapshotId(), r.entries)
         if (register) screen.ids.put(snap)
+        val pendingReadback = screen.a11y.editorState.hasPendingReadback
         ScreenSnapshot(
             snapshotId = snap.id,
             packageName = r.topPackage,
             elements = r.entries.map { entry ->
-                entry.element
+                val field = entry.element
+                // 单步输入后的内联读屏(register=true)和效果判定都会复用这一次快照;一次性读回标记只在提交后置位一次。
+                if (!pendingReadback || !field.focused || field.secret) return@map field
+                val actual = screen.inputEditor(entry.node)?.readAfterCommit() ?: return@map field
+                applyCommitReadback(field, actual)
             },
             width = screen.screenWidth,
             height = screen.screenHeight,
@@ -96,9 +103,9 @@ internal class ScreenCapture(private val screen: AndroidScreen) {
      */
     internal fun foregroundTaskPackage(): String? {
         if (!screen.hasDisplay) return null
-        val task = runCatching { screen.shell.topTaskId(screen.displayId) }.getOrDefault(-1)
+        val task = shellCall("topTaskId", -1) { screen.shell.topTaskId(screen.displayId) }
         if (task < 0) return null
-        return runCatching { screen.shell.packageOfTask(task) }.getOrNull()?.takeIf { it.isNotBlank() }
+        return shellCall("packageOfTask", null) { screen.shell.packageOfTask(task) }?.takeIf { it.isNotBlank() }
     }
 
     /**
@@ -110,9 +117,9 @@ internal class ScreenCapture(private val screen: AndroidScreen) {
         emitAll(screen.a11y.windowChanges())
     }.conflate().mapNotNull {
         if (!screen.hasDisplay) return@mapNotNull null
-        val task = runCatching { screen.shell.topTaskId(screen.displayId) }.getOrDefault(-1)
+        val task = shellCall("topTaskId", -1) { screen.shell.topTaskId(screen.displayId) }
         if (task < 0) return@mapNotNull null
-        val pkg = runCatching { screen.shell.packageOfTask(task) }.getOrNull()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val pkg = shellCall("packageOfTask", null) { screen.shell.packageOfTask(task) }?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         AndroidScreen.TargetApp(pkg, task, screen.userOf(task))
     }.distinctUntilChanged { a, b -> a.packageName == b.packageName && a.userId == b.userId }
 
@@ -163,13 +170,14 @@ internal class ScreenCapture(private val screen: AndroidScreen) {
         if (!screen.hasDisplay) return@withContext ScreenDiagnosis.classify(
             ScreenFacts(currentApp = null, hasWindow = false, readableElements = 0, changing = false, blackFrames = emptyList(), texts = emptyList(), passwordField = false),
         )
+        val clock = screen.eventClock()
         // 先看界面会不会安静下来:一直有变化就是还在加载
-        val quiet = screen.withEventClock { clock -> clock.awaitQuiet(AndroidScreen.QUIET_MS, AndroidScreen.CHECK_CAP_MS) }
+        val quiet = clock.awaitQuiet(AndroidScreen.QUIET_MS, AndroidScreen.CHECK_CAP_MS)
         // 安静时看两次;持续全黑只报画面不可用,不把黑像素当成防截屏的证据
         val black = mutableListOf<Boolean>()
         screen.frameBlack()?.let(black::add)
         if (quiet) {
-            screen.withEventClock { clock -> clock.awaitQuiet(AndroidScreen.SECOND_LOOK_QUIET_MS, AndroidScreen.SECOND_LOOK_CAP_MS) }
+            clock.awaitQuiet(AndroidScreen.SECOND_LOOK_QUIET_MS, AndroidScreen.SECOND_LOOK_CAP_MS, fromNow = true)
             screen.frameBlack()?.let(black::add)
         }
         val r = read()
@@ -190,7 +198,7 @@ internal class ScreenCapture(private val screen: AndroidScreen) {
 
     suspend fun waitStable(timeoutMs: Long): Boolean = withContext(Dispatchers.IO) {
         if (!screen.hasDisplay) return@withContext true
-        screen.withEventClock { clock -> clock.awaitQuiet(AndroidScreen.QUIET_MS, timeoutMs) }
+        screen.eventClock().awaitQuiet(AndroidScreen.QUIET_MS, timeoutMs)
     }
 
     /** 这块虚拟屏的下一条界面事件(悬停一类不算);屏还没开时等满时限。 */
@@ -214,7 +222,7 @@ internal class ScreenCapture(private val screen: AndroidScreen) {
             }
             try {
                 fun matched(): Boolean = when (condition) {
-                    "activity" -> runCatching { screen.shell.topActivity(screen.displayId)?.contains(value, true) == true }.getOrDefault(false)
+                    "activity" -> shellCall("topActivity", false) { screen.shell.topActivity(screen.displayId)?.contains(value, true) == true }
                     else -> {
                         val r = read()
                         val exists = r.windows.any { w ->
@@ -254,7 +262,7 @@ internal class ScreenCapture(private val screen: AndroidScreen) {
                     else -> true
                 }
             }
-            ScreenEvent(AccessibilityEvent.eventTypeToString(event.eventType), event.packageName?.toString(), event.text.joinToString(" ").take(2_000))
+            ScreenEvent(AccessibilityEvent.eventTypeToString(event.eventType), event.packageName?.toString(), event.text.joinToString(" ").takeWhole(2_000))
         }
     }
 
@@ -271,7 +279,7 @@ internal class ScreenCapture(private val screen: AndroidScreen) {
                 }
             }
             .map { event -> ScreenEvent(AccessibilityEvent.eventTypeToString(event.eventType), event.packageName?.toString(),
-                event.text.joinToString(" ").ifBlank { event.className?.toString().orEmpty() }.take(2_000)) }
+                event.text.joinToString(" ").ifBlank { event.className?.toString().orEmpty() }.takeWhole(2_000)) }
         withTimeoutOrNull(durationMs) { stream.take(maxEvents).collect { collected += it } }
         collected
     }

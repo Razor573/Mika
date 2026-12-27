@@ -3,9 +3,8 @@ package com.wangzan101.mika.voice.model
 import com.wangzan101.mika.calls.CallVoiceProfile
 import com.wangzan101.mika.calls.CallVoiceProfileBackend
 import com.wangzan101.mika.calls.CallVoiceProfileStore
-import com.wangzan101.mika.calls.CallVoiceProtocol
 import com.wangzan101.mika.calls.OpenAiCallProtocol
-import com.wangzan101.mika.calls.VolcRealtimeCredentials
+import com.wangzan101.mika.calls.RealtimeCredentials
 import com.wangzan101.mika.settings.FeatureFlagsCapsuleTest.MemoryPrefs
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.VoiceChoice
@@ -141,7 +140,7 @@ class LegacyVoiceMigrationTest {
             VoiceChoice(
                 providerId = "provider-1",
                 model = "shared-model",
-                protocol = com.wangzan101.mika.settings.TtsProtocol.OpenAiSpeech,
+                protocol = TtsProtocol.OpenAiSpeech,
                 voice = "alloy",
                 speed = 1.25f,
             ),
@@ -157,26 +156,26 @@ class LegacyVoiceMigrationTest {
             CallVoiceProfile(
                 id = "volc-profile",
                 name = "Volc profile",
-                protocol = CallVoiceProtocol.VOLC_DUPLEX,
+                protocol = RealtimeProtocol.VolcDuplex,
                 endpoint = "wss://volc.example/ws",
                 model = "volc-model",
                 speaker = "speaker_a",
                 // 旧版本存下的音频验证记录:迁移照样搬进目录
                 audioVerifications = setOf("DIRECT:device-one", "REDIRECT:device-two"),
             ),
-            VolcRealtimeCredentials(appId = "test-app", accessKey = "test-access"),
+            RealtimeCredentials(appId = "test-app", accessKey = "test-access"),
         )
         realtime.save(
             CallVoiceProfile(
                 id = "openai-profile",
                 name = "OpenAI profile",
-                protocol = CallVoiceProtocol.OPENAI_REALTIME,
+                protocol = RealtimeProtocol.OpenAiRealtime,
                 endpoint = OpenAiCallProtocol.ENDPOINT,
                 model = "gpt-realtime-test",
                 speaker = "alloy",
                 audioVerifications = setOf("DIRECT:device-one"),
             ),
-            VolcRealtimeCredentials(apiKey = "test-openai-credential"),
+            RealtimeCredentials(apiKey = "test-openai-credential"),
         )
         realtime.markConnectionTested("volc-profile", true)
         realtime.markConnectionTested("openai-profile", true)
@@ -277,8 +276,8 @@ class LegacyVoiceMigrationTest {
     @Test
     fun `both TTS protocols retain model bindings and usage options`() {
         val cases = listOf(
-            com.wangzan101.mika.settings.TtsProtocol.OpenAiSpeech to TtsProtocol.OpenAiSpeech,
-            com.wangzan101.mika.settings.TtsProtocol.GeminiTts to TtsProtocol.GeminiTts,
+            TtsProtocol.OpenAiSpeech to TtsProtocol.OpenAiSpeech,
+            TtsProtocol.GeminiTts to TtsProtocol.GeminiTts,
         )
         cases.forEach { (legacyProtocol, protocol) ->
             val legacyState = VoiceSettingsState(
@@ -320,7 +319,7 @@ class LegacyVoiceMigrationTest {
             choice = VoiceChoice(
                 providerId = "p-tts",
                 model = "voice-model",
-                protocol = com.wangzan101.mika.settings.TtsProtocol.OpenAiSpeech,
+                protocol = TtsProtocol.OpenAiSpeech,
                 voice = "Kore",
                 speed = 1.75f,
             ),

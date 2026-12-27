@@ -9,8 +9,6 @@
     <string name="model_context_range">İzin verilen aralık (token) · %1$d–%2$d</string>
     <string name="model_context_effective">Etkin bütçe (token) · Pencere %1$d · Tetikleyici %2$d</string>
     <string name="model_context_save_failed">Bu ayarlar kaydedilemedi. Modeli yeniden açıp tekrar deneyin.</string>
-    <string name="models_lead">Her işi hangi modelin yapacağını \“Roller\” altında seçin; modeller aşağıda bağlanan sağlayıcılardan gelir.</string>
-    <string name="models_roles">Roller</string>
     <string name="models_providers">Sağlayıcılar</string>
     <plurals name="models_providers_count">
         <item quantity="one">%1$d sağlayıcı</item>
@@ -39,7 +37,6 @@
     <string name="models_list_failed">Modeller listelenemedi</string>
     <string name="models_url">URL</string>
     <string name="models_key_saved">Kaydedildi</string>
-    <string name="models_change">Değiştir</string>
     <string name="models_change_key">API anahtarını değiştir</string>
     <string name="save">Kaydet</string>
     <string name="models_models">Modeller</string>
@@ -101,7 +98,7 @@
 
     <!-- 用 ChatGPT 登录 -->
     <string name="chatgpt_use_plan_title">ChatGPT planınızı kullanın</string>
-    <string name="chatgpt_use_plan_body">ChatGPT Plus / Pro planınızdaki kullanımı kullanır. Mika ek ücret almaz.</string>
+    <string name="chatgpt_use_plan_body">ChatGPT Go / Plus / Pro / Business planınızdaki kullanımı kullanır. Mika ek ücret almaz.</string>
     <string name="chatgpt_continue">ChatGPT ile devam et</string>
     <string name="chatgpt_waiting">Tarayıcınızda oturumu bitirin, sonra Mika\'ya dönün.</string>
     <string name="chatgpt_welcome_title">ChatGPT planınızı kullanıyorsunuz</string>
@@ -113,7 +110,7 @@
     <string name="chatgpt_manage_usage">Kullanımı yönet</string>
     <string name="chatgpt_plan_note">Plus\'ta 5 saatlik sınır, planı kullanan diğer uygulamalarınızla paylaşılır.</string>
     <string name="chatgpt_revoke_unconfirmed">Bu telefonda oturum kapatıldı, ancak ChatGPT bunu doğrulamadı. Mika\'yı ChatGPT ayarlarınızdan da bağlantısını kesebilirsiniz.</string>
-    <string name="chatgpt_fail_denied">Oturum iptal edildi. Sayfa gerekli iznin olmadığını söylediyse: planınızı kullanmak için ChatGPT Plus veya Pro gerekir. Ücretsiz bir hesapla bunun yerine başka bir sağlayıcının API anahtarını ekleyin.</string>
+    <string name="chatgpt_fail_denied">Oturum iptal edildi. Sayfa gerekli iznin olmadığını söylediyse: planınızı kullanmak için ChatGPT Go / Plus / Pro / Business gerekir. Ücretsiz bir hesapla bunun yerine başka bir sağlayıcının API anahtarını ekleyin. ChatGPT Business’ta ayrıca çalışma alanı yöneticisinin planın diğer uygulamalarda kullanılmasına izin vermesi gerekir (yönetim konsolu › External access).</string>
     <string name="chatgpt_fail_mismatch">Oturum yanıtı bu denemeyle eşleşmedi. Lütfen tekrar deneyin.</string>
     <string name="chatgpt_fail_no_client">ChatGPT, Mika\'yı kaydetmeyi bitirmedi. Lütfen tekrar deneyin.</string>
     <string name="chatgpt_fail_timed_out">Oturum zaman aşımına uğradı. Lütfen tekrar deneyin.</string>
@@ -122,7 +119,7 @@
     <string name="chatgpt_fail_region">OpenAI, ağınızın bulunduğu bölgeyi desteklemiyor. Başka bir ağ deneyin.</string>
     <string name="chatgpt_fail_blocked">OpenAI\'nın koruması isteği engelledi. Başka bir ağ deneyin veya daha sonra tekrar deneyin.</string>
     <string name="chatgpt_fail_id_token">ChatGPT hesabınız doğrulanamadı. Lütfen tekrar deneyin.</string>
-    <string name="chatgpt_fail_no_plan">Mika\'nın ChatGPT planınızı kullanmasına izin verilmedi. Tekrar oturum açın ve plan kullanımına izin verin (Plus veya Pro gerekir).</string>
+    <string name="chatgpt_fail_no_plan">Mika\'nın ChatGPT planınızı kullanmasına izin verilmedi. Tekrar oturum açın ve plan kullanımına izin verin (Go / Plus / Pro / Business gerekir). ChatGPT Business’ta ayrıca çalışma alanı yöneticisinin planın diğer uygulamalarda kullanılmasına izin vermesi gerekir (yönetim konsolu › External access).</string>
     <string name="chatgpt_fail_network">ChatGPT\'ye ulaşılamadı. Ağınızı kontrol edip tekrar deneyin.</string>
     <string name="chatgpt_page_title">Mika</string>
     <string name="chatgpt_page_done">Oturum açıldı. Mika\'ya dönün.</string>
@@ -150,7 +147,7 @@
     <string name="account_signed_in_note_xai">Kullanım bu hesaptaki diğer istemcilerle paylaşılır.</string>
     <string name="account_signed_out_note">İzni xAI tarafında da kaldırmak için xAI hesap ayarlarından bağlantıyı kesin.</string>
     <string name="account_manage_xai">xAI hesabını aç</string>
-    <string name="signin_row_chatgpt">Plus / Pro planınızı kullanır</string>
+    <string name="signin_row_chatgpt">Go / Plus / Pro / Business planınızı kullanır</string>
     <string name="signin_row_xai">SuperGrok veya X Premium+ aboneliğinizi kullanır</string>
     <string name="signin_row_openrouter">Kendi bakiyenizden ödenen, yüzlerce model için tek hesap</string>
     <string name="signin_running">Oturum açılıyor…</string>

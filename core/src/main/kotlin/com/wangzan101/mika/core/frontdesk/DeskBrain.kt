@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.frontdesk
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.agent.ContextBuilder
 import com.wangzan101.mika.core.agent.ContextKind
 import com.wangzan101.mika.core.agent.Turn
@@ -283,15 +284,8 @@ class LlmBrain(
     private suspend fun promisedWithoutStarting(userText: String, said: String): Boolean {
         if (!canStartWork || said.isBlank()) return false
         val input = "<request>\n$userText\n</request>\n<reply>\n$said\n</reply>"
-        val verdict = try {
-            judge.complete(Prompts.role("desk_follow_through"), listOf(Message(Role.User, listOf(Part.Text(input)), Author.User)), emptyList())
-                .parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log("desk follow-through check skipped: ${e::class.simpleName}: ${e.message}")
-            return false
-        }
+        val verdict = RoleCall(judge, log = log).ask("desk_follow_through", Prompts.role("desk_follow_through"), input) { it }
+            ?: return false
         return verdict.trim().removePrefix("`").uppercase().startsWith("STARTED_NOTHING")
     }
 

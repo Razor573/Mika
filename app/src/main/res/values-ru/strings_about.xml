@@ -110,6 +110,7 @@
     <string name="licenses_note_kotlin">%1$s и другие, а также %2$s. %3$s</string>
     <string name="licenses_note_otel">Определения сообщений OTLP для подробных трассировок. %1$s</string>
     <string name="licenses_note_protobuf">Кодирование Protobuf для подробных трассировок. %1$s</string>
+    <string name="licenses_note_webrtc">Версия %1$s; ChatGPT Skydive использует его для передачи экрана и обмена командами. Текст лицензии: assets/licenses/WebRTC.txt. %2$s</string>
     <string name="licenses_note_okhttp">Версия %1$s; используется для доступа к API моделей. %2$s</string>
     <string name="licenses_note_okio">Версия %1$s; зависимость OkHttp. %2$s</string>
     <string name="licenses_note_androidx">%1$s и другие библиотеки интерфейса и системных компонентов. %2$s</string>

@@ -46,5 +46,5 @@
     <string name="wechat_phone_only">手机</string>
     <string name="wechat_later">后续</string>
     <string name="wechat_footer">Mika 不搭建中继服务器，但需要联网；消息仍经过微信后端，云模型按现有配置联网。Bot 凭证使用 Android 密钥库加密，只保存在本机。</string>
-    <string name="wechat_image_receive_failed">Mika 未能接收图片，这条消息没有交给任务处理。请检查网络后重新发送，每条消息最多 8 张图片，每张不超过 10 MiB。</string>
+    <string name="wechat_image_receive_failed">Mika 未能接收图片，这条消息没有交给任务处理。请检查网络后重新发送，每条消息最多 10 张图片，每张不超过 10 MiB。</string>
 </resources>

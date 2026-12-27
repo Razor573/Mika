@@ -1,5 +1,6 @@
 package com.wangzan101.mika.settings
 
+import com.wangzan101.mika.core.model.ProviderRequestHeaders
 import com.wangzan101.mika.core.agent.GroupPool
 import com.wangzan101.mika.core.agent.PoolMember
 import com.wangzan101.mika.core.agent.RetryingChatModel
@@ -23,6 +24,7 @@ import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.model.oauth.VertexTokenProvider
 import com.wangzan101.mika.core.miniapp.PageValues
 import com.wangzan101.mika.core.model.usage.UsagePurpose
+import com.wangzan101.mika.core.model.usage.Tariffs
 import com.wangzan101.mika.core.model.usage.UsageSource
 import com.wangzan101.mika.core.model.usage.metered
 import java.util.concurrent.TimeUnit
@@ -92,7 +94,7 @@ fun ProviderStore.untestedMainProvider(mainOverride: ModelChoice? = null): Provi
 }
 
 /**
- * 这个用途用的模型,自带这个用途的备援链和重试:App 里建可调用模型的唯一入口(主动能力走 [proactiveModel])。
+ * 这个用途用的模型,自带这个用途的备援链和重试:App 里建可调用模型的唯一入口(主动能力走 [proactiveTargeted])。
  * 一次性的调用(通话摘要、小应用、教 Mika、应用分类……)直接拿它用:一时的故障(限流、5xx、网络)先在同一个模型上重试,
  * 放弃后换备援链上的下一个,规则和任务主循环同一套([RetryingChatModel])。没选、不用时为 null。
  * 自己管备援链和重试的(任务主循环、前台)用 [primaryModelFor],免得重试套两层。
@@ -208,22 +210,25 @@ fun ProviderStore.modelForRoleConfig(
     val raw = configById(configId) ?: return null
     if (!raw.canUseForChat() && configId !in _roles.value.referenced) return null
     val p = provider(raw.providerId)
-    val source = UsageSource(raw.providerId, p?.name ?: raw.name, raw.model, UsagePurpose.of(role))
     val listed = listedOf(raw)
+    val source = UsageSource(raw.providerId, p?.name ?: raw.name, raw.model, UsagePurpose.of(role),
+        tariff = Tariffs.forEndpoint(adapterFor(raw, listed?.endpoint).second))
     val settings = p?.contextSettings?.get(raw.model)
     val adjusted = raw.withEffectiveVision(p, _roles.value.resolveConfig(ModelRole.Vision), forceVision = role == ModelRole.Vision)
     val configured = if (settings == null) adjusted.copy(capabilities = adjusted.capabilities.copy(
-        compactionEveryRounds = TEMP_COMPACTION_EVERY_ROUNDS,
+        compactionEveryRounds = COMPACTION_EVERY_ROUNDS,
     )) else adjusted.copy(capabilities = adjusted.capabilities.copy(
         contextTokens = settings.windowTokens ?: adjusted.capabilities.contextTokens,
         compactionTriggerTokens = settings.triggerTokens,
-        compactionEveryRounds = TEMP_COMPACTION_EVERY_ROUNDS,
+        compactionEveryRounds = COMPACTION_EVERY_ROUNDS,
     ))
     val effort = roleEffort?.takeIf { ReasoningOptions.of(configured, listed)?.levels?.contains(it) == true }
-    return modelFactory(configured, apiKey(raw.id), listed?.endpoint, ClientSetup(
-        headers(p?.sessionHeader, session), reasoningEffort = effort, thinkingTypes = listed?.thinkingTypes,
+    val key = apiKey(raw.id)
+    return modelFactory(configured, key, listed?.endpoint, ClientSetup(
+        headers(p?.sessionHeader, session, p?.id), reasoningEffort = effort, thinkingTypes = listed?.thinkingTypes,
         readTimeoutSeconds = settings?.readTimeoutSeconds,
         serviceTier = p?.requestedServiceTier(raw.model, listed?.endpoint),
+        promptCacheKey = session.id,
     )).metered(source, usage)
 }
 
@@ -273,10 +278,20 @@ fun ProviderStore.lightFallbackChain(
 fun ProviderStore.mainProviderId(mainOverride: ModelChoice? = null): String? =
     configFor(ModelRole.Main, effectiveRoles(mainOverride))?.providerId
 
-internal fun ProviderStore.headers(sessionHeader: String?, session: ModelSession) = ClientHeaders.of(userAgent, sessionHeader, session)
+internal fun ProviderStore.headers(
+    sessionHeader: String?, session: ModelSession, providerId: String? = null,
+): Map<String, String> {
+    val defaults = ClientHeaders.of(userAgent, sessionHeader, session)
+    val provider = providerId?.let(::provider) ?: return defaults
+    val custom = ProviderHttpHeaders.templates(
+        providerHeaders(provider.id),
+        allowApiKey = provider.kind in ProviderConfig.Kind.withApiKey && provider.kind != ProviderConfig.Kind.Vertex,
+    )
+    return if (custom.isEmpty()) defaults else ProviderRequestHeaders(provider.baseUrl, defaults, custom)
+}
 
-/** 不属于任何对话的请求(如语音转写)给这家带的头:客户端标识,声明了会话头的用新的会话号。 */
-fun ProviderStore.clientHeaders(p: Provider): Map<String, String> = headers(p.sessionHeader, ModelSession.fresh())
+/** Keep templates intact until the request has selected one key from the pool. */
+fun ProviderStore.clientHeaders(p: Provider): Map<String, String> = headers(p.sessionHeader, ModelSession.fresh(), p.id)
 
 /** 模型单独指定了接口的,按它的协议选适配器、用它的地址;否则按配置的接口类型和地址。Key 都用服务商的。 */
 /**
@@ -313,6 +328,7 @@ private fun ProviderStore.adapter(cfg: ProviderConfig, apiKey: String?, endpoint
                 reasoningEffort = setup.reasoningEffort,
                 keySupplier = pool?.nextKey,
                 keyLedger = pool?.keyLedger,
+                promptCacheKey = setup.promptCacheKey,
             )
         ProviderConfig.Kind.Anthropic -> AnthropicModel(
             baseUrl, apiKey.orEmpty(), cfg.model, caps, http,
@@ -332,13 +348,13 @@ private fun ProviderStore.adapter(cfg: ProviderConfig, apiKey: String?, endpoint
             ResponsesModel(baseUrl, BearerToken.fixed(apiKey), cfg.model, caps, http, headers = setup.headers,
                 reasoningEffort = setup.reasoningEffort, serviceTier = setup.serviceTier,
                 keySupplier = pool?.nextKey,
-                keyLedger = pool?.keyLedger)
+                keyLedger = pool?.keyLedger, promptCacheKey = setup.promptCacheKey)
         ProviderConfig.Kind.ChatGpt ->
             ResponsesModel(baseUrl, tokensFor(cfg.providerId), cfg.model, caps, http, chatGptPlan = true, headers = setup.headers,
-                reasoningEffort = setup.reasoningEffort, serviceTier = setup.serviceTier)
+                reasoningEffort = setup.reasoningEffort, serviceTier = setup.serviceTier, promptCacheKey = setup.promptCacheKey)
         ProviderConfig.Kind.Xai ->
             ResponsesModel(baseUrl, accountTokensFor(cfg.providerId), cfg.model, caps, http, headers = setup.headers,
-                reasoningEffort = setup.reasoningEffort, accountLogin = XAI_ACCOUNT)
+                reasoningEffort = setup.reasoningEffort, accountLogin = XAI_ACCOUNT, promptCacheKey = setup.promptCacheKey)
         ProviderConfig.Kind.Vertex -> {
             val p = provider(cfg.providerId)
             val rawSa = apiKey?.takeIf { it.isNotBlank() } ?: providerKey(cfg.providerId).orEmpty()

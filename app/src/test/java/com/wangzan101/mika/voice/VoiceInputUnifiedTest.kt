@@ -3,9 +3,7 @@ package com.wangzan101.mika.voice
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
-import com.wangzan101.mika.settings.AesGcmKeyCipher
 import com.wangzan101.mika.settings.FeatureFlagsCapsuleTest.MemoryPrefs
-import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.voice.model.FakeVoiceOwnedAccountSource
 import com.wangzan101.mika.voice.model.FakeVoiceProviderAccountSource
 import com.wangzan101.mika.voice.model.MemoryVoiceCatalogBackend
@@ -48,12 +46,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import javax.crypto.KeyGenerator
 
 class VoiceInputUnifiedTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
     private val context = GrantedContext()
 
     private class GrantedContext : ContextWrapper(null) {
@@ -77,7 +73,6 @@ class VoiceInputUnifiedTest {
         override fun cancel() {}
     }
 
-    private fun legacyStore() = ProviderStore(tmp.root, AesGcmKeyCipher { key })
 
     private fun input(
         catalog: VoiceCatalogStore,
@@ -89,22 +84,12 @@ class VoiceInputUnifiedTest {
     ) = VoiceInput(
         context = context,
         settings = settings,
-        providers = legacyStore(),
         voiceModels = voiceTestEnvironment(catalog, providers, FakeVoiceOwnedAccountSource(), registry),
         systemCapability = { capability },
         systemCompatibility = { false },
         autoPack = autoPack,
         appSpeechTag = { "en-US" },
     )
-
-    @Test fun `legacy gate keeps the saved legacy system choice instead of the catalog choice`() {
-        val catalog = VoiceCatalogStore(MemoryVoiceCatalogBackend(), migrated = false)
-        catalog.setSttSelection(SttSelection.Off)
-        val settings = SpeechSettings(MemoryPrefs()).apply { set(SpeechChoice.System) }
-        val voice = input(catalog, VoiceAdapterRegistry(), settings)
-
-        assertEquals(SpeechEngineSpec.System(onDevice = true), voice.spec())
-    }
 
     @Test fun `migrated auto system and off preserve system health and never substitute a cloud model`() {
         val catalog = VoiceCatalogStore(MemoryVoiceCatalogBackend(), migrated = true)
@@ -223,8 +208,7 @@ class VoiceInputUnifiedTest {
             val voice = VoiceInput(
                 context = context,
                 settings = SpeechSettings(MemoryPrefs()),
-                providers = legacyStore(),
-                voiceModels = environment,
+                        voiceModels = environment,
                 systemCapability = { SystemCapability(available = true, onDevice = true) },
             )
 

@@ -69,11 +69,6 @@ object ClockFormat {
     fun clock(atMs: Long, zone: ZoneId = ZoneId.systemDefault(), withSeconds: Boolean = false): String =
         formatTime(Instant.ofEpochMilli(atMs).atZone(zone).toLocalTime(), uses24Hour(), uiLocale(), withSeconds)
 
-    /** 「2026-03-05 下午3:20」:日期用数字,钟点按 [clock]。 */
-    fun dateTime(atMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
-        "${DATE.format(Instant.ofEpochMilli(atMs).atZone(zone))} ${clock(atMs, zone)}"
-
-    private val DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private val HOURS = setOf('h', 'H', 'k', 'K')
     private val DAY_PERIOD = setOf('a', 'b', 'B')
 

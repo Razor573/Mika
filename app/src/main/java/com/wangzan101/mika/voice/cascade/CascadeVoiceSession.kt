@@ -1,9 +1,11 @@
 package com.wangzan101.mika.voice.cascade
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.voice.SentenceSplitter
 import com.wangzan101.mika.calls.CallRealtimeSession
-import com.wangzan101.mika.calls.VolcRealtimeEvent
-import com.wangzan101.mika.calls.VolcRealtimeException
+import com.wangzan101.mika.calls.RealtimeCapabilities
+import com.wangzan101.mika.calls.RealtimeEvent
+import com.wangzan101.mika.calls.RealtimeException
 import com.wangzan101.mika.core.frontdesk.DeskBrain
 import com.wangzan101.mika.core.frontdesk.ReplyContext
 import com.wangzan101.mika.core.model.usage.ConversationMeter
@@ -92,8 +94,9 @@ class CascadeVoiceSession internal constructor(
     class PcmAudioOut(val pcm: ByteArray, val sampleRate: Int)
 
     private val scope = CoroutineScope(SupervisorJob() + dispatcher + (meter ?: EmptyCoroutineContext))
-    private val out = Channel<VolcRealtimeEvent>(Channel.UNLIMITED)
-    override val events: Flow<VolcRealtimeEvent> = out.receiveAsFlow()
+    private val out = Channel<RealtimeEvent>(Channel.UNLIMITED)
+    override val events: Flow<RealtimeEvent> = out.receiveAsFlow()
+    override val capabilities get() = CAPABILITIES
     override val inputSampleRate: Int get() = INPUT_RATE
     override val outputSampleRate: Int get() = OUTPUT_RATE
     override val inputChunkBytes: Int get() = INPUT_RATE / 50 * 2
@@ -133,7 +136,7 @@ class CascadeVoiceSession internal constructor(
     private val failures = AtomicInteger(0)
     private val callIds = AtomicInteger(0)
     /** Call ids stay unique across reconnects (the in-app call never accepts a replayed id). */
-    private val sessionTag = java.util.UUID.randomUUID().toString().take(8)
+    private val sessionTag = java.util.UUID.randomUUID().toString().takeWhole(8)
     private val pendingTools = ConcurrentHashMap<String, CompletableDeferred<JsonObject>>()
     private val orphanedTools = ConcurrentHashMap<String, String>()
 
@@ -245,7 +248,7 @@ class CascadeVoiceSession internal constructor(
         // 没轮到说的消息也要有交代:算没说出去,调用方改走别的路
         unspoken.forEach { (_, ended) -> ended(false) }
         pendingTools.values.forEach { it.cancel() }
-        out.trySend(VolcRealtimeEvent.Closed)
+        out.trySend(RealtimeEvent.Closed)
         out.close()
     }
 
@@ -253,7 +256,7 @@ class CascadeVoiceSession internal constructor(
 
     private fun startUtterance(preroll: ShortArray) {
         interrupt(byUser = true)
-        emit(VolcRealtimeEvent.UserSpeaking)
+        emit(RealtimeEvent.UserSpeaking)
         val feed = FeedRecorder()
         val heard = CompletableDeferred<Heard>()
         val session = try {
@@ -300,7 +303,7 @@ class CascadeVoiceSession internal constructor(
             session?.cancel()
         } else {
             session?.release()
-            emit(VolcRealtimeEvent.UserSpeechEnded)
+            emit(RealtimeEvent.UserSpeechEnded)
         }
     }
 
@@ -327,7 +330,7 @@ class CascadeVoiceSession internal constructor(
     private fun think(result: Heard, current: Boolean): Boolean {
         when (result) {
             is Heard.Failed -> {
-                emit(VolcRealtimeEvent.UserTranscriptionFailed)
+                emit(RealtimeEvent.UserTranscriptionFailed)
                 return fatal(result.error)
             }
             is Heard.Text -> {
@@ -336,11 +339,11 @@ class CascadeVoiceSession internal constructor(
                 val own = result.text.takeIf { t -> t.any(Char::isLetterOrDigit) }.orEmpty()
                 val text = listOf(held, own).filter { it.isNotBlank() }.joinToString(" ")
                 when {
-                    text.isBlank() -> emit(VolcRealtimeEvent.UserTranscriptionEmpty)
+                    text.isBlank() -> emit(RealtimeEvent.UserTranscriptionEmpty)
                     !current -> held = text
                     else -> {
                         held = ""
-                        emit(VolcRealtimeEvent.UserTranscript(text, isFinal = true, isCompleteFinal = true, isCurrentTurn = true))
+                        emit(RealtimeEvent.UserTranscript(text, isFinal = true, isCompleteFinal = true, isCurrentTurn = true))
                         val p = planner
                         startReply { if (p != null) planned(p, text, it) else live(text, it) }
                     }
@@ -421,16 +424,17 @@ class CascadeVoiceSession internal constructor(
         val category = error?.let { VoiceModelError.from(it).category }
         val kind = when {
             category == VoiceErrorCategory.AUTH_FAILED || category == VoiceErrorCategory.MISSING_CREDENTIALS ||
-                category == VoiceErrorCategory.INCOMPLETE_CONFIG || category == VoiceErrorCategory.UNSUPPORTED ->
-                VolcRealtimeException.Kind.AUTH
+                category == VoiceErrorCategory.INCOMPLETE_CONFIG ->
+                RealtimeException.Kind.AUTH
+            category == VoiceErrorCategory.UNSUPPORTED -> RealtimeException.Kind.MODEL_UNAVAILABLE
             failures.incrementAndGet() >= maxFailures -> when (category) {
-                VoiceErrorCategory.RATE_LIMITED -> VolcRealtimeException.Kind.RATE_LIMITED
-                VoiceErrorCategory.TIMEOUT -> VolcRealtimeException.Kind.TIMEOUT
-                else -> VolcRealtimeException.Kind.NETWORK
+                VoiceErrorCategory.RATE_LIMITED -> RealtimeException.Kind.RATE_LIMITED
+                VoiceErrorCategory.TIMEOUT -> RealtimeException.Kind.TIMEOUT
+                else -> RealtimeException.Kind.NETWORK
             }
             else -> return false
         }
-        emit(VolcRealtimeEvent.Failed(VolcRealtimeException(kind)))
+        emit(RealtimeEvent.Failed(RealtimeException(kind)))
         return true
     }
 
@@ -475,7 +479,7 @@ class CascadeVoiceSession internal constructor(
         val job = reply ?: return
         reply = null
         job.cancel()
-        if (isAudible()) emit(VolcRealtimeEvent.AssistantInterrupted)
+        if (isAudible()) emit(RealtimeEvent.AssistantInterrupted)
         audibleUntil = 0
     }
 
@@ -548,7 +552,7 @@ class CascadeVoiceSession internal constructor(
                 val id = "cascade_${sessionTag}_${callIds.incrementAndGet()}"
                 val result = CompletableDeferred<JsonObject>()
                 pendingTools[id] = result
-                emit(VolcRealtimeEvent.FunctionCall(id, name, arguments))
+                emit(RealtimeEvent.FunctionCall(id, name, arguments))
                 return try {
                     result.await()
                 } catch (e: CancellationException) {
@@ -577,9 +581,9 @@ class CascadeVoiceSession internal constructor(
             if (pcm.isEmpty()) return
             if (!started) {
                 started = true
-                emit(VolcRealtimeEvent.AssistantAudioStarted)
+                emit(RealtimeEvent.AssistantAudioStarted)
             }
-            if (first) emit(VolcRealtimeEvent.AssistantTranscript(piece))
+            if (first) emit(RealtimeEvent.AssistantTranscript(piece))
             val chunk = OUTPUT_RATE * 2 * chunkMs / 1000
             var at = 0
             while (at < pcm.size) {
@@ -589,7 +593,7 @@ class CascadeVoiceSession internal constructor(
                 at = end
                 val now = clock()
                 audibleUntil = maxOf(audibleUntil, now) + bytes.size * 1000L / (OUTPUT_RATE * 2)
-                emit(VolcRealtimeEvent.Audio(bytes))
+                emit(RealtimeEvent.Audio(bytes))
             }
         }
         for (piece in pieces) {
@@ -625,8 +629,8 @@ class CascadeVoiceSession internal constructor(
             send(toOutput(audio), piece, first = true)
         }
         if (started) {
-            emit(VolcRealtimeEvent.AssistantTextEnded)
-            emit(VolcRealtimeEvent.AssistantAudioEnded)
+            emit(RealtimeEvent.AssistantTextEnded)
+            emit(RealtimeEvent.AssistantAudioEnded)
         }
     }
 
@@ -651,13 +655,16 @@ class CascadeVoiceSession internal constructor(
         return Pcm16.toBytes(Pcm16.resample(samples, audio.sampleRate, OUTPUT_RATE))
     }
 
-    private fun emit(event: VolcRealtimeEvent) {
+    private fun emit(event: RealtimeEvent) {
         if (!closed) out.trySend(event)
     }
 
     companion object {
         const val INPUT_RATE = 16_000
         const val OUTPUT_RATE = 24_000
+
+        /** 开场白原样合成念出;提示和汇报一样记进思考模型的历史、由它自己回一轮。没有只当背景、不引出回复的输入。 */
+        val CAPABILITIES = RealtimeCapabilities(cue = true, verbatimSpeech = true)
         private const val FRAME = INPUT_RATE / 50
 
         /** 一段话按朗读切成的句子;先合成好的缓存按它存取,和 [speakReply] 切出来的对得上。 */

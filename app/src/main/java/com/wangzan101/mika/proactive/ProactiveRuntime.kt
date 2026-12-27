@@ -105,8 +105,6 @@ class ProactiveRuntime(
 
     /** 开着就发给模型页里选好的那一家那个模型(有轻量模型用轻量模型),不另外问;关着什么都不发。 */
     private fun consentNow(): TriageConsent? = if (_enabled.value) triageHooks.target()?.let(TriageConsent::of) else null
-    /** 主动能力每天的 Token 上限:Mika 内部定,不给用户调。 */
-    val triageLimit: StateFlow<Long> = MutableStateFlow(ProactiveBudget.DEFAULT_DAILY_LIMIT).asStateFlow()
     /** 判定和归纳共用:主动能力的后台请求一次只发一个。 */
     private val requests = RequestSlot()
     private val triage = TriageRunner(
@@ -131,11 +129,8 @@ class ProactiveRuntime(
         language = ::triageLanguage,
         eligible = { pkg -> BlockedApps.learnEligible(pkg, allowed.current(), access().blocked) },
         slot = requests,
-        // 敏感类推断不做:健康、财务、宗教、政治、性取向、伴侣关系一概不留
-        sensitive = { false },
         store = TopicPoolFile(app.filesDir, PlainData.codec(TopicPoolFile.KEY_ALIAS)),
         // 任务里一直可以问通知:原文加密存在本机,最多两天
-        digest = { true },
         journalStore = NoticeJournalFile(app.filesDir, KeystoreKeyCipher(NoticeJournalFile.KEY_ALIAS)),
         digestStore = DigestFile(app.filesDir, PlainData.codec(DigestFile.KEY_ALIAS)),
         appLabel = { com.wangzan101.mika.task.ConfirmationNotifier.appLabel(app, it) },
@@ -144,7 +139,7 @@ class ProactiveRuntime(
         log = { Log.i(TAG, it) },
     )
     val learnState = learn.state
-    val learnContactsView = learn.contactsView
+    val learnContacts = learn.contacts
 
     @Volatile private var service: NoticeListenerService? = null
 

@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">言語</string>
-    <string name="language_prompt_title">言語設定</string>
-    <string name="language_prompt_hint">Mika が思考、手順の解説、回答に使用する言語を選択してください。</string>
-    <string name="language_search_hint">言語を検索</string>
-    <string name="language_prompt_confirm">設定</string>
-    <string name="language_prompt_dismiss">後で</string>
     <string name="language_system">システムに合わせる</string>
     <string name="settings_language_appearance">言語と外観</string>
     <string name="settings_model">モデル</string>
@@ -210,4 +205,13 @@
     <string name="mcp_catalog_added">追加済み</string>
     <string name="settings_sandbox_sub">Mika がファイルを処理し、スクリプトを実行する場所</string>
     <string name="settings_sandbox_aliases">サンドボックス 計算環境</string>
+    <string name="provider_custom_headers">カスタムリクエストヘッダー</string>
+    <string name="provider_custom_headers_hint">値に {{apiKey}} と入力すると、リクエストごとに使用する API キーに置き換わります。</string>
+    <string name="provider_custom_header_delete">ヘッダーを削除</string>
+    <string name="provider_custom_header_enabled">このヘッダーを有効にする</string>
+    <string name="provider_header_invalid_name">予約名以外の有効なヘッダー名を入力してください。</string>
+    <string name="provider_header_duplicate">大文字と小文字を区別せずに一意の名前を付けてください。</string>
+    <string name="provider_header_invalid_value">改行を含まない空でない ASCII 値を入力してください。</string>
+    <string name="provider_custom_headers_saved">ヘッダーを保存しました</string>
+    <string name="provider_custom_headers_failed">ヘッダーを保存できませんでした。もう一度お試しください。</string>
 </resources>

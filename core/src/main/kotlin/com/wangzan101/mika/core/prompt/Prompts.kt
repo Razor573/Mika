@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.prompt
 
+import com.wangzan101.mika.core.model.takeWhole
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -32,7 +33,7 @@ object Prompts {
     /** 一遍替换:填进去的值(屏上的字、用户的话)里即使有 {{…}} 也原样保留。 */
     fun fill(template: String, vars: Map<String, Any?>): String = PLACEHOLDER.replace(template) { m ->
         val k = m.groupValues[1]
-        check(k in vars) { "unfilled placeholder {{$k}} in: ${template.take(80)}" }
+        check(k in vars) { "unfilled placeholder {{$k}} in: ${template.takeWhole(80)}" }
         vars[k].toString()
     }
 

@@ -43,8 +43,8 @@
     <string name="task_fail_bad_response_stream">%1$s。這是模型的串流回覆途中出的錯，重試後仍然如此，多半是中轉服務或服務商暫時出錯。請稍後再試，或換一個模型。</string>
     <string name="task_fail_bad_response_config">%1$s。請檢查 Base URL 和介面類型是否相符。</string>
     <string name="task_fail_chatgpt_limit">ChatGPT 額度用完了，稍後再試。用量可以在 ChatGPT 設定 / 用量（chatgpt.com/settings/usage）查看；Plus 每 5 小時的額度和其他用 ChatGPT 登入的 App 共用。也可以先換一個模型。</string>
-    <string name="task_fail_chatgpt_not_eligible">這個帳號不能在其他 App 裡用 ChatGPT 額度（需要 Plus 或 Pro，並且所在地區和帳號設定允許）。可以換一個模型。</string>
-    <string name="task_fail_chatgpt_not_eligible_detail">這個帳號不能在其他 App 裡用 ChatGPT 額度（需要 Plus 或 Pro，並且所在地區和帳號設定允許）。伺服器說明：%1$s。可以換一個模型。</string>
+    <string name="task_fail_chatgpt_not_eligible">這個帳號不能在其他 App 裡用 ChatGPT 額度（需要 Go / Plus / Pro / Business，並且所在地區和帳號設定允許）。可以換一個模型。ChatGPT Business 還需要工作區管理員允許在其他 App 裡使用方案（管理後台 › External access）。</string>
+    <string name="task_fail_chatgpt_not_eligible_detail">這個帳號不能在其他 App 裡用 ChatGPT 額度（需要 Go / Plus / Pro / Business，並且所在地區和帳號設定允許）。伺服器說明：%1$s。可以換一個模型。ChatGPT Business 還需要工作區管理員允許在其他 App 裡使用方案（管理後台 › External access）。</string>
     <string name="task_fail_sign_in_expired">%1$s 登入已失效，請在設定 › 模型裡重新用 %1$s 登入。</string>
     <string name="task_fail_plan_not_allowed">你的 %1$s 訂閱方案不能使用這個介面（HTTP 403）。可以改用 %1$s 的 API Key，或在設定 › 模型裡換一個模型。</string>
     <string name="task_fail_plan_not_allowed_detail">你的 %1$s 訂閱方案不能使用這個介面（HTTP 403）。伺服器說明：%2$s。可以改用 %1$s 的 API Key，或在設定 › 模型裡換一個模型。</string>

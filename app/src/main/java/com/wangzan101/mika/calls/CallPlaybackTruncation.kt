@@ -11,16 +11,16 @@ class CallPlaybackTruncation internal constructor(
     private val parts = mutableListOf<Part>()
     internal val hasAudio get() = parts.isNotEmpty()
 
-    internal fun observe(event: VolcRealtimeEvent) {
+    internal fun observe(event: RealtimeEvent) {
         when (event) {
-            is VolcRealtimeEvent.Audio -> {
+            is RealtimeEvent.Audio -> {
                 val id = event.itemId ?: return
                 val last = parts.lastOrNull()
                 val part = if (last?.itemId == id && last.index == event.contentIndex) last
                     else Part(id, event.contentIndex).also(parts::add)
                 part.frames += event.pcm.size / 2
             }
-            VolcRealtimeEvent.AssistantAudioEnded -> parts.lastOrNull()?.complete = true
+            RealtimeEvent.AssistantAudioEnded -> parts.lastOrNull()?.complete = true
             else -> Unit
         }
     }

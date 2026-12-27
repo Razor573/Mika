@@ -104,6 +104,24 @@ class ChatDeleteAndSelectTest {
         compose.waitForIdle()
     }
 
+    @Test fun pendingReminderShowsOnlyItsReceiptUntilDeliveryIsConfirmed() {
+        val id = "reminder:plan:100"
+        store.append("a", Turn("提醒", "定时任务结果待确认\n喝水", "unverified", runId = id))
+        val vm = vm()
+        compose.runOnUiThread { vm.openConversation("a") }
+        show(vm, drawerOpen = false)
+        compose.onNodeWithText("定时任务结果待确认", substring = true).assertExists()
+        compose.onAllNodesWithText("办好了", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("办完了", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("查看过程", substring = true).assertCountEquals(0)
+
+        store.updateTurn("a", id) { it.copy(status = "succeeded", outcome = "喝水") }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("定时任务结果待确认", substring = true).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithText("喝水").assertExists()
+    }
+
     @Test fun typingNewDraftKeepsFocusAndBothDraftsCanBeReopenedFromTheDrawer() {
         val vm = vm()
         show(vm, drawerOpen = false)
@@ -336,6 +354,19 @@ class ChatDeleteAndSelectTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("conversation-pin", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("置顶").assertDoesNotExist()
         assertEquals(null, store.pinnedAt("a"))
+    }
+
+    @Test fun fixedReminderHasNoTimelineButARealRunStillDoes() {
+        store.append("reminder", Turn("午间提醒", "喝水", "succeeded", runId = "reminder:plan:100"))
+        store.append("task", Turn("查天气", "晴", "succeeded", runId = "run-1"))
+        val vm = vm()
+        compose.runOnUiThread { vm.openConversation("reminder") }
+        show(vm, drawerOpen = false)
+        compose.onNodeWithText("喝水", substring = true).assertExists()
+        compose.onAllNodesWithText("查看过程", substring = true).assertCountEquals(0)
+
+        compose.runOnIdle { vm.openConversation("task") }
+        compose.onNodeWithText("查看过程", substring = true).assertExists()
     }
 
     // 长按消息弹出菜单;选「选择文字」后那条换回系统的长按选中,侧栏不跟着打开

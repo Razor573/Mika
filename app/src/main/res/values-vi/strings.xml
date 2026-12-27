@@ -27,7 +27,6 @@
     <string name="takeover_reason_payment">Thanh toán</string>
     <string name="takeover_reason_decision">Bạn quyết định</string>
     <string name="takeover_handed_over_hint">Ứng dụng hiện đang ở trên màn hình chính của bạn. Nhấn “Xong” khi bạn đã hoàn tất; nếu bạn đã tự làm xong toàn bộ, hãy nhấn “Tôi đã tự làm xong”.</string>
-    <string name="takeover_web_busy">Một phiên đăng nhập trang web đang mở trong Cài đặt. Hãy nhấn “Xong” ở đó trước, rồi nhấn “Để tôi xử lý”.</string>
     <string name="takeover_move_to_main_failed">Không thể chuyển ứng dụng sang màn hình chính. Nhấn “Để tôi xử lý” để thử lại.</string>
     <string name="takeover_move_back_failed">Không thể chuyển ứng dụng trở lại màn hình của Mika. Hãy thử lại.</string>
     <string name="action_take_over">Để tôi xử lý</string>

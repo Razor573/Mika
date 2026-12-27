@@ -159,4 +159,6 @@
         <item quantity="many">قد يتوقف عند إطفاء الشاشة: %1$d من الأذونات غير مفعّلة</item>
         <item quantity="other">قد يتوقف عند إطفاء الشاشة: %1$d من الأذونات غير مفعّلة</item>
     </plurals>
+    <string name="reminder_notifications_off">إشعارات التذكيرات متوقفة. إذا لم تكن هناك قناة مراسلة متصلة، فلن تظهر التذكيرات إلا في المحادثة. اضغط لفتح إعدادات الإشعارات.</string>
+    <string name="reminder_not_delivered">لم يصل التذكير. تحقّق من الإشعارات وقنوات المراسلة.</string>
 </resources>

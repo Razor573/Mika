@@ -17,7 +17,7 @@
     <string name="device_local_title">Ëkranni yorutush we qulupni ëchish</string>
     <string name="device_local_sub">Tëlëfon quluplan\'ghanda, Mukaning öz wezipiliri, shundaqla söhbet epliri we kompyutërdin kelgen wezipiler dawamlishidu</string>
     <string name="device_virtual_display_title">Quluplan\'ghan halette mewhum ëkranda ishlesh</string>
-    <string name="device_virtual_display_sub">Wezipiler Mukaning mewhum ëkranida eplerni dawamliq ishlitidu, ëkranni yorutmaydu we qulupni achmaydu</string>
+    <string name="device_virtual_display_sub">Wezipe Mukaning yoshurun mewhum ëkranida adettikidek ijra bolidu, ëkranni yorutmaydu we tëlëfon qulupini achmaydu</string>
     <string name="device_local_credential_missing">Ëkran qulupi paroli tëxi saqlanmidi, saqlash üchün bu yerni chëking</string>
     <string name="device_local_unlock_failed">Wezipe tëlëfonni oyghitalmidi yaki qulupni achalmidi. Qulupni qolda ëching, yaki Tengshek › Tëlëfon meshghulati din «ëkranni yorutush we qulupni ëchish» almashturghuchisi we saqlan\'ghan ëkran qulupi kimlik uchurini tekshürüng.</string>
     <string name="device_unlock_keys_refused">Wezipe ëkran qulupi parol bëtige yëtip bardi, lëkin sistëma Mukaning kunupka bësishini ret qildi, parolning bir herpimu kirgüzülmidi. Bu xata kirgüzüsh hësablanmaydu, këyinki wezipide adettikidek qayta sinilidu. %1$s</string>

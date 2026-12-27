@@ -4,9 +4,7 @@ import android.content.SharedPreferences
 
 /**
  * 主动能力的几项小状态:打开功能的时间、上次锁屏的时间、去重表(只有通知键的哈希和时间,不含通知内容,也没有原始的键)、
- * 用户同意过的服务商 id 与模型名;几个子开关和 App 名单是不是自动选的;归纳里还没落盘的删除([LearnPurges]:
- * 包名、「敏感类」这个记号,和单删的那些——话题、句子的随机编号,某天某周某月的日子,联系人的身份 id。
- * 联系人的身份 id 是从 App 和会话名算出来的哈希,和去重表里通知键的哈希是一类东西:没有名字本身,但不是随机的);
+ * App 名单是不是自动选的;归纳里还没落盘的删除([LearnPurges]:包名和几种记号,只有编号、日子、哈希,没有内容);
  * 今天的提醒对话是哪一个(对话 id 和日子)。收件箱、判定结果都不落盘;
  * 通知文字只在用户点开提醒时写进那个对话(见 [NoticeTalks]),不在这里。
  */
@@ -59,14 +57,6 @@ class ProactivePrefs(private val prefs: SharedPreferences) : LearnPurges, AllowR
     override var contactPurges: Set<String>
         get() = ordered(LEARN_PURGE_CONTACTS)
         set(v) { prefs.edit().putOrdered(LEARN_PURGE_CONTACTS, v).commit() }
-
-    /** 两份一次落盘:中间进程没了也不会只记上一半。 */
-    override fun addToTopicsAndContacts(mark: String) {
-        prefs.edit()
-            .putOrdered(LEARN_PURGE_TOPICS, topicPurges - mark + mark)
-            .putOrdered(LEARN_PURGE_CONTACTS, contactPurges - mark + mark)
-            .commit()
-    }
 
     /**
      * 按记下的先后读出来。偏好里的字符串集合不保先后,所以先后另存成一行一个的字符串([key] 加 [ORDER]),和集合一起写。

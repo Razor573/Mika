@@ -1,9 +1,13 @@
 package com.wangzan101.mika.core.cap.web
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.uistate.ScreenCheck
 import com.wangzan101.mika.core.screen.uistate.ScreenDiagnosis
 import com.wangzan101.mika.core.screen.uistate.ScreenFacts
 import com.wangzan101.mika.core.screen.uistate.ScreenState
+import com.wangzan101.mika.core.screen.words.UiText
+import com.wangzan101.mika.core.screen.words.UiWord
+import com.wangzan101.mika.core.screen.words.UiWords
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -19,6 +23,8 @@ data class WebFacts(val base: ScreenFacts, val httpStatus: Int?, val frameUrls: 
 object WebBarrier {
     private val RISK_STATUS = setOf(403, 429, 503)
     private val RISK_WORDS = listOf("访问受限", "频繁", "异常", "blocked", "too many requests")
+    /** 中文、英文之外各语言里风控拦截的说法(词库 [UiWords],去掉空白比)。 */
+    private val BLOCKED_BEYOND = UiWords.compact(UiWords.beyond(UiWord.ACCESS_BLOCKED))
 
     /** 人机验证服务的框架主机(按域名后缀认)。 */
     private val CAPTCHA_HOSTS = listOf(
@@ -37,7 +43,7 @@ object WebBarrier {
         "操作频繁", "操作过于频繁", "访问过于频繁", "请求过于频繁", "访问频繁",
         "unusualtraffic", "unusualactivity", "suspiciousactivity", "automatedqueries", "automatedrequests", "checkingyourbrowser",
         "accesstemporarilyrestricted", "requestwasblocked", "requesthasbeenblocked",
-    )
+    ) + BLOCKED_BEYOND
     /** 只是标题(「安全提示」「安全检查」)的,还要同页有异常、验证、频繁一类的字。 */
     private val INTERSTITIAL_TITLES = listOf("安全提示", "安全检查", "安全警告", "securitycheck", "securitynotice", "securityverification")
     private val INTERSTITIAL_CUES = listOf("异常", "验证", "频繁", "风险", "unusual", "verify", "suspicious", "robot", "automated")
@@ -56,17 +62,18 @@ object WebBarrier {
     /** 比对时去掉空白:「请下载 App 继续」和「请下载App继续」一样认。 */
     private val UNSUPPORTED_WORDS = listOf(
         "请在浏览器中打开", "当前浏览器不支持", "不支持此浏览器", "请下载app继续", "browserisnotsupported", "browsernotsupported",
-    )
+    ) + UiWords.compact(UiWords.beyond(UiWord.UNSUPPORTED_BROWSER))
 
     fun classify(f: WebFacts): ScreenCheck {
         // 手机同一套规则已经判出要人处理(密码框、验证码字样、付款),以它为准
         val base = ScreenDiagnosis.classify(f.base)
         if (base.state == ScreenState.NEEDS_HUMAN) return base
-        val text = f.base.texts.joinToString("\n").lowercase()
+        // 页面上的字先过 UiText.fold(繁体、全角、大小写都并掉)再和词表比
+        val text = f.base.texts.joinToString("\n") { UiText.fold(it) }
         val compact = text.filterNot(Char::isWhitespace)
         val app = f.base.currentApp ?: f.host
         if (f.httpStatus in RISK_STATUS) {
-            RISK_WORDS.firstOrNull { it in text }?.let {
+            (RISK_WORDS.firstOrNull { it in text } ?: BLOCKED_BEYOND.firstOrNull { it in compact })?.let {
                 return ScreenCheck(ScreenState.NEEDS_HUMAN, app, true, "access_blocked", "HTTP ${f.httpStatus} with text: $it")
             }
         }
@@ -101,9 +108,9 @@ object WebBarrier {
         for ((k, v) in o) {
             if (k.lowercase() !in API_MESSAGE_KEYS) continue
             val s = (v as? JsonPrimitive)?.takeIf { it.isString }?.content ?: continue
-            val compact = s.lowercase().filterNot(Char::isWhitespace)
+            val compact = UiText.compact(s)
             if (compact.length > API_MESSAGE_MAX) continue
-            if (API_RISK_WORDS.any { it in compact }) return s.trim().take(API_MESSAGE_MAX)
+            if (API_RISK_WORDS.any { it in compact }) return s.trim().takeWhole(API_MESSAGE_MAX)
         }
         return null
     }

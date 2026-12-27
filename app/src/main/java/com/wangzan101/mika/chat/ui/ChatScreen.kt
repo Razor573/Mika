@@ -143,6 +143,8 @@ fun ChatScreen(
     openDeskRun: (taskId: String, phase: com.wangzan101.mika.core.frontdesk.DeskTaskPhase) -> Unit = { _, _ -> },
     /** 右上角 ⋯ 里的「通话设置」。 */
     openCallSettings: () -> Unit = {},
+    /** 右上角 ⋯ 里的「Skydive 实时操控」;为 null 时不显示。 */
+    onSkydive: (() -> Unit)? = null,
 ) {
     val recommendationStore = recommendations
         ?: (LocalContext.current.applicationContext as? MikaApp)?.recommendedTasks
@@ -233,7 +235,7 @@ fun ChatScreen(
             fillTaskPrompt = task.prompt
         } else fillDraft(task.prompt)
     }
-    var retryFailures by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var branchFileNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
     var voiceHolding by remember { mutableStateOf(false) }
     var editRequest by remember { mutableIntStateOf(0) }
     var composerHeight by rememberSaveable { mutableIntStateOf(0) }
@@ -388,7 +390,10 @@ fun ChatScreen(
     val c = MikaTheme.colors
     val haze = remember { HazeState() }
     /** 长按了的那条消息;菜单开着(收起的动画放完才清掉)。 */
-    var menu by remember { mutableStateOf<MessageTarget?>(null) }
+    var menu by remember(ui.conversationId) { mutableStateOf<MessageTarget?>(null) }
+    var showAutoRead by remember(ui.conversationId) { mutableStateOf(false) }
+    val canSpeak by vm.canSpeak.collectAsState()
+    val reading by vm.reading.collectAsState()
     var queueActions by remember(ui.conversationId) { mutableStateOf<com.wangzan101.mika.task.QueuedFollowUp?>(null) }
     /** 选了「选择文字」的那条:它换回系统的长按选中;换对话时清掉。 */
     var selecting by remember(ui.conversationId) { mutableStateOf<String?>(null) }
@@ -449,7 +454,7 @@ fun ChatScreen(
             ) {
                 if (emptyConversation) {
                     item("empty") {
-                        EmptyState(ui.conversationId, Modifier.fillParentMaxHeight(), reduceMotion = reduceMotion, fieldFocused = composerFocused, onPick = pickTask)
+                        EmptyState(ui.conversationId, Modifier.fillParentMaxHeight(), reduceMotion = reduceMotion, fieldFocused = composerFocused, onSkydive = onSkydive, onPick = pickTask)
                     }
                 }
                 ui.exchanges.forEachIndexed { i, ex ->
@@ -520,7 +525,9 @@ fun ChatScreen(
                                 haze,
                                 onRecords = { showRecords = true },
                                 onTasks = { showTasks = true },
+                                onAutoRead = { showAutoRead = true },
                                 onCallSettings = openCallSettings,
+                                onSkydive = onSkydive,
                                 onExport = { showExport = true }.takeIf { ui.conversationId != null && ui.exchanges.isNotEmpty() },
                                 bare = true,
                             )
@@ -542,6 +549,18 @@ fun ChatScreen(
                                 Text(currentProject.name, style = MikaType.Hint, color = c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
+                    }
+                }
+            }
+            if (reading) {
+                GlassSurface(haze = haze, modifier = Modifier.align(Alignment.CenterHorizontally), shape = TopBarShape) {
+                    Row(
+                        Modifier.clip(TopBarShape).clickable(role = Role.Button, onClick = vm::stopSpeaking)
+                            .testTag("chat-stop-reading").height(MikaSize.IconButton).padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(MikaIcons.Stop, null, Modifier.size(16.dp), tint = c.accent)
+                        Text(stringResource(R.string.chat_stop_reading), style = MikaType.BodyStrong, color = c.accent)
                     }
                 }
             }
@@ -742,6 +761,22 @@ fun ChatScreen(
             label = pipLabel,
         )
 
+        if (showAutoRead) {
+            val current = remember(ui.conversationId) { vm.conversationSettings().autoRead }
+            fun option(value: Boolean?, label: String) = SheetAction(label, icon = if (value == current) MikaIcons.Check else null) {
+                vm.chooseAutoRead(value)
+            }
+            ActionSheet(
+                stringResource(R.string.chat_auto_read),
+                listOf(
+                    option(null, stringResource(R.string.chat_auto_read_default)),
+                    option(true, stringResource(R.string.chat_auto_read_on)),
+                    option(false, stringResource(R.string.chat_auto_read_off)),
+                ),
+                onDismiss = { showAutoRead = false },
+            )
+        }
+
         queueActions?.let { item ->
             ActionSheet(
                 ChatCopy.plainTitle(item.text),
@@ -760,6 +795,9 @@ fun ChatScreen(
         // 长按消息的菜单盖在最上面:复制纯文字;引用放到输入框上方;选择文字让那条换回系统的长按选中;
         // 已经答完的一轮还能从这里分支
         menu?.let { m ->
+            fun missingHistoryDetails() = vm.branchCopy.value?.missingHistoryFiles.orEmpty().map { name ->
+                context.getString(R.string.chat_retry_missing, name)
+            }
             val pending = withdrawableSteer(ui.exchanges, m.key)
             val canEdit = input.isBlank() && ui.quote == null && ui.attachments.isEmpty() && !ui.importing
             val branchTurn = vm.branchTurn(m.key)
@@ -771,6 +809,9 @@ fun ChatScreen(
                     closeMenu { saveTaskPrompt = m.text }
                 }) else null,
                 onCopy = { closeMenu { copyMessage(context, m.text) } },
+                onRead = if (canSpeak && m.text.isNotBlank() && readableReply(ui.exchanges, m.key)) ({
+                    closeMenu { vm.speak(m.text) }
+                }) else null,
                 onQuote = { closeMenu { menuHost.quote(m.from, m.text) } },
                 onSelect = {
                     closeMenu {
@@ -784,12 +825,17 @@ fun ChatScreen(
                         scope.launch {
                             val id = vm.branchFrom(turn)
                             val copy = vm.branchCopy.value
-                            val message = when {
-                                id == null -> R.string.chat_branch_failed
-                                copy?.truncated == true -> R.string.chat_branch_attachments_skipped
-                                else -> R.string.chat_branch_done
+                            val missing = missingHistoryDetails()
+                            if (id != null && missing.isNotEmpty() && vm.ui.value.conversationId == id) {
+                                branchFileNotice = id to missing.joinToString("\n")
+                            } else {
+                                val message = when {
+                                    id == null -> R.string.chat_branch_failed
+                                    copy?.truncated == true || missing.isNotEmpty() -> R.string.chat_branch_attachments_skipped
+                                    else -> R.string.chat_branch_done
+                                }
+                                Toast.makeText(context, context.getString(message), Toast.LENGTH_SHORT).show()
                             }
-                            Toast.makeText(context, context.getString(message), Toast.LENGTH_SHORT).show()
                             vm.clearBranchCopy()
                         }
                     }
@@ -798,14 +844,15 @@ fun ChatScreen(
                     closeMenu {
                         scope.launch {
                             val result = vm.branchBefore(turn)
+                            val missing = missingHistoryDetails()
                             val message = when {
                                 result == null -> R.string.chat_branch_failed
                                 result.needsReattach -> R.string.chat_branch_attachments_readd
                                 vm.branchCopy.value?.truncated == true -> R.string.chat_branch_attachments_skipped
                                 else -> R.string.chat_branch_done
                             }
-                            if (result != null && result.failures.isNotEmpty() && vm.ui.value.conversationId == result.conversationId) {
-                                val details = result.failures.joinToString("\n") { failure ->
+                            if (result != null && (result.failures.isNotEmpty() || missing.isNotEmpty()) && vm.ui.value.conversationId == result.conversationId) {
+                                val details = result.failures.map { failure ->
                                     val reason = when (failure.status) {
                                         com.wangzan101.mika.chat.RetryAttachmentStatus.MISSING -> R.string.chat_retry_missing
                                         com.wangzan101.mika.chat.RetryAttachmentStatus.OVER_LIMIT -> R.string.chat_retry_limit
@@ -813,8 +860,8 @@ fun ChatScreen(
                                     }
                                     context.getString(reason, failure.path.substringAfterLast('/'))
                                 }
-                                val screenHint = if (result.screenNeedsReattach) "\n" + context.getString(R.string.chat_branch_attachments_readd) else ""
-                                retryFailures = result.conversationId to (details + screenHint)
+                                val screenHint = if (result.screenNeedsReattach) listOf(context.getString(R.string.chat_branch_attachments_readd)) else emptyList()
+                                branchFileNotice = result.conversationId to (missing + details + screenHint).joinToString("\n")
                             } else if (result == null || vm.ui.value.conversationId == result.conversationId) {
                                 Toast.makeText(context, context.getString(message), Toast.LENGTH_SHORT).show()
                             }
@@ -836,12 +883,12 @@ fun ChatScreen(
         }
     }
 
-    retryFailures?.takeIf { it.first == ui.conversationId }?.let { (_, details) ->
+    branchFileNotice?.takeIf { it.first == ui.conversationId }?.let { (_, details) ->
         MikaDialog(
-            onDismissRequest = { retryFailures = null },
+            onDismissRequest = { branchFileNotice = null },
             title = { Text(stringResource(R.string.chat_branch_attachments_skipped)) },
             text = { Text(details) },
-            confirmButton = { TextButton({ retryFailures = null }) { Text(stringResource(R.string.ok_got_it)) } },
+            confirmButton = { TextButton({ branchFileNotice = null }) { Text(stringResource(R.string.ok_got_it)) } },
         )
     }
 

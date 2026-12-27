@@ -80,6 +80,7 @@
     <string name="drawer_recent">Son</string>
     <string name="drawer_delete_title">Bu sohbet silinsin mi?</string>
     <string name="drawer_delete_body">\“%1$s\” ve içindeki dosyalar silinecek.</string>
+    <string name="drawer_delete_body_project">\“%1$s\” silinecek. Proje içindeki dosyalar kalır.</string>
     <string name="drawer_delete_running">Çalışan görevi durdurulacak.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="one">Bu sohbetteki %1$d zamanlanmış görev korunacak.</item>
@@ -98,6 +99,7 @@
         <item quantity="one">%1$d sohbet ve içlerindeki dosyalar silinecek.</item>
         <item quantity="other">%1$d sohbet ve içlerindeki dosyalar silinecek.</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">Proje içindeki sohbetlerde yalnızca sohbet silinir; proje içindeki dosyalar kalır.</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="one">%1$d çalışan görev durdurulacak.</item>
         <item quantity="other">%1$d çalışan görev durdurulacak.</item>
@@ -292,6 +294,11 @@
     <string name="chat_audio">Ses</string>
     <string name="chat_audio_play">Oynat</string>
     <string name="chat_audio_stop">Durdur</string>
+    <string name="chat_auto_read">Bu sohbette otomatik okuma</string>
+    <string name="chat_auto_read_default">Varsayılanı kullan</string>
+    <string name="chat_auto_read_on">Açık</string>
+    <string name="chat_auto_read_off">Kapalı</string>
+    <string name="chat_stop_reading">Okumayı durdur</string>
     <string name="plus_clipboard">Pano</string>
     <string name="plus_sub_teach">Bir kez göster, Mika öğrensin</string>
     <string name="plus_skills_empty">Henüz kişisel beceri yok. Mika\'nın tamamlanan görevlerden öğrendiği beceriler burada görünür.</string>

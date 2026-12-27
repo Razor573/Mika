@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">اعلان‌های تماس هوش مصنوعی را روشن کنید تا هر زمان بتوانید لغو کنید یا تماس را تحویل بگیرید</string>
     <string name="calls_msg_helper_not_connected">دستیار داخلی Mika متصل نیست</string>
     <string name="calls_msg_voice_config_unavailable_model">پیکربندی صدای زنده در دسترس نیست؛ مدل صدا را بررسی کنید</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">پیکربندی صدای زنده در دسترس نیست؛ دوباره انتخاب کنید</string>
     <string name="calls_msg_voice_credentials_unavailable">اطلاعات اعتبارسنجی صدای زنده در دسترس نیست؛ دوباره ذخیره کنید</string>
     <string name="calls_msg_two_way_audio_unavailable">صدای دوطرفهٔ تماس در این دستگاه در دسترس نیست</string>
     <string name="calls_msg_audio_setup_changed_retry">تنظیمات صدای تماس تغییر کرد؛ دوباره تلاش کنید</string>

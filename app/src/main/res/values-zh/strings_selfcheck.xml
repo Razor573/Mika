@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">第 %1$d 行</string>
 
     <string name="selfcheck_screen_off_start">熄屏自检</string>
-    <string name="selfcheck_screen_off_wait">请在 45 秒内按电源键熄屏并锁定手机。测试完成后回到这里查看结果。</string>
+    <string name="selfcheck_screen_off_wait">请在 45 秒内熄屏。设有锁屏密码时，请等手机锁定。测试完成后回到这里查看结果。</string>
     <string name="selfcheck_screen_off_interrupted">测试期间主屏亮起、手机被解锁，或有其他任务开始。</string>
+    <string name="selfcheck_screen_off_no_lock">已熄屏（未设置安全锁）</string>
     <string name="selfcheck_screen_off_lock">已熄屏并锁定</string>
     <string name="selfcheck_screen_off_capture">虚拟屏截图</string>
     <string name="selfcheck_screen_off_no_app_window">无障碍服务没有报告虚拟屏上的应用窗口</string>

@@ -3,9 +3,11 @@ package com.wangzan101.mika.voice.cascade
 import com.wangzan101.mika.calls.CallRealtimeProvider
 import com.wangzan101.mika.calls.CallRealtimeSession
 import com.wangzan101.mika.calls.CallVoiceProfile
-import com.wangzan101.mika.calls.VolcRealtimeCredentials
+import com.wangzan101.mika.calls.RealtimeCapabilities
+import com.wangzan101.mika.calls.RealtimeCredentials
 import com.wangzan101.mika.calls.VolcRealtimeProtocol
 import com.wangzan101.mika.core.frontdesk.DeskBackground
+import com.wangzan101.mika.core.frontdesk.DeskPersona
 import com.wangzan101.mika.core.frontdesk.LlmBrain
 import com.wangzan101.mika.core.model.usage.ConversationMeter
 import com.wangzan101.mika.voice.model.VoiceModelError
@@ -25,16 +27,19 @@ class CascadeCallProvider(
     private val planner: TurnPlanner? = null,
     private val ignoreMarks: List<String> = emptyList(),
 ) : CallRealtimeProvider {
+    override fun capabilities(profile: CallVoiceProfile): RealtimeCapabilities = CascadeVoiceSession.CAPABILITIES
+
     override fun validate(profile: CallVoiceProfile, systemPrompt: String, enablePhoneDtmf: Boolean) {
         engine.blocker(use)?.let { throw VoiceModelError.IncompleteConfig("Standard call is not ready: $it") }
     }
 
     override suspend fun connect(
         profile: CallVoiceProfile,
-        credentials: VolcRealtimeCredentials,
+        credentials: RealtimeCredentials,
         systemPrompt: String,
         enablePhoneDtmf: Boolean,
         languageTag: String?,
+        desk: DeskPersona?,
     ): CallRealtimeSession {
         // 运营商电话:拨号键 + 电话前台(只有请示主人)
         val tools = if (enablePhoneDtmf) VolcRealtimeProtocol.phoneCallTools(languageTag).map { LlmBrain.toolSpec(it as JsonObject) } else emptyList()

@@ -48,8 +48,8 @@ internal fun LearnRunner.evaluateOrThrow() {
     if (inFlight != null) return publish(LearnStatus.Sending)
     // 归纳那份上回没存上的:每次有事先补存一次(不等到又有归纳要做)
     if (digestUnsaved) digestPool?.let(::saveDigest)
-    // 「当日消息归纳」开着时,通知日志里还没做过分段归纳的、该做当日归纳的那一天也是待办
-    val notesPending = digest() && (loadedJournal()?.pendingCount ?: 0) > 0
+    // 通知日志里还没做过分段归纳的、该做当日归纳的那一天也是待办
+    val notesPending = (loadedJournal()?.pendingCount ?: 0) > 0
     val now = clock()
     val dayDue = dayToDigest(now)
     // 周、月归纳排在当日归纳后面:有哪一天该做,先做那一天
@@ -68,7 +68,7 @@ internal fun LearnRunner.evaluateOrThrow() {
         journal?.due(now, eligible, LearnTuning.NOTES_DUE_COUNT, LearnTuning.NOTES_DUE_AGE_MS)?.let { return sendNotes(scope, it) }
     }
     dayDue?.let { (day, partial) -> return sendDay(scope, day, partial) }
-    spanDue?.let { (kind, start, partial) -> return sendSpan(scope, kind, start, partial) }
+    spanDue?.let { (kind, start) -> return sendSpan(scope, kind, start) }
     publish(LearnStatus.Waiting)
 }
 
@@ -98,9 +98,8 @@ internal fun LearnRunner.send(scope: CoroutineScope, packageName: String) {
     val model = built.model
     val now = clock()
     // 给模型看的话题,和它回复里的 t1… 一一对应;请求途中被删了的,用的时候丢掉
-    val allowSensitive = sensitive()
     // 这个 App 自己印证过的排在前面:它多半还在推那些题材,模型看得到才引用得上
-    val shown = p.strongest(now, includeSensitive = allowSensitive, packageName = packageName).map { ExistingTopic(it.id, it.kind, it.label) }
+    val shown = p.strongest(now, packageName = packageName).map { ExistingTopic(it.id, it.kind, it.label) }
     // 联系人读不出来时不请模型给(给了也存不下)
     val contactsOn = loadedContacts() != null
     val lang = language()
@@ -110,7 +109,7 @@ internal fun LearnRunner.send(scope: CoroutineScope, packageName: String) {
     val job = scope.launch(start = CoroutineStart.LAZY) {
         // 这里抛出去会带垮整个看守(锁屏、判定都在里面):读回复时出了意外也只算这批失败
         val result = try {
-            NoticeLearn(model, lang, allowSensitive, contactsOn).learn(packageName, events, shown)
+            NoticeLearn(model, lang, contactsOn).learn(packageName, events, shown)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -162,8 +161,7 @@ internal fun LearnRunner.send(scope: CoroutineScope, packageName: String) {
 internal fun LearnRunner.applyResult(p: TopicPool, packageName: String, result: LearnResult.Learned) {
     val events = buffer.sending()
     val now = clock()
-    // 敏感类按用上这一刻的开关算:请求途中关掉了的,标了敏感的这次也不收
-    val applied = p.apply(packageName, events, result.signals, now, zone(), allowSensitive = sensitive())
+    val applied = p.apply(packageName, events, result.signals, now, zone())
     // 先存话题,再存联系人:联系人上连着的话题落盘时,话题池里得已经有了(中途进程没了也不会留下指着空处的连接)
     save(p)
     // 联系人:身份要用标题,得在 finish 清掉标题之前算
@@ -173,7 +171,7 @@ internal fun LearnRunner.applyResult(p: TopicPool, packageName: String, result: 
     if (c == null) {
         if (result.contacts.isNotEmpty()) contactDropped[ContactDrop.Off] = (contactDropped[ContactDrop.Off] ?: 0) + result.contacts.size
     } else {
-        val r = c.apply(events, result.contacts, applied.byEvent, now, zone(), allowSensitive = sensitive())
+        val r = c.apply(events, result.contacts, applied.byEvent, now, zone())
         r.dropped.forEach { (k, v) -> contactDropped[k] = (contactDropped[k] ?: 0) + v }
         contactsAccepted = r.accepted
         if (c.maintain(now, p.all().map { it.id }.toSet()) || r.changed) saveContacts(c)
@@ -183,7 +181,7 @@ internal fun LearnRunner.applyResult(p: TopicPool, packageName: String, result: 
     bump(packageName) { f ->
         val dropped = HashMap(f.dropped)
         result.dropped.forEach { (k, v) -> dropped[k] = (dropped[k] ?: 0) + v }
-        // 校验过了、池子却没收的(请求途中话题被删、敏感类在途中关掉)也算丢弃
+        // 校验过了、池子却没收的(请求途中话题没了、引用的是敏感话题)也算丢弃
         if (applied.missing > 0) dropped[LearnDrop.NotApplied] = (dropped[LearnDrop.NotApplied] ?: 0) + applied.missing
         if (applied.blocked > 0) dropped[LearnDrop.Blocked] = (dropped[LearnDrop.Blocked] ?: 0) + applied.blocked
         val cd = HashMap(f.contactDropped)

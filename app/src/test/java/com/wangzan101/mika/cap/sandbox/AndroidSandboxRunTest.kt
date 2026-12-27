@@ -94,6 +94,15 @@ class AndroidSandboxRunTest {
         assertFalse(sb.launcherTimedOut(1, 60_000, 60))
     }
 
+    /** 255 且无输出 = 启动器没能把命令跑起来(见 #1429);命令自己 exit 255 但带输出、或别的退出码都不算。 */
+    @Test fun exit255WithNoOutputIsLauncherFailure() {
+        assertTrue(sb.launcherFailedToStart(255, ""))
+        assertTrue(sb.launcherFailedToStart(255, "\n"))
+        assertFalse(sb.launcherFailedToStart(255, "proot error: something"))
+        assertFalse(sb.launcherFailedToStart(1, ""))
+        assertFalse(sb.launcherFailedToStart(0, ""))
+    }
+
     /** 工作区上限默认 4 GB(与设置默认档一致),注入档位后逐次现取。 */
     @Test fun workspaceMaxComesFromTheConfiguredTier() {
         assertEquals(com.wangzan101.mika.core.cap.sandbox.SANDBOX_WORKSPACE_MAX_BYTES, sb.workspaceMaxBytes())

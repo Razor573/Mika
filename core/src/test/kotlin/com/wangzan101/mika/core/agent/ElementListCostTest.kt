@@ -121,8 +121,8 @@ class ElementListCostTest {
         val oldBoundsRaw = resultWith(oldBounds).toString()
         val noSizeRaw = resultWith(noSize).toString()
         val noCenterRaw = resultWith(noCenter).toString()
-        val fullTable = ScreenElementTable.text(resultWith(full), true)
-        val oldBoundsTable = ScreenElementTable.text(resultWith(oldBounds), true)
+        val fullTable = ScreenElementTable.text(resultWith(full))
+        val oldBoundsTable = ScreenElementTable.text(resultWith(oldBounds))
 
         val t = { x: String -> TokenEstimate.of(x) }
         val n = s.elements.size

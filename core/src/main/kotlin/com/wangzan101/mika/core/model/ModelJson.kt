@@ -2,8 +2,13 @@ package com.wangzan101.mika.core.model
 
 import com.wangzan101.mika.core.net.jsonObjectOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 
 /**
  * 读模型按要求交回的 JSON(核查结论、路线匹配、记忆变更……)。不同模型交回的样子不一样:套代码块、前后带几句话、
@@ -27,8 +32,52 @@ object ModelJson {
         return null
     }
 
-    /** 从 [start] 的 { 起,配平的 } 的位置;配不平为 -1。 */
-    private fun balancedEnd(s: String, start: Int): Int {
+    /**
+     * 回复里最后一个 [accept] 认的 JSON 对象:从结尾往前找,每个 `}` 配它前面的每个 `{` 试一遍。
+     * 给结论写在最后的回复用(判定者复述材料时带出的对象在前面);[accept] 不认的(读得成、但不是要的那个)接着往前找。
+     */
+    fun <T : Any> lastObject(text: String, accept: (JsonObject) -> T?): T? {
+        var end = text.lastIndexOf('}')
+        while (end >= 0) {
+            var start = text.lastIndexOf('{', end)
+            while (start >= 0) {
+                lenient.jsonObjectOrNull(text.substring(start, end + 1))?.let(accept)?.let { return it }
+                start = if (start == 0) -1 else text.lastIndexOf('{', start - 1)
+            }
+            end = if (end == 0) -1 else text.lastIndexOf('}', end - 1)
+        }
+        return null
+    }
+
+    /** 回复里第一个能读成 JSON 数组的、括号配平的片段(字符串里的括号不算);没有为 null。 */
+    fun firstArray(text: String): JsonArray? {
+        var from = text.indexOf('[')
+        while (from >= 0) {
+            val end = balancedEnd(text, from, '[', ']')
+            if (end > from) {
+                // 解析器会把没加引号的词也读成值,说明里的「[goal, label]」不算数组
+                val array = try { Json.parseToJsonElement(text.substring(from, end + 1)) as? JsonArray } catch (e: Exception) { null }
+                if (array != null && array.none(::bareWord)) return array
+            }
+            from = text.indexOf('[', from + 1)
+        }
+        return null
+    }
+
+    /** 没加引号、又不是数字 / true / false / null 的词。 */
+    private fun bareWord(e: JsonElement): Boolean =
+        e is JsonPrimitive && e !is JsonNull && !e.isString && e.booleanOrNull == null && e.doubleOrNull == null
+
+    private val FENCE = Regex("```(?:json\\b|[A-Za-z0-9_-]*\\n)?([\\s\\S]*?)(?:```|\\z)")
+
+    /**
+     * 去掉代码块标记:回复里有 ``` 围起来的一段(前后可以带话,结尾的 ``` 可以没写完)时取里面的字,没有时取整段;都去掉首尾空白。
+     * 给不按 JSON 读、自己用正则认的地方用(看图定位的框);按 JSON 读的用 [firstObject] / [firstArray]。
+     */
+    fun unfenced(text: String): String = FENCE.find(text)?.groupValues?.get(1)?.trim() ?: text.trim()
+
+    /** 从 [start] 的 [open] 起,配平的 [close] 的位置;配不平为 -1。 */
+    private fun balancedEnd(s: String, start: Int, open: Char = '{', close: Char = '}'): Int {
         var depth = 0
         var inString = false
         var escaped = false
@@ -44,8 +93,8 @@ object ModelJson {
             }
             when (c) {
                 '"' -> inString = true
-                '{' -> depth++
-                '}' -> if (--depth == 0) return i
+                open -> depth++
+                close -> if (--depth == 0) return i
             }
         }
         return -1

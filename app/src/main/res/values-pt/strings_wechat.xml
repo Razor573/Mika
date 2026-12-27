@@ -46,5 +46,5 @@
     <string name="wechat_phone_only">Telefone</string>
     <string name="wechat_later">Depois</string>
     <string name="wechat_footer">O Mika não tem servidor de retransmissão, mas precisa de internet. As mensagens ainda passam pelo WeChat; os modelos na nuvem usam as configurações de rede atuais. As credenciais do bot são criptografadas com o Android Keystore e ficam somente neste telefone.</string>
-    <string name="wechat_image_receive_failed">O Mika não conseguiu receber as imagens, então esta mensagem não foi enviada a uma tarefa. Verifique a conexão e reenvie até 8 imagens, com no máximo 10 MiB cada.</string>
+    <string name="wechat_image_receive_failed">O Mika não conseguiu receber as imagens, então esta mensagem não foi enviada a uma tarefa. Verifique a conexão e reenvie até 10 imagens, com no máximo 10 MiB cada.</string>
 </resources>

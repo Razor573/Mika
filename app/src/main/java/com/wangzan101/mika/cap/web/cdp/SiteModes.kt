@@ -1,6 +1,7 @@
 package com.wangzan101.mika.cap.web.cdp
 
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -49,7 +50,7 @@ class SiteModes(dir: File) {
     fun mobileSites(): List<String> = mobile.toList()
 
     private fun save() {
-        runCatching {
+        runCatchingLogged("site modes write") {
             file.parentFile?.mkdirs()
             AtomicFiles.write(file, JsonArray(mobile.map(::JsonPrimitive)).toString(), durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
         }

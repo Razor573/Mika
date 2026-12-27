@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat
 
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.widget.Toast
@@ -36,7 +37,7 @@ object UserScreenSend {
         }
         val id = conversationId()
         scope.launch {
-            val saved = runCatching { app.userScreens.save(id, shot) }
+            val saved = runSuspendCatching { app.userScreens.save(id, shot) }
                 .onFailure { MikaLog.w(TAG, "could not save the screen", it) }.getOrNull() ?: return@launch
             val latest = app.appAccess.current()
             if (shot.sourcePackages.any { !latest.canShare(it) }) {

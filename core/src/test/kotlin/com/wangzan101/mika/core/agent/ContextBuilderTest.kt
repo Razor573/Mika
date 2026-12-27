@@ -95,9 +95,10 @@ class ContextBuilderTest {
         val long = "字".repeat(KNOWLEDGE_BODY_LIMIT * 2)
         val s = ContextBuilder().start("t", knowledge = listOf(app("a", body = long)))
         val body = ContextBuilder.bodyOf(s.messages[1])!!
-        assertEquals(clipBody(long, KNOWLEDGE_BODY_LIMIT, KNOWLEDGE_TRUNCATED_HINT), body)
-        assertTrue(body.endsWith(KNOWLEDGE_TRUNCATED_HINT))
-        assertTrue(TokenEstimate.of(body) <= KNOWLEDGE_BODY_LIMIT)
+        // 截后连同截断说明不超过上限,且几乎用满
+        assertTrue(body.startsWith("字".repeat(KNOWLEDGE_BODY_LIMIT)))
+        assertTrue(body.endsWith("\n" + KNOWLEDGE_TRUNCATED_HINT))
+        assertTrue("${TokenEstimate.of(body)}", TokenEstimate.of(body) in KNOWLEDGE_BODY_LIMIT - 5..KNOWLEDGE_BODY_LIMIT)
     }
 
     @Test fun layerBudgetClipsThenDrops() {

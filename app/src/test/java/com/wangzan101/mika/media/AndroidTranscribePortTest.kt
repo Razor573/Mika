@@ -67,7 +67,6 @@ class AndroidTranscribePortTest {
                 val port = AndroidTranscribePort(
                     context = ContextWrapper(null),
                     conversationId = "conversation",
-                    choice = null,
                     stt = controller,
                     readFile = { path ->
                         assertEquals("/workspace/audio.wav", path)
@@ -103,7 +102,7 @@ class AndroidTranscribePortTest {
             val controller = voiceTestEnvironment(catalog, FakeVoiceProviderAccountSource(provider)).stt
             controller.select(audioRef)
             val port = AndroidTranscribePort(
-                ContextWrapper(null), "conversation", null, controller,
+                ContextWrapper(null), "conversation", controller,
                 readFile = { byteArrayOf(1, 2, 3) },
             )
 
@@ -142,7 +141,7 @@ class AndroidTranscribePortTest {
             val controller = voiceTestEnvironment(catalog, source).stt
             controller.select(ref)
             val port = AndroidTranscribePort(
-                ContextWrapper(null), "conversation", null, controller,
+                ContextWrapper(null), "conversation", controller,
                 readFile = { byteArrayOf(1, 2, 3) },
             )
 
@@ -170,7 +169,7 @@ class AndroidTranscribePortTest {
         val controller = voiceTestEnvironment(catalog).stt
         var reads = 0
         val port = AndroidTranscribePort(
-            ContextWrapper(null), "conversation", null, controller,
+            ContextWrapper(null), "conversation", controller,
             readFile = { reads++; byteArrayOf(1) },
         )
         val selections = listOf(

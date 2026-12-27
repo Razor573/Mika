@@ -8,6 +8,7 @@ import android.os.Process
 import android.provider.Settings
 import android.telecom.TelecomManager
 import com.wangzan101.mika.shell.IMikaShell
+import com.wangzan101.mika.shell.shellCall
 
 /** Manages Mika's own Telecom registration and ongoing-call permission. */
 internal class CallTelecomAccess(private val context: Context) {
@@ -134,12 +135,12 @@ internal class CallTelecomAccess(private val context: Context) {
     }
 
     private fun readOp(shell: IMikaShell): String? =
-        runCatching { shell.runCommand("cmd appops get --user $user $pkg MANAGE_ONGOING_CALLS") }
-            .getOrNull()?.takeIf { it.getInt("exitCode", -1) == 0 }?.getString("output")
+        shellCall("runCommand", null) { shell.runCommand("cmd appops get --user $user $pkg MANAGE_ONGOING_CALLS") }
+            ?.takeIf { it.getInt("exitCode", -1) == 0 }?.getString("output")
             ?.let(CallPolicy::previousAppOpMode)
 
     private fun command(shell: IMikaShell, command: String): CallTelecomCommandOutcome {
-        val result = runCatching { shell.runCommand(command) }.getOrNull() ?: return CallTelecomCommandOutcome.FAILED
+        val result = shellCall("runCommand", null) { shell.runCommand(command) } ?: return CallTelecomCommandOutcome.FAILED
         return CallTelecomCommandOutcome.classify(result.getInt("exitCode", -1), result.getString("output").orEmpty())
     }
 

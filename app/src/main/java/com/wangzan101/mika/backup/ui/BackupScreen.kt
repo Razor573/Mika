@@ -39,7 +39,6 @@ import com.wangzan101.mika.ui.components.StateCard
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -73,10 +72,10 @@ fun BackupScreen(onBack: () -> Unit) {
             status = null
             try {
                 withContext(Dispatchers.IO) {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: throw IOException("Could not open the backup file")
+                    // 不先把整个压缩包读进内存：引擎边解压边查大小、逐个条目落盘。
                     // 导入成功后引擎记下这个进程已恢复过备份，根界面据此只留「关闭 Mika」一个出口。
-                    engine.import(ByteArrayInputStream(bytes), mode)
+                    context.contentResolver.openInputStream(uri)?.use { engine.import(it, mode) }
+                        ?: throw IOException("Could not open the backup file")
                 }
             } catch (e: BackupReplaceRequiredException) {
                 pendingImport = uri to e.mode

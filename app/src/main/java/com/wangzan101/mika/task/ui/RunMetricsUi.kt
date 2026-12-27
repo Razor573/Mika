@@ -56,7 +56,6 @@ object RunMetricsCopy {
     val ACT: String get() = tr(R.string.metrics_act)
     val OTHER: String get() = tr(R.string.metrics_other)
     val STATS_TITLE: String get() = tr(R.string.metrics_title)
-    val STATS_SUBTITLE: String get() = tr(R.string.metrics_sub)
     val STATS_EMPTY: String get() = tr(R.string.metrics_empty)
     val STATS_NOTE: String get() = tr(R.string.metrics_note, RunMetricsStore.DEFAULT_KEEP)
     val COPY: String get() = tr(R.string.metrics_copy)

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.wangzan101.mika.core.run.Channel
 import com.wangzan101.mika.core.run.ChannelPeer
+import com.wangzan101.mika.diag.MikaLog
 
 /**
  * 一个远程渠道(微信、Telegram……)在 app 里的运行时:收发接口、保活用的前台服务、能否远程解锁、启停。
@@ -63,7 +64,9 @@ class RemoteChannels(val all: List<RemoteChannel>) {
         find(channelId)?.runtime?.takeIf { it.remoteUnlock }?.let { runtime -> runtime::canUnlock }
 
     /** 每个渠道各自拉起;一个出错不挡后面的。 */
-    fun ensureRunning() = all.forEach { runCatching { it.runtime.ensureRunning() } }
+    fun ensureRunning() = all.forEach { entry ->
+        runCatching { entry.runtime.ensureRunning() }.onFailure { MikaLog.w("MikaChannel", "${entry.id} could not start", it) }
+    }
 
     /** 导入备份后关闭 Mika:每个渠道停下监听,再停掉它的前台服务。 */
     fun stopAll(stopService: (Class<out Service>) -> Unit) = all.forEach {

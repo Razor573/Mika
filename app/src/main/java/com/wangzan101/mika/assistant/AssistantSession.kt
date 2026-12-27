@@ -1,5 +1,6 @@
 package com.wangzan101.mika.assistant
 
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.content.Intent
@@ -174,7 +175,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         val st = states.toList()
         val bmp = screenshot
         building = scope.async {
-            val shot = runCatching { AssistScreen.build(context, st, bmp) }
+            val shot = runSuspendCatching { AssistScreen.build(context, st, bmp) }
                 .onFailure { MikaLog.w(TAG, "could not read the screen", it) }.getOrNull()
             if (r != round) return@async
             ui.collecting = false

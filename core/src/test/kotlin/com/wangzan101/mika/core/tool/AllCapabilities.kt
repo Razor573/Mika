@@ -44,7 +44,11 @@ internal fun allCapabilitiesDispatcher() = toolDispatcher(FakeScreen(), web = Fa
         }, mediaImporter = com.wangzan101.mika.core.cap.phonedata.MediaImporter { _, _ -> error("read call reached media import") }, channelOwner = object : com.wangzan101.mika.core.cap.channel.ChannelOwnerPort {
             override fun channels() = emptyList<String>()
             override suspend fun send(text: String, channel: String?) = com.wangzan101.mika.core.cap.channel.ChannelOwnerResult(com.wangzan101.mika.core.cap.channel.ChannelOwnerResult.Status.Unavailable)
-        }, miniapps = NoMiniApps)
+        }, miniapps = NoMiniApps, skydive = object : com.wangzan101.mika.core.cap.phone.skydive.SkydivePort {
+            override val http = okhttp3.OkHttpClient()
+            override suspend fun credentials(fresh: Boolean): com.wangzan101.mika.core.cap.phone.skydive.SkydiveCredentials = error("read call reached skydive")
+            override suspend fun open(): com.wangzan101.mika.core.cap.phone.skydive.SkydiveLink = error("read call reached skydive")
+        })
 
 private object NoVideoPort : com.wangzan101.mika.core.cap.video.VideoPort {
         override suspend fun info(path: String) = com.wangzan101.mika.core.cap.video.VideoInfo(path, null, 0, 0, "video/mp4", 0, false)

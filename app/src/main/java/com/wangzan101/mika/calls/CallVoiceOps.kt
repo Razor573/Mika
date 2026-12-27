@@ -1,10 +1,10 @@
 package com.wangzan101.mika.calls
 
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import com.wangzan101.mika.voice.cascade.CallUse
 import com.wangzan101.mika.voice.model.CallEngine
 import com.wangzan101.mika.voice.model.RealtimeSelectionController
-import com.wangzan101.mika.voice.model.VoiceErrorCategory
 import com.wangzan101.mika.voice.model.VoiceModelError
 import com.wangzan101.mika.voice.model.VoiceModelRef
 import kotlinx.coroutines.CancellationException
@@ -19,43 +19,48 @@ fun CallRuntime.activeVoiceProfile(): CallVoiceProfile {
         val ready = cascade.blocker(CallUse.Phone) == null
         return CallVoiceProfile(id = STANDARD_PROFILE_ID, name = STANDARD_PROFILE_ID, credentialsConfigured = ready, connectionTested = ready)
     }
-    if (realtimeController.migrated) {
-        val ref = realtimeController.callCurrent()
-        if (ref != null) {
-            return runCatching { realtimeController.callProfile() }.getOrElse {
-                CallVoiceProfile(id = ref.modelId, name = ref.modelId, credentialsConfigured = false, connectionTested = false)
-            }
+    val ref = realtimeController.callCurrent()
+    if (ref != null) {
+        return runCatching { realtimeController.callProfile() }.getOrElse {
+            CallVoiceProfile(id = ref.modelId, name = ref.modelId, credentialsConfigured = false, connectionTested = false)
         }
-        return CallVoiceProfile(id = config.activeVoiceProfileId, name = app.getString(R.string.calls_voice_default_name), credentialsConfigured = false, connectionTested = false)
     }
-    return voiceProfiles.get(config.activeVoiceProfileId) ?: CallVoiceProfile(
-        id = config.activeVoiceProfileId,
-        name = app.getString(R.string.calls_voice_default_name),
-        speaker = config.speaker,
-        credentialsConfigured = config.credentialsConfigured,
-        connectionTested = config.credentialsConfigured,
-    )
+    return CallVoiceProfile(id = config.activeVoiceProfileId, name = app.getString(R.string.calls_voice_default_name), credentialsConfigured = false, connectionTested = false)
 }
 
+/**
+ * 「语音交代任务」(AI 电话 › 任务页的麦克风)连实时语音用的凭据:按电话实际选用的目录模型取,和主通话
+ * (`CallWorkRun.kt` 里取凭据那一段)同一条路。[CallRuntime.activeVoiceProfile] 给的档案编号是目录里的模型编号,
+ * 不拿它去旧档案库里查。
+ */
+internal fun briefingCredentials(catalog: () -> RealtimeCredentials?): RealtimeCredentials? =
+    // 目录那头没选模型时抛 VoiceModelError:收成 null,界面照旧提示先去配置
+    try { catalog() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+
+/** 标准通话没有实时语音模型,它的档案是占位的:没有凭据可给。 */
+internal fun CallRuntime.briefingCredentials(): RealtimeCredentials? =
+    if (standardCalls) null else briefingCredentials { realtimeController.callCredentials() }
+
 internal suspend fun CallRuntime.loadVoiceProfiles() {
-    if (realtimeController.migrated) {
-        syncRealtimeState()
-        return
-    }
-    val migrated = withContext(Dispatchers.IO) {
-        try {
-            voiceProfiles.migrateLegacy(settings.state.value, settings::readLegacyCredentials)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
+    if (!realtimeController.migrated) {
+        // 旧档案库自己的一次性迁移(单份凭据 → 默认档案);做完让目录按新的旧档案重新投影
+        withContext(Dispatchers.IO) {
+            try {
+                voiceProfiles.migrateLegacy(settings.state.value, settings::readLegacyCredentials)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
         }
+        legacyVoiceChanged()
     }
-    if (!migrated) return
-    val config = settings.state.value
-    val profile = voiceProfiles.get(config.activeVoiceProfileId)
-    val next = config.copy(credentialsConfigured = profile?.credentialsConfigured == true)
-    if (next != config) runCatching { settings.save(next) }
+    syncRealtimeState()
+}
+
+/** 旧档案库(只在旧设置没迁进目录时还能改)变了:目录按它重新投影,通话接着从目录解析。 */
+internal fun CallRuntime.legacyVoiceChanged() {
+    runCatchingLogged("legacy voice projection") { voiceModels.projectLegacy() }
 }
 
 /** Mirrors whether the call voice has credentials into [CallSettings] so every gate reads one source. */
@@ -70,10 +75,6 @@ internal fun CallRuntime.syncRealtimeState() {
         }
     }
 }
-
-/** Legacy connection path uses the plain provider; after migration the catalog creates it. */
-internal fun CallRuntime.realtimeProvider(): CallRealtimeProvider =
-    if (realtimeController.migrated) realtimeController.callProvider() else ProfileRealtimeProvider()
 
 suspend fun CallRuntime.selectVoiceProfile(id: String): CallActionResult = onMain {
     if (work != null || lockedDial != null) return@onMain fail(CallMsg.END_CALL_FIRST())
@@ -91,6 +92,7 @@ suspend fun CallRuntime.selectVoiceProfile(id: String): CallActionResult = onMai
         speaker = profile.speaker,
         credentialsConfigured = profile.credentialsConfigured,
     ))
+    legacyVoiceChanged()
     publish()
     ok(CallMsg.VOICE_PROFILE_SELECTED(profile.name))
 }
@@ -132,7 +134,7 @@ suspend fun CallRuntime.selectPhoneVoice(engine: CallEngine?, stt: VoiceModelRef
     ok(if (changed) CallMsg.PHONE_VOICE_CHANGED() else CallMsg.PHONE_VOICE_SAVED())
 }
 
-suspend fun CallRuntime.saveVoiceProfile(profile: CallVoiceProfile, credentials: VolcRealtimeCredentials? = null): CallActionResult = onMain {
+suspend fun CallRuntime.saveVoiceProfile(profile: CallVoiceProfile, credentials: RealtimeCredentials? = null): CallActionResult = onMain {
     if (work != null || lockedDial != null) return@onMain fail(CallMsg.END_CALL_FIRST())
     if (realtimeController.migrated) {
         val ref = realtimeController.callCurrent() ?: return@onMain fail(CallMsg.PICK_REALTIME_MODEL())
@@ -149,6 +151,7 @@ suspend fun CallRuntime.saveVoiceProfile(profile: CallVoiceProfile, credentials:
     if (settings.state.value.activeVoiceProfileId == saved.id) {
         settings.save(settings.state.value.copy(speaker = saved.speaker, credentialsConfigured = saved.credentialsConfigured))
     }
+    legacyVoiceChanged()
     publish()
     ok(CallMsg.VOICE_PROFILE_SAVED())
 }
@@ -157,6 +160,7 @@ suspend fun CallRuntime.deleteVoiceProfile(id: String): CallActionResult = onMai
     if (work != null || lockedDial != null) return@onMain fail(CallMsg.END_CALL_FIRST())
     if (realtimeController.migrated) return@onMain fail(CallMsg.DELETE_IN_CATALOG())
     withContext(Dispatchers.IO) { voiceProfiles.delete(id, settings.state.value.activeVoiceProfileId) }
+    legacyVoiceChanged()
     publish()
     ok(CallMsg.VOICE_PROFILE_DELETED())
 }
@@ -174,19 +178,14 @@ suspend fun CallRuntime.testVoiceProfile(id: String): CallActionResult = onMain 
         realtimeController.markConnectionTested(ref, false)
         publish()
         val result = try {
-            val session = provider.connect(CallVoiceProfile(), VolcRealtimeCredentials(), "连接测试。不要生成语音。")
+            val session = provider.connect(CallVoiceProfile(), RealtimeCredentials(), "连接测试。不要生成语音。")
             session.close()
             realtimeController.markConnectionTested(ref, true)
             if (realtimeController.callCurrent() == ref) publish()
             ok(CallMsg.VOICE_CONNECTED())
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            val reason = when ((error as? VoiceModelError)?.category) {
-                VoiceErrorCategory.AUTH_FAILED -> CallMsg.VOICE_AUTH_INVALID()
-                VoiceErrorCategory.RATE_LIMITED -> CallMsg.VOICE_RATE_LIMITED()
-                VoiceErrorCategory.TIMEOUT -> CallMsg.VOICE_TIMEOUT()
-                else -> CallMsg.VOICE_CONNECT_FAILED()
-            }
+            val reason = (error as? VoiceModelError)?.category?.let { voiceTestFailure(it) } ?: CallMsg.VOICE_CONNECT_FAILED()
             fail(reason)
         }
         return@onMain result
@@ -194,21 +193,19 @@ suspend fun CallRuntime.testVoiceProfile(id: String): CallActionResult = onMain 
     val profile = voiceProfiles.get(id) ?: return@onMain fail(CallMsg.VOICE_PROFILE_MISSING())
     val credentials = voiceProfiles.credentials(id) ?: return@onMain fail(CallMsg.CONFIGURE_CREDENTIALS_FIRST())
     voiceProfiles.markConnectionTested(id, false)
+    legacyVoiceChanged()
     publish()
     try {
-        val session = realtimeProvider().connect(profile, credentials, "连接测试。不要生成语音。")
+        // 测的是旧档案页上点的那一份(不一定是通话在用的),按它的协议直接连
+        val session = voiceModels.registry.realtimeProvider(profile.protocol).connect(profile, credentials, "连接测试。不要生成语音。")
         session.close()
         voiceProfiles.markConnectionTested(id, true)
+        legacyVoiceChanged()
         if (settings.state.value.activeVoiceProfileId == id) publish()
         ok(CallMsg.VOICE_CONNECTED())
     } catch (error: Exception) {
         if (error is CancellationException) throw error
-        val reason = when ((error as? VolcRealtimeException)?.kind) {
-            VolcRealtimeException.Kind.AUTH -> CallMsg.VOICE_AUTH_INVALID()
-            VolcRealtimeException.Kind.RATE_LIMITED -> CallMsg.VOICE_RATE_LIMITED()
-            VolcRealtimeException.Kind.TIMEOUT -> CallMsg.VOICE_TIMEOUT()
-            else -> CallMsg.VOICE_CONNECT_FAILED()
-        }
+        val reason = (error as? RealtimeException)?.kind?.let { voiceTestFailure(it) } ?: CallMsg.VOICE_CONNECT_FAILED()
         fail(reason)
     }
 }

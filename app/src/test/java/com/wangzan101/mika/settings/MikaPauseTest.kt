@@ -121,6 +121,95 @@ class MikaPauseTest {
         assertFalse("Resume must never unpair", unpairCalled)
     }
 
+    @Test
+    fun pauseDoesNotFightAccessibilityUserOffAndResumeClearsItBeforeUnpausing() = runBlocking {
+        val events = mutableListOf<String>()
+        var userOff = true
+        val pause = MikaPause(false) { paused -> events += "pause=$paused"; true }
+        val shellStatus = MutableStateFlow<BuiltinShellStatus>(BuiltinShellStatus.Running)
+        val fakeShell = object : BuiltinShellControl {
+            override val status: StateFlow<BuiltinShellStatus> = shellStatus
+            override val pairingDiscovery: StateFlow<PairingDiscovery> = MutableStateFlow(PairingDiscovery.Idle)
+            override val paired: Boolean = true
+            override val paused: Boolean get() = pause.paused()
+            override fun startDiscovery() = Unit
+            override fun stopDiscovery() = Unit
+            override suspend fun startPairing(code: String, port: Int?) = Unit
+            override suspend fun retry() = Unit
+            override suspend fun unpair() = Unit
+            override fun pauseChanged() {
+                shellStatus.value = if (pause.paused()) BuiltinShellStatus.Paused else BuiltinShellStatus.Running
+            }
+        }
+
+        val control = MikaPauseControl(
+            app = null,
+            pause = pause,
+            shell = fakeShell,
+            canWriteSecureSettings = { true },
+            readAccessibility = { AccessibilityState.Off },
+            readWirelessDebugging = { false },
+            hasRunningTasks = { false },
+            stopTasksAndPairing = {},
+            disableAccessibility = { false },
+            turnOffWireless = { true },
+            turnOnWireless = { true },
+            rearmTriggers = {},
+            readAccessibilityUserOff = { userOff },
+            setAccessibilityUserOff = { value -> userOff = value; events += "userOff=$value" },
+        )
+
+        val pauseResult = control.pause()
+        assertNotNull(pauseResult)
+        assertTrue("Pausing must not clear pre-existing user-off state", userOff)
+        assertEquals(listOf("pause=true"), events)
+
+        val resumeResult = control.resume()
+        assertNotNull(resumeResult)
+        assertFalse("Resuming must clear user-off so AccessibilityRepair can re-enable accessibility", userOff)
+        assertEquals(listOf("pause=true", "userOff=false", "pause=false"), events)
+    }
+
+    @Test
+    fun failedResumeRestoresAccessibilityUserOffState() = runBlocking {
+        var userOff = true
+        val pause = MikaPause(true) { false }
+        val shellStatus = MutableStateFlow<BuiltinShellStatus>(BuiltinShellStatus.Paused)
+        val fakeShell = object : BuiltinShellControl {
+            override val status: StateFlow<BuiltinShellStatus> = shellStatus
+            override val pairingDiscovery: StateFlow<PairingDiscovery> = MutableStateFlow(PairingDiscovery.Idle)
+            override val paired: Boolean = true
+            override val paused: Boolean get() = pause.paused()
+            override fun startDiscovery() = Unit
+            override fun stopDiscovery() = Unit
+            override suspend fun startPairing(code: String, port: Int?) = Unit
+            override suspend fun retry() = Unit
+            override suspend fun unpair() = Unit
+            override fun pauseChanged() = Unit
+        }
+
+        val control = MikaPauseControl(
+            app = null,
+            pause = pause,
+            shell = fakeShell,
+            canWriteSecureSettings = { true },
+            readAccessibility = { AccessibilityState.Off },
+            readWirelessDebugging = { false },
+            hasRunningTasks = { false },
+            stopTasksAndPairing = {},
+            disableAccessibility = { false },
+            turnOffWireless = { true },
+            turnOnWireless = { true },
+            rearmTriggers = {},
+            readAccessibilityUserOff = { userOff },
+            setAccessibilityUserOff = { value -> userOff = value },
+        )
+
+        assertEquals(null, control.resume())
+        assertTrue(pause.paused())
+        assertTrue("Failed resume must restore prior user-off state", userOff)
+    }
+
     private fun state(
         accessibility: AccessibilityState = AccessibilityState.On,
         wirelessDebugging: Boolean = true,

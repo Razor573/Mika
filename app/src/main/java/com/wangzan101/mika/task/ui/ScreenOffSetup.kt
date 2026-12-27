@@ -81,7 +81,11 @@ private fun rememberScreenOffReadiness(settings: DeviceAccessSettings): ScreenOf
         onPauseOrDispose {}
     }
     val system = remember(resumes) { readSystem(context) }
-    return ScreenOffReadiness(system.exactAlarm, system.battery, unlockReadiness(config, system.deviceSecure, CredentialUnlock.supported()))
+    return ScreenOffReadiness(
+        system.exactAlarm, system.battery,
+        unlockReadiness(config, system.deviceSecure, CredentialUnlock.supported()),
+        config.virtualDisplayWhileLocked,
+    )
 }
 
 /** 定时任务页底下的一行:熄屏时有几项要处理;都好了就不显示。点它跳到手机操作的 [ScreenOffGroup]。 */

@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">Hãy bật thông báo cuộc gọi AI để bạn có thể hủy hoặc tiếp quản bất cứ lúc nào</string>
     <string name="calls_msg_helper_not_connected">Trình hỗ trợ tích hợp của Mika chưa được kết nối</string>
     <string name="calls_msg_voice_config_unavailable_model">Cấu hình giọng nói thời gian thực không khả dụng; hãy kiểm tra mô hình giọng nói</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">Cấu hình giọng nói thời gian thực không khả dụng; hãy chọn lại</string>
     <string name="calls_msg_voice_credentials_unavailable">Thông tin xác thực giọng nói thời gian thực không khả dụng; hãy lưu lại</string>
     <string name="calls_msg_two_way_audio_unavailable">Thiết bị này không có âm thanh cuộc gọi hai chiều</string>
     <string name="calls_msg_audio_setup_changed_retry">Cài đặt âm thanh cuộc gọi đã thay đổi; hãy thử lại</string>

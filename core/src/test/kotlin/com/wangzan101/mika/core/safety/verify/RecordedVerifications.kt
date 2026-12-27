@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * 录下来的运行里,每次核查(verifier 事件)和它核的那次最终回答配对(新记录是不带调用的回复,旧记录是 finish 调用,
+ * 旧运行记录里(现在的循环不再核查回答,不再产生 verifier 事件),每次核查(verifier 事件)和它核的那次最终回答配对(新记录是不带调用的回复,旧记录是 finish 调用,
  * 见 [RunFacts.isFinalAnswer]),不依赖两者的先后:平常的一步先核查、核完才记回复,最后一轮先记回复再核查。
  *
  * - 事件带 step:配同一步的回答。
@@ -56,8 +56,8 @@ internal object RecordedVerifications {
     }.filter { it.isNotBlank() }
 
     /**
-     * 按证据账本重建运行时核查器拿到的材料:finish 后重读的一屏没有记下来,用最后一次读屏代替;
-     * 加上账本([RunFacts.ledger])按回答挑出的条目——和运行时的 [Verifier] 用同一个挑法。
+     * 按证据账本重建当时核查器拿到的材料:finish 后重读的一屏没有记下来,用最后一次读屏代替;
+     * 加上账本([RunFacts.ledger])按回答挑出的条目([EvidenceLedger.forAnswer])。
      */
     fun ledgerSources(events: List<RunEvent>, v: Int, f: Int, goal: String, answer: String): List<String> {
         val seen = before(events, v, f)

@@ -66,7 +66,7 @@ To turn it off (any of these; the old token stops working at once and the connec
 adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh off
 ```
 
-Or switch off "Connect through USB" in Settings › Use from other AIs › Other ways to connect on the phone, or tap "Turn off" on the notification (which also turns off the Wi-Fi mode if it's on).
+Or switch off "Connect through USB" in Settings › Use from other AIs › Other ways to connect on the phone.
 
 What the script does can also be done with plain commands (after turning it on, the connection info file takes a second or two to appear):
 

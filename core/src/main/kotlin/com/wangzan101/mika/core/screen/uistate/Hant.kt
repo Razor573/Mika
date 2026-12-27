@@ -5,8 +5,8 @@ package com.wangzan101.mika.core.screen.uistate
  * 只收词表里用得到的字;词表加了新字,这里要跟着加。
  */
 object Hant {
-    internal const val TRADITIONAL ="個買優餘內減刪動單歷發臺後唄塊復寶實對崗應錄總報機溝點現碼確簡紅約紋細結繳羣職聯獲計訂認記論設證評該說請賬貨購費賞車轉輸運進遞錢銀銷鍵預額馬驗帳説傳尋儲註覆佈繫"
-    internal const val SIMPLIFIED = "个买优余内减删动单历发台后呗块复宝实对岗应录总报机沟点现码确简红约纹细结缴群职联获计订认记论设证评该说请账货购费赏车转输运进递钱银销键预额马验账说传寻储注复布系"
+    internal const val TRADITIONAL ="個買優餘內減刪動單歷發臺後唄塊復寶實對崗應錄總報機溝點現碼確簡紅約紋細結繳羣職聯獲計訂認記論設證評該說請賬貨購費賞車轉輸運進遞錢銀銷鍵預額馬驗帳説傳尋儲註覆佈繫達數會過來試頻訪問導異環風險檢瀏覽載開當繼續幫須協議戶廣關閉閱讚歡靜聽撥掛斷於"
+    internal const val SIMPLIFIED = "个买优余内减删动单历发台后呗块复宝实对岗应录总报机沟点现码确简红约纹细结缴群职联获计订认记论设证评该说请账货购费赏车转输运进递钱银销键预额马验账说传寻储注复布系达数会过来试频访问导异环风险检浏览载开当继续帮须协议户广关闭阅赞欢静听拨挂断于"
     private val MAP = TRADITIONAL.zip(SIMPLIFIED).toMap()
 
     fun fold(text: String): String {

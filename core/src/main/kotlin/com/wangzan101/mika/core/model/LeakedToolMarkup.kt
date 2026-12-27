@@ -11,9 +11,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * 有的模型会把本该走 `tool_calls` 通道的工具调用标记直接吐进正文:
- * DeepSeek V3.2 / V4 的 DSML(`<｜DSML｜invoke name="…">…`),以及 Qwen 一类的 `<tool_call>{…}</tool_call>`。
- * 原样交给界面上就是一堆 `<｜｜DSML｜｜ calls>` 乱码,而且会被当成正文记进历史。
+ * 有的模型会把本该走工具调用通道的标记直接吐进正文:DeepSeek V3.2 / V4 的 DSML(`<｜DSML｜invoke name="…">…`),
+ * 以及 Qwen 一类的 `<tool_call>{…}</tool_call>`。原样交给界面上就是一堆 `<｜｜DSML｜｜ calls>` 乱码,而且会被当成正文记进历史。
+ * 这是模型的毛病,不是协议的毛病(同一个模型换一种兼容地址接照样犯),所以四个对话适配器的回复都从 [ChatAdapter] 经这里过一遍。
+ * 认得哪些写法登记在 [FORMATS]:再见到一种新写法,加一条就对四种协议都生效。
  *
  * 这里做两件事,顺序是先还原、再剥离:
  * 1. 能还原成工具调用的就还原(参数按 `string` 标志转成字符串或 JSON 值),交给工具引擎照常执行;
@@ -61,10 +62,34 @@ object LeakedToolMarkup {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
+     * 一种泄漏写法:[extract] 从正文里把这种标记去掉、把能还原的调用加进 calls,交回剩下的正文;没有这种标记时原样交回。
+     * [partialTail] 认流式里末尾还没收全的半个标记(最后一个 `<` 之后的那截),不用认的为 null。
+     */
+    private class Format(val partialTail: Regex? = null, val extract: (text: String, calls: MutableList<Invocation>) -> String)
+
+    /**
      * 流式里常见:标记刚开了个头(`<｜`、`<｜｜DSML`、`<｜｜DSML｜｜ invoke name="pho`)。
      * 只认竖线开头、接着是 DSML 前几个字母的半个标记,不匹配正常文字(`a<b 这段讲 DSML` 不算)。
      */
     private val PARTIAL_TAIL = Regex("^/?" + B + "{1,2}\\s*(?:D(?:S(?:M(?:L.*)?)?)?)?$", RegexOption.DOT_MATCHES_ALL)
+
+    /** DSML:先按 invoke 整块抽出来,参数按 parameter 抽;还原不出调用的只把标记剥掉。 */
+    private fun extractDsml(text: String, calls: MutableList<Invocation>): String {
+        if (!text.contains("DSML", ignoreCase = true)) return text
+        val found = INVOKE.findAll(text).mapNotNull { m ->
+            m.groupValues[1].trim().takeIf { it.isNotEmpty() }?.let { Invocation(it, paramsJson(m.groupValues[2])) }
+        }.toList()
+        calls += found
+        return TAG.replace(if (found.isNotEmpty()) text.replace(INVOKE, " ") else text, " ")
+    }
+
+    /** 认得的泄漏写法,按这个次序扫。 */
+    private val FORMATS = listOf(
+        Format(PARTIAL_TAIL, ::extractDsml),
+        // <tool_call>{…}</tool_call>(里面是 JSON,可能是一个对象或一组),以及带竖线的写法
+        Format { text, calls -> extractJsonBlocks(text, TOOL_CALL_BLOCK, calls) },
+        Format { text, calls -> extractJsonBlocks(text, PIPE_TOOL_CALL_BLOCK, calls) },
+    )
 
     /** 流式预览用:每来一帧就把已经收到的那部分标记剥掉,别让用户看着乱码闪过去。 */
     fun stripMarkup(text: String): String = scan(text).text
@@ -72,29 +97,14 @@ object LeakedToolMarkup {
     /** 扫一段正文:剥标记、还原调用。没有标记时原样返回,调用为空。 */
     fun scan(text: String): Scan {
         if (text.isEmpty()) return Scan(text, emptyList())
-        var rest = text
         val calls = mutableListOf<Invocation>()
-
-        // 1. DSML:先按 invoke 整块抽出来,参数按 parameter 抽
-        if (rest.contains("DSML", ignoreCase = true)) {
-            for (m in INVOKE.findAll(rest)) {
-                val name = m.groupValues[1].trim()
-                if (name.isEmpty()) continue
-                calls += Invocation(name, paramsJson(m.groupValues[2]))
-            }
-            if (calls.isNotEmpty()) rest = rest.replace(INVOKE, " ")
-            rest = TAG.replace(rest, " ")
-        }
-
-        // 2. <tool_call>{…}</tool_call>(里面是 JSON,可能是一个对象或一组)
-        rest = extractJsonBlocks(rest, TOOL_CALL_BLOCK, calls)
-        rest = extractJsonBlocks(rest, PIPE_TOOL_CALL_BLOCK, calls)
+        var rest = FORMATS.fold(text) { acc, format -> format.extract(acc, calls) }
 
         // 流式预览:末尾还没收全的半个标记(<｜｜DSML｜、<｜…)也别显示出来
         val lt = rest.lastIndexOf('<')
         if (lt >= 0) {
             val tail = rest.substring(lt + 1)
-            if (!tail.contains('>') && PARTIAL_TAIL.matches(tail)) {
+            if (!tail.contains('>') && FORMATS.any { it.partialTail?.matches(tail) == true }) {
                 rest = rest.substring(0, lt)
             }
         }
@@ -113,9 +123,12 @@ object LeakedToolMarkup {
         for (p in reply.parts) {
             if (p is Part.Thinking) {
                 // 思考内容里漏出来的标记只剥掉、不当成调用:调用只能从正文里认
+                // 没有标记的那一块原样留着(签名、收到它的位置都在上面,回传要用);剥过的文字和签名对不上了,不带
                 val cleaned = stripMarkup(p.text)
-                if (cleaned != p.text) changed = true
-                if (cleaned.isNotEmpty()) out += Part.Thinking(cleaned)
+                if (cleaned == p.text) out += p else {
+                    changed = true
+                    if (cleaned.isNotEmpty()) out += Part.Thinking(cleaned)
+                }
                 continue
             }
             if (p !is Part.Text) {

@@ -80,7 +80,7 @@ class WebStackTakeoverTest {
                 stack.showForTakeover(reason, "请登录示例商城\n金额：9.90", key, actions = { a ->
                     scope.launch {
                         when (a) {
-                            WebHandover.Action.HandBack, WebHandover.Action.Done -> takeover.handBack(key)
+                            WebHandover.Action.HandBack -> takeover.handBack(key)
                             WebHandover.Action.FinishedMyself -> takeover.finishedMyself(key)
                             WebHandover.Action.Cancel -> takeover.cancel()
                             WebHandover.Action.PutAside -> takeover.putAside(key)

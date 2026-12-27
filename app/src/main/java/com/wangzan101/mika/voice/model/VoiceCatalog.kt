@@ -109,7 +109,7 @@ enum class CallEngine {
 enum class ThinkModel { Light, Main, Own }
 
 @Serializable
-enum class RealtimeProtocol { VolcDuplex, OpenAiRealtime }
+enum class RealtimeProtocol { VolcDuplex, OpenAiRealtime, GeminiLive }
 
 @Serializable
 enum class ChatInputAudioData { Base64, DataUri }
@@ -294,4 +294,14 @@ data class VoiceCatalogSnapshot(
     val shutDownNotice: List<String> = emptyList(),
     @Transient val error: VoiceCatalogError? = null,
     @Transient val rawSnapshot: String? = null,
-)
+    /**
+     * 这份目录里有旧设置投影出来的条目(迁移没成,或落盘的目录读不出,见 [VoiceModelEnvironment]);只在内存里,不落盘。
+     */
+    @Transient val projected: Boolean = false,
+) {
+    /**
+     * 运行路径能不能按这份目录解析模型:读得出来,或者读不出来但已由旧设置投影补上。
+     * 能不能改目录仍只看 [error](读不出的目录不让写,等用户修复)。
+     */
+    val usable: Boolean get() = error == null || projected
+}

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.proactive
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.Message
@@ -10,9 +11,6 @@ import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.screen.observation.Untrusted
 import com.wangzan101.mika.core.prompt.Prompts
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -82,24 +80,17 @@ class NoticeTriage(
         val ids = items.indices.map(::idOf)
         val input = buildInput(items, language)
         val messages = listOf(Message(Role.User, listOf(Part.Text(input)), Author.Mika))
-        val reply = try {
-            withTimeoutOrNull(timeoutMs) { model.complete(Prompts.role(PROMPT), messages, emptyList()) }
-                ?: return TriageResult.Failed(unanswered = true)
-        } catch (e: ModelError.ProactiveBudgetExceeded) {
-            return TriageResult.BudgetExhausted
-        } catch (e: CancellationException) {
-            // 只有调用方自己被取消(锁屏、关掉)才往外抛;模型内部的超时之类算失败
-            currentCoroutineContext().ensureActive()
-            return TriageResult.Failed()
-        } catch (e: Exception) {
-            // 调用方被取消时,取消也可能以别的异常冒出来(连接被打断之类):那不是这一批失败
-            currentCoroutineContext().ensureActive()
-            // 连接层的错(模型适配层会包成 Network / Proxy;没包的 IOException 也一样)都是没连上
-            return TriageResult.Failed(unreachable = e is ModelError.Network || e is ModelError.Proxy || e is java.io.IOException)
+        return when (val reply = RoleCall(model, timeoutMs = timeoutMs).call(PROMPT, Prompts.role(PROMPT), messages) { parse(it, ids) }) {
+            is RoleCall.Reply.Ok -> TriageResult.Judged(items.indices.associate { i -> items[i].record.key to reply.value.getValue(ids[i]) })
+            is RoleCall.Reply.Failed -> when (val e = reply.error) {
+                is ModelError.ProactiveBudgetExceeded -> TriageResult.BudgetExhausted
+                null -> if (reply.why == RoleCall.Why.Timeout) TriageResult.Failed(unanswered = true) else TriageResult.Failed(unreadable = true)
+                // 模型内部的取消(超时之类)算这一批失败
+                is CancellationException -> TriageResult.Failed()
+                // 连接没建起来(模型只在家里的网络上、出门了之类):请求没到模型那里,这批没有问题
+                else -> TriageResult.Failed(unreachable = e is ModelError.Network || e is ModelError.Proxy || e is java.io.IOException)
+            }
         }
-        val text = reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
-        val byId = parse(text, ids) ?: return TriageResult.Failed(unreadable = true)
-        return TriageResult.Judged(items.indices.associate { i -> items[i].record.key to byId.getValue(ids[i]) })
     }
 
     companion object {

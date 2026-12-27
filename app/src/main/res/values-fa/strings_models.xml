@@ -9,8 +9,6 @@
     <string name="model_context_range">محدودهٔ مجاز (توکن) · %1$d تا %2$d</string>
     <string name="model_context_effective">بودجهٔ مؤثر (توکن) · پنجره %1$d · آستانه %2$d</string>
     <string name="model_context_save_failed">ذخیرهٔ این تنظیمات ممکن نشد. مدل را دوباره باز کنید و تلاش کنید.</string>
-    <string name="models_lead">در بخش «نقش‌ها» انتخاب کنید کدام مدل هر کار را انجام دهد؛ مدل‌ها از ارائه‌دهندگان متصل زیر انتخاب می‌شوند.</string>
-    <string name="models_roles">نقش‌ها</string>
     <string name="models_providers">ارائه‌دهندگان</string>
     <plurals name="models_providers_count">
         <item quantity="one">%1$d ارائه‌دهنده</item>
@@ -39,7 +37,6 @@
     <string name="models_list_failed">دریافت فهرست مدل‌ها ممکن نشد</string>
     <string name="models_url">URL</string>
     <string name="models_key_saved">ذخیره شده</string>
-    <string name="models_change">تغییر</string>
     <string name="models_change_key">تغییر کلید API</string>
     <string name="save">ذخیره</string>
     <string name="models_models">مدل‌ها</string>
@@ -95,7 +92,7 @@
 
     <!-- 用 ChatGPT 登录 -->
     <string name="chatgpt_use_plan_title">استفاده از اشتراک ChatGPT</string>
-    <string name="chatgpt_use_plan_body">از سهمیهٔ طرح ChatGPT Plus / Pro شما استفاده می‌کند. Mika هزینهٔ جداگانه‌ای نمی‌گیرد.</string>
+    <string name="chatgpt_use_plan_body">از سهمیهٔ طرح ChatGPT Go / Plus / Pro / Business شما استفاده می‌کند. Mika هزینهٔ جداگانه‌ای نمی‌گیرد.</string>
     <string name="chatgpt_continue">ادامه با ChatGPT</string>
     <string name="chatgpt_waiting">ورود را در مرورگر کامل کنید و به میکا برگردید.</string>
     <string name="chatgpt_welcome_title">در حال استفاده از اشتراک ChatGPT</string>
@@ -107,7 +104,7 @@
     <string name="chatgpt_manage_usage">مدیریت مصرف</string>
     <string name="chatgpt_plan_note">در Plus، سقف ۵ ساعته با برنامه‌های دیگری که از طرح شما استفاده می‌کنند مشترک است.</string>
     <string name="chatgpt_revoke_unconfirmed">در این گوشی از حساب خارج شدید، اما ChatGPT آن را تأیید نکرد. می‌توانید اتصال میکا را در تنظیمات ChatGPT نیز قطع کنید.</string>
-    <string name="chatgpt_fail_denied">ورود لغو شد. اگر صفحه اعلام کرد مجوز لازم در دسترس نیست، استفاده از اشتراک به ChatGPT Plus یا Pro نیاز دارد. با حساب رایگان، به‌جای آن کلید API ارائه‌دهندهٔ دیگری اضافه کنید.</string>
+    <string name="chatgpt_fail_denied">ورود لغو شد. اگر صفحه اعلام کرد مجوز لازم در دسترس نیست، استفاده از اشتراک به ChatGPT Go / Plus / Pro / Business نیاز دارد. با حساب رایگان، به‌جای آن کلید API ارائه‌دهندهٔ دیگری اضافه کنید. در ChatGPT Business، مدیر فضای کاری هم باید استفاده از طرح را در برنامه‌های دیگر مجاز کند (کنسول مدیریت › External access).</string>
     <string name="chatgpt_fail_mismatch">پاسخ ورود با این تلاش مطابقت نداشت. لطفاً دوباره تلاش کنید.</string>
     <string name="chatgpt_fail_no_client">ChatGPT ثبت میکا را کامل نکرد. لطفاً دوباره تلاش کنید.</string>
     <string name="chatgpt_fail_timed_out">زمان ورود به پایان رسید. لطفاً دوباره تلاش کنید.</string>
@@ -116,7 +113,7 @@
     <string name="chatgpt_fail_region">OpenAI از منطقهٔ شبکهٔ شما پشتیبانی نمی‌کند. شبکهٔ دیگری را امتحان کنید.</string>
     <string name="chatgpt_fail_blocked">سامانهٔ محافظت OpenAI درخواست را مسدود کرد. شبکهٔ دیگری را امتحان کنید یا بعداً دوباره تلاش کنید.</string>
     <string name="chatgpt_fail_id_token">تأیید حساب ChatGPT ممکن نشد. لطفاً دوباره تلاش کنید.</string>
-    <string name="chatgpt_fail_no_plan">به میکا اجازهٔ استفاده از اشتراک ChatGPT داده نشد. دوباره وارد شوید و اجازهٔ استفاده از اشتراک را بدهید (به Plus یا Pro نیاز دارد).</string>
+    <string name="chatgpt_fail_no_plan">به میکا اجازهٔ استفاده از اشتراک ChatGPT داده نشد. دوباره وارد شوید و اجازهٔ استفاده از اشتراک را بدهید (به Go / Plus / Pro / Business نیاز دارد). در ChatGPT Business، مدیر فضای کاری هم باید استفاده از طرح را در برنامه‌های دیگر مجاز کند (کنسول مدیریت › External access).</string>
     <string name="chatgpt_fail_network">اتصال به ChatGPT ممکن نشد. شبکه را بررسی کنید و دوباره تلاش کنید.</string>
     <string name="chatgpt_page_title">میکا</string>
     <string name="chatgpt_page_done">وارد شدید. به میکا برگردید.</string>
@@ -144,7 +141,7 @@
     <string name="account_signed_in_note_xai">سهمیه با کلاینت‌های دیگر این حساب مشترک است.</string>
     <string name="account_signed_out_note">برای لغو مجوز در xAI هم، آن را در تنظیمات حساب xAI قطع کنید.</string>
     <string name="account_manage_xai">باز کردن حساب xAI</string>
-    <string name="signin_row_chatgpt">استفاده از اشتراک Plus / Pro شما</string>
+    <string name="signin_row_chatgpt">استفاده از اشتراک Go / Plus / Pro / Business شما</string>
     <string name="signin_row_xai">استفاده از اشتراک SuperGrok یا X Premium+ شما</string>
     <string name="signin_row_openrouter">یک حساب برای صدها مدل، با پرداخت از موجودی شما</string>
     <string name="signin_running">در حال ورود…</string>

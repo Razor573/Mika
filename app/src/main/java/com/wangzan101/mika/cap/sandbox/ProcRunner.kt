@@ -1,11 +1,9 @@
 package com.wangzan101.mika.cap.sandbox
 
-import com.wangzan101.mika.cap.OutputCollector
 import com.wangzan101.mika.core.cap.sandbox.SANDBOX_WORKSPACE_MAX_BYTES
 import com.wangzan101.mika.core.net.LocalHosts
 import com.wangzan101.mika.core.workspace.SandboxPaths
 import java.io.File
-import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.time.ZoneId
@@ -132,8 +130,4 @@ object ProcRunner {
             (if (a % 60 != 0) String.format(Locale.ROOT, ":%02d", a % 60) else "")
         return if (s > 0) "<+$hm>-$posix" else "<-$hm>$posix"
     }
-
-    /** 读到流结束,结果见 [OutputCollector]。 */
-    internal fun collect(input: InputStream, limit: Int = OUTPUT_LIMIT): Pair<ByteArray, Long> =
-        OutputCollector(limit).apply { drain(input) }.snapshot()
 }

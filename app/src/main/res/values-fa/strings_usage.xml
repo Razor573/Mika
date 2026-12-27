@@ -20,7 +20,6 @@
     <string name="usage_others">سایر</string>
     <string name="usage_deleted">" (حذف‌شده)"</string>
     <string name="usage_change_dates">تغییر تاریخ‌ها</string>
-    <string name="usage_last_7d">%1$s در ۷ روز</string>
     <plurals name="usage_missing">
         <item quantity="one">ارائه‌دهنده مصرف %1$d فراخوانی را گزارش نکرده است و در محاسبه لحاظ نشده است.</item>
         <item quantity="other">ارائه‌دهنده مصرف %1$d فراخوانی را گزارش نکرده است و در محاسبه لحاظ نشده است.</item>

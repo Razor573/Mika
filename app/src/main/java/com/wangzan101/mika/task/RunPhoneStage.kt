@@ -21,6 +21,7 @@ import com.wangzan101.mika.cap.phone.a11y.LazyPhoneScreen
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.cap.phone.a11y.PhoneUnavailable
 import com.wangzan101.mika.cap.phone.a11y.launchableApps
+import com.wangzan101.mika.shell.shellCall
 import com.wangzan101.mika.task.ConfirmationNotifier
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.chat.ConversationStore
@@ -204,7 +205,7 @@ internal suspend fun TaskRun.connectPhone(a: RunAssembly, appAccess: com.wangzan
     // 占用登记里的名字:另一份用户里的那份单独占,和本来那份互不挡;占着的任务还在不在用它,问内置助手
     fun claimKey(pkg: String, user: Int?) = if (user == null) pkg else "$pkg@$user"
     fun stillUsed(pkg: String, user: Int?): () -> Boolean = {
-        runCatching { if (user == null) shell.displayOfPackage(pkg) else shell.displayOfPackageInUser(pkg, user) }.getOrDefault(-1) >= 0
+        shellCall("displayOfPackage", -1) { if (user == null) shell.displayOfPackage(pkg) else shell.displayOfPackageInUser(pkg, user) } >= 0
     }
     val screen = AndroidScreen(
         a11y, shell, agentDisplay, { recovery.markClipHeld(it) },
@@ -237,7 +238,7 @@ internal suspend fun TaskRun.connectPhone(a: RunAssembly, appAccess: com.wangzan
     // 挪回虚拟屏后等窗口出现,Agent 接下来读屏才读得到
     internal suspend fun TaskRun.moveTask(taskId: Int, to: Int): Boolean {
         val p = phone ?: return false
-        val moved = withContext(Dispatchers.IO) { runCatching { p.shell.moveTask(taskId, to) }.getOrDefault(false) }
+        val moved = withContext(Dispatchers.IO) { shellCall("moveTask", false) { p.shell.moveTask(taskId, to) } }
         if (moved && to == p.display.current?.displayId) p.screen.awaitContent()
         return moved
     }

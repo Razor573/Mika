@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.wangzan101.mika.BuildConfig
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.shell.IMikaShell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -38,7 +39,7 @@ internal suspend fun CallRuntime.probeAudio(): Boolean {
         audioDetail = CallText.raw(when {
             ready -> app.getString(R.string.calls_audio_probe_ready)
             probe?.getBoolean("needsShell") == true -> app.getString(R.string.calls_audio_needs_shell)
-            else -> probe?.getString("reason")?.take(160)?.takeIf { it.isNotBlank() }
+            else -> probe?.getString("reason")?.takeWhole(160)?.takeIf { it.isNotBlank() }
                 ?: app.getString(R.string.calls_audio_probe_unavailable)
         })
         publish()
@@ -46,9 +47,8 @@ internal suspend fun CallRuntime.probeAudio(): Boolean {
     return ready
 }
 
-/** [pushOwnerTask]:实时通话里所属任务的状态变了要推一句(标准通话每轮附注里就有,不用推);[canCue]:见 [PhoneDesk.canCue]。 */
-internal suspend fun CallRuntime.runAudio(w: Work, helper: IMikaShell, session: CallRealtimeSession, pushOwnerTask: Boolean = false,
-                                         canCue: Boolean = true) {
+/** [pushOwnerTask]:实时通话里所属任务的状态变了要推一句(标准通话每轮附注里就有,不用推)。 */
+internal suspend fun CallRuntime.runAudio(w: Work, helper: IMikaShell, session: CallRealtimeSession, pushOwnerTask: Boolean = false) {
     val languageTag = callLanguageTag()
     val greeting = CallPolicy.spokenGreeting(w.config.greeting, hasTask = w.task != null, languageTag = languageTag)
     val notification = app.getString(
@@ -90,7 +90,7 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IMikaShell, session: 
             if (result?.getBoolean("ready") != true) {
                 if (result?.getString("errorCode") == "cellular_audio_not_ready") return@withContext null
                 // 原因里带着每条后端失败时的收发设备与采样率,留够长度别把路由截掉
-                throw CallProblem(result?.getString("reason")?.take(OPEN_FAILURE_MAX_CHARS)?.takeIf { it.isNotBlank() }?.let(CallText::raw) ?: CallMsg.NO_TWO_WAY_AUDIO())
+                throw CallProblem(result?.getString("reason")?.takeWhole(OPEN_FAILURE_MAX_CHARS)?.takeIf { it.isNotBlank() }?.let(CallText::raw) ?: CallMsg.NO_TWO_WAY_AUDIO())
             }
             val down = result.fd("downlink")
             val up = result.fd("uplink")
@@ -126,7 +126,7 @@ internal suspend fun CallRuntime.runAudio(w: Work, helper: IMikaShell, session: 
         cue = { text, ended -> session.sendCue(text, ended) },
         unrelayed = { reply -> scope.launch { appendTranscript(w.transcript, CallTranscriptLine.OWNER_UNRELAYED, reply) } },
         context = { text -> session.sendContext(text) },
-        canCue = canCue,
+        canCue = session.capabilities.cue,
         languageTag = languageTag,
     )
     // 通话录音(#820):设置里开了才录;挂断后在旁边合成加密,不拖住挂断
@@ -294,7 +294,7 @@ internal suspend fun CallRuntime.awaitFarewellPlayback(helper: IMikaShell, w: Wo
 }
 
 internal fun CallRuntime.appendTranscript(lines: MutableList<CallTranscriptLine>, role: String, text: String): Boolean {
-    val line = CallTranscriptLine(role, text.trim().take(CallHistory.MAX_LINE_LENGTH), System.currentTimeMillis())
+    val line = CallTranscriptLine(role, text.trim().takeWhole(CallHistory.MAX_LINE_LENGTH), System.currentTimeMillis())
     val last = lines.lastOrNull()
     if (line.text.isEmpty() || last != null && last.role == line.role && last.text == line.text) return false
     if (lines.size >= CallHistory.MAX_LINES) lines.removeAt(0)
@@ -419,7 +419,7 @@ internal suspend fun CallRuntime.restoreShellAudio(w: Work): Boolean = withConte
 internal fun CallRuntime.debugMediaException(w: Work, error: Throwable) {
     if (!BuildConfig.DEBUG || w.mediaDiagnosticCount >= MAX_MEDIA_DIAGNOSTICS) return
     w.mediaDiagnosticCount++
-    val type = error.javaClass.simpleName.take(64).ifBlank { "Exception" }
+    val type = error.javaClass.simpleName.takeWhole(64).ifBlank { "Exception" }
     if (BuildConfig.DEBUG) Log.d("MikaCallMedia", "stage=${w.mediaStage.name} exception=$type")
 }
 

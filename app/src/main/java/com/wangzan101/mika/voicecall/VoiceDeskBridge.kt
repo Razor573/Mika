@@ -7,6 +7,7 @@ import com.wangzan101.mika.core.frontdesk.DeskSurface
 import com.wangzan101.mika.core.frontdesk.DeskToolExecutor
 import com.wangzan101.mika.core.frontdesk.DeskTools
 import com.wangzan101.mika.core.frontdesk.FrontDesk
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.StateFlow
@@ -71,7 +72,7 @@ class VoiceDeskBridge(
         val bounded = JsonObject(
             args.mapValues { (key, value) ->
                 if (key == "words" || value !is JsonPrimitive || !value.isString) value
-                else JsonPrimitive(value.content.take(VolcRealtimeProtocol.MAX_FUNCTION_ARGUMENT_CHARS))
+                else JsonPrimitive(value.content.takeWhole(VolcRealtimeProtocol.MAX_FUNCTION_ARGUMENT_CHARS))
             },
         )
         return executor.execute(name, bounded)

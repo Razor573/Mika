@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.model.oauth
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.net.str
 import com.wangzan101.mika.core.model.HttpSupport
 import com.wangzan101.mika.core.model.ModelError
@@ -133,7 +134,7 @@ class DeviceCodeClient(
     } catch (e: CancellationException) {
         throw e
     } catch (e: ModelError) {
-        throw AccountSignInException(AccountSignInFailure.Network, e.message?.take(40), e)
+        throw AccountSignInException(AccountSignInFailure.Network, e.message?.takeWhole(40), e)
     }
 
     private fun jsonObject(body: String): JsonObject? = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()

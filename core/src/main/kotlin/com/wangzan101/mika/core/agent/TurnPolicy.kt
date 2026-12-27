@@ -17,7 +17,7 @@ internal val ANSWER_OR_FAILURE: String get() = Feedback["answer_or_failure"]
 internal enum class Closeout { StepLimit, Completed, NoNewData }
 
 /**
- * 回合策略:每步开头要不要先提醒(中途自查)、回复是空的(或被输出上限截断)时提醒还是结束、核对没对上时怎么提醒、
+ * 回合策略:每步开头要不要先提醒(中途自查)、回复是空的(或被输出上限截断)时提醒还是结束、
  * 步数用完后最后一轮说什么、给哪些工具。纯函数,只看传进来的东西。
  * 不带调用的回复本身就是回答,这里不管;只有空回复会被提醒,而且只提醒一次。
  */
@@ -43,17 +43,6 @@ internal object TurnPolicy {
      */
     fun afterEmpty(already: Boolean, truncated: Boolean): Notice? =
         if (already) null else Notice(Feedback["nudge_source"], Feedback[if (truncated) "truncated_reply" else "empty_reply"])
-
-    /**
-     * 回答核对没对上,退回一次时的提醒:[gaps] 是读到的材料里找不到的那几处,[objections] 是核查模型判没做成的理由,分开说。
-     */
-    fun unconfirmed(gaps: List<String>, objections: List<String> = emptyList()): Notice {
-        val findings = listOfNotNull(
-            gaps.takeIf { it.isNotEmpty() }?.let { Feedback.format("unconfirmed_gaps", "items" to it.joinToString("\n") { g -> "- $g" }) },
-            objections.takeIf { it.isNotEmpty() }?.let { Feedback.format("unconfirmed_objection", "reasons" to it.joinToString("\n") { o -> "- $o" }) },
-        ).joinToString("\n")
-        return Notice(Feedback["unconfirmed_source"], Feedback.format("unconfirmed_nudge", "findings" to findings))
-    }
 
     /** 回答的正文不是用户那句的语言([m] 是两边的语族,见 [ReplyLanguage]):退回一次,整段改写成用户的语言。 */
     fun language(m: ReplyLanguage.Mismatch): Notice =

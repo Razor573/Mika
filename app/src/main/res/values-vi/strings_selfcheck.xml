@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">Hàng %1$d</string>
 
     <string name="selfcheck_screen_off_start">Tự kiểm tra khi tắt màn hình</string>
-    <string name="selfcheck_screen_off_wait">Nhấn nút nguồn để tắt màn hình và khóa điện thoại trong vòng 45 giây. Quay lại đây sau khi kiểm tra để xem kết quả.</string>
+    <string name="selfcheck_screen_off_wait">Tắt màn hình trong vòng 45 giây. Nếu đã thiết lập khóa bảo mật, hãy chờ điện thoại khóa. Quay lại đây sau khi kiểm tra để xem kết quả.</string>
     <string name="selfcheck_screen_off_interrupted">Màn hình đã bật, điện thoại đã được mở khóa, hoặc một tác vụ khác đã bắt đầu trong lúc kiểm tra.</string>
+    <string name="selfcheck_screen_off_no_lock">Đã tắt màn hình (chưa thiết lập khóa bảo mật)</string>
     <string name="selfcheck_screen_off_lock">Màn hình tắt và điện thoại đã khóa</string>
     <string name="selfcheck_screen_off_capture">Ảnh chụp màn hình ảo</string>
     <string name="selfcheck_screen_off_no_app_window">Hỗ trợ tiếp cận báo không có cửa sổ ứng dụng nào trên màn hình ảo</string>

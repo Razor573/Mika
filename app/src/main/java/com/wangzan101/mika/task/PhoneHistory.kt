@@ -7,6 +7,7 @@ import com.wangzan101.mika.core.agent.Conversation
 import com.wangzan101.mika.core.agent.DeskTurn
 import com.wangzan101.mika.core.agent.NoticeTurn
 import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.remote.RemoteHistory
@@ -33,7 +34,7 @@ class PhoneHistory(
         return buildJsonObject {
             putJsonArray("conversations") {
                 for (c in page.take(limit)) addJsonObject {
-                    put("id", c.id); put("title", c.title.take(TEXT_LIMIT)); put("updated_at_ms", c.updatedAt)
+                    put("id", c.id); put("title", c.title.takeWhole(TEXT_LIMIT)); put("updated_at_ms", c.updatedAt)
                     put("archived", c.archivedAt != null)
                 }
             }
@@ -78,7 +79,7 @@ class PhoneHistory(
         val answer = if (NoticeTurn.isNotice(turn)) "" else turn.outcome
         // 拿出 App 的字:去掉小应用页面值的标记(见 PageValues)
         val goal = PageValues.plain(turn.userText)
-        put("goal", goal.take(TEXT_LIMIT)); put("answer", answer.take(TEXT_LIMIT))
+        put("goal", goal.takeWhole(TEXT_LIMIT)); put("answer", answer.takeWhole(TEXT_LIMIT))
         put("text_truncated", goal.length > TEXT_LIMIT || answer.length > TEXT_LIMIT)
         // 前台回的话、前台的汇报都算办完了的回话;前台那句没回出来时,原因记在 note 里
         put("status", when {
@@ -87,14 +88,14 @@ class PhoneHistory(
             else -> "failed"
         })
         val failure = DeskTurn.failure(turn) ?: turn.outcome.takeIf { turn.status == "failed" }
-        failure?.let { put("reason", it.take(TEXT_LIMIT)) }
+        failure?.let { put("reason", it.takeWhole(TEXT_LIMIT)) }
         turn.verified?.let { put("verified", it) }
-        turn.note?.let { put("verification_note", it.take(TEXT_LIMIT)) }
+        turn.note?.let { put("verification_note", it.takeWhole(TEXT_LIMIT)) }
         turn.result?.let { put("result", it) }
     }
 
     private fun belongs(conversation: String, runId: String) =
-        conversations.turns(conversation).any { it.runId == runId } ||
+        conversations.hasRun(conversation, runId) ||
             live().any { it.conversation == conversation && it.runId == runId }
 
     override fun run(conversation: String, runId: String, offset: Int, limit: Int): JsonObject? {
@@ -114,7 +115,7 @@ class PhoneHistory(
                 buildJsonObject {
                     put("type", data.getValue("type")); put("at_ms", event.atMs)
                     data["step"]?.let { put("step", it) }
-                    put("detail", detail.take(EVENT_LIMIT)); put("truncated", detail.length > EVENT_LIMIT)
+                    put("detail", detail.takeWhole(EVENT_LIMIT)); put("truncated", detail.length > EVENT_LIMIT)
                 }
             }))
             put("rows", JsonArray(rows.drop(1).drop(offset).take(limit).map(::traceRow)))

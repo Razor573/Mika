@@ -5,6 +5,7 @@
     <string name="tag_declined">رفضتَ</string>
     <string name="tag_needs_ok">يتطلب موافقتك</string>
     <string name="tag_takeover">طلب منك تولّي المهمة</string>
+    <string name="tag_takeover_unavailable">تعذّر أن يطلب منك تولّي المهمة</string>
     <string name="tag_barrier">واجه عائقًا</string>
     <string name="timing_unrecorded">لم يُسجّل الوقت</string>
     <string name="timing_total">حوالي %1$s</string>

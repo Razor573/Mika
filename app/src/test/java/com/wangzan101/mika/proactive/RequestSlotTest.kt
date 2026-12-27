@@ -89,7 +89,7 @@ class RequestSlotTest {
         val learn = LearnRunner(
             hooks(distil), on = { true }, consent = { TriageConsent.of(target) },
             budgetLimit = { ProactiveBudget.DEFAULT_DAILY_LIMIT }, language = { "English" },
-            eligible = { true }, slot = if (shared) slot else RequestSlot(), sensitive = { false }, store = MemStore(),
+            eligible = { true }, slot = if (shared) slot else RequestSlot(), store = MemStore(),
             clock = { scope.testScheduler.currentTime }, zone = { ZoneOffset.UTC },
         )
 

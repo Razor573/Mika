@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">행 %1$d</string>
 
     <string name="selfcheck_screen_off_start">화면 꺼짐 자가 진단</string>
-    <string name="selfcheck_screen_off_wait">45초 안에 전원 버튼을 눌러 화면을 끄고 휴대전화를 잠그세요. 테스트 후 여기로 돌아오면 결과를 볼 수 있습니다.</string>
+    <string name="selfcheck_screen_off_wait">45초 안에 화면을 끄세요. 보안 잠금을 설정했다면 휴대전화가 잠길 때까지 기다리세요. 테스트 후 여기에서 결과를 확인하세요.</string>
     <string name="selfcheck_screen_off_interrupted">테스트 중 화면이 켜지거나, 잠금이 해제되거나, 다른 작업이 시작되었습니다.</string>
+    <string name="selfcheck_screen_off_no_lock">화면 꺼짐(보안 잠금 미설정)</string>
     <string name="selfcheck_screen_off_lock">화면 꺼짐 및 잠금 상태</string>
     <string name="selfcheck_screen_off_capture">가상 디스플레이 스크린샷</string>
     <string name="selfcheck_screen_off_no_app_window">접근성 서비스가 가상 디스플레이의 앱 창을 보고하지 않았습니다</string>

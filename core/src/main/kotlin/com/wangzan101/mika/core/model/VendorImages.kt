@@ -71,9 +71,8 @@ class VendorImageModel(
         val supplier = { keySupplier?.invoke()?.takeIf { it.isNotBlank() } ?: apiKey }
         return withKeyRotationOnFailure(supplier, keyLedger) { key ->
             val (url, body) = build(request)
-            val req = Request.Builder().url(url).withHeaders(headers)
-                .apply { if (!key.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $key") }
-                .post(body.toString().toRequestBody(JSON_TYPE)).build()
+            val req = Request.Builder().url(url)
+                .post(body.toString().toRequestBody(JSON_TYPE)).build().withHeaders(headers, key)
             val r = HttpSupport.execute(http, req)
             if (r.status !in 200..299) throw ModelHttp.openAiError(r.status, r.retryAfter, r.body, model)
             val root = runCatching { json.parseToJsonElement(r.body).jsonObject }.getOrElse { throw ModelError.BadResponse("bad image response") }

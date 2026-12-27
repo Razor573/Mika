@@ -160,6 +160,12 @@ internal fun MemoryEntries(
     var adding by remember { mutableStateOf(false) }
 
     val shown = ui.rows.filter { r -> kinds.any { it.first == r.kind } }
+    if (allowAdd) {
+        // 空组名会留一大段空白,这里只隔一张卡片的距离
+        GroupCard(Modifier.padding(top = 8.dp)) {
+            ListRow(MikaIcons.Plus, stringResource(R.string.memory_add), first = true, titleColor = MikaTheme.colors.ink, tone = TileTone.Accent, onClick = { adding = true })
+        }
+    }
     if (showEmpty && shown.isEmpty()) {
         GroupLabel("")
         EmptyNote(if (ui.query.isBlank()) stringResource(R.string.memory_empty) else stringResource(R.string.not_found))
@@ -173,12 +179,6 @@ internal fun MemoryEntries(
                     MemoryRow(r, first = i == 0, onClick = { acting = r })
                 }
             }
-        }
-    }
-    if (allowAdd) {
-        // 空组名会留一大段空白,这里只隔一张卡片的距离
-        GroupCard(Modifier.padding(top = 8.dp)) {
-            ListRow(MikaIcons.Plus, stringResource(R.string.memory_add), first = true, titleColor = MikaTheme.colors.ink, tone = TileTone.Accent, onClick = { adding = true })
         }
     }
 

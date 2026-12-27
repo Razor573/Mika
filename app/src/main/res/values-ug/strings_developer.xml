@@ -8,4 +8,6 @@
     <string name="dev_run_log">ئىجرا خاتىرىسى</string>
     <string name="dev_tools">قوراللار</string>
     <string name="dev_device_files">تېلېفون ھۆججەتلىرىنى ئەكىرىش</string>
+    <string name="dev_autonomy">ئۆزلۈكىدىن ئىشلەش ھالىتى</string>
+    <string name="dev_autonomy_sub">ئوچۇق بولسا، مۇكا پۇل تۆلەش، تېلېفون قىلىش، ئەپنى چىقىرىۋېتىش ياكى ئەپنىڭ بارلىق سانلىق مەلۇماتلىرىنى تازىلاشتىن بۇرۇنمۇ سىزدىن سورىمايدۇ</string>
 </resources>

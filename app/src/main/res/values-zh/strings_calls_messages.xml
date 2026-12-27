@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">需要打开 AI 电话通知，才能随时取消或接管</string>
     <string name="calls_msg_helper_not_connected">Mika 内置助手未连接</string>
     <string name="calls_msg_voice_config_unavailable_model">实时语音配置不可用，请检查语音模型</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">实时语音配置不可用，请重新选择</string>
     <string name="calls_msg_voice_credentials_unavailable">实时语音凭据不可用，请重新保存</string>
     <string name="calls_msg_two_way_audio_unavailable">此设备的双向通话音频不可用</string>
     <string name="calls_msg_audio_setup_changed_retry">通话音频设置已变化，请重试</string>

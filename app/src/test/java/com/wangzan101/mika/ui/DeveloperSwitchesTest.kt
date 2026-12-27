@@ -18,13 +18,11 @@ class DeveloperSwitchesTest {
         assertEquals(listOf("deep-links"), DeveloperSwitches.experimental(SpeedFlags.OFF).map { it.id })
     }
 
-    /** 拨动开关只改它自己那一项,转正的几项保持原值。 */
     @Test
-    fun toggleChangesOnlyItsOwnFlag() {
-        val base = SpeedFlags(inlineScreen = true, batchSteps = true, replay = true, lightSteps = true, adaptiveVision = true, tablesAtBirth = true)
-        val sw = DeveloperSwitches.experimental(base).single()
+    fun toggleFlipsItsFlag() {
+        val sw = DeveloperSwitches.experimental(SpeedFlags.OFF).single()
         assertFalse(sw.checked)
-        assertEquals(base.copy(deepLinks = true), sw.change(true))
-        assertTrue(DeveloperSwitches.experimental(base.copy(deepLinks = true)).single().checked)
+        assertEquals(SpeedFlags(deepLinks = true), sw.change(true))
+        assertTrue(DeveloperSwitches.experimental(SpeedFlags(deepLinks = true)).single().checked)
     }
 }

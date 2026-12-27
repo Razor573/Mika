@@ -8,4 +8,6 @@
     <string name="dev_run_log">سجلات التشغيل</string>
     <string name="dev_tools">أدوات</string>
     <string name="dev_device_files">استيراد ملفات الجهاز</string>
+    <string name="dev_autonomy">الوضع المستقل</string>
+    <string name="dev_autonomy_sub">عند التشغيل لا يسأل Mika قبل الدفع أو الاتصال أو إلغاء تثبيت التطبيقات وإعادة ضبطها</string>
 </resources>

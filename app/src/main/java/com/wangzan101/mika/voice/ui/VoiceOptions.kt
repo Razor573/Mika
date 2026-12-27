@@ -104,7 +104,7 @@ internal fun VoiceModel.traits(capability: VoiceCapability): List<VoiceTrait> = 
         else -> listOf(VoiceTrait.WholeRead)
     }
     VoiceCapability.REALTIME -> when (realtime?.protocol) {
-        RealtimeProtocol.VolcDuplex, RealtimeProtocol.OpenAiRealtime -> listOf(VoiceTrait.Interruptible)
+        RealtimeProtocol.VolcDuplex, RealtimeProtocol.OpenAiRealtime, RealtimeProtocol.GeminiLive -> listOf(VoiceTrait.Interruptible)
         null -> emptyList()
     }
 }

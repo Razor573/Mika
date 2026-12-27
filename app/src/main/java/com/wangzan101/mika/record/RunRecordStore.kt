@@ -1,5 +1,6 @@
 package com.wangzan101.mika.record
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.graphics.Bitmap
@@ -207,7 +208,7 @@ class RunRecordStore internal constructor(
 
     /** 运行开始的时刻:取目录名里的时间戳(本地时间,和 [open] 起名一致);解析不出用目录时间。 */
     private fun startedAt(dir: File): Long =
-        runCatching { SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).parse(dir.name.take(15))?.time }.getOrNull() ?: dir.lastModified()
+        runCatching { SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).parse(dir.name.takeWhole(15))?.time }.getOrNull() ?: dir.lastModified()
 
     /** [dirs] 从旧到新:先删既不在 [keepDays] 天内、也不在最近 [keep] 次里的;剩下的超过 [maxBytes] 再从最旧的删起。还在写的运行不删。 */
     private fun prune(parent: File, dirs: List<File>) {

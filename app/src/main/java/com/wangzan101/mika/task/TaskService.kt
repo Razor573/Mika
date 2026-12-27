@@ -13,6 +13,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
+import com.wangzan101.mika.cap.phone.a11y.SelfInputWindow
 import com.wangzan101.mika.core.action.ConfirmChoice
 import com.wangzan101.mika.R
 import com.wangzan101.mika.chat.ConversationStore
@@ -57,7 +58,7 @@ internal fun Notification.Builder.alertQuietly(): Notification.Builder =
 private const val QUIET_GROUP = "com.wangzan101.mika.quiet"
 
 /**
- * 前台服务:在 Agent 虚拟屏上跑任务,单个任务的状态与执行在 [TaskRun],运行中的任务登记在 [TaskRegistry]。
+ * 前台服务:在 Agent 虚拟屏上跑任务,单个任务的状态与执行在 [TaskRun],运行中的任务登记在 [TaskCenter]。
  * 不同对话的任务可以同时跑,总数上限见 [TaskCapacity],超出的排队(不论从哪里交来,都不丢);
  * 同时操作手机的任务数由手机座位([TaskCenter.seats],座位数见 [ParallelCapability])限制,各占一块虚拟屏。
  * 每个任务各有一组通知(编号与按钮请求码按 [TaskRun.slot] 分开,按钮带着对话编号),
@@ -230,7 +231,8 @@ class TaskService : Service() {
                     ACTION_APPROVE_TASK -> ConfirmChoice.Task
                     else -> ConfirmChoice.Deny
                 }
-                run?.confirm(choice, key)
+                // 通知按钮由 SystemUI 直接派发,不经过应用内卡片的 confirm。
+                if (!SelfInputWindow.main.blocksConfirmation()) run?.confirm(choice, key)
             }
         }
         if (!taskState._busy.value && keeper.page.value == null) stopSelf(startId)
@@ -628,6 +630,7 @@ class TaskService : Service() {
         fun decline(context: Context, key: Int, runKey: String? = null) = confirm(context, ACTION_DECLINE, key, runKey)
 
         internal fun confirm(context: Context, action: String, key: Int, runKey: String?) {
+            if (SelfInputWindow.main.blocksConfirmation()) return
             if (!stateFor(context, runKey).isActive()) return
             context.startService(
                 Intent(context, TaskService::class.java).setAction(action).putExtra(ConfirmationNotifier.EXTRA_REQUEST, key)

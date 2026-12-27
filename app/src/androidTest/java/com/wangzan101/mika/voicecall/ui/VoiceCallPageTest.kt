@@ -19,8 +19,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wangzan101.mika.ChineseUi
 import com.wangzan101.mika.calls.CallRealtimeSession
-import com.wangzan101.mika.calls.VolcRealtimeEvent
-import com.wangzan101.mika.calls.VolcRealtimeException
+import com.wangzan101.mika.calls.RealtimeEvent
+import com.wangzan101.mika.calls.RealtimeException
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.voicecall.EndReason
@@ -116,11 +116,11 @@ class VoiceCallPageTest {
 
     /** 假实时会话:事件由测试喂;记下工具结果。 */
     private class FakeRealtime : CallRealtimeSession {
-        private val incoming = Channel<VolcRealtimeEvent>(Channel.UNLIMITED)
-        override val events: Flow<VolcRealtimeEvent> = flow { for (event in incoming) emit(event) }
+        private val incoming = Channel<RealtimeEvent>(Channel.UNLIMITED)
+        override val events: Flow<RealtimeEvent> = flow { for (event in incoming) emit(event) }
         val toolResults = mutableListOf<Pair<String, JsonObject>>()
 
-        fun emit(event: VolcRealtimeEvent) { check(incoming.trySend(event).isSuccess) }
+        fun emit(event: RealtimeEvent) { check(incoming.trySend(event).isSuccess) }
         override fun sendPcm16(bytes: ByteArray, byteCount: Int) = true
         override fun sendGreeting(text: String) = true
         override fun setMuted(muted: Boolean) = true
@@ -319,7 +319,7 @@ class VoiceCallPageTest {
         reachActive(call)
         awaitBall("Globe")
         // 助手播音:云端音频进播放队列,电平起来,球换成 Wave
-        call.rt.emit(VolcRealtimeEvent.Audio(pcm(4_000, 4_800)))
+        call.rt.emit(RealtimeEvent.Audio(pcm(4_000, 4_800)))
         awaitBall("Wave")
         call.session.end(EndReason.Hangup)
     }
@@ -386,7 +386,7 @@ class VoiceCallPageTest {
         compose.onNodeWithTag("voicecall-send").performClick()
         awaitText("正在打开设置")
         // 用户开口打断:只停播放,后台任务照常跑
-        call.rt.emit(VolcRealtimeEvent.UserSpeaking)
+        call.rt.emit(RealtimeEvent.UserSpeaking)
         awaitValue { call.audio.interruptCount == 1 }
         assertTrue(call.port.cancelled.isEmpty())
         assertTrue(flow.value is TaskState.Running)
@@ -407,7 +407,7 @@ class VoiceCallPageTest {
     @Test fun failureShowsErrorCopyAndRetryRerunsTheFlow() {
         val attempts = AtomicInteger(0)
         val call = Call(connect = {
-            if (attempts.incrementAndGet() == 1) throw VolcRealtimeException(VolcRealtimeException.Kind.TIMEOUT) else rt
+            if (attempts.incrementAndGet() == 1) throw RealtimeException(RealtimeException.Kind.TIMEOUT) else rt
         })
         show(call)
         // 第一次失败:错误文案(顶栏状态 + 错误卡各一条) + 就地重试

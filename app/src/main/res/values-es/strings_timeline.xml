@@ -5,6 +5,7 @@
     <string name="tag_declined">Rechazaste</string>
     <string name="tag_needs_ok">Necesitó tu visto bueno</string>
     <string name="tag_takeover">Te pidió que tomaras el control</string>
+    <string name="tag_takeover_unavailable">No pudo pedirte que tomaras el control</string>
     <string name="tag_barrier">Se topó con un obstáculo</string>
     <string name="timing_unrecorded">Tiempo no registrado</string>
     <string name="timing_total">unos %1$s</string>

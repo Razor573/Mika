@@ -5,6 +5,7 @@ import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.run.RunProvenance
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -226,7 +227,7 @@ class FollowUpQueue(private val store: FollowUpQueueStore = MemoryFollowUpQueueS
     /** 先落盘再发布内存状态；写盘失败时调用方不得把这一项报告为已持久排队。 */
     private fun publish(items: List<QueuedFollowUp>): Boolean {
         val next = items.toList()
-        return runCatching {
+        return runCatchingLogged("follow-up queue write") {
             store.save(next)
             _changes.value = next
         }.isSuccess

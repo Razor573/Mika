@@ -25,10 +25,10 @@ class ScheduleTaskTest {
         override fun remove(threadId: String, id: String) = false
         override fun reschedule(threadId: String, id: String, atMs: Long) = false
         override fun runNow(threadId: String, id: String) = false
-        override fun edit(threadId: String, id: String, change: (TriggerDefinition) -> TriggerDefinition): EditedSchedule? {
+        override fun edit(threadId: String, id: String, change: (TriggerDefinition) -> TriggerEdit): EditedSchedule? {
             if (plan.id != id || plan.threadId != threadId) return null
             beforeEdit()
-            plan = change(plan)
+            plan = plan.edited(change(plan), emptyList())
             edits++
             return EditedSchedule(plan, Scheduled(false))
         }
@@ -132,17 +132,17 @@ class ScheduleTaskTest {
     }
 
     /**
-     * 改时间的两条路(edit 由宿主套 [reopenedIfRanAndMoved],reschedule 用 [rescheduledTo])对两种「关着」一致:
+     * 改时间的两条路(edit 和 reschedule 都落到 [edited])对两种「关着」一致:
      * 用户暂停的改完仍暂停;跑完自动关掉的一次性计划改了时间重新打开,只改内容不打开。
      */
     @Test fun bothTimeChangePathsKeepUserPausesAndReopenOneShotsThatRan() {
         val ran = TriggerDefinition("plan", "conversation", "取快递", 1_000, enabled = false)
         val ledger = listOf(TriggerWindow("plan", 1_000, 1_000, state = TriggerWindowState.Delivered))
         val later = 5_000L
-        assertTrue(ran.copy(nextAtMs = later).reopenedIfRanAndMoved(ran, ledger).enabled)
+        assertTrue(ran.edited(TriggerEdit(ran.spec, startAtMs = later), ledger).enabled)
         assertTrue(ran.rescheduledTo(later, ledger).enabled)
-        assertFalse(ran.copy(goal = "取两个快递").reopenedIfRanAndMoved(ran, ledger).enabled)
-        assertFalse(ran.copy(nextAtMs = later).reopenedIfRanAndMoved(ran, emptyList()).enabled)
+        assertFalse(ran.edited(TriggerEdit(ran.spec.copy(goal = "取两个快递")), ledger).enabled)
+        assertFalse(ran.edited(TriggerEdit(ran.spec, startAtMs = later), emptyList()).enabled)
         assertFalse(ran.rescheduledTo(later, emptyList()).enabled)
     }
 
@@ -341,6 +341,19 @@ class ScheduleTaskTest {
         val granted = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleTrigger = { Scheduled(true) })
             .execute(Part.ToolCall("s", "schedule_task", """{"goal":"明天查天气","at":"2099-10-26T09:00:00+08:00"}"""), ActionPass())
         assertTrue(granted.content["exactAlarm"] == null)
+    }
+
+    @Test fun blockedReminderWarningSurvivesAMissingAlarmPermission() = runBlocking {
+        for (onTime in listOf(true, false)) {
+            val tools = toolDispatcher(FakeScreen(), conversationId = "conversation",
+                scheduleTrigger = { Scheduled(onTime, reminderNotificationsBlocked = true) })
+            val result = tools.execute(Part.ToolCall("s", "schedule_task",
+                """{"goal":"喝水","reminder":"喝水","at":"2099-10-26T09:00:00+08:00"}"""), ActionPass())
+            assertEquals("true", result.content["scheduled"].toString())
+            assertEquals("false", result.content["localNotifications"].toString())
+            assertTrue(result.content["reminderWarning"].toString().contains("notifications"))
+            assertEquals(!onTime, "exactAlarm" in result.content)
+        }
     }
 
     @Test fun fixedReminderAndLocalClockRepeatAreSavedWithoutModelWork() = runBlocking {

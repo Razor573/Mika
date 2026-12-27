@@ -6,6 +6,7 @@ import com.wangzan101.mika.core.learn.skills.SkillDiscovery
 import com.wangzan101.mika.core.learn.skills.SkillImporter
 import com.wangzan101.mika.core.learn.skills.SkillOrigin
 import com.wangzan101.mika.core.learn.skills.SkillStatus
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.tool.AgentTool
 import com.wangzan101.mika.core.tool.Args
@@ -70,7 +71,7 @@ internal object SkillImportTool : AgentTool {
         if (chosen.isEmpty()) return fail("not_found", "None of ${picks.joinToString()} is in '$source'. Skills there: ${found.take(100).joinToString { it.name }}.")
         if (chosen.size > MAX_AT_ONCE) return ok {
             put("imported", JsonArray(emptyList()))
-            put("available", JsonArray(found.take(200).map { c -> buildJsonObject { put("name", c.name); put("description", c.meta.description.take(160)) } }))
+            put("available", JsonArray(found.take(200).map { c -> buildJsonObject { put("name", c.name); put("description", c.meta.description.takeWhole(160)) } }))
             put("note", "There are ${found.size} skills here. Ask the user which ones they want, then call skill_import again with skills, " +
                 "or tell them they can pick from the full list in Settings › Skills › Import a skill.")
         }
@@ -85,7 +86,7 @@ internal object SkillImportTool : AgentTool {
             val (skill, files) = SkillImporter.build(c, fetched.origin, place.name, SkillStatus.trial, now, mika)
             store.putImported(skill, files)
             buildJsonObject {
-                put("name", place.name); put("display", c.display); put("description", c.meta.description.take(300))
+                put("name", place.name); put("display", c.display); put("description", c.meta.description.takeWhole(300))
                 if (c.warnings.isNotEmpty()) put("warnings", JsonArray(c.warnings.map(::JsonPrimitive)))
                 val needs = SkillDeps.needs(c.markdown, c.files, emptySet()).map(SkillDeps::display)
                 if (needs.isNotEmpty()) put("installsOnFirstRun", JsonArray(needs.map(::JsonPrimitive)))

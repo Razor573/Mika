@@ -2,17 +2,16 @@ package com.wangzan101.mika.core.search
 
 import com.wangzan101.mika.core.model.ApiKeyText
 import com.wangzan101.mika.core.model.BearerToken
+import com.wangzan101.mika.core.model.headerOrReject
 import com.wangzan101.mika.core.model.KeyLedger
 import com.wangzan101.mika.core.model.HttpSupport
 import com.wangzan101.mika.core.model.KeyRejection
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.ModelHttp
-import com.wangzan101.mika.core.model.headerOrReject
 import com.wangzan101.mika.core.model.keyRejectionOf
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.model.withHeaders
 import com.wangzan101.mika.core.model.withKeyRotation
-import com.wangzan101.mika.core.net.NetProxy
 import com.wangzan101.mika.core.net.awaitBody
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -127,10 +126,13 @@ class GoogleGroundingSearch private constructor(
             )
             val request = try {
                 baseRequestBuilder(url)
+                    .post(SearchHttp.json(payload))
+                    .build()
+                    .withHeaders(headers, accessToken, "Authorization")
+                    .newBuilder()
                     .removeHeader("x-goog-api-key")
                     .headerOrReject("Authorization", "Bearer $accessToken")
                     .headerOrReject("x-goog-user-project", vertexProjectId)
-                    .post(SearchHttp.json(payload))
                     .build()
             } catch (_: ModelError.IllegalHeader) {
                 return ExecuteResult.Failure(
@@ -161,9 +163,8 @@ class GoogleGroundingSearch private constructor(
         }
         val request = try {
             baseRequestBuilder(url)
-                .headerOrReject("x-goog-api-key", key)
                 .post(SearchHttp.json(payload))
-                .build()
+                .build().withHeaders(headers, key, "x-goog-api-key")
         } catch (_: ModelError.IllegalHeader) {
             return ExecuteResult.Failure(
                 WebSearchResult.Failure("authentication_failed", "The configured request header contains unusable characters."),
@@ -175,7 +176,6 @@ class GoogleGroundingSearch private constructor(
     private fun baseRequestBuilder(url: HttpUrl): Request.Builder {
         val builder = Request.Builder()
             .url(url)
-            .withHeaders(headers)
             .header("Accept", "application/json")
         if (headers.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
             builder.header("User-Agent", DEFAULT_USER_AGENT)
@@ -394,7 +394,7 @@ class GoogleGroundingSearch private constructor(
             baseUrl: String = "https://generativelanguage.googleapis.com",
             apiKey: String,
             model: String,
-            client: OkHttpClient = NetProxy.shared.client(),
+            client: OkHttpClient = SearchHttp.shared,
             headers: Map<String, String> = emptyMap(),
             keySupplier: (() -> String?)? = null,
             keyLedger: KeyLedger? = null,
@@ -414,7 +414,7 @@ class GoogleGroundingSearch private constructor(
             location: String = VertexEndpoints.DEFAULT_LOCATION,
             token: BearerToken,
             model: String,
-            client: OkHttpClient = NetProxy.shared.client(),
+            client: OkHttpClient = SearchHttp.shared,
             headers: Map<String, String> = emptyMap(),
             baseUrl: String? = null,
         ): GoogleGroundingSearch {

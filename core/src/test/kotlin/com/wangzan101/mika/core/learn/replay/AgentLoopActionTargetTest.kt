@@ -2,7 +2,6 @@ package com.wangzan101.mika.core.learn.replay
 
 import com.wangzan101.mika.core.agent.AgentLoop
 import com.wangzan101.mika.core.agent.FakeModel
-import com.wangzan101.mika.core.agent.SpeedFlags
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.StopReason
@@ -22,7 +21,7 @@ class AgentLoopActionTargetTest {
     private fun call(name: String, args: String = "{}") = Part.ToolCall("a${++seq}", name, args)
     private fun reply(c: Part.ToolCall) = ModelReply(listOf(c), StopReason.ToolUse, null)
 
-    private fun events(flags: SpeedFlags, result: ActionResult): List<RunEvent> {
+    private fun events(result: ActionResult): List<RunEvent> {
         val screen = FakeScreen().also { it.result = result }
         val m = FakeModel(
             reply(call("phone_observe")),
@@ -31,28 +30,24 @@ class AgentLoopActionTargetTest {
         )
         val got = mutableListOf<RunEvent>()
         val sink = object : RunSink { override fun event(e: RunEvent) { got += e }; override fun media(mediaId: Int, png: ByteArray) {} }
-        runBlocking { AgentLoop(m, toolDispatcher(screen), "BASE", sink = sink, confirmations = null, flags = flags).run("点搜索") }
+        runBlocking { AgentLoop(m, toolDispatcher(screen), "BASE", sink = sink, confirmations = null).run("点搜索") }
         return got
     }
 
-    @Test fun emitsActionTargetAfterWriteWhenReplayOn() {
-        val t = events(SpeedFlags(replay = true), ActionResult.Ok(changed = true)).filterIsInstance<RunEvent.ActionTarget>().single()
+    @Test fun emitsActionTargetAfterWrite() {
+        val t = events(ActionResult.Ok(changed = true)).filterIsInstance<RunEvent.ActionTarget>().single()
         assertEquals("phone_tap", t.tool); assertEquals(2, t.step); assertTrue(t.effective)
         assertEquals(Selector("button", "搜索", "a:id/s", listOf(0, 0, 999, 100), 0, uniqueAtRecord = true), t.target)
         assertEquals("com.x", t.before.packageName)
         // 和同一调用的工具结果按调用 id 配对
-        val all = events(SpeedFlags(replay = true), ActionResult.Ok(changed = true))
+        val all = events(ActionResult.Ok(changed = true))
         val at = all.filterIsInstance<RunEvent.ActionTarget>().single()
         assertTrue(at.callId != null)
         assertEquals(at.callId, all.filterIsInstance<RunEvent.ToolResult>().single { it.tool == "phone_tap" }.callId)
     }
 
     @Test fun ineffectiveWriteMarked() {
-        assertFalse(events(SpeedFlags(replay = true), ActionResult.Ok(changed = false)).filterIsInstance<RunEvent.ActionTarget>().single().effective)
-    }
-
-    @Test fun nothingWhenReplayOff() {
-        assertTrue(events(SpeedFlags.OFF, ActionResult.Ok(changed = true)).none { it is RunEvent.ActionTarget })
+        assertFalse(events(ActionResult.Ok(changed = false)).filterIsInstance<RunEvent.ActionTarget>().single().effective)
     }
 
     @Test fun batchSubStepsEmitActionTargetsAndFrames() {
@@ -66,8 +61,7 @@ class AgentLoopActionTargetTest {
         val sink = object : RunSink { override fun event(e: RunEvent) { got += e }; override fun media(mediaId: Int, png: ByteArray) { shots += mediaId } }
         val screen = FakeScreen().also { it.result = ActionResult.Ok(changed = true) }
         runBlocking {
-            AgentLoop(m, toolDispatcher(screen, recordFrames = true, inlineScreen = true), "BASE", sink = sink, confirmations = null,
-                flags = SpeedFlags(replay = true, batchSteps = true, inlineScreen = true)).run("点搜索")
+            AgentLoop(m, toolDispatcher(screen, recordFrames = true, inlineScreen = true), "BASE", sink = sink, confirmations = null).run("点搜索")
         }
         val targets = got.filterIsInstance<RunEvent.ActionTarget>().filter { it.source == "batch" }
         assertEquals(listOf("phone_tap", "phone_back"), targets.map { it.tool })

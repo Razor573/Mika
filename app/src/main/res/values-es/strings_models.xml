@@ -9,8 +9,6 @@
     <string name="model_context_range">Rango permitido (tokens) · %1$d–%2$d</string>
     <string name="model_context_effective">Presupuesto efectivo (tokens) · Ventana %1$d · Umbral %2$d</string>
     <string name="model_context_save_failed">No se pudieron guardar estos ajustes. Vuelve a abrir el modelo e inténtalo de nuevo.</string>
-    <string name="models_lead">Elige qué modelo hace cada tarea en “Roles”; los modelos vienen de los proveedores conectados abajo.</string>
-    <string name="models_roles">Roles</string>
     <string name="models_providers">Proveedores</string>
     <plurals name="models_providers_count">
         <item quantity="one">%1$d proveedor</item>
@@ -40,7 +38,6 @@
     <string name="models_list_failed">No se pudieron listar los modelos</string>
     <string name="models_url">URL</string>
     <string name="models_key_saved">Guardada</string>
-    <string name="models_change">Cambiar</string>
     <string name="models_change_key">Cambiar clave de API</string>
     <string name="save">Guardar</string>
     <string name="models_models">Modelos</string>
@@ -100,7 +97,7 @@
 
     <!-- 用 ChatGPT 登录 -->
     <string name="chatgpt_use_plan_title">Usa tu plan de ChatGPT</string>
-    <string name="chatgpt_use_plan_body">Usa el uso incluido en tu plan ChatGPT Plus / Pro. Mika no cobra nada aparte.</string>
+    <string name="chatgpt_use_plan_body">Usa el uso incluido en tu plan ChatGPT Go / Plus / Pro / Business. Mika no cobra nada aparte.</string>
     <string name="chatgpt_continue">Continuar con ChatGPT</string>
     <string name="chatgpt_waiting">Termina de iniciar sesión en tu navegador y vuelve a Mika.</string>
     <string name="chatgpt_welcome_title">Estás usando tu plan de ChatGPT</string>
@@ -112,7 +109,7 @@
     <string name="chatgpt_manage_usage">Gestionar el uso</string>
     <string name="chatgpt_plan_note">En Plus, el límite de 5 horas se comparte con tus otras apps que usan el plan.</string>
     <string name="chatgpt_revoke_unconfirmed">Sesión cerrada en este teléfono, pero ChatGPT no lo confirmó. También puedes desconectar Mika en los ajustes de ChatGPT.</string>
-    <string name="chatgpt_fail_denied">Se canceló el inicio de sesión. Si la página decía que el permiso necesario no está disponible: usar tu plan requiere ChatGPT Plus o Pro. Con una cuenta gratuita, añade en su lugar la clave de API de otro proveedor.</string>
+    <string name="chatgpt_fail_denied">Se canceló el inicio de sesión. Si la página decía que el permiso necesario no está disponible: usar tu plan requiere ChatGPT Go / Plus / Pro / Business. Con una cuenta gratuita, añade en su lugar la clave de API de otro proveedor. En ChatGPT Business, además, un administrador del espacio de trabajo debe permitir usar el plan en otras apps (consola de administración › External access).</string>
     <string name="chatgpt_fail_mismatch">La respuesta del inicio de sesión no coincidía con este intento. Inténtalo de nuevo.</string>
     <string name="chatgpt_fail_no_client">ChatGPT no terminó de registrar a Mika. Inténtalo de nuevo.</string>
     <string name="chatgpt_fail_timed_out">Se agotó el tiempo del inicio de sesión. Inténtalo de nuevo.</string>
@@ -121,7 +118,7 @@
     <string name="chatgpt_fail_region">OpenAI no admite la región en la que está tu red. Prueba con otra red.</string>
     <string name="chatgpt_fail_blocked">La protección de OpenAI bloqueó la solicitud. Prueba con otra red o inténtalo más tarde.</string>
     <string name="chatgpt_fail_id_token">No se pudo verificar tu cuenta de ChatGPT. Inténtalo de nuevo.</string>
-    <string name="chatgpt_fail_no_plan">No se permitió a Mika usar tu plan de ChatGPT. Inicia sesión de nuevo y permite el uso del plan (requiere Plus o Pro).</string>
+    <string name="chatgpt_fail_no_plan">No se permitió a Mika usar tu plan de ChatGPT. Inicia sesión de nuevo y permite el uso del plan (requiere Go / Plus / Pro / Business). En ChatGPT Business, además, un administrador del espacio de trabajo debe permitir usar el plan en otras apps (consola de administración › External access).</string>
     <string name="chatgpt_fail_network">No se pudo acceder a ChatGPT. Comprueba tu red e inténtalo de nuevo.</string>
     <string name="chatgpt_page_title">Mika</string>
     <string name="chatgpt_page_done">Sesión iniciada. Vuelve a Mika.</string>
@@ -149,7 +146,7 @@
     <string name="account_signed_in_note_xai">El uso se comparte con otros clientes de esta cuenta.</string>
     <string name="account_signed_out_note">Para revocar también el permiso en xAI, desconéctalo en los ajustes de tu cuenta de xAI.</string>
     <string name="account_manage_xai">Abrir la cuenta de xAI</string>
-    <string name="signin_row_chatgpt">Usa tu plan Plus / Pro</string>
+    <string name="signin_row_chatgpt">Usa tu plan Go / Plus / Pro / Business</string>
     <string name="signin_row_xai">Usa tu suscripción a SuperGrok o X Premium+</string>
     <string name="signin_row_openrouter">Una cuenta para cientos de modelos, pagados con tu propio saldo</string>
     <string name="signin_running">Iniciando sesión…</string>

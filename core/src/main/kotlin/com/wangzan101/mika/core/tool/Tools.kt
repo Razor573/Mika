@@ -54,6 +54,8 @@ class ToolExecution(
     val followUpTools: List<Verb> = emptyList(),
     val playback: com.wangzan101.mika.core.run.record.PlaybackCapture? = null,
     val committed: Boolean = false,
+    /** 动作后读屏已经等稳时的事件计数,只给同一批的下一步用,不写进工具结果。 */
+    internal val stableRevision: Long? = null,
 ) {
     val image: ByteArray? get() = images.firstOrNull()
 
@@ -65,9 +67,10 @@ class ToolExecution(
         followUpTools: List<Verb> = this.followUpTools,
         playback: com.wangzan101.mika.core.run.record.PlaybackCapture? = this.playback,
         committed: Boolean = this.committed,
+        stableRevision: Long? = this.stableRevision,
     ) = ToolExecution(content, changed = changed, outcome = outcome, frame = frame, images = images, record = record,
         screenElements = screenElements, imageIds = imageIds, observations = observations, place = place, waitMs = waitMs, followUpTools = followUpTools,
-        playback = playback, committed = committed)
+        playback = playback, committed = committed, stableRevision = stableRevision)
 
     /** 这次调用把改动落定了(见 [committed])。 */
     fun committing(): ToolExecution = with(committed = true)

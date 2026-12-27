@@ -110,6 +110,7 @@
     <string name="licenses_note_kotlin">%1$s 等，以及 %2$s。%3$s</string>
     <string name="licenses_note_otel">詳細 Trace 的 OTLP 訊息定義。%1$s</string>
     <string name="licenses_note_protobuf">詳細 Trace 的 Protobuf 編碼。%1$s</string>
+    <string name="licenses_note_webrtc">版本 %1$s，ChatGPT Skydive 即時操控用它推送螢幕畫面、收發指令。授權原文見 assets/licenses/WebRTC.txt。%2$s</string>
     <string name="licenses_note_okhttp">版本 %1$s，用於存取模型介面。%2$s</string>
     <string name="licenses_note_okio">版本 %1$s，OkHttp 的相依元件。%2$s</string>
     <string name="licenses_note_androidx">%1$s 等介面與系統元件庫。%2$s</string>

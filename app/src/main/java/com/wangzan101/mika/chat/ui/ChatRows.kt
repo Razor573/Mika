@@ -138,7 +138,8 @@ internal fun timeMarkAt(exchanges: List<Exchange>, index: Int, calls: CallMarks)
 /** 目标消息在 [chatItemKeys] 里的 key;轮次或消息已经不在了时返回 null。 */
 internal fun chatTargetKey(exchanges: List<Exchange>, target: ChatTarget): String? {
     if (target is ChatTarget.Call) return callStartKey(target.callId)
-    val turn = target.turnIndex
+    val runId = (target as? ChatTarget.Status)?.runId
+    val turn = if (runId == null) target.turnIndex else exchanges.indexOfFirst { it.runId == runId }
     val ex = exchanges.getOrNull(turn) ?: return null
     return when (target) {
         is ChatTarget.Message -> {

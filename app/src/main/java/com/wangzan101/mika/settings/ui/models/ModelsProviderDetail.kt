@@ -1,6 +1,7 @@
 package com.wangzan101.mika.settings.ui.models
 
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.i18n.tr
 import androidx.compose.ui.res.stringResource
 import com.wangzan101.mika.ui.components.keepsKeyboard
@@ -10,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +22,7 @@ import com.wangzan101.mika.ui.components.MikaTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,16 +47,21 @@ import com.wangzan101.mika.settings.BaseUrlUpdate
 import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderStore
+import com.wangzan101.mika.settings.ProviderHttpHeader
+import com.wangzan101.mika.settings.ProviderHttpHeaders
 import com.wangzan101.mika.settings.canEditBaseUrl
 import com.wangzan101.mika.ui.components.BarIconButton
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.FieldClearButton
+import com.wangzan101.mika.ui.components.FoldRow
 import com.wangzan101.mika.ui.components.FooterNote
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.GroupLabel
+import com.wangzan101.mika.ui.components.Hairline
 import com.wangzan101.mika.ui.components.ListRow
+import com.wangzan101.mika.ui.components.MikaSwitch
 import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.components.RowValue
 import com.wangzan101.mika.ui.components.TileTone
@@ -97,7 +107,108 @@ class ProviderDetailActions(
     val updateBaseUrl: (String) -> BaseUrlUpdate = { BaseUrlUpdate.Unchanged },
     /** 更新 Vertex AI 项目与区域。 */
     val updateVertexSettings: (String, String) -> Boolean = { _, _ -> false },
+    val saveHeaders: (List<ProviderHttpHeader>, (Boolean) -> Unit) -> Unit = { _, done -> done(false) },
 )
+
+@Composable
+private fun ProviderHeadersSection(
+    provider: Provider, saved: List<ProviderHttpHeader>, actions: ProviderDetailActions,
+) {
+    val c = MikaTheme.colors
+    var expanded by remember { mutableStateOf(false) }
+    var draft by remember(saved) { mutableStateOf(saved) }
+    var saving by remember { mutableStateOf(false) }
+    var success by remember { mutableStateOf<Boolean?>(null) }
+    val normalized = ProviderHttpHeaders.normalize(draft)
+    val problems = normalized.map { ProviderHttpHeaders.problem(normalized, it) }
+
+    fun edit(rows: List<ProviderHttpHeader>) {
+        success = null
+        draft = rows
+    }
+
+    GroupCard {
+        FoldRow(
+            title = stringResource(R.string.provider_custom_headers),
+            icon = MikaIcons.Sliders, first = true, expanded = expanded, onToggle = { expanded = !expanded },
+            trailingText = saved.size.takeIf { it > 0 }?.toString(),
+        ) {
+            if (provider.kind in ProviderConfig.Kind.withApiKey && provider.kind != ProviderConfig.Kind.Vertex) {
+                FooterNote(stringResource(R.string.provider_custom_headers_hint))
+            }
+            draft.forEachIndexed { index, header ->
+                key(header.id) {
+                    val problem = problems[index]
+                    fun update(row: ProviderHttpHeader) = edit(draft.map { if (it.id == row.id) row else it })
+                    Hairline(start = 16.dp)
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MikaTextField(
+                                header.name, { update(header.copy(name = it)) }, Modifier.weight(1f),
+                                label = { Text(stringResource(R.string.mcp_custom_header_name)) },
+                                enabled = !saving, singleLine = true,
+                                isError = problem != null && problem != ProviderHttpHeaders.Problem.Value,
+                            )
+                            BarIconButton(
+                                MikaIcons.Trash, stringResource(R.string.provider_custom_header_delete),
+                                { edit(draft.filterNot { it.id == header.id }) }, enabled = !saving, tint = c.bad,
+                            )
+                        }
+                        MikaTextField(
+                            header.value, { update(header.copy(value = it)) }, Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.mcp_custom_header_value)) },
+                            enabled = !saving, singleLine = true, secret = true,
+                            isError = problem == ProviderHttpHeaders.Problem.Value,
+                        )
+                        if (problem != null) {
+                            val message = when (problem) {
+                                ProviderHttpHeaders.Problem.Name -> R.string.provider_header_invalid_name
+                                ProviderHttpHeaders.Problem.Duplicate -> R.string.provider_header_duplicate
+                                ProviderHttpHeaders.Problem.Value -> R.string.provider_header_invalid_value
+                            }
+                            Text(stringResource(message), style = MikaType.Caption, color = c.bad)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val label = stringResource(R.string.provider_custom_header_enabled)
+                            Text(label, Modifier.weight(1f), style = MikaType.Body)
+                            MikaSwitch(
+                                header.enabled, { update(header.copy(enabled = it)) },
+                                Modifier.semantics { contentDescription = label }, enabled = !saving,
+                            )
+                        }
+                    }
+                }
+            }
+            ListRow(
+                MikaIcons.Plus, stringResource(R.string.mcp_custom_add_header), first = draft.isEmpty(),
+                onClick = if (saving) null else ({ edit(draft + ProviderHttpHeader("", "")) }),
+            )
+            if (draft != saved) {
+                MikaButton(
+                    ModelsCopy.SAVE, {
+                        saving = true
+                        actions.saveHeaders(normalized) { ok ->
+                            saving = false
+                            success = ok
+                            if (ok) draft = normalized
+                        }
+                    },
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    enabled = !saving && problems.all { it == null }, kind = ButtonKind.Secondary, size = ButtonSize.Medium,
+                )
+            }
+            success?.let { ok ->
+                FooterNote(
+                    stringResource(if (ok) R.string.provider_custom_headers_saved else R.string.provider_custom_headers_failed),
+                    color = if (ok) c.ok else c.bad,
+                )
+            }
+        }
+    }
+}
 
 /**
  * 密钥池的密钥区:标题按池里 Key 的数量说话,每把 Key 一行(多把时可单独移除),末尾常驻「添加」。
@@ -149,8 +260,8 @@ internal fun KeyPoolSection(
         } else {
             keys.forEachIndexed { i, k ->
                 val displayKey = if (showKeys) k else when {
-                    k.length > 14 -> "${k.take(8)}…${k.takeLast(4)}"
-                    k.length > 8  -> "${k.take(4)}…${k.takeLast(4)}"
+                    k.length > 14 -> "${k.takeWhole(8)}…${k.takeLast(4)}"
+                    k.length > 8  -> "${k.takeWhole(4)}…${k.takeLast(4)}"
                     else          -> "••••••••"
                 }
                 ListRow(null, stringResource(R.string.model_key_number, i + 1), subtitle = displayKey, first = i == 0) {
@@ -359,6 +470,8 @@ fun ProviderDetailContent(ui: ModelSetupUi, p: Provider, actions: ProviderDetail
             )
             }
         }
+
+        key(p.id) { ProviderHeadersSection(p, ui.providerHeaders[p.id].orEmpty(), actions) }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             GroupLabel(ModelsCopy.MODELS, Modifier.weight(1f))

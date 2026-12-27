@@ -59,8 +59,6 @@ object SkillsSync {
             // 技能目录沙箱写得动:整棵删要按句柄走,中途被换成链接的目录不跟进去
             dirs.gate.deleteTree(dirs.root, dirs.skills.name)
             check(staging.renameTo(dirs.skills)) { "could not move synced skills into place" }
-            // 旧版本按标记文件判断,已不再使用
-            File(dirs.root, "skills.sha256").delete()
         }
     } }
 

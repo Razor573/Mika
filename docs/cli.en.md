@@ -194,7 +194,7 @@ All paths below are relative to `/api/v1` and use the same Bearer authentication
 | GET /tasks?limit=10 | Recent remote tasks; limit 1–50. When older tasks remain, `next_before` is the `before` value for the next page. |
 | GET /tasks/ID | Current task state. |
 | GET /tasks/ID/export | The redacted run record as one JSON object. With `?events=jsonl` and `application/x-ndjson` in Accept, NDJSON instead. Accepts only `events` and `offset`. With `offset=N` the reply is one chunk: up to 512 KiB of Base64 `data` from that byte offset, the record's total `size`, `next_offset` (null at the end) and the whole record's `sha256`. Follow `next_offset` and join; a different `sha256` means the record changed, so restart at 0. Available when discovery lists `run_export_chunks`. |
-| POST /tasks/ID/wait | timeout_s 1–50, default 30; state and changed. |
+| POST /tasks/ID/wait | timeout_s 1–50, default 20; state and changed. |
 | POST /tasks/ID/answer | text; returns task_id and accepted. |
 | POST /tasks/ID/steer | text; 202 with task_id, message_id and accepted. Only accepts running tasks. |
 | POST /tasks/ID/cancel | Empty object; 202 when accepted, 200 for an already-terminal task; returns accepted. |

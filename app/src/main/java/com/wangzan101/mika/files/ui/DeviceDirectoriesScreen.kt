@@ -31,6 +31,7 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.cap.phone.shell.HelperHub
 import com.wangzan101.mika.cap.sandbox.GrantedFolderFiles
 import com.wangzan101.mika.core.cap.sandbox.FolderFiles
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.settings.DeviceDirectoryStore
 import com.wangzan101.mika.settings.DeviceDirectoryStore.WriteAccess
 import com.wangzan101.mika.ui.components.*
@@ -244,7 +245,7 @@ fun DeviceDirectoriesScreen(store: DeviceDirectoryStore, hub: HelperHub, onBack:
                         Text(folderLabel(it.displayLocation, it.name), Modifier.padding(bottom = 12.dp), style = MikaType.Caption, color = c.ink3)
                     }
                     MikaTextField(
-                        description, { description = it.take(500) }, Modifier.fillMaxWidth(),
+                        description, { description = it.takeWhole(500) }, Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.device_dirs_description)) },
                         supportingText = { Text("${description.length} / 500") },
                         minLines = 2, maxLines = 5,
@@ -263,7 +264,7 @@ fun DeviceDirectoriesScreen(store: DeviceDirectoryStore, hub: HelperHub, onBack:
 }
 
 private fun String.preview(): String = lineSequence().joinToString(" ").let {
-    if (it.length > 48) it.take(48) + "…" else it
+    if (it.length > 48) it.takeWhole(48) + "…" else it
 }
 
 @Composable

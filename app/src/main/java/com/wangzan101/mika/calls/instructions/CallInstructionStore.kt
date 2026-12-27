@@ -9,6 +9,7 @@ import com.wangzan101.mika.calls.requireCall
 
 import android.content.Context
 import com.wangzan101.mika.backup.PlainData
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
@@ -97,7 +98,7 @@ class CallInstructionStore internal constructor(
     }
 
     private fun persist(next: List<CallInstruction>) {
-        val saved = runCatching { backend.write(json.encodeToString(next)) }.getOrDefault(false)
+        val saved = runCatchingLogged("call instructions write") { backend.write(json.encodeToString(next)) }.getOrDefault(false)
         if (!saved) {
             failure.value = CallMsg.INSTR_SAVE_FAILED_KEPT()
             throw CallStateError(CallMsg.INSTR_SAVE_FAILED())

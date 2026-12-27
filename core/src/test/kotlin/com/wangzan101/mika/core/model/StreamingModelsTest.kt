@@ -222,5 +222,10 @@ class StreamingModelsTest {
         val retried = server.takeRequest().body.readUtf8()
         assertTrue(retried.contains("\"stream\":true"))
         assertTrue(!retried.contains("stream_options"))
+        // 被拒过就记住:这个模型之后的流式请求不再带,不必每次先挨一个 400
+        server.enqueue(stream("""{"choices":[{"delta":{"content":"再来"},"finish_reason":"stop"}]}""", "[DONE]"))
+        assertEquals(listOf(Part.Text("再来")), model.completeStreaming("s", user, emptyList()) {}.parts)
+        assertTrue(!server.takeRequest().body.readUtf8().contains("stream_options"))
+        assertEquals(3, server.requestCount)
     }
 }

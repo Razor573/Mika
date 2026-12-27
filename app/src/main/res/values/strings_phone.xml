@@ -4,7 +4,6 @@
     <string name="phone_intro">Mika uses apps for you on a separate virtual screen, so you can keep using your phone. For this it borrows Android’s built-in “USB debugging” and “Wireless debugging”: pair once and Mika connects automatically from then on — no computer needed. Web and file tasks work without this. Don’t change any other switch in Developer options unless Mika asks you to: some can erase your phone.</string>
     <string name="phone_later">Not now</string>
     <string name="phone_bar_title">Phone control</string>
-    <string name="phone_skip_note">You can skip this for now and just use web, files and chat; Mika will remind you the first time it needs an app.</string>
     <string name="phone_unavailable">This environment can’t operate the apps on your phone; chat, web, files and calculations work as usual.</string>
     <string name="phone_unavailable_reason">Phone control needs Android’s Developer options and Wireless debugging, and neither is available here.</string>
     <string name="phone_step_dev">Turn on Developer options</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">Nothing after a few seconds? Swipe down and enter the code in “%1$s”</string>
     <string name="phone_turned_on_next">It’s on, next</string>
     <string name="phone_revisit_back">Back to where I was</string>
-    <string name="phone_revisit_note">Tap any step above to go back and redo it.</string>
     <string name="phone_suspect_dev">Mika reads “Developer options” as off (some phones report it wrong). Go back and make sure it’s on.</string>
     <string name="phone_suspect_wireless_off">“Wireless debugging” seems to be off: Mika reads it as off. Go back and make sure it’s on and you’re on Wi-Fi.</string>
     <string name="phone_suspect_wireless_unreadable">This phone doesn’t let Mika read the “Wireless debugging” switch. Go back and make sure it’s on and you’re on Wi-Fi.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Open Wi-Fi settings</string>
     <string name="phone_open_wireless">Turn on Wireless debugging</string>
     <string name="phone_reconnect">Reconnect</string>
-    <string name="phone_row_sub">Uses wireless debugging to control apps on a virtual screen</string>
     <string name="phone_wireless_off">Wireless debugging off</string>
     <string name="phone_connecting">Connecting</string>
     <string name="phone_line_running">Connected and able to use apps</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s; %2$s</string>
     <string name="phone_no_wifi_line">No Wi-Fi; resumes once you join any Wi-Fi</string>
     <string name="phone_wifi_not_allowed_line">Turn on Wireless debugging once yourself and tick “Always allow on this network”</string>
-    <string name="phone_repair_sub">If it won’t connect, or after changing phone settings</string>
     <string name="phone_degraded">Phone control isn’t ready, so Mika can’t use apps this time; web and files work as usual.</string>
     <string name="phone_channel">Pairing</string>
     <string name="phone_notify_enter_title">Enter pairing code</string>

@@ -67,8 +67,9 @@ class RemoteTaskRecoveryDeviceTest {
                 db.version = 1
             }
             RemoteTaskReceipts(app, name).use { store ->
-                assertEquals(TaskState.Cancelled, store.find("legacy", owner = "one")!!.state)
-                assertNull(store.find("legacy", owner = "two"))
+                assertEquals(TaskState.Cancelled, store.find("legacy")!!.state)
+                // v1 的旧任务没有归属,不再让第一台读到它的电脑认领
+                assertNull(store.find("legacy", owner = "one"))
                 store.insert(task.copy(owner = "one"), true, fileRequest = "original files")
                 store.finish(task.id, TaskState.Cancelled, emptyList(), runId = "saved-run")
                 store.saveFiles(task.id, listOf(item))

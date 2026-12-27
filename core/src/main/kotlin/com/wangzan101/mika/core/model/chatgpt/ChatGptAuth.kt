@@ -65,7 +65,7 @@ class SignInException(val reason: SignInFailure, detail: String = "", cause: Thr
 /**
  * 「用 ChatGPT 登录」并用用户的 ChatGPT 套餐额度调用模型(OpenAI 为开源、本机运行的 App 提供的这条路):
  * 公开客户端、没有密钥,授权码 + PKCE(S256)。第一次用 `dynamic_agent_client` 注册,回调里给出这个账号专属的
- * client_id,之后换令牌、刷新、再登录都用它。本机标识([hostId],`urn:uuid:…`)每台设备生成一次、一直用。
+ * client_id,之后换令牌、刷新、登录过期后的再登录都用它(App 里退出登录会把注册忘掉,下次重新注册)。本机标识([hostId],`urn:uuid:…`)每台设备生成一次、一直用。
  * 回调地址只能是 `http://127.0.0.1:<端口>/auth/callback`(端口可变)。
  *
  * ID 令牌按发布的 JWKS 验签(RS256),核对签发方、受众(= client_id)、过期时间和这次的 nonce;

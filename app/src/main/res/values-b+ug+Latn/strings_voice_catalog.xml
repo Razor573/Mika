@@ -58,6 +58,7 @@
     <string name="voice_catalog_protocol_tts_chat_completions_audio">Chat Completions awazi</string>
     <string name="voice_catalog_protocol_realtime_volc_duplex">Volcano qosh yönilishlik</string>
     <string name="voice_catalog_protocol_realtime_openai_realtime">OpenAI heqiqiy waqitliq</string>
+    <string name="voice_catalog_protocol_realtime_gemini_live">Gemini Live</string>
     <string name="voice_catalog_tts_sample">Yaxshimusiz, bu bir qëtimliq awaz siniqi.</string>
     <string name="voice_catalog_provider_id_placeholder">Mesilen openai-main</string>
     <string name="voice_catalog_account_owned_placeholder">Mesilen Doubao heqiqiy waqitliq awazi</string>

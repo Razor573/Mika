@@ -406,8 +406,10 @@ fun ChatWithDrawer(
                     )
                 }
                 // 删掉的对话当场不列,不等后台删完
-                val sections = remember(all, current, others, runningByShown, deleted, projects) {
+                val pendingReplyTitles by vm.pendingReplyTitles.collectAsState()
+                val sections = remember(all, current, others, runningByShown, deleted, projects, pendingReplyTitles) {
                     drawerSections(all.filter { it.id !in deleted }, current, others.filter { it !in deleted }, vm::runningGoal, System.currentTimeMillis(), projects = projects,
+                        pendingReplyTitles = pendingReplyTitles.filterKeys { it !in deleted },
                         otherSubtitle = { id -> deskWorkLine(id, runningByShown, vm::runningGoal) })
                 }
                 // 归档视图里的行:按归档时间倒序,最近收起来的在前;副标题写清所属项目和归档了多久
@@ -725,6 +727,7 @@ fun ChatWithDrawer(
             runningTasks = impacts.count { it.runningTask },
             schedules = impacts.sumOf { it.schedules },
             keptChildren = impacts.sumOf { it.keptChildren },
+            projectFilesKept = impacts.any { it.sharedWorkspace },
             onConfirm = {
                 confirmingMany = null
                 exitSelection()

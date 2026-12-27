@@ -34,37 +34,34 @@ class ScreenElementTableTest {
         val screen = buildJsonObject { put("snapshotId","s2"); put("tree","exact tree"); put("elements",rows) }
         fun wrap(s: JsonObject) = buildJsonObject { put("screen",s); put("obsIds", JsonArray(listOf(JsonPrimitive(17)))) }
         val raw = wrap(screen)
-        val packed = Json.parseToJsonElement(ScreenElementTable.text(raw, true)).jsonObject
+        val packed = Json.parseToJsonElement(ScreenElementTable.text(raw)).jsonObject
         val inner = packed.getValue("screen").jsonObject
         assertTrue("elementTables" in inner); assertFalse("elements" in inner)
         assertEquals(rows, unpack(inner))
         assertEquals(rows.toString(), unpack(inner).toString())
         assertEquals(screen - "elements", inner - "elementTables")
         assertEquals(raw["obsIds"], packed["obsIds"])
-        assertEquals(raw.toString(), ScreenElementTable.text(raw, false))
         assertTrue(TokenEstimate.of(packed.toString()) < TokenEstimate.of(raw.toString()))
         val error = JsonObject(raw + ("ok" to JsonPrimitive(false)))
-        assertEquals(error.toString(), ScreenElementTable.text(error, true))
+        assertEquals(error.toString(), ScreenElementTable.text(error))
         val small = JsonObject(screen + ("elements" to JsonArray(rows.take(1))))
-        assertEquals(small.toString(), ScreenElementTable.text(small, true))
+        assertEquals(small.toString(), ScreenElementTable.text(small))
         val noSavings = buildJsonObject {
             put("snapshotId", "s1"); put("tree", "x".repeat(500))
             put("elements", JsonArray(List(3) { buildJsonObject { put("x", it) } }))
         }
-        assertEquals(noSavings.toString(), ScreenElementTable.text(noSavings, true))
+        assertEquals(noSavings.toString(), ScreenElementTable.text(noSavings))
         for (field in listOf("base" to JsonPrimitive("s1"), "full" to JsonPrimitive(false))) {
             val diff = wrap(JsonObject(screen + field)).toString()
-            assertEquals(diff, ScreenElementTable.text(Json.parseToJsonElement(diff).jsonObject, true))
+            assertEquals(diff, ScreenElementTable.text(Json.parseToJsonElement(diff).jsonObject))
         }
     }
 
     @Test fun firstObservationSupportsRefTapAndRawSourceRemainsInRecord() = runTest {
-        val original = observeAndTap(false)
-        val packed = observeAndTap(true)
-        assertTrue(TokenEstimate.of(packed) < TokenEstimate.of(original))
+        assertTrue("elementTables" in observeAndTap())
     }
 
-    private suspend fun observeAndTap(enabled: Boolean): String {
+    private suspend fun observeAndTap(): String {
         val screen = ScriptedScreen(listOf(Screen("com.example.fixture", (1..14).map { button("@e$it","选项$it") })))
         val dispatcher = toolDispatcher(screen)
         val events = mutableListOf<RunEvent>()
@@ -78,8 +75,8 @@ class ScreenElementTableTest {
                     1 -> Part.ToolCall("read", "phone_observe", "{}")
                     2 -> {
                         val s = Json.parseToJsonElement(result!!.content).jsonObject
-                        assertEquals(enabled, "elementTables" in s); assertEquals(!enabled, "elements" in s)
-                        val target = (if (enabled) unpack(s) else s.getValue("elements").jsonArray).single { it.jsonObject["name"] == JsonPrimitive("选项7") }.jsonObject
+                        assertTrue("elementTables" in s); assertFalse("elements" in s)
+                        val target = unpack(s).single { it.jsonObject["name"] == JsonPrimitive("选项7") }.jsonObject
                         Part.ToolCall("tap", "phone_tap", buildJsonObject {
                             put("ref",target.getValue("ref")); put("snapshotId",s.getValue("snapshotId"))
                         }.toString())
@@ -89,11 +86,12 @@ class ScreenElementTableTest {
                 return ModelReply(listOf(call), StopReason.ToolUse, null)
             }
         }
-        val outcome = AgentLoop(model, dispatcher, "BASE", flags = SpeedFlags(tablesAtBirth = enabled),
+        val outcome = AgentLoop(model, dispatcher, "BASE",
             sink = object : RunSink { override fun event(e: RunEvent) { events += e } }).run("选择选项7")
         assertTrue(outcome.toString(), outcome is TaskState.Succeeded)
         assertEquals(listOf("tap @e7 s1"), screen.calls)
-        assertEquals(2, views.size); assertEquals(views.first().content, views.last().content)
+        // 点完没再读就回答:被提醒一次先读结果,第二次照常收下,所以读屏结果一共随三次请求发出
+        assertEquals(3, views.size); assertEquals(views.first().content, views.last().content)
         val recorded = events.filterIsInstance<RunEvent.ToolResult>().single { it.tool == "phone_observe" }
         assertTrue(recorded.resultJson.contains("\"elements\"")); assertFalse(recorded.resultJson.contains("elementTables"))
         assertTrue("s1" in visibleReads(listOf(Message(Role.Tool, listOf(views.first()), Author.Mika))))

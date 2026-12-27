@@ -5,6 +5,7 @@
     <string name="tag_declined">拒否しました</string>
     <string name="tag_needs_ok">許可が必要でした</string>
     <string name="tag_takeover">引き継ぎをお願いしました</string>
+    <string name="tag_takeover_unavailable">引き継ぎを頼めませんでした</string>
     <string name="tag_barrier">障害にぶつかりました</string>
     <string name="timing_unrecorded">時間は記録されていません</string>
     <string name="timing_total">約 %1$s</string>

@@ -5,9 +5,10 @@ import android.media.MediaRecorder
 import com.wangzan101.mika.calls.CallInputPacer
 import com.wangzan101.mika.calls.CallPlaybackQueue
 import com.wangzan101.mika.calls.CallRealtimeSession
-import com.wangzan101.mika.calls.VolcRealtimeEvent
-import com.wangzan101.mika.calls.VolcRealtimeException
+import com.wangzan101.mika.calls.RealtimeEvent
+import com.wangzan101.mika.calls.RealtimeException
 import com.wangzan101.mika.calls.VolcRealtimeProtocol
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -52,7 +53,7 @@ enum class EndReason { Hangup, Notification, IncomingCall, Idle, Background;
     }
 }
 
-enum class VoiceCallError { Auth, ConnectTimeout, Disconnected, RateLimited, Provider, MicSilent, AudioFocus, Playback, Busy }
+enum class VoiceCallError { Auth, ModelUnavailable, ConnectTimeout, Disconnected, RateLimited, Provider, MicSilent, AudioFocus, Playback, Busy }
 
 /**
  * 应用内实时语音通话编排。一次接通的全链:等前台 RESUMED → 电话忙检测 → 音频焦点 → 连接实时会话 →
@@ -76,6 +77,8 @@ class VoiceCallSession(
     private val requestGate: VoiceCallRequest = VoiceCallRequest(echoWindow),
     /** 模型调的前台工具(带原话的已过安全闸,原话换成放行的当轮转写);装配方执行后用同一 callId 回结果。 */
     private val onDeskCall: (callId: String, name: String, args: JsonObject) -> Unit = { _, _, _ -> },
+    /** Provider cancelled calls that must not continue running or report results. */
+    private val onDeskCallCancellation: (callIds: Set<String>) -> Unit = {},
     /** 打的字会话接不了(实时会话不收文字)时交给装配方直接派单,结果在本地显示。 */
     private val onTypedText: (text: String) -> Unit = {},
     private val onUserTranscript: (text: String, isFinal: Boolean) -> Unit = { _, _ -> },
@@ -114,6 +117,12 @@ class VoiceCallSession(
     /** 最近一次有新内容的时刻(clockNanos);静默计时从这里算。 */
     @Volatile private var lastActivityNanos = 0L
 
+    /** 进入「在想」的时刻(clockNanos);模型每吐一个字、出一块音频或再调一次工具就重置,超过 [THINKING_TIMEOUT_MS] 没动静算断连。 */
+    @Volatile private var thinkingSinceNanos = 0L
+
+    // 标准通话收到文字后会先中断上一轮播报。收到新音频前，旧播放不能结束这次等待。
+    private var waitingForTypedReply = false
+
     /** 已经问过「还在吗」、还没等到你或任务的新动静:这期间 Mika 自己说的话不重新计时(那就是在念提醒)。 */
     @Volatile private var idleWarned = false
 
@@ -148,7 +157,10 @@ class VoiceCallSession(
      * 由装配方显示后告诉会话。正在播报时不动,播完自然回到听。
      */
     fun onLocalReply() {
-        _turn.compareAndSet(VoiceCallTurn.Thinking, VoiceCallTurn.Listening)
+        synchronized(lock) {
+            waitingForTypedReply = false
+            _turn.compareAndSet(VoiceCallTurn.Thinking, VoiceCallTurn.Listening)
+        }
     }
 
     /** 此刻接通的会话;没接通时为 null。 */
@@ -165,7 +177,7 @@ class VoiceCallSession(
         if (_state.value !is VoiceCallState.Active) return
         markActivity(fromMika = false)
         onUserTranscript(clean, true)
-        _turn.value = VoiceCallTurn.Thinking
+        beginThinking(typed = true)
         requestGate.onUserTranscript(clean, fromProvider = false)
         if (live?.sendUserText(clean) == true) return
         requestGate.acceptTyped(clean)
@@ -239,6 +251,7 @@ class VoiceCallSession(
                 // 启动竞速:上一终态已被 end/hangup 落下时,本次尝试直接放弃
                 if (terminal && _state.value !is VoiceCallState.Failed) return
                 terminal = false
+                waitingForTypedReply = false
             }
             _state.value = VoiceCallState.Connecting
             _turn.value = VoiceCallTurn.Listening
@@ -264,7 +277,7 @@ class VoiceCallSession(
             throw cancelled // 外部取消不是失败,终态由取消方决定
         } catch (failure: VoiceCallFailure) {
             fail(failure.error, attempt)
-        } catch (error: VolcRealtimeException) {
+        } catch (error: RealtimeException) {
             fail(error.kind.toVoiceCallError(), attempt)
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
@@ -340,6 +353,7 @@ class VoiceCallSession(
                 launch { writeLoop(queue) }
                 launch { pumpMic(realtime) }
                 launch { watchSpeaking() }
+                launch { watchThinking() }
                 idleMs?.let { limit -> launch { watchIdle(realtime, limit) } }
                 // 系统通话(来电/去电)会顶掉我们的通话:通话中轮询音频模式,进来就以「来电」收场
                 launch {
@@ -380,7 +394,7 @@ class VoiceCallSession(
 
     private suspend fun readEvents(realtime: CallRealtimeSession, queue: CallPlaybackQueue): Unit = coroutineScope {
         // OpenAI 的当轮转写和回复并行生成,function_call 可能先到:先扣住,等转写登记(最多 HELD_CALL_MS)再过闸
-        val held = mutableListOf<VolcRealtimeEvent.FunctionCall>()
+        val held = mutableListOf<RealtimeEvent.FunctionCall>()
         var awaitingTranscript = false
         var holdTimer: Job? = null
         fun releaseHeld() = synchronized(held) {
@@ -391,7 +405,7 @@ class VoiceCallSession(
             held.clear()
             calls.forEach { handleFunctionCall(realtime, it) }
         }
-        fun onFunctionCall(event: VolcRealtimeEvent.FunctionCall) = synchronized(held) {
+        fun onFunctionCall(event: RealtimeEvent.FunctionCall) = synchronized(held) {
             if (!awaitingTranscript) return@synchronized handleFunctionCall(realtime, event)
             held += event
             if (holdTimer == null) holdTimer = launch {
@@ -407,33 +421,38 @@ class VoiceCallSession(
             echoWindow.append(text)
             onAssistantTranscript(text, final)
         }
-        fun listen() {
+        fun listen() = synchronized(lock) {
+            waitingForTypedReply = false
             _turn.value = VoiceCallTurn.Listening
         }
         realtime.events.collect { event ->
             when (event) {
-                is VolcRealtimeEvent.Audio -> {
+                is RealtimeEvent.Audio -> {
                     markActivity(fromMika = true)
+                    if (event.pcm.isNotEmpty()) synchronized(lock) { waitingForTypedReply = false }
+                    thinkingSinceNanos = clockNanos()
                     if (queue.offer(event.pcm) == null) throw VoiceCallFailure(VoiceCallError.Playback)
                 }
-                VolcRealtimeEvent.UserSpeaking, VolcRealtimeEvent.AssistantInterrupted -> {
-                    if (event == VolcRealtimeEvent.UserSpeaking) markActivity(fromMika = false)
+                RealtimeEvent.UserSpeaking, RealtimeEvent.AssistantInterrupted -> {
+                    if (event == RealtimeEvent.UserSpeaking) markActivity(fromMika = false)
                     // 用户又开口:上一句话授权的调用到此为止
-                    if (event == VolcRealtimeEvent.UserSpeaking) {
+                    if (event == RealtimeEvent.UserSpeaking) {
                         releaseHeld()
                         requestGate.onUserTurnStart()
                         synchronized(held) { awaitingTranscript = true }
                     }
-                    queue.invalidate()
+                    synchronized(lock) {
+                        queue.invalidate()
+                        if (event == RealtimeEvent.UserSpeaking || !waitingForTypedReply) listen()
+                    }
                     audio.interruptPlayback()
                     _speakerLevel.value = 0f
                     flushAssistantText(final = false)
-                    listen()
                 }
-                is VolcRealtimeEvent.UserTranscript -> {
+                is RealtimeEvent.UserTranscript -> {
                     markActivity(fromMika = false)
                     onUserTranscript(event.text, event.isFinal)
-                    if (event.isFinal && event.isCurrentTurn) _turn.value = VoiceCallTurn.Thinking
+                    if (event.isFinal && event.isCurrentTurn) beginThinking()
                     if (event.isFinal) requestGate.onTranscriptionObserved()
                     // 先登记当轮 final+complete 转写,之后的 function_call 才有资格过闸
                     if (event.isFinal && event.isCompleteFinal && event.isCurrentTurn && !event.hasUnresolvedPriorTurn) {
@@ -441,34 +460,42 @@ class VoiceCallSession(
                     }
                     if (event.isFinal && event.isCurrentTurn) releaseHeld()
                 }
-                is VolcRealtimeEvent.AssistantTranscript -> {
+                is RealtimeEvent.AssistantTranscript -> {
                     markActivity(fromMika = true)
+                    thinkingSinceNanos = clockNanos()
                     val room = MAX_ASSISTANT_TURN_CHARS - assistantText.length
                     if (room > 0) {
-                        assistantText.append(event.delta.take(room))
+                        assistantText.append(event.delta.takeWhole(room))
                         onAssistantDraft(assistantText.toString())
                     }
                 }
-                VolcRealtimeEvent.AssistantTextEnded -> flushAssistantText(final = true)
-                VolcRealtimeEvent.UserTranscriptionEmpty, VolcRealtimeEvent.UserTranscriptionFailed -> {
+                RealtimeEvent.AssistantTextEnded -> flushAssistantText(final = true)
+                RealtimeEvent.UserTranscriptionEmpty, RealtimeEvent.UserTranscriptionFailed -> {
                     requestGate.onTranscriptionObserved()
                     releaseHeld()
                     listen()
                 }
-                is VolcRealtimeEvent.FunctionCall -> onFunctionCall(event)
-                is VolcRealtimeEvent.Failed -> throw event.error
-                VolcRealtimeEvent.Closed -> throw VolcRealtimeException(VolcRealtimeException.Kind.NETWORK)
+                is RealtimeEvent.FunctionCall -> {
+                    thinkingSinceNanos = clockNanos() // 这轮思考还活着,调工具后重新计时
+                    onFunctionCall(event)
+                }
+                is RealtimeEvent.ToolCallCancellation -> {
+                    synchronized(held) { held.removeAll { it.callId in event.callIds } }
+                    onDeskCallCancellation(event.callIds)
+                }
+                is RealtimeEvent.Failed -> throw event.error
+                RealtimeEvent.Closed -> throw RealtimeException(RealtimeException.Kind.NETWORK)
                 else -> Unit
             }
         }
-        throw VolcRealtimeException(VolcRealtimeException.Kind.NETWORK)
+        throw RealtimeException(RealtimeException.Kind.NETWORK)
     }
 
     /**
      * 带原话(words)的前台工具先过安全闸,放行的原话核对过是在复述当轮转写,换成整句交出去;
      * 不带原话的照样交出去,由前台执行器拒掉(四个工具都要原话)。
      */
-    private fun handleFunctionCall(realtime: CallRealtimeSession, event: VolcRealtimeEvent.FunctionCall) {
+    private fun handleFunctionCall(realtime: CallRealtimeSession, event: RealtimeEvent.FunctionCall) {
         if (event.name !in VolcRealtimeProtocol.deskToolNames) return
         val words = event.arguments["words"] ?: return onDeskCall(event.callId, event.name, event.arguments)
         val utterance = (words as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
@@ -505,7 +532,7 @@ class VoiceCallSession(
                 index += count
                 if (position == frameBytes) {
                     if (!pacer.send { realtime.sendPcm16(frame) }) {
-                        throw VolcRealtimeException(VolcRealtimeException.Kind.NETWORK)
+                        throw RealtimeException(RealtimeException.Kind.NETWORK)
                     }
                     position = 0
                 }
@@ -521,10 +548,13 @@ class VoiceCallSession(
             try {
                 if (queue.isCurrent(block)) {
                     audio.writePlayback(pcm, block.byteCount)
-                    _speakerLevel.value = levelOf(pcm, block.byteCount)
-                    lastSpokeNanos = clockNanos()
-                    markActivity(fromMika = true)
-                    _turn.value = VoiceCallTurn.Speaking
+                    synchronized(lock) {
+                        if (!queue.isCurrent(block) || waitingForTypedReply) return@synchronized
+                        _speakerLevel.value = levelOf(pcm, block.byteCount)
+                        lastSpokeNanos = clockNanos()
+                        markActivity(fromMika = true)
+                        _turn.value = VoiceCallTurn.Speaking
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -542,8 +572,25 @@ class VoiceCallSession(
         while (true) {
             delay(TURN_POLL_MS)
             if (_turn.value == VoiceCallTurn.Speaking && clockNanos() - lastSpokeNanos >= SPEAKING_IDLE_MS * 1_000_000L) {
-                _turn.value = VoiceCallTurn.Listening
+                _turn.compareAndSet(VoiceCallTurn.Speaking, VoiceCallTurn.Listening)
                 _speakerLevel.value = 0f
+            }
+        }
+    }
+
+    private fun beginThinking(typed: Boolean = false) = synchronized(lock) {
+        waitingForTypedReply = typed
+        thinkingSinceNanos = clockNanos()
+        _turn.value = VoiceCallTurn.Thinking
+    }
+
+    /** 模型进了「在想」却一直没吐字、没出音频、没再调工具:过 [THINKING_TIMEOUT_MS] 算断连,落失败给明确提示,不让人干等。 */
+    private suspend fun watchThinking() {
+        while (true) {
+            delay(TURN_POLL_MS)
+            if (_turn.value != VoiceCallTurn.Thinking) continue
+            if (clockNanos() - thinkingSinceNanos >= THINKING_TIMEOUT_MS * 1_000_000L) {
+                throw VoiceCallFailure(VoiceCallError.Disconnected)
             }
         }
     }
@@ -572,6 +619,8 @@ class VoiceCallSession(
         /** 播放停了多久算这轮说完。 */
         const val SPEAKING_IDLE_MS = 700L
         const val TURN_POLL_MS = 100L
+        /** 模型进了「在想」却没动静多久算断连(卡死/半断也照这个提示失败,不让人干等)。 */
+        const val THINKING_TIMEOUT_MS = 90_000L
         /** 当轮转写还没到时,工具调用最多扣这么久再过闸。 */
         const val HELD_CALL_MS = 3_000L
         private const val MAX_ASSISTANT_TURN_CHARS = 1_024
@@ -579,13 +628,14 @@ class VoiceCallSession(
     }
 }
 
-private fun VolcRealtimeException.Kind.toVoiceCallError(): VoiceCallError = when (this) {
-    VolcRealtimeException.Kind.AUTH -> VoiceCallError.Auth
-    VolcRealtimeException.Kind.TIMEOUT -> VoiceCallError.ConnectTimeout
-    VolcRealtimeException.Kind.RATE_LIMITED -> VoiceCallError.RateLimited
-    VolcRealtimeException.Kind.NETWORK -> VoiceCallError.Disconnected
-    VolcRealtimeException.Kind.PROTOCOL,
-    VolcRealtimeException.Kind.PROVIDER,
-    VolcRealtimeException.Kind.BACKPRESSURE,
+private fun RealtimeException.Kind.toVoiceCallError(): VoiceCallError = when (this) {
+    RealtimeException.Kind.AUTH -> VoiceCallError.Auth
+    RealtimeException.Kind.MODEL_UNAVAILABLE -> VoiceCallError.ModelUnavailable
+    RealtimeException.Kind.TIMEOUT -> VoiceCallError.ConnectTimeout
+    RealtimeException.Kind.RATE_LIMITED -> VoiceCallError.RateLimited
+    RealtimeException.Kind.NETWORK -> VoiceCallError.Disconnected
+    RealtimeException.Kind.PROTOCOL,
+    RealtimeException.Kind.PROVIDER,
+    RealtimeException.Kind.BACKPRESSURE,
     -> VoiceCallError.Provider
 }

@@ -22,6 +22,7 @@ internal fun ShellService.createVirtualDisplay(surface: Surface, width: Int, hei
     ensureOrientationWatch()
     setImePolicy(id)
     if (DisplayAwake.needed(flags, FLAG_OWN_DISPLAY_GROUP, displayGroup(id))) awake.start(id)
+    if (trusted) screenOffFocus?.add(id)
     return id
 }
 

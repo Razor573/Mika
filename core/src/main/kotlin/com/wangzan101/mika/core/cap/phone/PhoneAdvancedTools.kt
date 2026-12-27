@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.cap.phone
 
 import com.wangzan101.mika.core.model.Part
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.observation.Untrusted
 import com.wangzan101.mika.core.prompt.Feedback
 import com.wangzan101.mika.core.prompt.Prompts
@@ -177,13 +178,13 @@ internal object PhoneExtract : PhoneTool {
             if (records.size >= max) return
             when (mode) {
                 "text" -> if (!node.secret) listOfNotNull(node.text, node.description).distinct().filter(String::isNotBlank).forEach { value ->
-                    if (records.size < max) records += buildJsonObject { put("text", value.take(2_000)); node.ref?.let { put("ref", it) }; put("parents", JsonArray(parents.map(::JsonPrimitive))) }
+                    if (records.size < max) records += buildJsonObject { put("text", value.takeWhole(2_000)); node.ref?.let { put("ref", it) }; put("parents", JsonArray(parents.map(::JsonPrimitive))) }
                 }
                 "form" -> if (node.editable) records += buildJsonObject {
                     put("role", node.role); put("secret", node.secret); node.ref?.let { put("ref", it) }
                     node.resourceId?.let { put("resourceId", it) }
                     node.hintText?.let { put("hint", it) }
-                    if (!node.secret) node.text?.let { put("value", it.take(2_000)) }
+                    if (!node.secret) node.text?.let { put("value", it.takeWhole(2_000)) }
                     put("parents", JsonArray(parents.map(::JsonPrimitive)))
                 }
                 "list" -> if (node.scrollable || node.role.contains("RecyclerView", true) || node.role.contains("ListView", true)) {
@@ -191,7 +192,7 @@ internal object PhoneExtract : PhoneTool {
                         if (records.size < max) {
                             val values = text(row).distinct().filter(String::isNotBlank)
                             if (values.isNotEmpty()) records += buildJsonObject {
-                                put("texts", JsonArray(values.map { JsonPrimitive(it.take(2_000)) }))
+                                put("texts", JsonArray(values.map { JsonPrimitive(it.takeWhole(2_000)) }))
                                 row.ref?.let { put("ref", it) }
                                 put("bounds", JsonArray(row.bounds.map(::JsonPrimitive)))
                             }

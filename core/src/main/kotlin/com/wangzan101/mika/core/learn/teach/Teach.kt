@@ -1,18 +1,16 @@
 package com.wangzan101.mika.core.learn.teach
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.learn.knowledge.FrontMatter
 import com.wangzan101.mika.core.learn.memory.SensitiveFilter
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
-import com.wangzan101.mika.core.model.Message
-import com.wangzan101.mika.core.model.Part
-import com.wangzan101.mika.core.model.Role
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.learn.skills.PersonalSkill
 import com.wangzan101.mika.core.learn.skills.PersonalSkills
 import com.wangzan101.mika.core.learn.skills.SkillDrafter
 import com.wangzan101.mika.core.learn.skills.SkillStatus
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -228,11 +226,11 @@ private sealed interface Note {
 private fun cleanNote(raw: String?): Note {
     val t = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return Note.Ok(null)
     if (SensitiveFilter.hit(t) != null) return Note.Secret
-    return Note.Ok(t.take(200))
+    return Note.Ok(t.takeWhole(200))
 }
 
 private fun keep(value: String?, secret: String?): String? {
-    val v = value?.trim()?.replace('\n', ' ')?.take(80)?.takeIf { it.isNotEmpty() } ?: return null
+    val v = value?.trim()?.replace('\n', ' ')?.takeWhole(80)?.takeIf { it.isNotEmpty() } ?: return null
     if (secret != null && secret.length >= 4 && secret in v) return null
     if (SensitiveFilter.hit(v) != null) return null
     return v
@@ -369,8 +367,8 @@ object TeachDraft {
         val md = buildString {
             appendLine("---")
             appendLine("name: $name")
-            appendLine("display: ${yaml(session.goal.ifBlank { "示范" }.take(24))}")
-            appendLine("description: ${yaml(session.goal.ifBlank { "从一次人工示范记下的入口和做法" }.take(80))}")
+            appendLine("display: ${yaml(session.goal.ifBlank { "示范" }.takeWhole(24))}")
+            appendLine("description: ${yaml(session.goal.ifBlank { "从一次人工示范记下的入口和做法" }.takeWhole(80))}")
             appendLine("apps: [$apps]")
             appendLine("aliases: []")
             appendLine("source: ${TeachSkill.SOURCE}")
@@ -443,21 +441,11 @@ object TeachDraft {
         )
     }
 
-    private suspend fun ask(model: ChatModel, session: TeachSession, route: TeachRoute): String? = try {
-        val reply = model.complete(
-            Prompts.role("teach_skill"),
-            listOf(Message(Role.User, listOf(Part.Text(request(session, route))), Author.Mika)),
-            emptyList(),
-        )
-        reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim().takeIf { it.isNotEmpty() }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null
-    }
+    private suspend fun ask(model: ChatModel, session: TeachSession, route: TeachRoute): String? =
+        RoleCall(model).ask("teach_skill", Prompts.role("teach_skill"), request(session, route), Author.Mika) { it.trim().takeIf(String::isNotEmpty) }
 
     private fun freshName(id: String, taken: (String) -> Boolean): String {
-        val stem = "demo-" + id.take(8)
+        val stem = "demo-" + id.takeWhole(8)
         if (!taken(stem)) return stem
         var n = 2
         while (taken("$stem-$n") && n < 50) n++

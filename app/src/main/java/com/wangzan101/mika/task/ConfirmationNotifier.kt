@@ -71,7 +71,8 @@ object ConfirmationCopy {
 
     private fun fields(r: ConfirmationRequest, appName: String?, contentMax: Int): List<String> {
         val content = plain(r.content).let { if (it.length > contentMax) it.takeWhole(contentMax) + "…" else it }
-        val app = if (root(r)) tr(R.string.confirm_root_where) else appName?.let(::plain)
+        // 工具自己申报时 app 可能是能力编号(`mika:gallery` 这类,见 [deskPrompt]),不是应用名:appLabel 读不到显示名时原样给回来,这一项不写
+        val app = if (root(r)) tr(R.string.confirm_root_where) else appName?.takeUnless { CAPABILITY_ID.containsMatchIn(it) }?.let(::plain)
         return listOfNotNull(
             app?.let { tr(R.string.confirm_in_app, it) },
             plain(r.target).takeIf { it.isNotEmpty() }?.let { tr(R.string.confirm_target, it) },
@@ -82,6 +83,8 @@ object ConfirmationCopy {
 
     private val INVISIBLE = Regex("[\\u061C\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]")
     private val SPACES = Regex("[\\s\\u2028\\u2029\\u0085\\u00A0\\u3000]+")
+    /** 工具申报的能力编号(`mika:gallery`、`mika:phonedata` 这类):不是应用名。 */
+    private val CAPABILITY_ID = Regex("^mika:")
 
     private fun plain(s: String) = s.replace(INVISIBLE, "").replace(SPACES, " ")
         .filterNot { Character.isISOControl(it) }

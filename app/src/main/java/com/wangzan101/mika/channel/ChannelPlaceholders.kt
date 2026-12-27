@@ -2,6 +2,7 @@ package com.wangzan101.mika.channel
 
 import com.wangzan101.mika.core.run.Delivery
 import com.wangzan101.mika.core.run.RunDeliveryIds
+import com.wangzan101.mika.diag.MikaLog
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -27,7 +28,8 @@ class ChannelPlaceholders<T : Any> {
             delete(id)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            MikaLog.w("MikaChannel", "placeholder not removed", e)
         }
     }
 }

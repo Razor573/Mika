@@ -17,6 +17,14 @@ class TextCutTest {
         assertEquals(loneHigh, emoji.takeWhole(1))
     }
 
+    /** 取第一个字:emoji、带组合记号的字整个给,不给半个。 */
+    @Test fun firstWholeKeepsTheFirstCharacterInOnePiece() {
+        assertEquals(emoji, "$emoji tail".firstWhole())
+        assertEquals("e\u0301", "e\u0301x".firstWhole())
+        assertEquals("模", "模型".firstWhole())
+        assertEquals("", "".firstWhole())
+    }
+
     @Test fun everythingElseIsTake() {
         val s = "a$emoji b"
         for (max in 0..s.length + 3) {

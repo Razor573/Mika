@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.learn.skills
 
+import com.wangzan101.mika.core.model.takeWhole
+
 /** pending 草稿;trial 已收下、还没用它办成过事;active 用它办成过(见 LearnGate);suspended 最近不灵。 */
 @Suppress("EnumEntryName")
 enum class SkillStatus { active, pending, suspended, trial }
@@ -81,7 +83,7 @@ interface PersonalSkills {
 
     companion object {
         /** 给模型看的版本号:原文指纹的前 12 位(读了再改,改的时候带上它,对不上说明中途被改过)。 */
-        fun version(markdown: String): String = fingerprint(markdown).take(12)
+        fun version(markdown: String): String = fingerprint(markdown).takeWhole(12)
         fun fingerprint(markdown: String): String = java.security.MessageDigest.getInstance("SHA-256")
             .digest(markdown.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
         /** 技能名:小写字母、数字、连字符,同时也是目录名。 */

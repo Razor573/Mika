@@ -1,6 +1,7 @@
 package com.wangzan101.mika.cap.sandbox
 
 import android.content.Context
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.WorkspaceFileGate
 import java.io.File
 import java.io.IOException
@@ -99,7 +100,7 @@ class SandboxDirs internal constructor(
 
     private fun conversationDirName(id: String): String =
         if (SAFE_ID.matches(id)) "c-$id"
-        else "h-" + MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }.take(32)
+        else "h-" + MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }.takeWhole(32)
 
     private companion object {
         val SAFE_ID = Regex("^[A-Za-z0-9_-]{1,100}$")

@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">Til</string>
-    <string name="language_prompt_title">Til mayilliqi</string>
-    <string name="language_prompt_hint">Mukaning oylinish, ijra qedemlirini bayan qilish we jawab qayturushta ishlitidighan tilini tallang.</string>
-    <string name="language_search_hint">Til izdesh</string>
-    <string name="language_prompt_confirm">Jezmlesh</string>
-    <string name="language_prompt_dismiss">Hazirche tengshimeslik</string>
     <string name="language_system">Sistëmigha egishish</string>
     <string name="settings_language_appearance">Til we körünüsh</string>
     <string name="settings_model">Modël</string>
@@ -212,4 +207,13 @@
     <string name="mcp_catalog_added">Qoshulghan</string>
     <string name="settings_sandbox_sub">Muka höjjet bir terep qilidighan, qolyazma ijra qilidighan jay</string>
     <string name="settings_sandbox_aliases">Qum sanduqi hësablash muhiti höjjet we hësablash muhiti</string>
+    <string name="provider_custom_headers">Ixtiyari telep bëshi</string>
+    <string name="provider_custom_headers_hint">Her qëtimliq telepte ishlitilidighan API achquchini qisturush üchün qimmetke {{apiKey}} ni kirgüzüng.</string>
+    <string name="provider_custom_header_delete">Telep bëshini öchürüsh</string>
+    <string name="provider_custom_header_enabled">Telep bëshini qozghitish</string>
+    <string name="provider_header_invalid_name">Aldin saqlap qoyulmighan inawetlik nam kirgüzüng.</string>
+    <string name="provider_header_duplicate">Chong we kichik herp perqlendürülmeydu, nam tekrarlanmisun.</string>
+    <string name="provider_header_invalid_value">Qur almashturmay bosh bolmighan ASCII qimmiti kirgüzüng.</string>
+    <string name="provider_custom_headers_saved">Telep bëshi saqlandi</string>
+    <string name="provider_custom_headers_failed">Telep bëshini saqlighili bolmidi. Qayta sinang.</string>
 </resources>

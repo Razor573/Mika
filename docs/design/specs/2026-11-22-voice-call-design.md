@@ -7,7 +7,7 @@
 ## 意图与为什么
 
 在 App 内与助手实时语音对话,**并且能语音办事**:全双工、可打断、可免提、前台服务保活;用户说的事经严格安全闸交给既有任务体系执行,进度在通话面板滚动,结果由模型复述;通话文字落回会话。
-引擎层(`VolcRealtimeClient`/`CallPlaybackQueue`/`CallInputPacer`/`PcmRecorder`/`PlaybackTickets`/`CallVoiceProfileStore`)本仓库已有且比参考实现更新——**不移植对方客户端**(那是我们旧引擎的分叉,移植等于降级);增量集中在壳、安全闸、路由与 UI,约 1,600–1,900 行新码 + 600–800 行测试。
+引擎层(`RealtimeDialogueClient`/`CallPlaybackQueue`/`CallInputPacer`/`PcmRecorder`/`PlaybackTickets`/`CallVoiceProfileStore`)本仓库已有且比参考实现更新——**不移植对方客户端**(那是我们旧引擎的分叉,移植等于降级);增量集中在壳、安全闸、路由与 UI,约 1,600–1,900 行新码 + 600–800 行测试。
 用户已拍板:不分期,一次做齐;worktree 隔离执行。
 
 ## 验收(全部门槛)

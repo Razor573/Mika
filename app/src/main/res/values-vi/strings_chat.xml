@@ -80,6 +80,7 @@
     <string name="drawer_recent">Gần đây</string>
     <string name="drawer_delete_title">Xóa cuộc trò chuyện này?</string>
     <string name="drawer_delete_body">“%1$s” và các tệp trong đó sẽ bị xóa.</string>
+    <string name="drawer_delete_body_project">“%1$s” sẽ bị xóa. Các tệp trong dự án vẫn được giữ lại.</string>
     <string name="drawer_delete_running">Tác vụ đang chạy của nó sẽ bị dừng.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="other">%1$d tác vụ đã lên lịch trong cuộc trò chuyện này sẽ được giữ lại.</item>
@@ -95,6 +96,7 @@
     <plurals name="drawer_delete_many_body">
         <item quantity="other">Sẽ xóa %1$d cuộc trò chuyện và các tệp trong đó.</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">Ở các cuộc trò chuyện trong dự án, chỉ cuộc trò chuyện bị xóa; các tệp trong dự án vẫn được giữ lại.</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="other">%1$d tác vụ đang chạy sẽ bị dừng.</item>
     </plurals>
@@ -279,6 +281,11 @@
     <string name="chat_audio">Âm thanh</string>
     <string name="chat_audio_play">Phát</string>
     <string name="chat_audio_stop">Dừng</string>
+    <string name="chat_auto_read">Tự động đọc trong cuộc trò chuyện này</string>
+    <string name="chat_auto_read_default">Theo mặc định</string>
+    <string name="chat_auto_read_on">Bật</string>
+    <string name="chat_auto_read_off">Tắt</string>
+    <string name="chat_stop_reading">Dừng đọc</string>
     <string name="plus_clipboard">Bảng tạm</string>
     <string name="plus_sub_teach">Chỉ một lần và Mika sẽ học</string>
     <string name="plus_skills_empty">Chưa có kỹ năng cá nhân. Các kỹ năng Mika học từ tác vụ đã hoàn thành sẽ xuất hiện ở đây.</string>

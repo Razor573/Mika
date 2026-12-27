@@ -106,6 +106,48 @@ class DiscordApiTest {
         }
     }
 
+    /** 消息回调在等补收、下载图片时,心跳回执照样算数:不因为回执排在回调后面就被当成漏收而断开。 */
+    @Test fun heartbeatAckCountsWhileTheEventCallbackIsBusy() = runTest {
+        val server = MockWebServer()
+        server.start()
+        val beats = java.util.concurrent.atomic.AtomicInteger()
+        var closeCode = 0
+        try {
+            server.enqueue(
+                MockResponse().withWebSocketUpgrade(
+                    object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            webSocket.send("""{"op":10,"d":{"heartbeat_interval":300}}""")
+                        }
+
+                        override fun onMessage(webSocket: WebSocket, text: String) {
+                            if (text.contains("\"op\":2")) {
+                                webSocket.send("""{"op":0,"s":1,"t":"READY","d":{"session_id":"sess1","resume_gateway_url":"${server.url("/")}"}}""")
+                            } else if (text.contains("\"op\":1")) {
+                                webSocket.send("""{"op":11}""")
+                                if (beats.incrementAndGet() == 4) webSocket.close(1000, "done")
+                            }
+                        }
+
+                        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                            closeCode = code
+                            webSocket.close(code, reason)
+                        }
+                    },
+                ),
+            )
+            val wsUrl = server.url("/").toString().replace("http://", "ws://")
+            DiscordGateway(OkHttpClient()).runSession(wsUrl, "token") {
+                // 回调占住串行队列,跨过好几个心跳周期
+                if (it is DiscordGateway.Event.Connected) Thread.sleep(1_500)
+            }
+            assertTrue("heartbeats: ${beats.get()}", beats.get() >= 4)
+            assertTrue("closed with $closeCode", closeCode != 4000)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     /**
      * 订了服务器消息(群聊开关打开)时,服务器频道里的消息也要交给调用方:渠道那一层再去掉 @ 标记、按开关决定收不收。
      * 网关自己只拦机器人账号发的。

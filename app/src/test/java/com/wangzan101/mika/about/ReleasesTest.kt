@@ -29,7 +29,6 @@ class ReleasesTest {
         assertEquals("2026-11-05", r.date)
         assertEquals("https://github.com/wangzan101/Mika/releases/tag/v0.2.0", r.pageUrl)
         assertEquals("https://github.com/x/mika-0.2.0.apk", r.apkUrl)
-        assertEquals(r.apkUrl, r.downloadUrl)
         assertEquals(12345L, r.apkSize)
         assertEquals("sha256:abc", r.apkDigest)
         assertTrue(r.notes.contains("附件面板"))
@@ -45,7 +44,6 @@ class ReleasesTest {
         assertNull(r.apkSize)
         assertNull(r.apkDigest)
         assertNull(r.date)
-        assertEquals(r.pageUrl, r.downloadUrl)
     }
 
     @Test(expected = Exception::class)
@@ -95,7 +93,6 @@ class ReleasesTest {
             "assets":[{"name":"Mika-v0.1.40-arm64.apk","browser_download_url":"https://github.com/x/Mika-v0.1.40-arm64.apk"}]}"""
         val r = Releases.fromGitHub(only, listOf("x86_64", "x86"))
         assertNull(r.apkUrl)
-        assertEquals(r.pageUrl, r.downloadUrl)
         assertEquals("https://github.com/x/Mika-v0.1.40-arm64.apk", Releases.fromGitHub(only, listOf("arm64-v8a")).apkUrl)
     }
 }

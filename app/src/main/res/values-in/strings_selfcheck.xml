@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">Baris %1$d</string>
 
     <string name="selfcheck_screen_off_start">Uji saat layar mati</string>
-    <string name="selfcheck_screen_off_wait">Tekan tombol daya untuk mematikan layar dan mengunci ponsel dalam 45 detik. Kembali ke sini setelah pengujian untuk melihat hasilnya.</string>
+    <string name="selfcheck_screen_off_wait">Matikan layar dalam 45 detik. Jika menggunakan kunci layar aman, tunggu hingga ponsel terkunci. Kembali setelah pengujian untuk melihat hasilnya.</string>
     <string name="selfcheck_screen_off_interrupted">Layar menyala, ponsel terbuka, atau tugas lain dimulai selama pengujian.</string>
+    <string name="selfcheck_screen_off_no_lock">Layar mati (kunci layar aman belum disetel)</string>
     <string name="selfcheck_screen_off_lock">Layar mati dan ponsel terkunci</string>
     <string name="selfcheck_screen_off_capture">Tangkapan layar virtual</string>
     <string name="selfcheck_screen_off_no_app_window">Aksesibilitas tidak melaporkan jendela aplikasi di layar virtual</string>

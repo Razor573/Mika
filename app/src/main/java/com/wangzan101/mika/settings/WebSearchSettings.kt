@@ -65,19 +65,7 @@ class WebSearchSettings(
         val enabled = prefs.getBoolean(ENABLED, false)
         val saved = WebSearchProvider.of(prefs.getString(PROVIDER, null))
         if (saved != null) return WebSearchConfig(enabled, saved, stored, grounding)
-        // 升级前的设置:那时只有一个「搜索端点网址 + 可选密钥」。网址是 Exa、Jina 的官方接口时归到那一家、密钥跟过去
-        // (原来的请求方式它们不认,这样升级后直接能用)。别的网址没有对应的服务商:归到 You.com 但先关掉、旧密钥不要,
-        // 免得用户不知道就把搜索词改发给另一家、把给别家的密钥发出去。下次保存时写成新的样子,旧的两个键随之删掉。
-        val legacyEndpoint = prefs.getString(LEGACY_ENDPOINT, null).orEmpty()
-        val official = legacyOfficial(legacyEndpoint)
         return when {
-            official != null -> WebSearchConfig(
-                enabled,
-                official,
-                stored + (official to WebSearchEntry(apiKey = decrypt(prefs.getString(LEGACY_API_KEY, null)))),
-                grounding,
-            )
-            legacyEndpoint.isNotBlank() -> WebSearchConfig(false, WebSearchProvider.You, stored, grounding)
             grounding.available -> WebSearchConfig(false, WebSearchProvider.Google, stored, grounding)
             else -> WebSearchConfig(enabled, WebSearchProvider.You, stored, grounding)
         }
@@ -87,7 +75,6 @@ class WebSearchSettings(
     fun set(config: WebSearchConfig) {
         require(config.problem == null) { "Invalid web search configuration: ${config.problem}" }
         val edit = prefs.edit().putBoolean(ENABLED, config.enabled).putString(PROVIDER, config.provider.wire)
-            .remove(LEGACY_ENDPOINT).remove(LEGACY_API_KEY)
         for (p in WebSearchProvider.entries) {
             val entry = config.entries[p] ?: continue
             if (p.needsEndpoint) edit.putString(endpointKey(p), entry.endpoint.trim())
@@ -100,13 +87,19 @@ class WebSearchSettings(
         check(edit.commit()) { "Cannot save web search settings" }
     }
 
+    /** 网页搜索此刻配没配好([service] 会不会给出服务);只读设置,不建服务。 */
+    fun configured(): Boolean = get().usable
+
+    private val WebSearchConfig.usable: Boolean
+        get() = enabled && problem == null && (provider != WebSearchProvider.Google || grounding.available)
+
     /** 每次任务重读设置;关闭、没填好或配置损坏时返回 null,任务只会走浏览器。 */
     fun service(): WebSearch? {
         val config = get()
-        if (!config.enabled || config.problem != null) return null
+        if (!config.usable) return null
         val entry = config.current
         return when (config.provider) {
-            WebSearchProvider.Google -> if (config.grounding.available) googleSearch() else null
+            WebSearchProvider.Google -> googleSearch()
             WebSearchProvider.You -> YouSearch(entry.apiKey)
             WebSearchProvider.Jina -> JinaSearch(entry.apiKey)
             WebSearchProvider.Exa -> ExaSearch(entry.apiKey)
@@ -127,13 +120,6 @@ class WebSearchSettings(
         return FallbackFetch(OllamaFetch(config.current.apiKey), direct)
     }
 
-    /** 升级前填的网址是不是 Exa、Jina 的官方接口。 */
-    private fun legacyOfficial(endpoint: String): WebSearchProvider? = when (WebSearch.parseEndpoint(endpoint)?.host) {
-        "api.exa.ai" -> WebSearchProvider.Exa
-        "s.jina.ai" -> WebSearchProvider.Jina
-        else -> null
-    }
-
     private fun decrypt(encoded: String?): String = encoded?.let {
         runCatching { String(cipher.decrypt(Base64.getDecoder().decode(it)), Charsets.UTF_8) }.getOrDefault("")
     }.orEmpty()
@@ -142,9 +128,6 @@ class WebSearchSettings(
         private const val PREFS = "web_search"
         private const val ENABLED = "enabled"
         private const val PROVIDER = "provider"
-        // 升级前只有一个端点网址和一个密钥;只在迁移时读,保存时删掉
-        private const val LEGACY_ENDPOINT = "endpoint"
-        private const val LEGACY_API_KEY = "api_key_encrypted"
 
         private fun endpointKey(p: WebSearchProvider) = "endpoint_${p.wire}"
         private fun apiKeyKey(p: WebSearchProvider) = "api_key_encrypted_${p.wire}"

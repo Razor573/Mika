@@ -5,7 +5,7 @@ on purpose: it is a simple file the user hands to the new install.
 
 ## Why a backup is needed
 
-Secrets (API keys, account tokens, proxy passwords, unlock credentials and the like) are
+Secrets (API keys, custom request-header values, account tokens, proxy passwords, unlock credentials and the like) are
 AES-GCM encrypted with AndroidKeyStore keys, and uninstall invalidates those keys, so raw
 files cannot be carried to a differently signed install. Export only works while the old
 install is still installed: only it holds the KeyStore keys that can decrypt them.

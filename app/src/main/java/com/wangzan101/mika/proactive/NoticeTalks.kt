@@ -59,7 +59,7 @@ class NoticeTalks(
 
     /** 今天的提醒对话;没开过、已经是昨天的、被删了的为 null。 */
     @Synchronized fun today(nowMs: Long): String? =
-        prefs.hintTalk?.takeIf { (id, day) -> day == dayOf(nowMs) && store.turns(id).isNotEmpty() }?.first
+        prefs.hintTalk?.takeIf { (id, day) -> day == dayOf(nowMs) && store.turnCount(id) > 0 }?.first
 
     /**
      * 把 [message] 写成提醒对话里 Mika 的一轮(没有用户的话),并把这个对话设为当前对话;[title] 只在新开对话时用。

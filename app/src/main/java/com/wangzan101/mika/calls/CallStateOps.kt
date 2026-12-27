@@ -13,6 +13,7 @@ import android.telecom.VideoProfile
 import android.telephony.SubscriptionManager
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.voice.cascade.CallUse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
@@ -236,7 +237,7 @@ internal suspend fun CallRuntime.readSims() {
             service.callCapablePhoneAccounts.mapNotNull { handle ->
                 val id = subscription(handle) ?: return@mapNotNull null
                 val sim = subscriptionService?.getActiveSubscriptionInfo(id) ?: return@mapNotNull null
-                CarrierSim(CallSim("sim-$id", sim.displayName?.toString()?.take(80)
+                CarrierSim(CallSim("sim-$id", sim.displayName?.toString()?.takeWhole(80)
                     ?.ifBlank { null } ?: "SIM ${sim.simSlotIndex + 1}", handle == preferred), handle)
             }.distinctBy { it.info.id }
         } catch (_: SecurityException) {

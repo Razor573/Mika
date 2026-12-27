@@ -101,7 +101,7 @@ class WebInput(private val tab: WebTab) {
         val coords = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f }
         val e = MotionEvent.obtain(down, at, action, 1, arrayOf(props), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
         try {
-            view.dispatchTouchEvent(e)
+            view.injectTouch(e)
         } finally {
             e.recycle()
         }

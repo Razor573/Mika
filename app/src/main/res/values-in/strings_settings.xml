@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">Bahasa</string>
-    <string name="language_prompt_title">Bahasa</string>
-    <string name="language_prompt_hint">Pilih bahasa yang digunakan Mika untuk berpikir, narasi langkah, dan menjawab.</string>
-    <string name="language_search_hint">Cari bahasa</string>
-    <string name="language_prompt_confirm">Konfirmasi</string>
-    <string name="language_prompt_dismiss">Nanti saja</string>
     <string name="language_system">Ikuti sistem</string>
     <string name="settings_language_appearance">Bahasa &amp; tampilan</string>
     <string name="settings_model">Model</string>
@@ -210,4 +205,13 @@
     <string name="mcp_catalog_added">Ditambahkan</string>
     <string name="settings_sandbox_sub">Tempat Mika memproses file dan menjalankan skrip</string>
     <string name="settings_sandbox_aliases">sandbox lingkungan komputasi</string>
+    <string name="provider_custom_headers">Header permintaan khusus</string>
+    <string name="provider_custom_headers_hint">Gunakan {{apiKey}} dalam nilai untuk menyisipkan kunci API setiap permintaan.</string>
+    <string name="provider_custom_header_delete">Hapus header</string>
+    <string name="provider_custom_header_enabled">Aktifkan header</string>
+    <string name="provider_header_invalid_name">Masukkan nama header yang valid dan tidak dicadangkan.</string>
+    <string name="provider_header_duplicate">Nama header harus unik tanpa membedakan huruf besar dan kecil.</string>
+    <string name="provider_header_invalid_value">Masukkan nilai ASCII yang tidak kosong tanpa baris baru.</string>
+    <string name="provider_custom_headers_saved">Header disimpan</string>
+    <string name="provider_custom_headers_failed">Gagal menyimpan header. Coba lagi.</string>
 </resources>

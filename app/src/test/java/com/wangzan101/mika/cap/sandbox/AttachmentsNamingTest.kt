@@ -26,10 +26,10 @@ class AttachmentsNamingTest {
     }
 
     @Test fun numberedKeepsExtension() {
-        assertEquals("a.csv", Attachments.numbered("a.csv", 1))
-        assertEquals("a (2).csv", Attachments.numbered("a.csv", 2))
-        assertEquals("README (3)", Attachments.numbered("README", 3))
-        assertTrue(Attachments.numbered("x.tar.gz", 2).endsWith(".gz"))
+        assertEquals("a.csv", com.wangzan101.mika.core.workspace.FileNames.numbered("a.csv", 1))
+        assertEquals("a (2).csv", com.wangzan101.mika.core.workspace.FileNames.numbered("a.csv", 2))
+        assertEquals("README (3)", com.wangzan101.mika.core.workspace.FileNames.numbered("README", 3))
+        assertTrue(com.wangzan101.mika.core.workspace.FileNames.numbered("x.tar.gz", 2).endsWith(".gz"))
     }
 
     @Test fun nameWithoutExtensionGetsOneFromItsType() {

@@ -169,6 +169,7 @@ class ChatViewModel(
     private val voicePlayback: StateFlow<com.wangzan101.mika.voice.VoicePlayback> =
         MutableStateFlow(com.wangzan101.mika.voice.VoicePlayback.Idle),
     private val voiceReady: StateFlow<Boolean> = MutableStateFlow(false),
+    val reading: StateFlow<Boolean> = MutableStateFlow(false),
     /** 每条完成的回答自动朗读;默认关。 */
     internal val autoRead: StateFlow<Boolean> = MutableStateFlow(false),
     /** 播放工作区里的一段音频(对话编号, 路径);默认不做。 */
@@ -197,10 +198,10 @@ class ChatViewModel(
     internal val sending = ChatSendOps(this, session)
     internal val noting = ChatNoteOps(this, session)
     internal val desking: ChatDesk? = desk?.let { ChatDesk(this, session, it) }
+    internal val pendingReplyTitles: StateFlow<Map<String, String>> = desking?.pendingTitles ?: MutableStateFlow(emptyMap())
 
     /** 接这条会话的前台;没接前台、或这是前台派出的子任务的对话时为 null(照旧直接对任务说,见 [ChatDesk.handles])。 */
     internal fun deskFor(conversationId: String?): ChatDesk? = desking?.takeIf { it.handles(conversationId) }
-    private var autoReadKey by session::autoReadKey
     private val _ui = session._ui
     private val _jump = session._jump
     private val drafts = session.drafts
@@ -221,7 +222,7 @@ class ChatViewModel(
     /** 用户在对话页上关掉留在后台的那一页。 */
     fun closeKeptPage() = closeKept()
 
-    /** 说话状态;回答下面的「朗读/停止」按它显示。 */
+    /** 共享播放器的状态，含工作区音频。 */
     val voice: StateFlow<com.wangzan101.mika.voice.VoicePlayback> get() = voicePlayback
 
     /** 有没有可用的声音模型;没有时不显示朗读入口。 */
@@ -267,24 +268,24 @@ class ChatViewModel(
     /** 未物化对话的选择由进程级 [ConversationStore] 保存；首句被收下时才写入旁文件。 */
     private val materializedMainChoices = mutableSetOf<String>()
 
+    internal fun conversationSettings(): ConversationSettings {
+        val id = _ui.value.conversationId
+        store.pendingSettings(id)?.let { return it }
+        return if (id != null && (id in materializedMainChoices || store.exists(id))) store.settings(id)
+        else ConversationSettings()
+    }
+
+    fun chooseAutoRead(value: Boolean?) = updateSettings { it.copy(autoRead = value) }
+
     internal fun refreshMainModel() {
         val catalog = mainModels
         if (catalog == null) {
             _ui.update { it.copy(mainModel = MainModelUi()) }
             return
         }
-        val id = _ui.value.conversationId
-        val saved = when {
-            store.hasPendingMainChoice(id) -> store.pendingMainChoice(id)
-            id != null && (id in materializedMainChoices || store.exists(id)) -> runCatching { store.settings(id).main }.getOrNull()
-            else -> null
-        }
+        val settings = conversationSettings()
+        val saved = settings.main
         val usable = catalog.usable(saved)
-        val effort = when {
-            store.hasPendingMainChoice(id) -> store.pendingSettings(id)?.effort
-            id != null && (id in materializedMainChoices || store.exists(id)) -> runCatching { store.settings(id).effort }.getOrNull()
-            else -> null
-        }
         val global = catalog.globalLabel()
         val options = catalog.options()
         val model = MainModelUi(
@@ -295,7 +296,7 @@ class ChatViewModel(
             fallback = saved != null && usable == null,
             globalLabel = global,
             options = options,
-            effort = effort,
+            effort = settings.effort,
             globalEffort = catalog.globalReasoningEffort(),
             efforts = catalog.reasoningLevels(usable),
         )
@@ -306,7 +307,6 @@ class ChatViewModel(
     fun chooseMainModel(choice: ModelChoice?) {
         val catalog = mainModels ?: return
         if (choice != null && catalog.usable(choice) == null) return
-        val id = _ui.value.conversationId
         updateSettings { it.copy(main = choice) }
     }
 
@@ -399,7 +399,7 @@ class ChatViewModel(
                     }
                 }
                 // 删掉的对话又有人往里存了:重新列出来
-                if (id in _deleted.value && id !in deleting && store.turns(id).isNotEmpty()) _deleted.update { it - id }
+                if (id in _deleted.value && id !in deleting && store.turnCount(id) > 0) _deleted.update { it - id }
             }
         }
         // 并行时只收屏上这个对话的任务的接管进度
@@ -411,7 +411,6 @@ class ChatViewModel(
         scope.launch { screenOpen.collect { if (it && session.ownTask()) live.onScreenOpened() } }
         scope.launch { sandboxReady.collect { r -> _ui.update { it.copy(attachEnabled = r) } } }
         scope.launch { sharedFiles.collect { if (session.ownTask()) live.onSharedFiles(it) } }
-        scope.launch { autoRead.collect { if (!it) autoReadKey = null } }
         scope.launch { generatedAudios.collect { if (session.ownTask()) live.onAudios(it) } }
         scope.launch { generatedPhotos.collect { if (session.ownTask()) live.onPhotos(it) } }
         scope.launch { generatedVideos.collect { if (session.ownTask()) live.onVideos(it) } }

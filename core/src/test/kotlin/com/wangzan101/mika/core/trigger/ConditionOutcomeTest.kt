@@ -11,6 +11,9 @@ class ConditionOutcomeTest {
             ConditionOutcome.parse("""{"met":true,"evidence":"找到新消息"}"""))
         assertEquals(ConditionOutcome.Checked(false, null),
             ConditionOutcome.parse("```json\n{\"met\":false}\n```"))
+        // 模型先说一句再给 JSON、后面又补一句,照样读得出(和别处读模型 JSON 同一套:ModelJson)
+        assertEquals(ConditionOutcome.Checked(true, "降到 620"),
+            ConditionOutcome.parse("我查了一下。\n{\"met\":true,\"evidence\":\"降到 620\"}\n以上。"))
         assertTrue(ConditionOutcome.parse("暂时没有") is ConditionOutcome.Error)
         assertTrue(ConditionOutcome.parse("""{"met":"false"}""") is ConditionOutcome.Error)
     }

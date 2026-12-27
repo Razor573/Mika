@@ -110,6 +110,7 @@
     <string name="licenses_note_kotlin">%1$s قاتارلىقلار، شۇنداقلا %2$s. %3$s</string>
     <string name="licenses_note_otel">تەپسىلىي Trace نىڭ OTLP ئۇچۇر ئېنىقلىمىسى. %1$s</string>
     <string name="licenses_note_protobuf">تەپسىلىي Trace نىڭ Protobuf كودلىشى. %1$s</string>
+    <string name="licenses_note_webrtc">نەشرى %1$s، ChatGPT Skydive ھەقىقىي ۋاقىتلىق مەشغۇلاتى ئېكران يوللاش ۋە بۇيرۇق ئالماشتۇرۇشقا ئىشلىتىدۇ. ئىجازەتنامە تېكىستى assets/licenses/WebRTC.txt دا. %2$s</string>
     <string name="licenses_note_okhttp">نەشرى %1$s، مودېل ئۇلانمىسىنى زىيارەت قىلىشقا ئىشلىتىلىدۇ. %2$s</string>
     <string name="licenses_note_okio">نەشرى %1$s، OkHttp نىڭ بېقىندىسى. %2$s</string>
     <string name="licenses_note_androidx">%1$s قاتارلىق كۆرۈنمە يۈز ۋە سىستېما زاپچاس ئامبارلىرى. %2$s</string>

@@ -12,6 +12,7 @@ import com.wangzan101.mika.settings.hasKey
 import com.wangzan101.mika.settings.openRouterAccount
 import com.wangzan101.mika.settings.providerKeys
 import com.wangzan101.mika.settings.vertexAccountSummary
+import com.wangzan101.mika.settings.providerHeaders
 import com.wangzan101.mika.settings.rejectedProviderKeys
 import com.wangzan101.mika.settings.xaiProvider
 import com.wangzan101.mika.voice.SpeechChoice
@@ -125,6 +126,7 @@ class ModelSetupViewModel(
             thinkConfigIds = voiceAccounts?.catalogState?.value?.selections?.referencedProviderConfigIds().orEmpty(),
             keyed = providers.filter { store.hasKey(it.id) }.map { it.id }.toSet(),
             providerKeyMap = providers.associate { it.id to store.providerKeys(it.id) },
+            providerHeaders = providers.associate { it.id to store.providerHeaders(it.id) },
             rejectedProviderKeys = store.rejectedProviderKeys.value,
             chatGptAccount = store.chatGptProvider()?.let { p ->
                 store.chatGptSession(p.id).let { ChatGptAccount(it?.email.orEmpty(), it?.signedIn == true) }

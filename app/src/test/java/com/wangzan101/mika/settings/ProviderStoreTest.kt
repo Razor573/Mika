@@ -1,5 +1,6 @@
 package com.wangzan101.mika.settings
 
+import com.wangzan101.mika.voice.model.TtsProtocol
 import com.wangzan101.mika.core.proactive.ProactiveCall
 import com.wangzan101.mika.core.miniapp.PageValues
 import com.wangzan101.mika.core.screen.observation.Untrusted
@@ -38,6 +39,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -932,21 +934,6 @@ class ProviderStoreTest {
         assertNull(setups.last().readTimeoutSeconds)
     }
 
-    /** 预设改了默认上下文后,按旧默认存下的配置读入时跟上去;用户改过的和写了每模型窗口的不动(见 repairStaleContextDefaults)。 */
-    @Test fun stalePresetWindowIsRepairedOnLoadButUserValuesAreNot() {
-        val s = store()
-        val deepseek = s.connect("DeepSeek", ProviderConfig.Kind.OpenAiCompat, "https://api.deepseek.com", "k", listOf(ListedModel("deepseek-flash")))
-        val other = connected(s)
-        s.use(ModelRole.Main, deepseek.id, "deepseek-flash", none)
-        s.use(ModelRole.Light, other.id, "m1", none)
-        // 用户给另一条配置单独写过窗口:不动
-        assertTrue(s.setModelContext(s.configFor(ModelRole.Light)!!.id, ModelContextSettings(windowTokens = 32_000)))
-        val reloaded = store()
-        assertEquals(1_000_000, reloaded.configFor(ModelRole.Main)!!.capabilities.contextTokens)
-        // 预设默认没变的(示例地址不对应任何预设)和用户写过的都不动
-        assertEquals(64_000, reloaded.configFor(ModelRole.Light)!!.capabilities.contextTokens)
-    }
-
     @Test fun manualTriggerUsesCoreBoundsAndASmallerReselectedWindowKeepsTheStoredValue() {
         val s = store()
         val p = connected(s)
@@ -1012,7 +999,7 @@ class ProviderStoreTest {
         // 不再有「主模型能看图就兼任看图」的隐含规则
         assertNull(s.configFor(ModelRole.Vision))
         val m = s.modelFor(ModelRole.Main)
-        assertEquals("套上计量后能力照旧(临时:每 16 轮折一次)", cfg("a", vision = true).capabilities.copy(compactionEveryRounds = TEMP_COMPACTION_EVERY_ROUNDS), m?.capabilities)
+        assertEquals("套上计量后能力照旧(每 16 轮折一次)", cfg("a", vision = true).capabilities.copy(compactionEveryRounds = COMPACTION_EVERY_ROUNDS), m?.capabilities)
         assertEquals("a" to "sk-a", built.single().first.id to built.single().second)
     }
 
@@ -1387,14 +1374,14 @@ class ProviderStoreTest {
         """{"id":"$id","name":"$name","kind":"OpenAiCompat","baseUrl":"$url","model":"$model","toolCalls":true,"vision":$vision,""" +
             """"contextTokens":64000,"reasoning":false,"groundingVerified":false,"promptCaching":"implicit"}"""
 
-    /** 旧版本的文件:只有模型配置,Key 按配置 id 存,角色只记显式指定的。 */
-    private fun writeLegacyFiles(roles: String = """{"Main":"c2","Vision":"c3"}""") {
+    /** 旧版本的文件:只有模型配置(没有服务商),Key 按配置 id 存。 */
+    private fun writeLegacyFiles(main: String = "c2") {
         File(tmp.root, "providers.json").writeText(
             """{"providers":[""" +
                 legacy("c1", "DeepSeek", "https://api.deepseek.com", "deepseek-chat") + "," +
                 legacy("c2", "DeepSeek", "https://api.deepseek.com/", "deepseek-reasoner") + "," +
                 legacy("c3", "", "http://192.168.1.5:8000/v1", "local", vision = true) +
-                """],"roles":$roles}""",
+                """],"uses":{"Main":{"use":"model","config":"$main"},"Vision":{"use":"model","config":"c3"},"Light":{"use":"main"}}}""",
         )
         File(tmp.root, "provider-keys.json").writeText("""{"c1":"${enc("sk-ds")}","c2":"${enc("sk-ds")}","c3":"${enc("sk-local")}"}""")
     }
@@ -1423,34 +1410,8 @@ class ProviderStoreTest {
     }
 
     @Test
-    fun legacyDefaultsAreWrittenOutAsTheyWorked() {
-        // 没指定主模型:那时用第一个配置;它不能看图,所以看图不用;轻量跟随主模型
-        writeLegacyFiles(roles = "{}")
-        val s = store()
-        assertEquals(RoleChoices(main = "c1", vision = RoleChoice.Off, light = RoleChoice.SameAsMain), s.roles.value)
-        assertEquals(listOf("c1"), s.list().map { it.id })
-        assertTrue(File(tmp.root, "providers.json").readText().contains("\"uses\""))
-    }
-
-    @Test
-    fun legacyMainThatCanSeeKeepsServingVision() {
-        writeLegacyFiles(roles = """{"Main":"c3","Light":"c1"}""")
-        val s = store()
-        assertEquals(RoleChoices(main = "c3", vision = RoleChoice.SameAsMain, light = RoleChoice.Model("c1")), s.roles.value)
-        assertEquals("c3", s.configFor(ModelRole.Vision)?.id)
-        assertEquals(listOf("c1", "c3"), s.list().map { it.id })
-    }
-
-    @Test
-    fun legacyRolesPointingToMissingConfigsFallBackToTheOldDefaults() {
-        writeLegacyFiles(roles = """{"Main":"gone","Vision":"gone"}""")
-        val s = store()
-        assertEquals(RoleChoices(main = "c1", vision = RoleChoice.Off, light = RoleChoice.SameAsMain), s.roles.value)
-    }
-
-    @Test
     fun migrationRunsOnceAndRepeatsWithoutSideEffects() {
-        writeLegacyFiles(roles = """{"Main":"c3"}""")
+        writeLegacyFiles(main = "c3")
         val first = store()
         val providers = first.providers.value
         val configs = first.list()
@@ -1620,6 +1581,17 @@ class ProviderStoreTest {
         }
     }
 
+    /** 不用声明会话头:每个服务商建模型时都拿到对话的会话号当 `prompt_cache_key`,主模型、轻量、备援同一段对话一样,换对话就换。 */
+    @Test
+    fun promptCacheKeyFollowsTheConversationForEveryProvider() {
+        val s = store()
+        val p = connected(s)
+        s.use(ModelRole.Main, p.id, "m1", none)
+        val a = ModelSession.of("conv-a")
+        s.modelFor(ModelRole.Main, a); s.modelFor(ModelRole.Light, a); s.modelFor(ModelRole.Main, ModelSession.of("conv-b"))
+        assertEquals(listOf(a.id, a.id, ModelSession.of("conv-b").id), setups.map { it.promptCacheKey })
+    }
+
     @Test
     fun noSessionHeaderForProvidersThatDoNotDeclareIt() {
         val s = store()
@@ -1743,6 +1715,20 @@ class ProviderStoreTest {
         assertEquals(Usage(3, 2), seen.first().second)
     }
 
+    @Test
+    fun aModelIsMeteredWithItsEndpointTariffWhicheverWayItIsBuilt() = runTest {
+        // 价目跟着端点走:当主模型建和当备援建记的是同一份
+        val seen = mutableListOf<UsageSource>()
+        val s = ProviderStore(tmp.root, AesGcmKeyCipher { key }, usage = { src, _ -> seen += src }) { cfg, _, _, _ -> FakeModel(cfg.capabilities) }
+        val p = s.connect("DS", ProviderConfig.Kind.OpenAiCompat, "https://api.deepseek.com/v1", "k", listOf(ListedModel("m1")))
+        s.use(ModelRole.Main, p.id, "m1", none)
+        s.modelFor(ModelRole.Main)!!.complete("s", emptyList(), emptyList())
+        s.modelForRoleConfig(ModelRole.Main, s.configFor(ModelRole.Main)!!.id)!!.complete("s", emptyList(), emptyList())
+        assertEquals(2, seen.size)
+        assertNotNull(seen[0].tariff)
+        assertEquals(seen[0], seen[1])
+    }
+
     /** 主动能力的预算:用真的账本记账、也从它查当天用量。 */
     private class Budgets(dir: File) {
         var clock = java.time.Instant.parse("2026-11-10T04:00:00Z").toEpochMilli()
@@ -1761,7 +1747,7 @@ class ProviderStoreTest {
         val s = budgeted(b)
         val p = connected(s)
         s.use(ModelRole.Main, p.id, "m1", none)
-        s.proactiveModel()!!.complete("s", emptyList(), emptyList())
+        s.proactiveTargeted(ProactiveCall.Triage)!!.model.complete("s", emptyList(), emptyList())
 
         assertEquals(5L, b.ledger.proactiveTokensToday())
         val proactive = b.ledger.snapshot().rows.single { it.key.purpose == UsagePurpose.Proactive }
@@ -1780,7 +1766,7 @@ class ProviderStoreTest {
         val before = b.ledger.snapshot()
 
         try {
-            s.proactiveModel()!!.complete("s", emptyList(), emptyList())
+            s.proactiveTargeted(ProactiveCall.Triage)!!.model.complete("s", emptyList(), emptyList())
             fail("主动能力今天的预算已用完")
         } catch (e: ModelError.ProactiveBudgetExceeded) {
             assertEquals(10_000L, e.limit)
@@ -1793,7 +1779,7 @@ class ProviderStoreTest {
 
         // 第二天恢复
         b.clock += 24 * UsageLedger.HOUR_MS
-        s.proactiveModel()!!.complete("s", emptyList(), emptyList())
+        s.proactiveTargeted(ProactiveCall.Triage)!!.model.complete("s", emptyList(), emptyList())
         assertEquals("轻量模型选了 m2 就用 m2", "m2", b.ledger.snapshot().rows.last { it.key.purpose == UsagePurpose.Proactive && it.key.providerId == p.id }.key.model)
     }
 
@@ -1812,7 +1798,7 @@ class ProviderStoreTest {
         assertEquals(cap, b.ledger.proactiveCallsToday())
 
         try {
-            s.proactiveModel()!!.complete("s", emptyList(), emptyList())
+            s.proactiveTargeted(ProactiveCall.Triage)!!.model.complete("s", emptyList(), emptyList())
             fail("主动能力今天的请求次数已到上限")
         } catch (e: ModelError.ProactiveBudgetExceeded) {
             assertTrue(e.byCalls)
@@ -1843,7 +1829,7 @@ class ProviderStoreTest {
             server.enqueue(okhttp3.mockwebserver.MockResponse().setHeader("Content-Type", "text/event-stream")
                 .setBody("data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n"))
             try {
-                s.proactiveModel()!!.complete("s", emptyList(), emptyList())
+                s.proactiveTargeted(ProactiveCall.Triage)!!.model.complete("s", emptyList(), emptyList())
                 fail("只剩一次额度,重发的那个请求不该发出去")
             } catch (e: ModelError.ProactiveBudgetExceeded) {
                 assertTrue(e.byCalls)
@@ -1866,7 +1852,7 @@ class ProviderStoreTest {
         repeat(ProactiveBudget.triageShare(ProactiveBudget.callLimit(b.proactiveLimit)).toInt() - 1) { b.ledger.record(src, null) }
         assertEquals(ProactiveBudget.Limit.Tokens,
             ProactiveBudget.triageExhausted(b.ledger.proactiveTokensToday(), b.ledger.proactiveCallsToday(), b.proactiveLimit))
-        s.proactiveModel()!!.complete("s", emptyList(), emptyList())
+        s.proactiveTargeted(ProactiveCall.Triage)!!.model.complete("s", emptyList(), emptyList())
     }
 
     /** 请求次数上限跟着 Token 上限走:调高 Token 上限后,不报用量的服务商不会停在 200 次。 */
@@ -1878,18 +1864,18 @@ class ProviderStoreTest {
         s.use(ModelRole.Main, p.id, "m1", none)
         repeat(200) { b.ledger.record(UsageSource(p.id, "P", "m1", UsagePurpose.Proactive), null) }
         try {
-            s.proactiveModel()!!.complete("s", emptyList(), emptyList())
+            s.proactiveTargeted(ProactiveCall.Triage)!!.model.complete("s", emptyList(), emptyList())
             fail("5 万 Token 时请求上限是下限 200 次")
         } catch (e: ModelError.ProactiveBudgetExceeded) {
             assertTrue(e.byCalls)
             assertEquals(200L, e.limit)
         }
         b.proactiveLimit = 2_000_000
-        s.proactiveModel()!!.complete("s", emptyList(), emptyList())
+        s.proactiveTargeted(ProactiveCall.Triage)!!.model.complete("s", emptyList(), emptyList())
         repeat((8_000 - b.ledger.proactiveCallsToday()).toInt()) { b.ledger.record(UsageSource(p.id, "P", "m1", UsagePurpose.Proactive), null) }
         assertEquals(8_000L, b.ledger.proactiveCallsToday())
         try {
-            s.proactiveModel()!!.complete("s", emptyList(), emptyList())
+            s.proactiveTargeted(ProactiveCall.Triage)!!.model.complete("s", emptyList(), emptyList())
             fail("200 万 Token 时请求上限是 8000 次")
         } catch (e: ModelError.ProactiveBudgetExceeded) {
             assertEquals(8_000L, e.limit)
@@ -1897,7 +1883,7 @@ class ProviderStoreTest {
     }
 
     @Test fun proactiveModelIsNullWithoutAnyModel() {
-        assertNull(budgeted(Budgets(tmp.newFolder())).proactiveModel())
+        assertNull(budgeted(Budgets(tmp.newFolder())).proactiveTargeted(ProactiveCall.Triage)?.model)
     }
 
     /** 主动能力的模型:回复限短;服务商写明了档位的取最低一档,没写明的照用这个用途选的档位;主动能力以外不受影响。 */
@@ -1909,7 +1895,7 @@ class ProviderStoreTest {
         ))
         s.use(ModelRole.Main, p.id, "m1", none)
         assertTrue(s.setReasoningEffort(ModelRole.Main, "high"))
-        s.proactiveModel()
+        s.proactiveTargeted(ProactiveCall.Triage)?.model
         assertEquals("minimal", setups.last().reasoningEffort)
         assertEquals(ProactiveModelSetup.CAP_THINKING, setups.last().maxOutputTokens)
         // 请求是哪一种,一路带到建模型的那份设置里:回复长的(当日归纳之类)不另设上限,档位照旧取最低的
@@ -1927,7 +1913,7 @@ class ProviderStoreTest {
 
         // 轻量模型单独选了 m2(服务商没写档位):不猜,不发档位
         s.use(ModelRole.Light, p.id, "m2", none)
-        s.proactiveModel()
+        s.proactiveTargeted(ProactiveCall.Triage)?.model
         assertNull(setups.last().reasoningEffort)
         assertEquals(TriageTargetOf(p.id, "P", "m2"), s.proactiveTarget())
     }

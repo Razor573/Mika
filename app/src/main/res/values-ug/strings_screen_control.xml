@@ -6,6 +6,8 @@
     <string name="screen_control_failed">ھازىرچە مەشغۇلات قىلغىلى بولمايدۇ ياكى كۆرۈنۈش ئۆزگىرىپ كەتتى، قايتا سىناڭ.</string>
     <string name="screen_control_resume">مۇكانى داۋاملاشتۇرۇش</string>
     <string name="screen_control_start">ئۆزۈم مەشغۇلات قىلاي</string>
+    <string name="pip_control_hint">مۇكا مەشغۇلات قىلىۋاتىدۇ · ئۆتكۈزۈۋالغاندىن كېيىن ئۆزىڭىز چېكىپ سىيرىڭ</string>
+    <string name="pip_control_active">سىز مەشغۇلات قىلىۋاتىسىز · ئېكراننى چەكسىڭىز مەشغۇلات بولىدۇ</string>
     <string name="screen_control_text">تاللانغان كىرگۈزۈش رامكىسىغا كىرگۈزۈش</string>
     <string name="screen_control_send_text">تېكىست كىرگۈزۈش</string>
     <string name="screen_resize_panes">ئىستون كەڭلىكىنى تەڭشەش</string>

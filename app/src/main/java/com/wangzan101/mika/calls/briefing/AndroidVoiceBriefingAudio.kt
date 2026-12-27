@@ -1,5 +1,6 @@
 package com.wangzan101.mika.calls.briefing
 
+import com.wangzan101.mika.calls.RealtimeAudioFormat
 import com.wangzan101.mika.calls.CallMsg
 import com.wangzan101.mika.calls.CallText
 
@@ -16,7 +17,6 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.os.SystemClock
 import com.wangzan101.mika.calls.CallPlaybackQueue
 import com.wangzan101.mika.calls.CallInputPacer
-import com.wangzan101.mika.calls.VolcRealtimeClient
 import com.wangzan101.mika.voice.pcm16MinBuffer
 import com.wangzan101.mika.voice.pcm16Track
 import java.util.concurrent.atomic.AtomicBoolean
@@ -236,12 +236,12 @@ internal class AndroidVoiceBriefingAudio(context: Context) : VoiceBriefingAudio 
     }
 
     private companion object {
-        const val INPUT_RATE = VolcRealtimeClient.INPUT_SAMPLE_RATE
-        const val OUTPUT_RATE = VolcRealtimeClient.OUTPUT_SAMPLE_RATE
-        const val CHUNK_BYTES = VolcRealtimeClient.INPUT_CHUNK_BYTES
+        const val INPUT_RATE = RealtimeAudioFormat.INPUT_SAMPLE_RATE
+        const val OUTPUT_RATE = RealtimeAudioFormat.OUTPUT_SAMPLE_RATE
+        const val CHUNK_BYTES = RealtimeAudioFormat.INPUT_CHUNK_BYTES
     }
 }
 
 // A bounded 576 KB accommodates ordinary model replies delivered in a burst. The shared
 // queue includes in-flight PCM in this budget and invalidates old blocks on interruption.
-internal const val VOICE_BRIEFING_MAX_PENDING_BYTES = VolcRealtimeClient.OUTPUT_SAMPLE_RATE * 2 * 12
+internal const val VOICE_BRIEFING_MAX_PENDING_BYTES = RealtimeAudioFormat.OUTPUT_SAMPLE_RATE * 2 * 12

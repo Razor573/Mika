@@ -61,11 +61,21 @@ class ConversationDeleterTest {
         store.setProject("a", "proj-shared")
         store.setProject("c1", "proj-shared")
         val d = deleter(store)
-        assertEquals(DeleteImpact(runningTask = false, schedules = 2, keptChildren = 2), d.impact("a"))
+        // a 在项目里:删对话不删共享工作区
+        assertEquals(DeleteImpact(runningTask = false, schedules = 2, keptChildren = 2, sharedWorkspace = true), d.impact("a"))
         assertEquals(0, d.impact("b").keptChildren)
         d.delete("a")
         assertEquals(setOf("b", "c1", "c2"), store.list().map { it.id }.toSet())
         assertEquals("proj-shared", store.projectId("c1"))
+    }
+
+    /** 项目里的对话用的是项目的共享工作区,删对话不删它:影响里照实标出来,确认框才不说「里面的文件都会删掉」。 */
+    @Test fun impactMarksChatsThatShareAProjectWorkspace() {
+        val store = store()
+        store.setProject("a", "proj-shared")
+        val d = deleter(store)
+        assertTrue(d.impact("a").sharedWorkspace)
+        assertFalse(d.impact("b").sharedWorkspace)
     }
 
     /** 没有任务在跑:删它的工作区和记录,保留定时任务;别的对话不动;不去停任务。 */

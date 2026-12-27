@@ -1,11 +1,10 @@
 package com.wangzan101.mika.cap.phonedata
 
-import android.content.ContentValues
 import android.content.Context
 import android.os.Bundle
-import android.os.Environment
 import android.os.ParcelFileDescriptor
-import android.provider.MediaStore
+import com.wangzan101.mika.media.MediaStoreWriter
+import com.wangzan101.mika.shell.shellCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -24,23 +23,24 @@ internal class SystemAudioData(private val context: Context, private val broker:
         val shell = broker.helper()
             ?: return@withContext failResult("shell_unavailable", "Recording phone sound needs the built-in helper (wireless debugging or Shizuku), which is not running.")
         val info = Bundle()
-        val fd = runCatching { shell.recordSystemAudio(seconds, info) }.getOrNull()
+        val fd = shellCall("recordSystemAudio", null) { shell.recordSystemAudio(seconds, info) }
             ?: return@withContext failResult("system_audio_unavailable",
                 "Android did not allow recording the phone's sound: ${info.getString("error") ?: "unknown reason"}.")
         val name = "system-audio-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".wav"
-        val values = ContentValues().apply {
-            put(MediaStore.Audio.Media.DISPLAY_NAME, name)
-            put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
-            put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/Mika")
-            put(MediaStore.Audio.Media.IS_PENDING, 1)
-        }
-        val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+        val writer = MediaStoreWriter.music(context)
+        val uri = writer.create(name, "audio/wav")
             ?: return@withContext failResult("save_failed", "Could not create the audio file in Music/Mika.").also { fd.close() }
-        val bytes = ParcelFileDescriptor.AutoCloseInputStream(fd).use { input ->
-            resolver.openOutputStream(uri)!!.use { out -> input.copyTo(out) }
+        val bytes = try {
+            val copied = ParcelFileDescriptor.AutoCloseInputStream(fd).use { input ->
+                writer.resolver.openOutputStream(uri)!!.use { out -> input.copyTo(out) }
+            }
+            writer.publish(uri)
+            copied
+        } catch (e: Throwable) {
+            // 没写成的不留空壳
+            writer.discard(uri)
+            throw e
         }
-        resolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
         okResult {
             put("name", name)
             put("uri", uri.toString()); put("bytes", bytes); put("seconds", seconds)

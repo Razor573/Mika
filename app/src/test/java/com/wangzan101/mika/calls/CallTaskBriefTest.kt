@@ -77,7 +77,7 @@ class CallTaskBriefTest {
     }
 
     private fun sessionInstructions(prompt: String): String =
-        Json.parseToJsonElement(VolcRealtimeProtocol.create("test", VolcRealtimeConfig(systemPrompt = prompt)))
+        Json.parseToJsonElement(VolcRealtimeProtocol.create("test", RealtimeSessionConfig(systemPrompt = prompt)))
             .jsonObject.getValue("session").jsonObject.getValue("instructions").jsonPrimitive.content
 
     @Test fun sceneAddsWhatTheOtherSideUsuallyAsksAndUnknownScenesAreDropped() {

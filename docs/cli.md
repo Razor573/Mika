@@ -194,7 +194,7 @@ mika ui --device SERIAL --no-open
 | GET /tasks?limit=10 | 最近远程任务;limit 范围 1–50。还有更早的任务时返回 `next_before`，作为下一页的 `before` 参数。 |
 | GET /tasks/ID | 当前任务状态。 |
 | GET /tasks/ID/export | 这一轮的脱敏运行记录，一个 JSON 对象。加 `?events=jsonl` 并在 Accept 里带 `application/x-ndjson` 时改为 NDJSON。只接受 `events` 和 `offset`。带 `offset=N` 时改为分块：返回该字节偏移起最多 512 KiB 的 Base64 `data`、整份字节数 `size`、`next_offset`（读完为 null）和整份的 `sha256`，按 `next_offset` 拉完拼接；`sha256` 前后不一致说明记录变了，从 0 重来。发现响应含 `run_export_chunks` 时可用。 |
-| POST /tasks/ID/wait | timeout_s 范围 1–50,默认 30;返回状态与 changed。 |
+| POST /tasks/ID/wait | timeout_s 范围 1–50,默认 20;返回状态与 changed。 |
 | POST /tasks/ID/answer | text;返回 task_id 与 accepted。 |
 | POST /tasks/ID/steer | text;202 返回 task_id、message_id 与 accepted。只接受 running 任务。 |
 | POST /tasks/ID/cancel | 空对象;接受时 202,终态任务 200,返回 accepted。 |

@@ -108,9 +108,6 @@ phone on the main screen at the same time.
   wall and a CAPTCHA need different handling. A payment screen is a normal
   step when the task includes payment. A promotion, guide or update dialog that can be closed is not a
   blocker: close it with its own close control (×, 跳过, 以后再说).
-- A 「请稍候」, 「安全验证中」 or loading page that goes away on its own is not a
-  blocker yet: wait a few seconds and look again; only if it stays, classify
-  it as below.
 - When you see a login wall, use available signed-in, one-tap or autofill options
   first; for an SMS code, request it and read it yourself when phone data is
   available. Hand over (handle_obstacle) only for a password, a code that does

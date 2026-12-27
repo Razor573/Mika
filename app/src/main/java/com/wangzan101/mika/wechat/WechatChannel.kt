@@ -2,22 +2,22 @@ package com.wangzan101.mika.wechat
 
 import android.util.Log
 import com.wangzan101.mika.channel.ChannelInbox
+import com.wangzan101.mika.channel.InboundMessage
+import com.wangzan101.mika.channel.InboundPlan
+import com.wangzan101.mika.channel.sendDelivery
 import com.wangzan101.mika.core.agent.AttachmentLines
 import com.wangzan101.mika.core.run.Channel
 import com.wangzan101.mika.core.run.ChannelInputSink
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.Delivery
 import com.wangzan101.mika.core.run.SendOutcome
-import com.wangzan101.mika.core.run.sendOutcomeOf
 import com.wangzan101.mika.core.cap.wechat.WechatApi
 import com.wangzan101.mika.core.cap.wechat.WechatAccount
 import com.wangzan101.mika.core.cap.wechat.WechatUserContent
 import com.wangzan101.mika.core.cap.wechat.WechatUpdates
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /** 微信只适配收发；主人校验、提问路由和任务执行都在通用渠道层。 */
@@ -50,49 +50,30 @@ class WechatChannel(
 
     override fun acknowledge(messageId: String) = store.acknowledge(messageId)
 
-    override suspend fun send(peer: ChannelPeer, delivery: Delivery): SendOutcome {
-        if (peer.channelId != id || !isAlive(peer)) return SendOutcome.Failed
-        val account = store.account() ?: return SendOutcome.Failed
-        if (delivery is Delivery.Image) return sendImage(account, peer, delivery)
-        val text = when (delivery) {
-            is Delivery.Ask -> delivery.text
-            is Delivery.Result -> delivery.text
-            is Delivery.Notice -> delivery.text
-            is Delivery.Progress -> delivery.text
-            is Delivery.Image -> error("handled above")
-        }
-        return withContext(Dispatchers.IO) {
-            val started = System.nanoTime()
-            val outcome = try {
-                // 与图片路径同款复查:排队到真正调 API 之间暂停或换绑,旧投递不能发出。
-                if (!store.accepts(peer, account)) return@withContext SendOutcome.Failed
-                api.sendText(account, peer.peerId, delivery.id, text, store.contextToken(peer.peerId))
-                SendOutcome.Delivered
-            } catch (e: Exception) {
-                sendOutcomeOf(e)
-            }
-            log("${delivery::class.simpleName} send $outcome in ${(System.nanoTime() - started) / 1_000_000} ms")
-            outcome
-        }
-    }
+    override suspend fun send(peer: ChannelPeer, delivery: Delivery): SendOutcome = sendDelivery(
+        delivery,
+        account = { store.account()?.takeIf { peer.channelId == id && isAlive(peer) } },
+        stillBound = { store.accepts(peer, it) },
+        log = { message, _ -> log(message) },
+        sendImage = { account, image -> sendImage(account, peer, image) },
+        sendText = { account, text -> api.sendText(account, peer.peerId, delivery.id, text, store.contextToken(peer.peerId)) },
+        afterText = { _, _: Unit? -> },
+    )
 
-    private suspend fun sendImage(account: WechatAccount, peer: ChannelPeer, delivery: Delivery.Image): SendOutcome =
-        withContext(Dispatchers.IO) {
-            val files = imageFiles ?: return@withContext SendOutcome.Failed
-            // Nothing is visible in the chat until sendImage. An upload failure is a definite failure.
-            val uploaded = try {
-                val bytes = files.read(delivery)
-                if (!store.accepts(peer, account)) return@withContext SendOutcome.Failed
-                api.uploadImage(account, peer.peerId, bytes)
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { return@withContext SendOutcome.Failed }
-            // Uploads may take time. Never send a completed old upload after pause/unbind/rebinding.
-            if (!store.accepts(peer, account)) return@withContext SendOutcome.Failed
-            try {
-                api.sendImage(account, peer.peerId, delivery.id, uploaded, store.contextToken(peer.peerId))
-                SendOutcome.Delivered
-            } catch (e: Exception) { sendOutcomeOf(e) }
-        }
+    private suspend fun sendImage(account: WechatAccount, peer: ChannelPeer, delivery: Delivery.Image): SendOutcome {
+        val files = imageFiles ?: return SendOutcome.Failed
+        // Nothing is visible in the chat until sendImage. An upload failure is a definite failure.
+        val uploaded = try {
+            val bytes = files.read(delivery)
+            if (!store.accepts(peer, account)) return SendOutcome.Failed
+            api.uploadImage(account, peer.peerId, bytes)
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { return SendOutcome.Failed }
+        // Uploads may take time. Never send a completed old upload after pause/unbind/rebinding.
+        if (!store.accepts(peer, account)) return SendOutcome.Failed
+        api.sendImage(account, peer.peerId, delivery.id, uploaded, store.contextToken(peer.peerId))
+        return SendOutcome.Delivered
+    }
 
     /** 先补交上次未登记的消息，再取新消息；任务登记处做最终幂等。 */
     suspend fun pollOnce(): WechatUpdates? = pollLock.withLock {
@@ -114,37 +95,38 @@ class WechatChannel(
             // Check before downloading/importing: replay must reuse the journal's workspace paths.
             if (store.hasMessage(messageId)) return@forEach
             if (store.account() != account || sink !== input || !store.enabled()) return@withLock null
-            val askId = inbox.inputAskId(peer.threadId)
-            val unsupported = inbox.isUnsupported(content.text,
-                hasImages = content.images.isNotEmpty() || content.references.isNotEmpty(), otherAttachments = content.unsupported)
-            val images = if (unsupported) emptyList() else resolveImages(content, peer, account)
-            if (unsupported) {
-                store.journal(messageId, peer, inbox.unsupportedText(), noticeOnly = true, expectedAccount = account)
-            } else if (images != null && images.isEmpty()) {
-                if (content.text.isBlank()) return@forEach
-                // 提问开着时,没引用消息的整句停止指令不当作回答,交给通用渠道层停下这个对话的任务
-                val replyTo = inbox.textReplyTo(askId, content.text, quotesMessage = content.references.isNotEmpty())
-                store.journal(messageId, peer, content.text, replyTo, expectedAccount = account,
-                    requireMatchingAsk = false, sourceImages = emptyList())
-            } else {
-                try {
-                    if (images == null) throw IOException("The original quoted message is unavailable")
-                    val files = imageFiles ?: throw IOException("Image storage unavailable")
-                    files.receive(peer, images) { stored ->
-                        if (!current(account, input)) return@receive false
-                        if (askId != null && inbox.inputAskId(peer.threadId) != askId) {
-                            store.acknowledge(messageId, account)
-                            return@receive false
+            val inbound = InboundMessage(
+                messageId, peer, content.text,
+                ownImages = content.images.isNotEmpty(),
+                otherAttachments = content.unsupported,
+                // 引用的那条可能是图(引用里直接带着,或之前收过记在账本里),先当有图去解析
+                quotedImages = content.images.isEmpty() && content.references.isNotEmpty(),
+                quotesMessage = content.references.isNotEmpty(),
+            )
+            when (val plan = inbox.plan(inbound)) {
+                is InboundPlan.Journal -> store.journal(plan.entry, account, sourceImages = emptyList<SavedWechatImage>().takeUnless { plan.entry.noticeOnly })
+                is InboundPlan.Images -> {
+                    val images = resolveImages(content, peer, account)
+                    if (images != null && images.isEmpty()) {
+                        // 引用的不是图:按文字收
+                        if (content.text.isBlank()) return@forEach
+                        store.journal(inbox.textEntry(inbound, plan.askId), account, sourceImages = emptyList())
+                    } else try {
+                        if (images == null) throw IOException("The original quoted message is unavailable")
+                        val files = imageFiles ?: throw IOException("Image storage unavailable")
+                        files.receive(peer, images) { stored ->
+                            if (!current(account, input)) return@receive false
+                            val entry = inbox.withImages(inbound, plan, stored.map { it.path to it.bytes }) ?: run {
+                                store.acknowledge(messageId, account)
+                                return@receive false
+                            }
+                            store.journal(entry, account, sourceImages = if (content.images.isEmpty()) emptyList() else stored)
                         }
-                        val text = AttachmentLines.composeBytes(content.text, stored.map { it.path to it.bytes })
-                        store.journal(messageId, peer, text, askId, expectedAccount = account,
-                            requireMatchingAsk = askId != null,
-                            sourceImages = if (content.images.isEmpty()) emptyList() else stored)
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) {
+                        if (!current(account, input)) return@withLock null
+                        store.journal(inbox.notice(messageId, peer, imageFailureText()), account)
                     }
-                } catch (e: CancellationException) { throw e }
-                catch (_: Exception) {
-                    if (!current(account, input)) return@withLock null
-                    store.journal(messageId, peer, imageFailureText(), noticeOnly = true, expectedAccount = account)
                 }
             }
             if (!current(account, input)) return@withLock null

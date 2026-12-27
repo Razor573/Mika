@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.run
 
 import com.wangzan101.mika.core.agent.AgentLoop
 import com.wangzan101.mika.core.agent.TaskState
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.ResourceScope
 import com.wangzan101.mika.core.run.RunId
 import com.wangzan101.mika.core.run.RunInbox
@@ -58,7 +59,7 @@ class ChildAgentRunner(
         require(spec.parent != null && spec.provenance.origin == com.wangzan101.mika.core.run.RunOrigin.Child)
         val parent = spec.parent
         val agent = create(spec, resources)
-        val goal = spec.goal.take(200)
+        val goal = spec.goal.takeWhole(200)
         synchronized(active) { active.getOrPut(parent) { mutableSetOf() } += agent }
         try {
             store.save(ChildRecord(spec.id.value, parent.value, ChildPhase.Running, atMs = clock(), goal = goal))
@@ -79,7 +80,7 @@ class ChildAgentRunner(
             val checked = if (format == "json" && runCatching { Json.parseToJsonElement(raw) }.isFailure)
                 "$raw\n(the child run's JSON did not pass validation; the original text is kept)" else raw
             // 只截短落盘预览;交回父 Run 的原文由 spawn_agent 按本次请求的额度截断并报告原长。
-            val preview = checked.take(MAX_RESULT_CHARS)
+            val preview = checked.takeWhole(MAX_RESULT_CHARS)
             store.save(ChildRecord(spec.id.value, parent.value, phase, preview, clock(), goal = goal))
             if (!ownerAlive(parent)) {
                 store.save(ChildRecord(spec.id.value, parent.value, ChildPhase.Unknown, preview, clock(), goal = goal))

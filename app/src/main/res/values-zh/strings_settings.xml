@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">语言</string>
-    <string name="language_prompt_title">语言偏好</string>
-    <string name="language_prompt_hint">选择 Mika 进行思考、执行步骤旁白与回复的语言。</string>
-    <string name="language_search_hint">搜索语言</string>
-    <string name="language_prompt_confirm">确定</string>
-    <string name="language_prompt_dismiss">暂不设置</string>
     <string name="language_system">跟随系统</string>
     <string name="settings_language_appearance">语言与外观</string>
     <string name="settings_model">模型</string>
@@ -210,4 +205,13 @@
     <string name="mcp_catalog_added">已添加</string>
     <string name="settings_sandbox_sub">Mika 处理文件、跑脚本的地方</string>
     <string name="settings_sandbox_aliases">沙盒 计算环境 文件与计算环境</string>
+    <string name="provider_custom_headers">自定义请求头</string>
+    <string name="provider_custom_headers_hint">在值中填入 {{apiKey}}，发送时会替换成这次请求使用的 API Key。</string>
+    <string name="provider_custom_header_delete">删除请求头</string>
+    <string name="provider_custom_header_enabled">启用此请求头</string>
+    <string name="provider_header_invalid_name">请填写有效的请求头名称，避开系统保留的名称。</string>
+    <string name="provider_header_duplicate">请求头名称不能重复，大小写视为相同。</string>
+    <string name="provider_header_invalid_value">请填写非空的 ASCII 值，不能换行。</string>
+    <string name="provider_custom_headers_saved">请求头已保存</string>
+    <string name="provider_custom_headers_failed">请求头保存失败，请重试。</string>
 </resources>

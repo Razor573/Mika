@@ -9,8 +9,6 @@
     <string name="model_context_range">可填 %1$d–%2$d 個 token</string>
     <string name="model_context_effective">生效視窗 %1$d · 觸發點 %2$d 個 token</string>
     <string name="model_context_save_failed">未能儲存設定，請重新開啟模型再試。</string>
-    <string name="models_lead">每件事用哪個模型，在「用途」裡選；模型來自下面連好的服務商。</string>
-    <string name="models_roles">用途</string>
     <string name="models_providers">服務商</string>
     <plurals name="models_providers_count">
         <item quantity="other">%1$d 家</item>
@@ -38,7 +36,6 @@
     <string name="models_list_failed">列模型失敗</string>
     <string name="models_url">網址</string>
     <string name="models_key_saved">已儲存</string>
-    <string name="models_change">更換</string>
     <string name="models_change_key">更換 API Key</string>
     <string name="save">儲存</string>
     <string name="models_models">模型</string>
@@ -96,7 +93,7 @@
 
     <!-- 用 ChatGPT 登入 -->
     <string name="chatgpt_use_plan_title">用你的 ChatGPT 方案</string>
-    <string name="chatgpt_use_plan_body">用你 ChatGPT Plus / Pro 方案裡的額度，Mika 不另外收費。</string>
+    <string name="chatgpt_use_plan_body">用你 ChatGPT Go / Plus / Pro / Business 方案裡的額度，Mika 不另外收費。</string>
     <string name="chatgpt_continue">使用 ChatGPT 繼續</string>
     <string name="chatgpt_waiting">請在瀏覽器裡完成登入，再回到 Mika。</string>
     <string name="chatgpt_welcome_title">正在使用你的 ChatGPT 方案</string>
@@ -108,7 +105,7 @@
     <string name="chatgpt_manage_usage">管理用量</string>
     <string name="chatgpt_plan_note">Plus 每 5 小時的額度和你其他使用方案的 App 共用。</string>
     <string name="chatgpt_revoke_unconfirmed">這臺手機上已退出登入，但 ChatGPT 那邊沒有確認。也可以在 ChatGPT 設定裡中斷與 Mika 的連線。</string>
-    <string name="chatgpt_fail_denied">已取消登入。如果授權頁提示「所需權限不可用」：用方案額度需要 ChatGPT Plus 或 Pro，免費帳號可以改用其他服務商的 API Key。</string>
+    <string name="chatgpt_fail_denied">已取消登入。如果授權頁提示「所需權限不可用」：用方案額度需要 ChatGPT Go / Plus / Pro / Business，免費帳號可以改用其他服務商的 API Key。ChatGPT Business 還需要工作區管理員允許在其他 App 裡使用方案（管理後台 › External access）。</string>
     <string name="chatgpt_fail_mismatch">登入回來的資訊和這次對不上，請再試一次。</string>
     <string name="chatgpt_fail_no_client">ChatGPT 沒有完成對 Mika 的註冊，請再試一次。</string>
     <string name="chatgpt_fail_timed_out">登入逾時了，請再試一次。</string>
@@ -117,7 +114,7 @@
     <string name="chatgpt_fail_region">目前網路所在的地區不被 OpenAI 支援，換個網路再試。</string>
     <string name="chatgpt_fail_blocked">請求被 OpenAI 的防護攔下了，換個網路或稍後再試。</string>
     <string name="chatgpt_fail_id_token">核對不了你的 ChatGPT 帳號，請再試一次。</string>
-    <string name="chatgpt_fail_no_plan">沒有允許 Mika 使用你的 ChatGPT 方案。請重新登入並允許使用方案額度（需要 Plus 或 Pro）。</string>
+    <string name="chatgpt_fail_no_plan">沒有允許 Mika 使用你的 ChatGPT 方案。請重新登入並允許使用方案額度（需要 Go / Plus / Pro / Business）。ChatGPT Business 還需要工作區管理員允許在其他 App 裡使用方案（管理後台 › External access）。</string>
     <string name="chatgpt_fail_network">連不上 ChatGPT，請檢查網路後再試。</string>
     <string name="chatgpt_page_title">Mika</string>
     <string name="chatgpt_page_done">登入成功，回到 Mika。</string>
@@ -145,7 +142,7 @@
     <string name="account_signed_in_note_xai">額度和這個帳號的其他用戶端共用。</string>
     <string name="account_signed_out_note">要連 xAI 那邊的授權一起撤銷，到 xAI 帳號設定裡中斷連線。</string>
     <string name="account_manage_xai">打開 xAI 帳號</string>
-    <string name="signin_row_chatgpt">用 Plus / Pro 方案的額度</string>
+    <string name="signin_row_chatgpt">用 Go / Plus / Pro / Business 方案的額度</string>
     <string name="signin_row_xai">用 SuperGrok 或 X Premium+ 訂閱</string>
     <string name="signin_row_openrouter">一個帳號接幾百個模型，用你自己的餘額</string>
     <string name="signin_running">登入中…</string>

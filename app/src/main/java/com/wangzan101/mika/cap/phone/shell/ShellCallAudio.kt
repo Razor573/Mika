@@ -21,6 +21,7 @@ import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
 import com.wangzan101.mika.core.device.DeviceProfile
+import com.wangzan101.mika.core.model.takeWhole
 import java.io.FileDescriptor
 import java.lang.reflect.InvocationTargetException
 import kotlin.math.abs
@@ -1016,7 +1017,7 @@ internal class ShellCallAudio(private val context: Context) {
         /** 诊断用的设备摘要:类型码、系统给的设备名(截短)、支持的采样率(空表示任意)。null 类型表示还没路由到设备。 */
         internal fun routeDevice(type: Int?, name: CharSequence?, rates: IntArray?): String {
             if (type == null) return "none"
-            val label = name?.toString()?.trim()?.take(32)?.takeIf { it.isNotEmpty() }?.let { " '$it'" }.orEmpty()
+            val label = name?.toString()?.trim()?.takeWhole(32)?.takeIf { it.isNotEmpty() }?.let { " '$it'" }.orEmpty()
             val supported = rates?.takeIf { it.isNotEmpty() }?.joinToString("/")?.let { " ${it}Hz" } ?: " any rate"
             return "type $type$label$supported"
         }

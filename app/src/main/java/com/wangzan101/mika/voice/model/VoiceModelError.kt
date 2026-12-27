@@ -1,6 +1,6 @@
 package com.wangzan101.mika.voice.model
 
-import com.wangzan101.mika.calls.VolcRealtimeException
+import com.wangzan101.mika.calls.RealtimeException
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.TtsError
 import com.wangzan101.mika.voice.ondevice.OnDeviceSttException
@@ -90,13 +90,14 @@ sealed class VoiceModelError(
             is ModelError.BadResponse -> Protocol(VoiceErrorCategory.PROTOCOL_ERROR, detailOf(error), error)
             is TtsError.Unsupported -> Protocol(VoiceErrorCategory.UNSUPPORTED, detailOf(error), error)
             is TtsError.BadAudio -> Protocol(VoiceErrorCategory.PROTOCOL_ERROR, detailOf(error), error)
-            is VolcRealtimeException -> when (error.kind) {
-                VolcRealtimeException.Kind.AUTH -> Protocol(VoiceErrorCategory.AUTH_FAILED, detailOf(error), error)
-                VolcRealtimeException.Kind.RATE_LIMITED -> Protocol(VoiceErrorCategory.RATE_LIMITED, detailOf(error), error)
-                VolcRealtimeException.Kind.TIMEOUT -> Protocol(VoiceErrorCategory.TIMEOUT, detailOf(error), error)
-                VolcRealtimeException.Kind.NETWORK, VolcRealtimeException.Kind.BACKPRESSURE ->
+            is RealtimeException -> when (error.kind) {
+                RealtimeException.Kind.AUTH -> Protocol(VoiceErrorCategory.AUTH_FAILED, detailOf(error), error)
+                RealtimeException.Kind.MODEL_UNAVAILABLE -> Protocol(VoiceErrorCategory.UNSUPPORTED, detailOf(error), error)
+                RealtimeException.Kind.RATE_LIMITED -> Protocol(VoiceErrorCategory.RATE_LIMITED, detailOf(error), error)
+                RealtimeException.Kind.TIMEOUT -> Protocol(VoiceErrorCategory.TIMEOUT, detailOf(error), error)
+                RealtimeException.Kind.NETWORK, RealtimeException.Kind.BACKPRESSURE ->
                     Protocol(VoiceErrorCategory.NETWORK, detailOf(error), error)
-                VolcRealtimeException.Kind.PROTOCOL, VolcRealtimeException.Kind.PROVIDER ->
+                RealtimeException.Kind.PROTOCOL, RealtimeException.Kind.PROVIDER ->
                     Protocol(VoiceErrorCategory.PROTOCOL_ERROR, detailOf(error), error)
             }
             is IOException -> networkError(error)

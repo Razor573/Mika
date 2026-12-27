@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">Activa las notificaciones de llamadas con IA para poder cancelar o tomar el control en cualquier momento</string>
     <string name="calls_msg_helper_not_connected">El asistente integrado de Mika no está conectado</string>
     <string name="calls_msg_voice_config_unavailable_model">Configuración de voz en tiempo real no disponible; revisa el modelo de voz</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">Configuración de voz en tiempo real no disponible; elige otra</string>
     <string name="calls_msg_voice_credentials_unavailable">Credenciales de voz en tiempo real no disponibles; guárdalas de nuevo</string>
     <string name="calls_msg_two_way_audio_unavailable">El audio de llamada bidireccional no está disponible en este dispositivo</string>
     <string name="calls_msg_audio_setup_changed_retry">Cambió la configuración del audio de la llamada; inténtalo de nuevo</string>

@@ -5,6 +5,7 @@
     <string name="tag_declined">Siz qoshulmidingiz</string>
     <string name="tag_needs_ok">Qoshulushingiz kërek</string>
     <string name="tag_takeover">Siz ötküzüwëling</string>
+    <string name="tag_takeover_unavailable">Ötküzüwëlishni soriyalmidi</string>
     <string name="tag_barrier">Tosalghugha uchridi</string>
     <string name="timing_unrecorded">Serp bolghan waqit xatirilenmigen</string>
     <string name="timing_total">Texminen %1$s</string>

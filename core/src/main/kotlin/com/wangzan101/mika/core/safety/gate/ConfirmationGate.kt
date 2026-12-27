@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.safety.gate
 
 import com.wangzan101.mika.core.action.ConfirmChoice
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.safety.gate.IrrevAction
 import com.wangzan101.mika.core.screen.uistate.Hant
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
@@ -117,7 +118,7 @@ class ConfirmationGate {
 
     /** 申报的对象出现在复看确认过的所见文字里(至少两个字)。 */
     private fun seenShows(r: ConfirmationRequest, seen: List<String>): Boolean {
-        val t = norm(r.target).take(MATCH_CHARS)
+        val t = norm(r.target).takeWhole(MATCH_CHARS)
         return t.length >= 2 && seen.any { t in norm(it) }
     }
 
@@ -139,7 +140,7 @@ class ConfirmationGate {
      * 发送时只认屏幕顶部的标题栏(聊天对象的名字在那里),其余动作屏上任何地方都行。
      */
     private fun targetShown(r: ConfirmationRequest, s: ScreenSnapshot): Boolean {
-        val t = norm(r.target).take(MATCH_CHARS)
+        val t = norm(r.target).takeWhole(MATCH_CHARS)
         if (t.length < 2) return false
         return s.elements.any { e ->
             !e.editable && t in norm(e.name) && (r.action != IrrevAction.send || (e.bounds.size == 4 && e.bounds[1] <= TITLE_BAND))
@@ -169,7 +170,7 @@ class ConfirmationGate {
     }
 
     /**
-     * 申报的金额只和屏上带币种(¥/￥、元、$)的数比:「已售25件」「满25减3」不算;输入框和提示语里的不算;
+     * 申报的金额只和屏上带币种(任何币种符号,或「元」,见 [CurrencyMarks])的数比:「已售25件」「满25减3」不算;输入框和提示语里的不算;
      * 紧挨着优惠、减、抵扣、运费、券、红包、已省(或带负号)的金额不算。
      * 有合计/实付/应付/总计时:可滚动区外的每个合计都要等于申报的金额;都在滚动区里时看离按钮最近的那个;
      * 合计字样在、金额读不出(同一行后面几段拼起来也读不出)时不放行。
@@ -207,10 +208,10 @@ class ConfirmationGate {
     /** 带币种的金额,去掉紧挨着优惠一类字样或带负号的。 */
     private fun amounts(name: String): List<BigDecimal> {
         val t = currencyFree(Hant.fold(name))
-        return CURRENCY.findAll(t).filter { m ->
+        return CurrencyMarks.AMOUNT.findAll(t).filter { m ->
             val before = t.substring(maxOf(0, m.range.first - DISCOUNT_WINDOW), m.range.first)
             DISCOUNTS.none { it in before } && !before.trimEnd().endsWith("-")
-        }.mapNotNull { m -> m.groupValues[1].ifEmpty { m.groupValues[2] }.toBigDecimalOrNull() }.toList()
+        }.mapNotNull { m -> CurrencyMarks.value(m).toBigDecimalOrNull() }.toList()
     }
 
     private fun top(e: UiElement) = if (e.bounds.size == 4) e.bounds[1] else 0
@@ -234,7 +235,6 @@ class ConfirmationGate {
         /** 发送对象要在这条线(0–999)以上:屏幕顶部约 15% 的标题栏。 */
         const val TITLE_BAND = 150
         private val NUMBER = Regex("\\d+(\\.\\d+)?")
-        private val CURRENCY = Regex("[¥￥$＄]\\s*(\\d+(?:\\.\\d+)?)|(\\d+(?:\\.\\d+)?)\\s*元")
         private val THOUSANDS = Regex("(?<=\\d),(?=\\d{3}(?!\\d))")
         private val TOTAL_LABELS = IrreversibleDetector.TOTAL_LABELS
         private val DISCOUNTS = listOf("优惠", "减", "抵扣", "运费", "券", "红包", "已省")

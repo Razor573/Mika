@@ -5,7 +5,7 @@ import com.wangzan101.mika.core.model.ModelError
 /**
  * 主动能力(后台自己发的便宜调用,如给通知分拣)的每日 Token 预算:各服务商合计,按本地日历日算,
  * 和服务商的每日预算互不相干——主动能力的用量不算进服务商的,服务商的也不挡主动能力。
- * 没有「不限制」:没设、设得不对都按 [DEFAULT_DAILY_LIMIT]。用完后调用方应安静停下,不打扰用户。
+ * 上限由 Mika 内部定([DEFAULT_DAILY_LIMIT]),不给用户调。用完后调用方应安静停下,不打扰用户。
  *
  * 另有一道按请求次数算的上限([callLimit],跟着 Token 上限走):有的服务商不报用量,失败的请求也没有用量,
  * 那时 Token 数一直是 0,只按 Token 算等于没有上限;后台调用没人盯着,不能没有上限。
@@ -55,9 +55,6 @@ object ProactiveBudget {
         !allowed(callsToday, triageShare(callLimit(tokenLimit))) -> Limit.Calls
         else -> null
     }
-
-    /** 设置里存的值;不在 [TokenBudgetLimits] 范围内(含没设)的按默认值。 */
-    fun limitOf(stored: Long?): Long = stored?.takeIf(TokenBudgetLimits::valid) ?: DEFAULT_DAILY_LIMIT
 
     /** 今天已用 [usedToday] 时还能不能再发一次;用到上限即停,和服务商的每日预算同一个口径。 */
     fun allowed(usedToday: Long, limit: Long): Boolean = usedToday < limit

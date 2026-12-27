@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.cap.video
 
 import com.wangzan101.mika.core.action.ActionRisk
 import com.wangzan101.mika.core.action.Risk as ApprovalRisk
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.tool.AgentTool
 import com.wangzan101.mika.core.tool.ArgError
@@ -158,7 +159,7 @@ private fun failure(e: Throwable): ToolExecution = when (e) {
     is VideoError.Unsupported -> fail("video_unsupported", e.message ?: "This video cannot be read.")
     is VideoError.TooLarge -> fail("video_too_large", "The video is too large; use a shorter clip or compress it first.")
     is VideoError.BadVideo -> fail("video_bad_media", e.message ?: "The file is not a video Mika can decode.")
-    else -> fail("video_failed", e.message?.take(300) ?: "Video operation failed.")
+    else -> fail("video_failed", e.message?.takeWhole(300) ?: "Video operation failed.")
 }
 
 /** 生成一段视频;默认不提供,用户配置并打开视频模型后才给。 */
@@ -225,7 +226,7 @@ internal object VideoGenerate : AgentTool {
     }
 
     override fun logTarget(o: JsonObject, r: ToolExecution, ctx: ToolContext): String? =
-        (o["prompt"] as? JsonPrimitive)?.content?.take(200)
+        (o["prompt"] as? JsonPrimitive)?.content?.takeWhole(200)
 }
 
 private fun videoFailure(e: Throwable): ToolExecution = when (e) {
@@ -245,9 +246,9 @@ private fun videoFailure(e: Throwable): ToolExecution = when (e) {
     is com.wangzan101.mika.core.model.ModelError.Network, is com.wangzan101.mika.core.model.ModelError.Proxy ->
         fail("video_network_failed", "Could not reach the video service.")
     is com.wangzan101.mika.core.model.ModelError.Server ->
-        if (e.status in 400..499) fail("video_request_rejected", e.message?.take(300) ?: "The video service rejected the request.")
+        if (e.status in 400..499) fail("video_request_rejected", e.message?.takeWhole(300) ?: "The video service rejected the request.")
         else fail("video_server_error", "The video service had a server error.")
     is com.wangzan101.mika.core.model.ModelError.ModelNotFound, is com.wangzan101.mika.core.model.ModelError.ModelNotAvailable ->
         fail("video_model_unavailable", e.message ?: "This account cannot use the video model.", recoverable = false)
-    else -> fail("video_failed", e.message?.take(300) ?: "Video generation failed.")
+    else -> fail("video_failed", e.message?.takeWhole(300) ?: "Video generation failed.")
 }

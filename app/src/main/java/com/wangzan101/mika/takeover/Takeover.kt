@@ -52,9 +52,6 @@ interface TakeoverPort {
 
     /** 把网页标签放回后台,返回接管期间的操作次数和页面标题;[loggedIn] 时把当前网站记为「用户登录过」。 */
     suspend fun returnWeb(loggedIn: Boolean): HandoverActivity? = null
-
-    /** 主屏上的网页界面此刻被占着(设置页的网站登录开着):[showWeb] 失败时据此告诉用户「先把那边弄完」而不是「挪动失败」。 */
-    fun webBusy(): Boolean = false
 }
 
 /**
@@ -110,7 +107,7 @@ class Takeover(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     enum class Stage { None, Waiting, HandedOver }
-    enum class Problem { MoveToMainFailed, MoveBackFailed, WebBusy }
+    enum class Problem { MoveToMainFailed, MoveBackFailed }
 
     private val _stage = MutableStateFlow(Stage.None)
     val stage: StateFlow<Stage> = _stage.asStateFlow()
@@ -180,7 +177,7 @@ class Takeover(
             }
             false -> {
                 _stage.value = Stage.Waiting
-                _problem.value = if (port.webBusy()) Problem.WebBusy else Problem.MoveToMainFailed
+                _problem.value = Problem.MoveToMainFailed
                 return false
             }
             null -> Unit

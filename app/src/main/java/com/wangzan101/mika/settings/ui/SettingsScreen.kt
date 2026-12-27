@@ -404,6 +404,8 @@ fun SettingsScreen(
                 onOpenSelfCheck = { page = SettingsPage.SelfCheck },
                 blockedApps = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).appAccess.state }.collectAsState().value.blocked.size,
                 onOpenAppAccess = { page = SettingsPage.AppAccess },
+                autonomous = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).approvals }.autonomous.collectAsState().value,
+                onAutonomous = { (context.applicationContext as com.wangzan101.mika.MikaApp).approvalControl.setAutonomous(it) },
                 operatingPace = operatingPace, onOpenPace = { page = SettingsPage.AppPace },
                 pocketAvailable = remember { com.wangzan101.mika.pocket.PocketGuardManager.sensorsAvailable(context) },
                 screenOff = {

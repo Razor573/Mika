@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.remote
 
+import com.wangzan101.mika.core.model.takeWhole
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -145,7 +147,7 @@ class RemoteOAuth(
         val redirects = (o["redirect_uris"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
         if (redirects.isEmpty() || redirects.size > 10 || !redirects.all(::validRedirect))
             return oauthError(400, "invalid_redirect_uri", "redirect_uris must be https URLs or loopback http URLs")
-        val name = (o["client_name"] as? JsonPrimitive)?.content?.trim()?.take(80)?.takeIf { it.isNotEmpty() } ?: URI(redirects.first()).host
+        val name = (o["client_name"] as? JsonPrimitive)?.content?.trim()?.takeWhole(80)?.takeIf { it.isNotEmpty() } ?: URI(redirects.first()).host
         val client = Client(token(16), name, redirects, clock())
         synchronized(this) {
             // 没授权过的登记最多留 [MAX_PENDING] 个、7 天;谁都能登记,不能让它把存储撑大
@@ -179,7 +181,7 @@ class RemoteOAuth(
         if (p["response_type"] != "code") return null to "bad_request"
         val challenge = p["code_challenge"]?.takeIf { Regex("[A-Za-z0-9_-]{43,128}").matches(it) } ?: return null to "bad_request"
         if (p["code_challenge_method"] != "S256") return null to "bad_request"
-        return AuthRequest(client, redirect, p["state"]?.take(1024), challenge) to null
+        return AuthRequest(client, redirect, p["state"]?.takeWhole(1024), challenge) to null
     }
 
     private fun authorizePage(req: HttpRequest, base: String, p: Map<String, String>, error: String?): HttpResponse {
@@ -292,7 +294,7 @@ class RemoteOAuth(
 
     private fun persist() {
         publish()
-        runCatching { save(json.encodeToString(Stored(clientMap.values.toList()))) }
+        runCatchingLogged("remote oauth clients write") { save(json.encodeToString(Stored(clientMap.values.toList()))) }
     }
 
     private fun publish() {

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.agent
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
@@ -10,8 +11,6 @@ import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.tool.PACKAGE_NAME_RE
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,20 +51,9 @@ class StopSummary(
         val systemPrompt = SystemPrompt.languageDirective(language)?.let {
             "$it\n\n$basePrompt"
         } ?: basePrompt
-        val written = withTimeoutOrNull(timeoutMs) {
-            for (candidate in listOfNotNull(writer, fallback?.takeUnless { it === writer })) {
-                val text = try {
-                    candidate.complete(systemPrompt, messages, emptyList())
-                        .parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    null
-                }
-                if (!text.isNullOrBlank()) return@withTimeoutOrNull text.clip(MAX_REPLY)
-            }
-            null
-        }
+        // 用户在等:两个模型合起来不超过时限
+        val written = (RoleCall(listOfNotNull(writer, fallback?.takeUnless { it === writer }), timeoutMs, sharedTimeout = true)
+            .call("stop_summary", systemPrompt, messages) { it.trim().ifBlank { null } } as? RoleCall.Reply.Ok)?.value?.clip(MAX_REPLY)
         return written ?: plain(goal, events, draft, label, appLabel, language)
     }
 

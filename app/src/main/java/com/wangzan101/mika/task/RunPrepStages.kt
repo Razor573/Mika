@@ -187,7 +187,7 @@ internal suspend fun TaskRun.assemblePrompt(a: RunAssembly, priorTurns: List<Tur
     // 人格是设置里选的在用的那一套,对所有对话一样;条件检查是内部只读 JSON 检查,不继承人格。
     // 评测换掉模型来源时也不带(和备援链一样):这台设备上选了什么人格不该改变评测结果。
     // 对话旁文件里以前存的绑定不再读。
-    val persona = if (conditionCheck || !FeatureFlags.get(service).persona() ||
+    val persona = if (conditionCheck ||
         env.modelFactory !== TaskEnvironment.defaultModelFactory) null
     else (service.application as MikaApp).personas.active()
     // 称呼是助理的自称(默认 Mika):身份句和人格层的固定头都用它。

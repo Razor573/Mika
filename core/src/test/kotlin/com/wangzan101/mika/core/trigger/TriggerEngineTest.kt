@@ -29,7 +29,7 @@ class TriggerEngineTest {
         val oldWindow = store.windows().single()
         assertEquals(TriggerWindowState.Dispatched, oldWindow.state)
 
-        assertTrue(store.edit(original.copy(goal = "new action", conditionGoal = "new condition", nextAtMs = 2_000)))
+        assertNotNull(store.edit(original.id, TriggerEdit(original.spec.copy(goal = "new action", conditionGoal = "new condition"), startAtMs = 2_000)))
         assertEquals(TriggerWindowState.Skipped, store.windows().single().state)
         assertFalse(store.mark(oldWindow.key, TriggerWindowState.ActionDispatched))
 
@@ -37,7 +37,7 @@ class TriggerEngineTest {
         val next = store.windows().single { it.dueAtMs == 2_000L }
         assertEquals(TriggerWindowState.Dispatched, next.state)
         assertTrue(store.mark(next.key, TriggerWindowState.ActionDispatched))
-        assertTrue(store.edit(store.get(original.id)!!.copy(goal = "another action")))
+        assertNotNull(store.edit(original.id, TriggerEdit(store.get(original.id)!!.spec.copy(goal = "another action"))))
         assertEquals(TriggerWindowState.ActionDispatched, store.windows().single { it.key == next.key }.state)
     }
 
@@ -46,7 +46,7 @@ class TriggerEngineTest {
         val current = original.copy(lastConditionMet = true, baselineValue = "new value", lastFiredAtMs = 1_000)
         val store = MemoryTriggerStore()
         store.upsert(current)
-        assertTrue(store.edit(original.copy(nextAtMs = 2_000)))
+        assertNotNull(store.edit(original.id, TriggerEdit(original.spec, startAtMs = 2_000)))
         assertEquals(current.copy(nextAtMs = 2_000), store.get(original.id))
     }
 

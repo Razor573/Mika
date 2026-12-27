@@ -86,7 +86,7 @@ class CallDtmfBridgeTest {
         val results = Channel<JsonObject>(16)
         val audio = Channel<ByteArray>(16)
         val capture = Capture()
-        val session = VolcRealtimeSession(VolcRealtimeConfig(enablePhoneDtmf = true), closeTimeoutMs = 100L)
+        val session = RealtimeDialogueSession(RealtimeSessionConfig(enablePhoneDtmf = true), closeTimeoutMs = 100L)
         private val socket = object : WebSocket {
             override fun request() = Request.Builder().url("https://localhost/").build()
             override fun queueSize() = 0L

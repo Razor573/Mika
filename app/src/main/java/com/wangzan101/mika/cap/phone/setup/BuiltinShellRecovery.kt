@@ -76,6 +76,7 @@ class BuiltinShellRecovery(
         restart = { gap -> if (canWriteSecure()) restartDirectly(gap) else permissions.restartAccessibility(gap) },
         consent = { settings.consent.value },
         direct = ::canWriteSecure,
+        userOff = settings.accessibilityUserOff,
         paused = MikaPause.get(app)::paused,
     )
 
@@ -142,7 +143,7 @@ class BuiltinShellRecovery(
             }
         }
         scope.launch { service.collect { if (it.connected) settings.accessibilitySeen = true } }
-        scope.launch { accessibilityRepair.watch(service, control.status, userUnlocked) }
+        scope.launch { accessibilityRepair.watch(service, control.status, userUnlocked, MikaPause.get(app).state) }
     }
 
     /**

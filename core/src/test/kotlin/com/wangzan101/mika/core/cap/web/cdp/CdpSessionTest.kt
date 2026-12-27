@@ -16,14 +16,12 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.util.Base64
 import kotlin.concurrent.thread
 
 class CdpSessionTest {
@@ -173,7 +171,7 @@ class CdpSessionTest {
         }
         val s = session(server)
         val collected = async(start = CoroutineStart.UNDISPATCHED) { s.events.take(200).toList() }
-        s.enableNetwork()
+        s.send("Network.enable")
         val events = collected.await()
         assertEquals((0 until 200).toList(), events.map { it.params.getValue("i").jsonPrimitive.int })
         assertTrue(events.all { it.method == "Network.requestWillBeSent" && it.sessionId == null })
@@ -235,40 +233,22 @@ class CdpSessionTest {
 
     @Test
     fun typedHelpers() = test {
-        val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte())
         val server = FakeDevTools()
         server.onMessage = { c, m ->
-            when (m.getValue("method").jsonPrimitive.content) {
-                "Runtime.evaluate" -> {
-                    val expr = m.getValue("params").jsonObject.getValue("expression").jsonPrimitive.content
-                    if (expr == "boom") {
-                        c.reply(m, buildJsonObject {
-                            put("result", buildJsonObject { put("type", "object") })
-                            put("exceptionDetails", buildJsonObject { put("text", "Uncaught"); put("exception", buildJsonObject { put("description", "Error: boom") }) })
-                        })
-                    } else {
-                        c.reply(m, buildJsonObject { put("result", buildJsonObject { put("type", "number"); put("value", 2) }) })
-                    }
-                }
-                "DOM.getDocument" -> c.reply(m, buildJsonObject { put("root", buildJsonObject { put("nodeId", 1) }) })
-                "Accessibility.getFullAXTree" -> c.reply(m, kotlinx.serialization.json.Json.parseToJsonElement("""{"nodes":[{"nodeId":"1"},{"nodeId":"2"}]}"""))
-                "Page.captureScreenshot" -> c.reply(m, buildJsonObject { put("data", Base64.getEncoder().encodeToString(png)) })
-                else -> c.reply(m, JsonObject(emptyMap()))
+            val expr = m.getValue("params").jsonObject.getValue("expression").jsonPrimitive.content
+            if (expr == "boom") {
+                c.reply(m, buildJsonObject {
+                    put("result", buildJsonObject { put("type", "object") })
+                    put("exceptionDetails", buildJsonObject { put("text", "Uncaught"); put("exception", buildJsonObject { put("description", "Error: boom") }) })
+                })
+            } else {
+                c.reply(m, buildJsonObject { put("result", buildJsonObject { put("type", "number"); put("value", 2) }) })
             }
         }
         val s = session(server)
         assertEquals(2, s.evaluate("1+1").getValue("value").jsonPrimitive.int)
         val e = assertFails<CdpEvaluationException> { s.evaluate("boom") }
         assertEquals("Error: boom", e.message)
-        assertEquals(1, s.getDocument().getValue("nodeId").jsonPrimitive.int)
-        assertEquals(2, s.getFullAXTree().size)
-        assertArrayEquals(png, s.captureScreenshot())
-        s.click(10.0, 20.0)
-        s.enableNetwork()
-        val sent = server.connections.single().received
-        val mouse = sent.filter { it.getValue("method").jsonPrimitive.content == "Input.dispatchMouseEvent" }
-        assertEquals(listOf("mousePressed", "mouseReleased"), mouse.map { it.getValue("params").jsonObject.getValue("type").jsonPrimitive.content })
-        assertEquals("left", mouse[0].getValue("params").jsonObject.getValue("button").jsonPrimitive.content)
         s.close()
     }
 }

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.calls
 
+import com.wangzan101.mika.voice.model.RealtimeProtocol
 import com.wangzan101.mika.core.model.Pcm16
 import java.util.Base64
 import java.util.concurrent.TimeUnit
@@ -38,7 +39,7 @@ class OpenAiCallProtocolTest {
     }
 
     @Test fun compatibleServersKeepTheirOwnTranscriptionModel() {
-        fun transcription(endpoint: String) = Json.parseToJsonElement(OpenAiCallProtocol.configure(VolcRealtimeConfig(),
+        fun transcription(endpoint: String) = Json.parseToJsonElement(OpenAiCallProtocol.configure(RealtimeSessionConfig(),
             OpenAiCallProtocol.transcriptionModel(OpenAiCallProtocol.url(endpoint, "m")))).jsonObject["session"]!!
             .jsonObject["audio"]!!.jsonObject["input"]!!.jsonObject["transcription"]!!.jsonObject
         assertEquals(OpenAiCallProtocol.TRANSCRIBE_MODEL, transcription(OpenAiCallProtocol.ENDPOINT)["model"]?.jsonPrimitive?.content)
@@ -47,9 +48,9 @@ class OpenAiCallProtocolTest {
 
     @Test fun openAiStringErrorCodesUseTheExistingCredentialAndQuotaMessages() {
         fun kind(code: String) = OpenAiCallProtocol.errorKind(buildJsonObject { put("code", code) })
-        assertEquals(VolcRealtimeException.Kind.AUTH, kind("invalid_api_key"))
-        assertEquals(VolcRealtimeException.Kind.RATE_LIMITED, kind("insufficient_quota"))
-        assertEquals(VolcRealtimeException.Kind.PROVIDER, kind("unknown"))
+        assertEquals(RealtimeException.Kind.AUTH, kind("invalid_api_key"))
+        assertEquals(RealtimeException.Kind.RATE_LIMITED, kind("insufficient_quota"))
+        assertEquals(RealtimeException.Kind.PROVIDER, kind("unknown"))
     }
 
     @Test fun phoneSessionUsesOpenAiHandshakeAudioTranscriptsAndTools() = runBlocking {
@@ -77,9 +78,9 @@ class OpenAiCallProtocolTest {
         try {
             withTimeout(6000) {
                 val connection = async(Dispatchers.IO) {
-                    VolcRealtimeClient(http, OpenAiCallProtocol.ENDPOINT).connect(
-                        VolcRealtimeCredentials(apiKey = "test-only"),
-                        VolcRealtimeConfig("hello", "marin", "gpt-realtime", true, protocol = CallVoiceProtocol.OPENAI_REALTIME))
+                    RealtimeDialogueClient(http, OpenAiCallProtocol.ENDPOINT).connect(
+                        RealtimeCredentials(apiKey = "test-only"),
+                        RealtimeSessionConfig("hello", "marin", "gpt-realtime", true, protocol = RealtimeProtocol.OpenAiRealtime))
                 }
                 val peer = socket.await()
                 val update = messages.receive()
@@ -127,39 +128,39 @@ class OpenAiCallProtocolTest {
                 peer.send("""{"type":"response.output_audio_transcript.delta","response_id":"r","delta":"OK"}""")
                 peer.send("""{"type":"response.output_audio.delta","response_id":"r","item_id":"answer","content_index":0,"delta":"YWI="}""")
                 peer.send("""{"type":"response.done","response":{"id":"r","status":"completed","output":[{"type":"function_call","name":"send_dtmf","call_id":"c","arguments":"{\"digits\":\"1\"}"}]}}""")
-                val observed = Channel<VolcRealtimeEvent>(16)
+                val observed = Channel<RealtimeEvent>(16)
                 val collector = launch { session.events.collect { observed.send(it) } }
                 val events = List(7) { observed.receive() }
-                assertEquals(VolcRealtimeEvent.UserSpeaking, events[0])
-                assertEquals("hello", (events[1] as VolcRealtimeEvent.UserTranscript).text)
-                assertEquals(VolcRealtimeEvent.AssistantTranscript("OK"), events[3])
-                assertArrayEquals("ab".toByteArray(), (events[5] as VolcRealtimeEvent.Audio).pcm)
-                assertEquals("c", (events[6] as VolcRealtimeEvent.FunctionCall).callId)
+                assertEquals(RealtimeEvent.UserSpeaking, events[0])
+                assertEquals("hello", (events[1] as RealtimeEvent.UserTranscript).text)
+                assertEquals(RealtimeEvent.AssistantTranscript("OK"), events[3])
+                assertArrayEquals("ab".toByteArray(), (events[5] as RealtimeEvent.Audio).pcm)
+                assertEquals("c", (events[6] as RealtimeEvent.FunctionCall).callId)
                 assertTrue(session.sendToolResult("c", buildJsonObject { put("ok", true) }))
                 assertEquals("function_call_output", messages.receive()["item"]!!.jsonObject["type"]!!.jsonPrimitive.content)
                 assertEquals("response.create", messages.receive()["type"]!!.jsonPrimitive.content)
                 // A result can finish after the caller has interrupted its originating turn.
                 peer.send("""{"type":"response.done","response":{"id":"second","status":"completed","output":[{"type":"function_call","name":"send_dtmf","call_id":"c2","arguments":"{\"digits\":\"2\"}"}]}}""")
-                assertEquals("c2", (observed.receive() as VolcRealtimeEvent.FunctionCall).callId)
+                assertEquals("c2", (observed.receive() as RealtimeEvent.FunctionCall).callId)
                 // LocalAI sends a whole reply as one delta: larger than a Volc frame, published in one-second chunks.
                 val reply = ByteArray(VolcRealtimeProtocol.MAX_OUTPUT_BYTES * 5 / 2) { it.toByte() }
                 peer.send("""{"type":"response.output_audio.delta","response_id":"second","item_id":"long","content_index":0,"delta":"${Base64.getEncoder().encodeToString(reply)}"}""")
-                val chunks = mutableListOf<VolcRealtimeEvent.Audio>()
-                while (chunks.size < 3) (observed.receive() as? VolcRealtimeEvent.Audio)?.let(chunks::add)
+                val chunks = mutableListOf<RealtimeEvent.Audio>()
+                while (chunks.size < 3) (observed.receive() as? RealtimeEvent.Audio)?.let(chunks::add)
                 assertEquals(listOf(48_000, 48_000, 24_000), chunks.map { it.pcm.size })
                 assertArrayEquals(reply, chunks.fold(ByteArray(0)) { all, chunk -> all + chunk.pcm })
                 // LocalAI omits item_id on speech_started; the committed item names the turn, so its transcript can authorize tools.
                 peer.send("""{"type":"input_audio_buffer.speech_started"}""")
-                assertEquals(VolcRealtimeEvent.UserSpeaking, observed.receive())
+                assertEquals(RealtimeEvent.UserSpeaking, observed.receive())
                 peer.send("""{"type":"input_audio_buffer.committed","item_id":"local-turn","previous_item_id":"TODO"}""")
-                assertEquals(VolcRealtimeEvent.InputAudioCommitted, observed.receive())
+                assertEquals(RealtimeEvent.InputAudioCommitted, observed.receive())
                 peer.send("""{"type":"conversation.item.input_audio_transcription.completed","item_id":"local-turn","transcript":"Wetter in Klagenfurt"}""")
-                val local = observed.receive() as VolcRealtimeEvent.UserTranscript
+                val local = observed.receive() as RealtimeEvent.UserTranscript
                 assertEquals("Wetter in Klagenfurt", local.text)
                 assertTrue(local.isCompleteFinal && local.isCurrentTurn && !local.hasUnresolvedPriorTurn)
-                assertEquals(VolcRealtimeEvent.UserSpeechEnded, observed.receive())
+                assertEquals(RealtimeEvent.UserSpeechEnded, observed.receive())
                 peer.send("""{"type":"input_audio_buffer.speech_started","item_id":"next-caller-turn"}""")
-                assertEquals(VolcRealtimeEvent.UserSpeaking, observed.receive())
+                assertEquals(RealtimeEvent.UserSpeaking, observed.receive())
                 assertTrue(session.sendToolResult("c2", buildJsonObject { put("ok", true) }))
                 assertEquals("c2", messages.receive()["item"]!!.jsonObject["call_id"]!!.jsonPrimitive.content)
                 assertTrue(session.sendPcm16(ByteArray(640)))
@@ -185,12 +186,12 @@ class OpenAiCallProtocolTest {
                 """{"type":"conversation.item.input_audio_transcription.completed","item_id":"u$it","transcript":"turn $it"}""",
             )
         }
-        val finals = observeOpenAi(frames).filterIsInstance<VolcRealtimeEvent.UserTranscript>()
+        val finals = observeOpenAi(frames).filterIsInstance<RealtimeEvent.UserTranscript>()
         assertEquals(listOf("turn 1", "turn 2", "turn 3"), finals.map { it.text })
         assertTrue(finals.all { it.isCompleteFinal && it.isCurrentTurn && !it.hasUnresolvedPriorTurn })
     }
 
-    private suspend fun observeOpenAi(frames: List<String>): List<VolcRealtimeEvent> {
+    private suspend fun observeOpenAi(frames: List<String>): List<RealtimeEvent> {
         val server = MockWebServer()
         server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -213,11 +214,11 @@ class OpenAiCallProtocolTest {
         }.build()
         try {
             return withTimeout(6000) {
-                val session = VolcRealtimeClient(http, OpenAiCallProtocol.ENDPOINT).connect(
-                    VolcRealtimeCredentials(apiKey = "test-only"),
-                    VolcRealtimeConfig("hello", "marin", "gpt-realtime", true, protocol = CallVoiceProtocol.OPENAI_REALTIME))
+                val session = RealtimeDialogueClient(http, OpenAiCallProtocol.ENDPOINT).connect(
+                    RealtimeCredentials(apiKey = "test-only"),
+                    RealtimeSessionConfig("hello", "marin", "gpt-realtime", true, protocol = RealtimeProtocol.OpenAiRealtime))
                 try {
-                    session.events.takeWhile { it != VolcRealtimeEvent.InputAudioCommitted }.toList()
+                    session.events.takeWhile { it != RealtimeEvent.InputAudioCommitted }.toList()
                 } finally {
                     session.close()
                     session.awaitClosed()

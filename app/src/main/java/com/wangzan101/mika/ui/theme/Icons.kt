@@ -46,8 +46,6 @@ object MikaIcons {
     val ListChecks = stroke("list-checks", "M3 17 l2 2 l4 -4", "M3 7 l2 2 l4 -4", "M13 6 h8 M13 12 h8 M13 18 h8")
     /** 加入清单:清单右边一个加号。 */
     val ListPlus = stroke("list-plus", "M11 12 H3 M16 6 H3 M16 18 H3", "M18 9 v6 M21 12 h-6")
-    /** 电源键(电脑连接关着)。 */
-    val Power = stroke("power", "M12 3 v8", "M18.36 6.64 a8 8 0 1 1 -12.73 0")
     val Search = stroke("search", "M4 11 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0", "M20 20 l-4 -4")
     /** 刷新:差一点闭合的圆,右上角一个箭头。 */
     val Refresh = stroke("refresh", "M19.5 12 a7.5 7.5 0 1 1 -2.2 -5.3", "M19.5 4.5 v4 h-4")
@@ -259,8 +257,6 @@ object MikaIcons {
     )
     /** 引用:往回指的箭头(接着前面那条说)。 */
     val Quote = stroke("quote", "M9.5 6.5 L4.5 11.5 l5 5", "M4.5 11.5 h9 a5.5 5.5 0 0 1 5.5 5.5 v1")
-    /** 引导当前任务:向右转入的弯箭头。 */
-    val Steer = stroke("steer", "M15 4 l5 5 -5 5", "M20 9 H10 a6 6 0 0 0 -6 6 v5")
     /** 选择文字:文字光标。 */
     val SelectText = stroke("select-text", "M9 4.5 h6 M9 19.5 h6 M12 4.5 v15")
     /** 图钉:置顶了的对话。 */
@@ -290,8 +286,6 @@ object MikaIcons {
     )
     /** Wi-Fi 三道弧。 */
     val Wifi = stroke("wifi", "M3 9.5 a13 13 0 0 1 18 0", "M6 13 a8.5 8.5 0 0 1 12 0", "M9 16.5 a4.2 4.2 0 0 1 6 0", "M12 19.6 v0.1")
-    /** 井号:端口号。 */
-    val Hash = stroke("hash", "M9.5 4 L8 20", "M16 4 L14.5 20", "M4.5 9 h15", "M4 15 h15")
     /** 云:外网网关。 */
     val Cloud = stroke("cloud", "M7 18.5 a4.5 4.5 0 0 1 -0.6 -9 a6 6 0 0 1 11.5 -0.4 a4.6 4.6 0 0 1 0.1 9.4 z")
     val Shield = stroke("shield", "M12 3 l7.5 3 v5.5 c0 4.6 -3.2 8.4 -7.5 9.5 c-4.3 -1.1 -7.5 -4.9 -7.5 -9.5 V6 z")
@@ -310,11 +304,6 @@ object MikaIcons {
             "M18.1 12.2 a1.4 1.4 0 0 1 2.4 1.0 V15.0 a5.5 5.5 0 0 1 -5.5 5.5 H11.0 a4.8 4.8 0 0 1 -4.1 -2.3 " +
             "L4.8 14.8 a1.55 1.55 0 0 1 2.5 -1.8 L9 14.5",
     )
-    /** 太阳:屏幕常亮、省电。 */
-    val Sun = stroke(
-        "sun", "M8.4 12 a3.6 3.6 0 1 0 7.2 0 a3.6 3.6 0 1 0 -7.2 0",
-        "M12 3 v1.8 M12 19.2 v1.8 M3 12 H4.8 M19.2 12 h1.8 M5.64 5.64 l1.2 1.2 M17.16 17.16 l1.2 1.2 M5.64 18.36 l1.2 -1.2 M17.16 6.84 l1.2 -1.2",
-    )
     val Mute = stroke("mute", "M4.2 9.6 h3.6 l4.8 -3.6 v12 l-4.8 -3.6 h-3.6 z", "M16.8 9.6 l4.8 4.8 M21.6 9.6 l-4.8 4.8")
     /** 音量:恢复声音。 */
     val Sound = stroke(
@@ -332,6 +321,10 @@ object MikaIcons {
     val Play = filled("play", "M8 5 v14 l11 -7 z")
     /** 暂停:两道竖线(暂停 Mika)。 */
     val Pause = stroke("pause", "M9 6 v12", "M15 6 v12")
+    /** 全屏:两个斜向往外的箭头。 */
+    val Expand = stroke("expand", "M14 4 h6 v6", "M10 20 h-6 v-6", "M20 4 l-7 7", "M4 20 l7 -7")
+    /** 退出全屏:两个斜向往里的箭头。 */
+    val Collapse = stroke("collapse", "M20 10 h-6 v-6", "M4 14 h6 v6", "M14 10 l7 -7", "M10 14 l-7 7")
     /** 区域截图:标记。圆角框加一枚箭头，线宽和圆角跟应用格子图标一致。 */
     val Mark = stroke(
         "mark",
@@ -346,8 +339,6 @@ object MikaIcons {
         "frame",
         "M6 5.5 h12 a2 2 0 0 1 2 2 v9 a2 2 0 0 1 -2 2 h-12 a2 2 0 0 1 -2 -2 v-9 a2 2 0 0 1 2 -2 z",
     )
-    /** 区域截图:涂抹。一道圆头曲线。 */
-    val Smear = stroke("smear", "M4.5 16.5 c2.4 -1.4 3.4 -5.2 6.4 -5.2 c3.2 0 3.2 5.4 6.4 5.4 c2.2 0 3.2 -3.4 4.8 -3.4")
     /** 区域截图:箭头。 */
     val Arrow = stroke("arrow", "M6 18 L18 6", "M10.5 6 H18 V13.5")
     /** 区域截图:文字。 */

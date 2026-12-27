@@ -54,7 +54,6 @@ class RepoRulesTest {
     @Test fun pagesLiveInFeatureUiPackages() {
         val baseline = setOf(
             "capsule/CapsuleCardParts.kt",
-            "proactive/ProactiveLearnScreen.kt",
             "proactive/ProactiveScreen.kt",
         )
         val page = Regex("""fun\s+[A-Z]\w*Screen\s*\(""")
@@ -68,7 +67,7 @@ class RepoRulesTest {
 
     /** core 新代码先放进已有的组，不随手新开只有一两个文件的顶层包。 */
     @Test fun coreHasNoTinyTopLevelPackages() {
-        val baseline = setOf("capability", "personal")
+        val baseline = setOf("capability")
         val bad = core.listFiles()!!.filter { it.isDirectory && it.name !in baseline }
             .map { it.name to kt(it).count() }.filter { it.second < 3 }
         assertTrue("core 新开的顶层包文件太少 $bad：先放进已有的组（agent、run、tool、cap、screen、safety、learn、model、device……）", bad.isEmpty())
@@ -174,6 +173,32 @@ class RepoRulesTest {
             bad.joinToString("\n"), bad.isEmpty())
     }
 
+    /**
+     * 「桌面」只在 app/.../device/HomeApps.kt 按 HOME 意图查:判屏上是不是桌面用 HomeApps.default(当前默认的那一个),
+     * 认用户从哪儿开出 App、回没回桌面用 HomeApps.handlers(所有接 HOME 的包)。原先五处各查各的,两种问法混着,还各自缓存到进程结束。
+     */
+    @Test fun homeAppsAreResolvedInOnePlace() {
+        val home = File(app, "device/HomeApps.kt").canonicalFile
+        val bad = kt(app).filter { it.canonicalFile != home }.flatMap { f ->
+            codeLines(f).filter { "CATEGORY_HOME" in it.value }.map { "${rel(f)}:${it.index + 1}: ${it.value.trim()}" }
+        }.toList()
+        assertTrue("桌面的包用 HomeApps.default(pm)（当前默认桌面）或 HomeApps.handlers(pm)（所有接 HOME 的包）取，不在各处自己查 CATEGORY_HOME：\n" +
+            bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    /**
+     * 在系统设置里替用户点东西(开发者选项、无线调试配对)的导航器只写步骤;认设置 App、读前台窗口、找行、点、翻页、轮询都走
+     * cap/phone/setup/SettingsPageDriver.kt,读无障碍树由它放到后台线程。原先两个导航器各抄一份,弹窗判断、设置包解析已经抄岔。
+     */
+    @Test fun settingsNavigatorsGoThroughTheDriver() {
+        val own = Regex("""windowsOn\(|getResourcesForApplication\(|Dispatchers\.Main|\.performAction\(|\.taps\(""")
+        val bad = kt(File(app, "cap/phone/setup")).filter { it.name.endsWith("Navigator.kt") }.flatMap { f ->
+            codeLines(f).filter { own.containsMatchIn(it.value) }.map { "${rel(f)}:${it.index + 1}: ${it.value.trim()}" }
+        }.toList()
+        assertTrue("设置页导航器里读窗口、取设置原文、点按、翻页、切线程改用 SettingsPageDriver（look / strings / click / tap / SettingsPage.scrollForward / poll）：\n" +
+            bad.joinToString("\n"), bad.isEmpty())
+    }
+
     // ── 模型服务商 ──
 
     /** 新增服务商要先审：主流可信、用户真有需求、不是借项目曝光引流；小众服务商和三方中转、聚合平台不收。 */
@@ -221,4 +246,44 @@ class RepoRulesTest {
         val out = p.inputStream.bufferedReader().readLines()
         if (p.waitFor() == 0) out else null
     }.getOrNull()
+
+    // ── 文字截短 ──
+
+    /**
+     * 截短文字用 takeWhole(core/model/TextCut.kt),不对 String 用 take(Int):take 按 UTF-16 单元切,切点落在 emoji 中间时留下半个字符,
+     * 发给模型、落盘、显示出来都是问号(同一个毛病修过三次)。源码里看不出 `.take(` 的接收者是字符串还是列表,所以查编译产物;
+     * 列表、序列的 take 不受影响。这里查 core,app 的那一份在 app 的 TextCutRuleTest。
+     */
+    @Test fun stringsAreCutWhole() {
+        val classes = com.wangzan101.mika.core.rules.CompiledCalls.classesOf(com.wangzan101.mika.core.model.ModelJson::class.java)
+        assertTrue("没读到 core 的编译产物 $classes,这条规则没有真的在查", com.wangzan101.mika.core.rules.CompiledCalls.takeWholeCallers(classes).isNotEmpty())
+        val baseline = setOf<String>()
+        val bad = com.wangzan101.mika.core.rules.CompiledCalls.stringTakeCallers(classes) - baseline
+        assertTrue("这些类对 String 用了 take(n) $bad:改成 takeWhole(n)(import com.wangzan101.mika.core.model.takeWhole);" +
+            "取第一个字用 firstWhole()。确实只会遇到 ASCII、不想改的,把类名加进本条的 baseline 并写明原因", bad.isEmpty())
+    }
+
+    // ── 界面用语 ──
+
+    /**
+     * 认别的 App、网页、短信上的字(按钮名、页面状态、登录和风控、验证码)的代码,中文、英文之外各语言的词登记在词库
+     * core/screen/words/UiWords.kt,按语义键取,不在各处再列一份:原先各处只列中英文,外语界面上付款按钮、验证码页、返回都认不出,
+     * 一种语言补一处。机械上查这几个目录的字符串里有没有假名、谚文、西里尔、阿拉伯字母(拉丁字母的语言查不出,靠评审)。
+     */
+    @Test fun uiWordsOfOtherLanguagesLiveInTheLexicon() {
+        val baseline = setOf<String>()
+        val scripts = setOf(
+            Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL,
+            Character.UnicodeScript.CYRILLIC, Character.UnicodeScript.ARABIC,
+        )
+        val literal = Regex("\"[^\"]*\"")
+        val dirs = listOf("safety/gate", "screen/uistate", "cap/web", "cap/phone", "cap/phonedata").map { File(core, it) } + File(app, "cap")
+        val bad = dirs.flatMap { kt(it).toList() }.filter { f ->
+            rel(f) !in baseline && codeLines(f).any { (_, l) ->
+                literal.findAll(l).any { m -> m.value.any { it.isLetter() && Character.UnicodeScript.of(it.code) in scripts } }
+            }
+        }.map(::rel)
+        assertTrue("这些文件里直接写了中英文之外的界面词：把词登记到 core/screen/words/UiWords.kt 对应的语义键下（没有合适的键就加一个），" +
+            "这里用 UiWords.of / beyond 取，比对前两边都过 UiText.fold：\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
 }

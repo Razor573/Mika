@@ -77,8 +77,11 @@ class DiscordGateway(
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                runCatching { json.decodeFromString(GatewayFrame.serializer(), text) }
-                    .onSuccess { frames.trySend(it) }
+                runCatching { json.decodeFromString(GatewayFrame.serializer(), text) }.onSuccess {
+                    // 心跳回执一到就记下,不排进下面的串行队列:消息回调在等补收或下载图片时,排在后面的回执要等它处理完,
+                    // 等过一个心跳周期就会被当成漏收而断开重连
+                    if (it.op == OP_HEARTBEAT_ACK) ackPending.set(false) else frames.trySend(it)
+                }
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -134,8 +137,6 @@ class DiscordGateway(
                             ws.send(buildIdentifyPayload(token, includeGuilds))
                         }
                     }
-
-                    OP_HEARTBEAT_ACK -> ackPending.set(false)
 
                     OP_HEARTBEAT -> {
                         val beat = buildJsonObject {

@@ -75,8 +75,6 @@ data class UsageReport(
     val series: List<UsageBucket>,
     val providers: List<ProviderUsage>,
 ) {
-    val hourly: Boolean get() = step == UsageStep.Hour
-
     fun provider(id: String): ProviderUsage? = providers.firstOrNull { it.id == id }
 }
 

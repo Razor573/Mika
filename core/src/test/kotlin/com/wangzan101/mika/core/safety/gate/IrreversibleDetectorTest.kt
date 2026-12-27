@@ -425,6 +425,30 @@ class IrreversibleDetectorTest {
         for (w in listOf("立即充值", "确认缴费", "去买单", "充值")) assertEquals(w, IrrevAction.pay, d.matchName(w))
     }
 
+    // 商品卡上的销量(「全网5000+人付款」)、「分期付款」介绍、规格面板的「现货购买」不是付款或下单;真付款按钮照旧算
+    @Test fun salesCountsInstallmentsAndStockOptionsAreNotPayments() {
+        for (w in listOf("全网5000+人付款", "1万+人付款", "1.2万人付款", "200+人已购", "3000人加购", "分期付款", "分期支付", "现货购买", "预售购买")) {
+            assertNull(w, d.matchName(w))
+        }
+        for (w in listOf("立即付款", "去付款", "确认付款")) assertEquals(w, IrrevAction.pay, d.matchName(w))
+        assertEquals(IrrevAction.order, d.matchName("立即购买"))
+        // 搜索结果里整张商品卡(名字带价格和销量):点开它不是付款
+        val list = snap(
+            el("@e1", "a2至初二段婴幼儿奶粉850克*4罐 1431.85元 全网5000+人付款", listOf(0, 300, 999, 700)),
+            el("@e2", "a2至初2段 400g 158.99元 1万+人付款", listOf(0, 720, 999, 1100)),
+        )
+        for (ref in listOf("@e1", "@e2")) {
+            assertTrue(ref, d.classify("phone_tap", args("""{"ref":"$ref","snapshotId":"s1"}"""), list)?.action != IrrevAction.pay)
+        }
+        // 商品卡上的「分期付款」介绍不算付款面板:有金额时点确定仍按下单判
+        val card = snap(
+            el("@e1", "分期付款", listOf(0, 600, 999, 660), clickable = false),
+            el("@e2", "¥367.00", listOf(0, 700, 999, 760), clickable = false),
+            el("@e3", "确定", listOf(500, 850, 999, 950)),
+        )
+        assertEquals(IrrevAction.order, d.classify("phone_tap", args("""{"ref":"@e3","snapshotId":"s1"}"""), card)?.action)
+    }
+
     // 改输入框里的字不是不可逆操作:清空搜索框、点进有字的输入框、清空文字工具都不拦;之后的提交照常判
     @Test fun editingTextInAFieldIsNeverIrreversible() {
         val field = el("@e1", "删除聊天记录怎么恢复", listOf(100, 100, 800, 160), editable = true)

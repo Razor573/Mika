@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.cap.web
 
+import com.wangzan101.mika.core.net.UrlHost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -38,37 +39,33 @@ class WebUrlPolicyTest {
     @Test fun sameSiteIgnoresWwwAndSubdomain() {
         assertEquals("example.com", WebUrlPolicy.host("https://WWW.Example.com:8443/p"))
         assertNull(WebUrlPolicy.host("not a url"))
-        assertTrue(WebUrlPolicy.sameSite("https://www.example.com/a", "https://example.com/b"))
-        assertTrue(WebUrlPolicy.sameSite("https://m.shop.example.com", "https://passport.example.com/login"))
-        assertTrue(WebUrlPolicy.sameSite("https://a.example.com.cn", "https://b.example.com.cn"))
-        assertFalse(WebUrlPolicy.sameSite("https://foo.com.cn", "https://bar.com.cn"))
-        assertFalse(WebUrlPolicy.sameSite("https://example.com", "https://example.org"))
-        assertFalse(WebUrlPolicy.sameSite("https://example.com", "not a url"))
+        assertTrue(UrlHost.sameSite("https://www.example.com/a", "https://example.com/b"))
+        assertTrue(UrlHost.sameSite("https://m.shop.example.com", "https://passport.example.com/login"))
+        assertTrue(UrlHost.sameSite("https://a.example.com.cn", "https://b.example.com.cn"))
+        assertFalse(UrlHost.sameSite("https://foo.com.cn", "https://bar.com.cn"))
+        assertFalse(UrlHost.sameSite("https://example.com", "https://example.org"))
+        assertFalse(UrlHost.sameSite("https://example.com", "not a url"))
     }
 
     @Test fun unknownSuffixFailsTowardDifferent() {
-        assertFalse(WebUrlPolicy.sameSite("https://a.foo.xy.zz", "https://b.bar.xy.zz"))
-        assertFalse(WebUrlPolicy.sameSite("https://shop.abc.de", "https://news.abc.de"))
-        assertTrue(WebUrlPolicy.sameSite("https://www.example.de", "https://shop.example.de"))
-        assertTrue(WebUrlPolicy.sameSite("https://news.bbc.co.uk", "https://www.bbc.co.uk"))
-        assertTrue(WebUrlPolicy.sameSite("https://abc.de/x", "https://www.abc.de/y"))
-        assertFalse(WebUrlPolicy.sameSite("https://10.0.0.1", "https://10.0.0.2"))
-        assertTrue(WebUrlPolicy.sameSite("http://10.0.0.1:80/a", "https://10.0.0.1/b"))
+        assertFalse(UrlHost.sameSite("https://a.foo.xy.zz", "https://b.bar.xy.zz"))
+        assertFalse(UrlHost.sameSite("https://shop.abc.de", "https://news.abc.de"))
+        assertTrue(UrlHost.sameSite("https://www.example.de", "https://shop.example.de"))
+        assertTrue(UrlHost.sameSite("https://news.bbc.co.uk", "https://www.bbc.co.uk"))
+        assertTrue(UrlHost.sameSite("https://abc.de/x", "https://www.abc.de/y"))
+        assertFalse(UrlHost.sameSite("https://10.0.0.1", "https://10.0.0.2"))
+        assertTrue(UrlHost.sameSite("http://10.0.0.1:80/a", "https://10.0.0.1/b"))
     }
 
     @Test fun hostingPlatformUsersAreDifferentSites() {
-        assertFalse(WebUrlPolicy.sameSite("https://alice.github.io", "https://bob.github.io"))
-        assertTrue(WebUrlPolicy.sameSite("https://docs.alice.github.io", "https://alice.github.io/p"))
-        assertFalse(WebUrlPolicy.sameSite("https://a.vercel.app", "https://b.vercel.app"))
-        assertFalse(WebUrlPolicy.sameSite("https://github.io", "https://alice.github.io"))
+        assertFalse(UrlHost.sameSite("https://alice.github.io", "https://bob.github.io"))
+        assertTrue(UrlHost.sameSite("https://docs.alice.github.io", "https://alice.github.io/p"))
+        assertFalse(UrlHost.sameSite("https://a.vercel.app", "https://b.vercel.app"))
+        assertFalse(UrlHost.sameSite("https://github.io", "https://alice.github.io"))
     }
 
-    @Test fun sameOriginComparesSchemeHostPort() {
-        assertTrue(WebUrlPolicy.sameOrigin("https://example.com/a", "https://example.com:443/b"))
-        assertFalse(WebUrlPolicy.sameOrigin("http://example.com", "https://example.com"))
-        assertFalse(WebUrlPolicy.sameOrigin("https://example.com", "https://example.com:8443"))
-        assertFalse(WebUrlPolicy.sameOrigin("https://www.example.com", "https://example.com"))
-        assertTrue(WebUrlPolicy.sameSite("http://example.com", "https://example.com:8443"))
+    @Test fun sameSiteIgnoresSchemeAndPort() {
+        assertTrue(UrlHost.sameSite("http://example.com", "https://example.com:8443"))
     }
 
     @Test fun packageNamesValidated() {
@@ -95,7 +92,7 @@ class WebUrlPolicyTest {
 
     @Test fun idnHostsAsAscii() {
         assertEquals("xn--fsqu00a.xn--fiqs8s", WebUrlPolicy.host("https://例子.中国/路径"))
-        assertTrue(WebUrlPolicy.sameSite("https://www.例子.中国", "https://xn--fsqu00a.xn--fiqs8s"))
+        assertTrue(UrlHost.sameSite("https://www.例子.中国", "https://xn--fsqu00a.xn--fiqs8s"))
         assertNull(WebUrlPolicy.checkNavigable("https://例子.中国/"))
     }
 

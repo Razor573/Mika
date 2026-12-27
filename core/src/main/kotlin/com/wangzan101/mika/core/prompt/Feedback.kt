@@ -33,8 +33,6 @@ object Feedback {
 
     fun format(key: String, vararg vars: Pair<String, Any?>): String = Prompts.fill(raw(key), vars.toMap())
 
-    fun has(key: String): Boolean = key in entries
-
     /** 键以 [prefix] 开头的各条,键去掉前缀(例如按错误码给的说明)。 */
     fun section(prefix: String): Map<String, String> =
         entries.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }

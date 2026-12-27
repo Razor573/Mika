@@ -1,12 +1,10 @@
 package com.wangzan101.mika.core.learn.replay
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.net.jsonObjectOrNull
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.learn.knowledge.KnowledgeStore
 import com.wangzan101.mika.core.model.ChatModel
-import com.wangzan101.mika.core.model.Message
-import com.wangzan101.mika.core.model.Part
-import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.miniapp.PageValues
 import com.wangzan101.mika.core.model.decision.DecisionModel
@@ -105,14 +103,7 @@ class RouteMatcher(
             }
         }
         val text = list.withIndex().joinToString("\n", "用户原话:$goal\n\n做法模板:\n") { (i, r) -> "${i + 1}. ${r.template}" }
-        val reply = try {
-            withTimeoutOrNull(TIMEOUT_MS) { model.complete(PROMPT, listOf(Message(Role.User, listOf(Part.Text(text)), Author.Mika)), emptyList()) } ?: return null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return null
-        }
-        return parse(reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }, list, words)
+        return RoleCall(model, timeoutMs = TIMEOUT_MS).ask("route_match", PROMPT, text, Author.Mika) { parse(it, list, words) }
     }
 
     companion object {

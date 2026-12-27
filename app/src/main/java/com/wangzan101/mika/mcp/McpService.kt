@@ -14,7 +14,8 @@ import com.wangzan101.mika.task.TaskService
 /**
  * 电脑连接打开期间的前台服务:只为让进程在后台活着、端口一直开着;收到的任务照旧交给 [TaskService] 去跑。
  * 任务服务没任务时会自己退出,所以监听不放在它里面。常驻通知只显示「Mika 正常运行」,不塞技术细节。
- * 被系统回收后会重建(START_STICKY);开关都关了就当场退出。
+ * 被系统回收后会重建(START_STICKY);开关都关了就当场退出。清单里 stopWithTask=false:从最近任务滑掉
+ * Mika 只结束界面,不跟着停掉监听(电脑连接要在后台一直可连,滑掉窗口不能等于关掉电脑连接)。
  *
  * 电脑经 USB 调试打开、关掉 USB 方式也是起这个服务:清单里它对外开放,但要求调用方持有
  * INTERACT_ACROSS_USERS_FULL。这个权限 shell 有,普通 App 拿不到(只给系统签名和安装器,adb 也授不了),

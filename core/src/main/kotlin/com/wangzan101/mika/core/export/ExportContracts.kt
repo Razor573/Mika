@@ -18,7 +18,6 @@ object ExportIds {
     fun user(turn: Int) = ExportBlockId("u$turn")
     fun steer(turn: Int, index: Int) = ExportBlockId("m$turn-$index")
     fun answer(turn: Int) = ExportBlockId("r$turn")
-    fun files(turn: Int) = ExportBlockId("f$turn")
 }
 
 data class ExportContent(

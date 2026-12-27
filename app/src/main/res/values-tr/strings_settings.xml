@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">Dil</string>
-    <string name="language_prompt_title">Dil</string>
-    <string name="language_prompt_hint">Mika\'nın düşünmek, adımları açıklamak ve yanıt vermek için kullanacağı dili seçin.</string>
-    <string name="language_search_hint">Dil ara</string>
-    <string name="language_prompt_confirm">Onayla</string>
-    <string name="language_prompt_dismiss">Şimdi değil</string>
     <string name="language_system">Sistemi takip et</string>
     <string name="settings_language_appearance">Dil ve görünüm</string>
     <string name="settings_model">Model</string>
@@ -213,4 +208,13 @@
     <string name="mcp_catalog_added">Eklendi</string>
     <string name="settings_sandbox_sub">Mika\'nın dosyaları işleyip betik çalıştırdığı yer</string>
     <string name="settings_sandbox_aliases">sandbox hesaplama ortamı</string>
+    <string name="provider_custom_headers">Özel istek başlıkları</string>
+    <string name="provider_custom_headers_hint">Her istekte kullanılan API anahtarını eklemek için değere {{apiKey}} yazın.</string>
+    <string name="provider_custom_header_delete">Başlığı sil</string>
+    <string name="provider_custom_header_enabled">Başlığı etkinleştir</string>
+    <string name="provider_header_invalid_name">Geçerli ve ayrılmamış bir başlık adı girin.</string>
+    <string name="provider_header_duplicate">Başlık adları büyük ve küçük harf ayrımı olmadan benzersiz olmalıdır.</string>
+    <string name="provider_header_invalid_value">Satır sonu içermeyen, boş olmayan bir ASCII değeri girin.</string>
+    <string name="provider_custom_headers_saved">Başlıklar kaydedildi</string>
+    <string name="provider_custom_headers_failed">Başlıklar kaydedilemedi. Tekrar deneyin.</string>
 </resources>

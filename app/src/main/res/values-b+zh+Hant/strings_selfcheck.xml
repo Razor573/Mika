@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">第 %1$d 行</string>
 
     <string name="selfcheck_screen_off_start">熄屏自檢</string>
-    <string name="selfcheck_screen_off_wait">請在 45 秒內按電源鍵關閉螢幕並鎖定手機。測試完成後回到這裡查看結果。</string>
+    <string name="selfcheck_screen_off_wait">請在 45 秒內關閉螢幕。若有設定鎖定密碼，請等手機鎖定。測試完成後回到這裡查看結果。</string>
     <string name="selfcheck_screen_off_interrupted">測試期間主螢幕亮起、手機被解鎖，或有其他任務開始。</string>
+    <string name="selfcheck_screen_off_no_lock">螢幕已關閉（未設定安全鎖）</string>
     <string name="selfcheck_screen_off_lock">已關閉螢幕並鎖定</string>
     <string name="selfcheck_screen_off_capture">虛擬螢幕截圖</string>
     <string name="selfcheck_screen_off_no_app_window">無障礙服務沒有回報虛擬螢幕上的應用程式視窗</string>

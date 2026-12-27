@@ -24,6 +24,7 @@
     <string name="voicecall_idle_line">يەنىلا بارمۇسىز؟ ئاۋاز بولمىسا مەن ئاۋۋال تېلېفوننى قويىمەن.</string>
     <string name="voicecall_ended_background">مۇكاغا قايتىپ ئاندىن داۋاملاشتۇرۇڭ</string>
     <string name="voicecall_error_auth">ھەقىقىي ۋاقىتلىق ئاۋاز كىملىك ئۇچۇرى ئۆتمىدى، سەپلىمىدىن تەكشۈرۈڭ</string>
+    <string name="voicecall_error_model_unavailable">تاللانغان ئاۋاز مودېلىنى ئىشلەتكىلى بولمايدۇ — باشقا مودېلنى تاللاڭ</string>
     <string name="voicecall_error_timeout">ئۇلىنىش ۋاقتى ئۆتۈپ كەتتى، يەنە بىر قېتىم سىناڭ</string>
     <string name="voicecall_error_disconnected">ئۇلىنىش ئۈزۈلۈپ قالدى</string>
     <string name="voicecall_error_rate_limited">تەلەپ بەك قويۇق، سەل تۇرۇپ قايتا سىناڭ</string>

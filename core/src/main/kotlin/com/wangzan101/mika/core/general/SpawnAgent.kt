@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.general
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.ChildPhase
 import com.wangzan101.mika.core.run.ChildRunHost
 import com.wangzan101.mika.core.screen.observation.ObsKind
@@ -82,10 +83,10 @@ internal object SpawnAgent : AgentTool {
                     }
                     catch (e: CancellationException) { throw e }
                     catch (e: Exception) {
-                        val message = Redactor.text("子任务起不来: ${e.message ?: e::class.simpleName}").take(limit)
+                        val message = Redactor.text("子任务起不来: ${e.message ?: e::class.simpleName}").takeWhole(limit)
                         ToolExecution(buildJsonObject {
                             put("ok", false)
-                            put("goal", goal.take(200))
+                            put("goal", goal.takeWhole(200))
                             put("status", "failed")
                             put("error", Untrusted.wrap(message))
                         })
@@ -107,10 +108,10 @@ internal object SpawnAgent : AgentTool {
             parent = parent.id, stepBudget = steps,
             parallelChild = parallelChild, miniappScope = parent.miniappScope)
         val result = host.spawn(child, format)
-        val text = result.text.take(limit)
+        val text = result.text.takeWhole(limit)
         return ToolExecution(buildJsonObject {
             put("ok", result.phase == ChildPhase.Completed)
-            put("goal", goal.take(200))
+            put("goal", goal.takeWhole(200))
             put("childRunId", result.id.value)
             put("status", result.phase.name.lowercase())
             put("maxSteps", steps)
@@ -126,7 +127,7 @@ internal object SpawnAgent : AgentTool {
     private fun merge(results: List<Pair<String, ToolExecution>>): ToolExecution {
         val okAll = results.all { (_, r) -> r.content["ok"] == JsonPrimitive(true) }
         val text = results.joinToString("\n\n") { (goal, r) ->
-            "### ${goal.take(200)}\n${r.observations.firstOrNull()?.text.orEmpty()}"
+            "### ${goal.takeWhole(200)}\n${r.observations.firstOrNull()?.text.orEmpty()}"
         }
         return ToolExecution(buildJsonObject {
             put("ok", okAll)

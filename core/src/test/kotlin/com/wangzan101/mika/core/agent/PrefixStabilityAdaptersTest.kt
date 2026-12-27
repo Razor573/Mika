@@ -88,7 +88,6 @@ class PrefixStabilityAdaptersTest {
         )
         override val keys = setOf("instructions", "tools", "input")
         override val replay = "ENC"
-        // 工具定义算进估算的上下文,沙箱一组展开后多了几个工具(share_file 还多一个 download 参数),第一次压缩再提前一步
         override val compactions = listOf(9, 18, 27)
         override fun zone0(body: JsonObject) = body["instructions"].toString() + body["tools"]
         override fun messages(body: JsonObject) = body["input"]!!.jsonArray.map { it.toString() }
@@ -116,7 +115,7 @@ class PrefixStabilityAdaptersTest {
             AnthropicModel(url, "k", "m", Capabilities(true, vision, contextTokens, true), OkHttpClient(), reasoningEffort = "medium")
         override val keys = setOf("system", "tools", "messages")
         override val replay = "SIG"
-        override val compactions = listOf(10, 18, 27)
+        override val compactions = listOf(9, 18, 27)
         override fun zone0(body: JsonObject) = strip(body["system"]!!).toString() + strip(body["tools"]!!)
         override fun messages(body: JsonObject) = body["messages"]!!.jsonArray.map { strip(it).toString() }
         override fun tools(body: JsonObject) = body["tools"]!!.jsonArray.map { strip(it).toString() to it.jsonObject.str("name")!! }
@@ -159,7 +158,8 @@ class PrefixStabilityAdaptersTest {
         )
         override val keys = setOf("messages", "tools")
         override val replay = null
-        override val compactions = listOf(10, 18, 27)
+        // 系统提示词和工具说明都算进估算的上下文:80K 窗口下第一次压缩正好卡在第 9、10 步之间,提示词长短差一百来个字节就会挪一步
+        override val compactions = listOf(9, 18, 27)
         override fun zone0(body: JsonObject) = strip(body["messages"]!!.jsonArray.first()).toString() + body["tools"]
         override fun messages(body: JsonObject) = body["messages"]!!.jsonArray.drop(1).map { plain(strip(it).jsonObject).toString() }
         override fun tools(body: JsonObject) =
@@ -331,8 +331,9 @@ class PrefixStabilityAdaptersTest {
     private companion object {
         const val STEPS = 30
         val STEP = Regex("Step: (\\d+) of at most")
-        val ELEMENTS = Regex("""elements\\*":\[\{""")
-        val REF = Regex("""ref\\*":\\*"([^"\\]+)""")
+        // 元素给模型时压成表([ScreenElementTable]),编号是每行第一列
+        val ELEMENTS = Regex("""elementTables\\*":\[\{""")
+        val REF = Regex("""rows\\*":\[\[\\*"([^"\\]+)""")
         val SNAPSHOT = Regex("""snapshotId\\*":\\*"([^"\\]+)""")
         val CACHE_MARK = Regex("\"cache_control\"")
     }

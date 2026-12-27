@@ -3,6 +3,7 @@ package com.wangzan101.mika.calls
 import android.app.KeyguardManager
 import android.os.UserManager
 import androidx.annotation.MainThread
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import com.wangzan101.mika.device.MainScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -201,7 +202,7 @@ internal suspend fun CallRuntime.saveAutoPause(until: Long?): CallActionResult {
     }
     val saved = try {
         withContext(NonCancellable + Dispatchers.IO) {
-            runCatching {
+            runCatchingLogged("call settings write") {
                 synchronized(settings) {
                     settings.save(settings.state.value.copy(autoAnswerPausedUntilMs = until))
                 }

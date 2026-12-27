@@ -1,5 +1,6 @@
 package com.wangzan101.mika.calls.persona
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.voice.cascade.PlannedTurn
 import com.wangzan101.mika.voice.cascade.TurnPlanner
 import kotlinx.coroutines.CancellationException
@@ -235,7 +236,7 @@ class CallPlanner(
                 val say = str("say")
                 val whenText = str("when")
                 if (say.isEmpty() || whenText.isEmpty()) return@mapNotNull null
-                var id = prefix + str("id").replace(Regex("[^A-Za-z0-9_]"), "_").take(40).ifEmpty { "x" }
+                var id = prefix + str("id").replace(Regex("[^A-Za-z0-9_]"), "_").takeWhole(40).ifEmpty { "x" }
                 while (!seen.add(id)) id += "_"
                 PlanLine(id, whenText, say)
             }

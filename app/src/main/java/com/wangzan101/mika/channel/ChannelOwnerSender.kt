@@ -4,11 +4,13 @@ import android.content.Context
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.core.cap.channel.ChannelOwnerPort
 import com.wangzan101.mika.core.cap.channel.ChannelOwnerResult
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.Channel
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.Delivery
 import com.wangzan101.mika.core.run.DeliveryState
 import com.wangzan101.mika.core.run.Outbox
+import com.wangzan101.mika.diag.MikaLog
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 
@@ -85,14 +87,25 @@ fun pushToOwnerChannel(context: Context, key: String, text: String, preferred: C
     val app = context.applicationContext as MikaApp
     app.appScope.launch {
         runCatching {
-            val targets = app.channels.ownerTargets(ChannelActivity.lastActive(app))
-            val peer = preferred?.let { p -> targets.firstOrNull { it.channelId == p.channelId } } ?: targets.firstOrNull()
-                ?: return@launch
-            val channel = app.channels.channelFor(peer.channelId) ?: return@launch
-            app.outbox.deliver(channel, peer, Delivery.Notice("owner-push:$key:${peer.channelId}", peer.threadId, text))
-        }
+            val peer = app.ownerNoticePeer(preferred) ?: return@launch
+            val state = app.channels.sendOwnerNotice(app.outbox, key, text, peer)
+            if (state != DeliveryState.Delivered) MikaLog.w(TAG, "owner push to ${peer.channelId} ended $state")
+        }.onFailure { MikaLog.w(TAG, "owner push failed", it) }
     }
 }
 
+internal fun MikaApp.ownerNoticePeer(preferred: ChannelPeer?): ChannelPeer? {
+    val targets = channels.ownerTargets(ChannelActivity.lastActive(this))
+    return preferred?.let { p -> targets.firstOrNull { it.channelId == p.channelId } } ?: targets.firstOrNull()
+}
+
+internal suspend fun RemoteChannels.sendOwnerNotice(outbox: Outbox, key: String, text: String, peer: ChannelPeer): DeliveryState {
+    val runtime = runtimeFor(peer.channelId) ?: return DeliveryState.Failed
+    if (runtime.ownerDeliveryPeer() != peer) return DeliveryState.Failed
+    return outbox.deliver(runtime.channel, peer, Delivery.Notice("owner-push:$key:${peer.channelId}", peer.threadId, text)).state
+}
+
 private fun sha256(text: String): String = MessageDigest.getInstance("SHA-256")
-    .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }.take(16)
+    .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }.takeWhole(16)
+
+private const val TAG = "MikaChannel"

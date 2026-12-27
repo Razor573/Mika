@@ -3,6 +3,7 @@ package com.wangzan101.mika.core.tool
 import com.wangzan101.mika.core.capability.Capability
 import com.wangzan101.mika.core.capability.CapabilityStatus
 import com.wangzan101.mika.core.capability.PromptEnv
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.tool.AgentTool
 import com.wangzan101.mika.core.tool.Args
 import com.wangzan101.mika.core.tool.Risk
@@ -71,9 +72,9 @@ internal class PluginScriptTool(
             argsFile.delete()
         }
         if (result.timedOut) return fail("timed_out", "script did not finish within ${spec.timeoutSec}s")
-        if (result.exitCode != 0) return fail("script_failed", result.stderr.ifBlank { result.stdout }.take(2000))
+        if (result.exitCode != 0) return fail("script_failed", result.stderr.ifBlank { result.stdout }.takeWhole(2000))
         val parsed = runCatching { Json.parseToJsonElement(result.stdout) as? JsonObject }.getOrNull()
-            ?: return fail("bad_output", "script returned non-JSON output: ${result.stdout.take(200)}")
+            ?: return fail("bad_output", "script returned non-JSON output: ${result.stdout.takeWhole(200)}")
         if (parsed["ok"] == JsonPrimitive(false)) {
             val error = (parsed["error"] as? JsonPrimitive)?.contentOrNull ?: "script_error"
             val message = (parsed["message"] as? JsonPrimitive)?.contentOrNull ?: error

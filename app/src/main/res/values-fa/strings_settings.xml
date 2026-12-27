@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">زبان</string>
-    <string name="language_prompt_title">زبان</string>
-    <string name="language_prompt_hint">زبانی را که Mika برای فکر کردن، توضیح مراحل و پاسخ‌ها استفاده می‌کند انتخاب کنید.</string>
-    <string name="language_search_hint">جستجوی زبان</string>
-    <string name="language_prompt_confirm">تأیید</string>
-    <string name="language_prompt_dismiss">فعلاً نه</string>
     <string name="language_system">پیروی از زبان سیستم</string>
 
 
@@ -224,4 +219,13 @@
     <string name="mcp_catalog_added">افزوده شد</string>
     <string name="settings_sandbox_sub">جایی که Mika فایل‌ها را پردازش و اسکریپت اجرا می‌کند</string>
     <string name="settings_sandbox_aliases">سندباکس محیط محاسبه</string>
+    <string name="provider_custom_headers">سرآیندهای سفارشی درخواست</string>
+    <string name="provider_custom_headers_hint">برای درج کلید API هر درخواست، {{apiKey}} را در مقدار وارد کنید.</string>
+    <string name="provider_custom_header_delete">حذف سرآیند</string>
+    <string name="provider_custom_header_enabled">فعال کردن سرآیند</string>
+    <string name="provider_header_invalid_name">نامی معتبر و رزرو نشده برای سرآیند وارد کنید.</string>
+    <string name="provider_header_duplicate">نام‌ها باید بدون توجه به بزرگی و کوچکی حروف یکتا باشند.</string>
+    <string name="provider_header_invalid_value">یک مقدار ASCII غیرخالی و بدون شکست خط وارد کنید.</string>
+    <string name="provider_custom_headers_saved">سرآیندها ذخیره شدند</string>
+    <string name="provider_custom_headers_failed">ذخیرهٔ سرآیندها انجام نشد. دوباره تلاش کنید.</string>
 </resources>

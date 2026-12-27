@@ -44,7 +44,7 @@ class PlanEditorTimeTest {
             val store = MemoryTriggerStore(TriggerSnapshot(listOf(original), listOf(window)))
             val edited = edit(original, original.toPlanDraft().copy(content = "new goal"), due + 1_000)
 
-            assertTrue(store.edit(edited))
+            assertEquals(edited, store.edit(original.id, planEdit(original.toPlanDraft().copy(content = "new goal"), original, due + 1_000)))
             assertEquals(due, store.get(original.id)!!.nextAtMs)
             assertFalse(store.get(original.id)!!.enabled)
             assertEquals(listOf(window), store.windows())
@@ -106,16 +106,6 @@ class PlanEditorTimeTest {
         assertNull(planClockEntries("25:00"))
         assertNull(planClockEntries("08:00, later"))
         assertNull(planClockEntries(""))
-    }
-
-    @Test fun preservingTheTimeDoesNotAllowResumingAnOverduePlan() {
-        val original = plan().copy(enabled = false)
-        val result = runCatching {
-            edit(original, original.toPlanDraft().copy(enabled = true), due + 1_000)
-        }
-
-        assertTrue(result.exceptionOrNull() is PlanValidationException)
-        assertEquals(PlanValidation.TimeNotFuture, (result.exceptionOrNull() as PlanValidationException).reason)
     }
 
     private fun edit(original: TriggerDefinition, draft: PlanDraft, at: Long = now) =

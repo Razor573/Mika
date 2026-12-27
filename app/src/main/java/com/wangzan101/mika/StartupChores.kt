@@ -1,7 +1,6 @@
 package com.wangzan101.mika
 
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
-import com.wangzan101.mika.cap.sandbox.ShareExporter
 import com.wangzan101.mika.cap.web.WebFiles
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.media.ChatMedia
@@ -28,9 +27,9 @@ internal fun MikaApp.startupChores(): List<StartupChore> {
         StartupChore(io) {
             // 上次进程在复制或绑定分享草稿途中退出时留下的临时文件;目录至多保留一份有效草稿。正在导入的附件它会留着。
             runCatching { sharedDrafts.cleanup() }
-            // 个人助手已退役:它的长期主对话搬成侧栏里一条普通对话
-            runCatching { com.wangzan101.mika.chat.PersonalHistoryImport.run(filesDir, conversations, getString(R.string.personal_history_title)) }
-                .onFailure { MikaLog.w("MikaImport", "Could not import personal assistant history", it) }
+            // 放在后台做的一次性迁移(登记表见 Migrations)。现在只有一件:个人助手已退役,它的长期主对话搬成侧栏里一条普通对话
+            for (m in Migrations.at(Migrations.Stage.Chore)) runCatching { m.run!!(this) }
+                .onFailure { MikaLog.w("MikaImport", "Could not run ${m.name}", it) }
             runCatching { updateMirrors.ensureLoaded() }
             runCatching { com.wangzan101.mika.task.AndroidDeviceFiles.cleanupStaging(SandboxDirs(this)) }
                 .onFailure { MikaLog.w("MikaImport", "Could not clean device import staging", it) }
@@ -47,17 +46,8 @@ internal fun MikaApp.startupChores(): List<StartupChore> {
                 }
             }.onFailure { MikaLog.w("MikaVoice", "Could not clean voice packs", it) }
         },
-        // 上次导出写到一半被杀留下的空壳条目
-        StartupChore(default) { ShareExporter(this).cleanPending() },
-        // 上次存音乐库写到一半被杀留下的空壳条目
-        StartupChore(default) { com.wangzan101.mika.cap.audio.AudioExporter(this).cleanPending() },
-        StartupChore(default) { com.wangzan101.mika.media.AudioShareExporter(this).cleanPending() },
-        // 上次存相册写到一半被杀留下的空壳条目
-        StartupChore(default) { com.wangzan101.mika.cap.image.ImageExporter(this).cleanPending() },
-        // 上次分享图片、视频复制到一半被杀留下的空壳条目
-        StartupChore(default) { com.wangzan101.mika.media.ShareFileExporter(this).cleanPending() },
-        // 上次存影片库写到一半被杀留下的空壳条目
-        StartupChore(default) { com.wangzan101.mika.media.VideoExporter(this).cleanPending() },
+        // 上次存下载、相册、音乐库、影片库、分享副本写到一半被杀留下的空壳条目
+        StartupChore(default) { com.wangzan101.mika.media.MediaStoreWriter.cleanAllPending(this) },
         // 上次进程留下的网页上传副本
         StartupChore(default) { WebFiles.clearStale(this, SandboxDirs(this).gate) },
         // 上次进程留下的视频播放副本

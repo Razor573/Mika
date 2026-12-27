@@ -63,12 +63,24 @@ class PlanEditorDialogTest {
     private fun show(original: TriggerDefinition? = null, saved: MutableList<TriggerDefinition>) {
         compose.setContent {
             MikaTheme(dark = false, reduceMotion = true) {
-                PlanEditorDialog(original, "new-thread", onDismiss = {}, onSave = saved::add, use24Hour = use24Hour)
+                PlanEditorDialog(original, "new-thread", onDismiss = {}, onSave = { saved += it.plan }, use24Hour = use24Hour)
             }
         }
     }
 
     private var use24Hour = true
+
+    @Test fun notificationWarningOnlyAppliesToFixedReminders() {
+        val mode = InstrumentationRegistry.getArguments().getString("reminderNotifications")
+        org.junit.Assume.assumeTrue(mode == "on" || mode == "off")
+        show(saved = mutableListOf())
+        val warning = compose.onNodeWithTag("reminder-notifications-off")
+        warning.assertDoesNotExist()
+        compose.onNodeWithTag("plan-editor-reminder").performClick()
+        if (mode == "off") warning.assertIsDisplayed() else warning.assertDoesNotExist()
+        compose.onNodeWithTag("plan-editor-task").performClick()
+        warning.assertDoesNotExist()
+    }
 
     @Test fun multipleDailyClocksShowNextRunAndSurviveEditing() {
         val original = TriggerDefinition("multi", "owner", "每天提醒", System.currentTimeMillis() + 3_600_000,
@@ -204,7 +216,7 @@ class PlanEditorDialogTest {
         val saved = mutableListOf<TriggerDefinition>()
         compose.setContent {
             MikaTheme(dark = false, reduceMotion = true) {
-                PlanEditorDialog(null, "new-thread", onDismiss = {}, onSave = saved::add, initialDraft = past, use24Hour = true)
+                PlanEditorDialog(null, "new-thread", onDismiss = {}, onSave = { saved += it.plan }, initialDraft = past, use24Hour = true)
             }
         }
         compose.onNodeWithTag("plan-editor-save").performSemanticsAction(SemanticsActions.OnClick)
@@ -370,7 +382,7 @@ class PlanEditorDialogTest {
                 LocalDensity provides Density(density.density, fontScale = 1.5f),
             ) {
                 MikaTheme(dark = true, reduceMotion = true) {
-                    PlanEditorDialog(null, "new-thread", onDismiss = {}, onSave = saved::add, use24Hour = true)
+                    PlanEditorDialog(null, "new-thread", onDismiss = {}, onSave = { saved += it.plan }, use24Hour = true)
                 }
             }
         }

@@ -142,8 +142,11 @@ class Bridge:
             event = json.loads(row["payload"])
             if event["user"] in self.owners():
                 self.store.update(event["chat"] + ":" + event["user"], uncertain=1)
-                self.reply(event, "The connector stopped while processing a message. Execution is uncertain; it was not replayed. Check the phone, "
-                           "then send /reset checked.", "recovery")
+                try:
+                    self.reply(event, "The connector stopped while processing a message. Execution is uncertain; it was not replayed. Check the phone, "
+                               "then send /reset checked.", "recovery")
+                except ReplyError:
+                    logging.error("Recovery notification failed")
             self.store.execute("UPDATE inbox SET state='done' WHERE id=?", (row["id"],))
 
     def work_once(self):
@@ -232,7 +235,9 @@ class Bridge:
             return self.reply(e, "This reply does not match the current question. Use /status to see it before answering.")
         if active:
             if task["status"] == "waiting_for_answer":
-                self.api.action(task["task_id"], "answer", text)
+                result = self.api.action(task["task_id"], "answer", text)
+                if result.get("accepted") is not True:
+                    return self.reply(e, "The request was not accepted. Check /status.")
                 return self.reply(e, "Answer submitted.")
             return self.reply(e, "A task is already active. Use /steer TEXT or /status; no duplicate task was created.")
         # Persist intent before POST. A crash or malformed success response leaves the barrier set.

@@ -1,7 +1,6 @@
 package com.wangzan101.mika.voice.model
 
 import com.wangzan101.mika.calls.CallVoiceProfile
-import com.wangzan101.mika.calls.VolcRealtimeCredentials
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -65,14 +64,14 @@ class RealtimeSelectionControllerTest {
         val volc = controller.profile(volcRef)
         assertEquals("volc-model", volc.id)
         assertEquals("Volc profile", volc.name)
-        assertEquals(com.wangzan101.mika.calls.CallVoiceProtocol.VOLC_DUPLEX, volc.protocol)
+        assertEquals(com.wangzan101.mika.voice.model.RealtimeProtocol.VolcDuplex, volc.protocol)
         assertEquals("wss://volc.example/ws", volc.endpoint)
         assertEquals("volc-model", volc.model)
         assertEquals("speaker_a", volc.speaker)
         assertTrue(volc.credentialsConfigured)
 
         val openAi = controller.profile(openAiRef)
-        assertEquals(com.wangzan101.mika.calls.CallVoiceProtocol.OPENAI_REALTIME, openAi.protocol)
+        assertEquals(com.wangzan101.mika.voice.model.RealtimeProtocol.OpenAiRealtime, openAi.protocol)
         assertEquals(com.wangzan101.mika.calls.OpenAiCallProtocol.ENDPOINT, openAi.endpoint)
         assertEquals("gpt-realtime-test", openAi.model)
         assertEquals("alloy", openAi.speaker)
@@ -89,7 +88,7 @@ class RealtimeSelectionControllerTest {
 
         val profile = controller.profile(VoiceModelRef("realtime:p", "m", VoiceCapability.REALTIME))
         assertEquals(com.wangzan101.mika.calls.VolcRealtimeProtocol.ENDPOINT, profile.endpoint)
-        assertEquals(com.wangzan101.mika.calls.VolcRealtimeConfig.DEFAULT_SPEAKER, profile.speaker)
+        assertEquals(com.wangzan101.mika.calls.VolcRealtimeProtocol.DEFAULT_SPEAKER, profile.speaker)
     }
 
     @Test

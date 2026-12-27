@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import com.wangzan101.mika.cap.phone.PhoneServices
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 
 /**
  * Mika 是不是安卓的默认数字助理(系统里的「助理」角色),和去哪里设。这个角色普通 App 不能自己申请,
@@ -27,7 +28,7 @@ object AssistantRole {
 
     /** 经内置助手设成默认数字助理;返回设好了没有。 */
     suspend fun setByShell(context: Context): Boolean {
-        runCatching { PhoneServices.of(context).shellManager.commandRunner.exec(command(context.packageName)) }
+        runSuspendCatching { PhoneServices.of(context).shellManager.commandRunner.exec(command(context.packageName)) }
         return held(context)
     }
 }

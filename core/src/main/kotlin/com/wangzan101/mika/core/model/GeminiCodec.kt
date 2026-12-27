@@ -321,7 +321,7 @@ internal object GeminiCodec {
         } catch (e: ModelError) {
             throw e
         } catch (e: Exception) {
-            throw ModelError.BadResponse(e.message.orEmpty().take(200), e)
+            throw ModelError.BadResponse(e.message.orEmpty().takeWhole(200), e)
         }
     }
 

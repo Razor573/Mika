@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.screen.uistate
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.tool.StepTimer
 import com.wangzan101.mika.core.tool.ToolDispatcher
 import com.wangzan101.mika.core.screen.visual.FrameDiff
@@ -299,9 +300,12 @@ internal class ScreenSession(
      * 写操作成功后:等界面稳定(上限 [INLINE_SETTLE_MS])再读一屏,和模型上次拿到的屏幕比,差异放进 screen 字段。
      * base 或最近一次全量屏幕模型已看不到时发全量。读不到屏幕就照原样返回动作结果。
      */
-    suspend fun withScreen(r: ToolExecution): ToolExecution {
+    suspend fun withScreen(r: ToolExecution, tap: Boolean): ToolExecution {
+        // 等待期间有新事件也保守地重等。读屏或截图中途的事件由下一步开始前再核对。
+        val revision = if (tap && surface.id == "phone" && r.changed == true) screenAttempt { screen.uiRevision() } else null
+        val stable: Boolean
         val cur = try {
-            StepTimer.settle { screen.waitStable(INLINE_SETTLE_MS) }
+            stable = StepTimer.settle { screen.waitStable(INLINE_SETTLE_MS) }
             snapshot()
             stabilizer!!.latest!!
         } catch (e: CancellationException) {
@@ -358,6 +362,7 @@ internal class ScreenSession(
         val attach = kept?.takeIf { sendImage && r.images.isEmpty() }
         val shownDiff = if (imageReason == null) diff else JsonObject(diff + ("imageReason" to JsonPrimitive(imageReason)))
         return r.with(content = JsonObject(r.content + ("screen" to onSurface(shownDiff))),
+            stableRevision = revision?.takeIf { stable && !s.changedDuringRead },
             frame = r.frame ?: png?.takeIf { recordFrames }, images = attach?.let { listOf(it) } ?: r.images,
             screenElements = ScreenJson.elements(s, modelElementsLimit).first, imageIds = if (attach != null) listOf(shotId) else r.imageIds).observing(read)
     }
@@ -460,14 +465,14 @@ internal class ScreenSession(
         } ?: return r
         if ("screen" !in c && e.kind != EffectKind.NoEffect) stale = true
         val changed = e.kind != EffectKind.NoEffect
-        val hint = listOfNotNull(limit?.let { Feedback.format("effect.limit_reached", "text" to it.take(LIMIT_TEXT_MAX)) },
+        val hint = listOfNotNull(limit?.let { Feedback.format("effect.limit_reached", "text" to it.takeWhole(LIMIT_TEXT_MAX)) },
             EffectFeedback.hint(e, verb, portSwitched = "app_switched" in c || opened != null),
             Feedback["effect.stale"].takeIf { stale && e.kind != EffectKind.SmallChange }, (c["hint"] as? JsonPrimitive)?.content)
         val content = JsonObject(c - "hint" + ("effect" to e.toJson()) +
             (if ("changed" in c) mapOf("changed" to JsonPrimitive(changed)) else emptyMap()) +
             (if (verb == Verb.Scroll && e.kind == EffectKind.NoEffect) mapOf("atEnd" to JsonPrimitive(true)) else emptyMap()) +
             (if (stale) mapOf("interfaceStale" to JsonPrimitive(true)) else emptyMap()) +
-            (limit?.let { mapOf("limitReached" to JsonPrimitive(it.take(LIMIT_TEXT_MAX))) } ?: emptyMap()) +
+            (limit?.let { mapOf("limitReached" to JsonPrimitive(it.takeWhole(LIMIT_TEXT_MAX))) } ?: emptyMap()) +
             (if (hint.isNotEmpty()) mapOf("hint" to JsonPrimitive(hint.joinToString(" "))) else emptyMap()))
         return r.with(content = content, changed = changed)
     }
@@ -593,7 +598,7 @@ internal class InputFields(val names: List<String>, val focused: String?)
 internal data class TreeRead(val tree: TreeCheck, val ocr: List<VisibleTextLine>?, val ocrStatus: String?)
 
 /** 读屏的元素文字,一行一个;第一行是前台 App。没有文字时为空串。密码框里的字不记。 */
-internal fun screenText(s: ScreenSnapshot): String = (elementLines(s) + linkLines(s)).joinToString("\n").take(MAX_READ_CHARS)
+internal fun screenText(s: ScreenSnapshot): String = (elementLines(s) + linkLines(s)).joinToString("\n").takeWhole(MAX_READ_CHARS)
 
 /** 这一屏的位置、网页标题 / 弹框和元素文字;什么文字都没有时为空。 */
 private fun elementLines(s: ScreenSnapshot): List<String> {
@@ -616,7 +621,7 @@ private fun linkLines(s: ScreenSnapshot): List<String> {
 private fun observationText(s: ScreenSnapshot, ocr: List<VisibleTextLine>): String {
     if (ocr.isEmpty()) return screenText(s)
     val ocrLines = listOf("屏幕可见文字(OCR):") + ocr.map { it.text }
-    return (elementLines(s) + ocrLines + linkLines(s)).joinToString("\n").take(MAX_READ_CHARS)
+    return (elementLines(s) + ocrLines + linkLines(s)).joinToString("\n").takeWhole(MAX_READ_CHARS)
 }
 
 internal fun toPx(n: Int, size: Int) = (n * (size - 1) / 999.0).roundToInt()
@@ -624,7 +629,7 @@ internal fun toPx(n: Int, size: Int) = (n * (size - 1) / 999.0).roundToInt()
 /** 读屏结果里的页面弹框:模型要先用 web_interact 的 dialog 回话,页面才会接着跑。 */
 internal fun dialogJson(d: PageDialog): JsonObject = buildJsonObject {
     put("kind", d.kind)
-    put("message", d.message.take(PageDialog.MAX_MESSAGE))
-    d.defaultText?.let { put("defaultText", it.take(PageDialog.MAX_MESSAGE)) }
+    put("message", d.message.takeWhole(PageDialog.MAX_MESSAGE))
+    d.defaultText?.let { put("defaultText", it.takeWhole(PageDialog.MAX_MESSAGE)) }
     put("hint", Feedback["page_dialog"])
 }

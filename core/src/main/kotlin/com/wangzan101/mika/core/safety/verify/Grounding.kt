@@ -1,8 +1,12 @@
 package com.wangzan101.mika.core.safety.verify
 
+import com.wangzan101.mika.core.model.takeWhole
+import com.wangzan101.mika.core.safety.gate.CurrencyMarks
+
 /**
- * 代码兜底:核查器判 pass 之后,用一条与模型无关的规则再对一遍文字证据。代码只核它核得准的——字面上有没有,
- * 不判断一个值是不是属于回答说的那个东西(那是核查模型的事,见 verifier 提示词)。回答正文(「依据:」之前)里:
+ * 字面核对:用一条与模型无关的规则,对一遍回答里的事实在读到的文字材料里有没有。代码只核它核得准的——字面上有没有,
+ * 不判断一个值是不是属于回答说的那个东西。回答的来源([AnswerSources]、[EvidenceLedger.forAnswer])和评测的核对
+ * ([com.wangzan101.mika.core.eval.Checks])用它。回答正文(「依据:」之前)里:
  * - 引号里的原文(「…」『…』“…”"…"‘…’,题目里本来就有的除外)要在某一处材料里找到;
  *   引号里用一个字母代替回答自己写过的数(「今日 +N」指正文里的「今日 +2,271」),是在说回答自己的写法,不是屏上的字;
  * - 带单位、货币、百分号或数量级(万/亿/千)的数,小数,三位以上的整数,夹在字母里的编号,要按整个词在某处材料里找到;
@@ -46,7 +50,7 @@ internal object Grounding {
         "^\\s*(?:%|‰|元|块|角|美元|欧元|日元|港元|英镑|℃|°|度|公里|千米|米|厘米|毫米|公斤|千克|斤|克|吨|小时|分钟|秒|毫秒|岁|英寸|寸|折|星" +
             "|(?:km|cm|mm|kg|mAh|GB|MB|KB|TB|Hz|ms|[kKwWmgGM])(?![A-Za-z]))",
     )
-    private val CURRENCY_BEFORE = Regex("[¥$€£]\\s*$")
+    private val CURRENCY_BEFORE = Regex(CurrencyMarks.SYMBOL + "\\s*$")
     private val ZERO_WIDTH = Regex("[\\u200B\\u200C\\u200D\\uFEFF\\u2060]")
     /** 回答里的强调与代码标记(**粗**、__粗__、~~删~~、`码`)只是排版,不是内容;单个 * 可能是乘号,不动。 */
     private val MARKUP = Regex("\\*\\*|__|~~|`")
@@ -79,10 +83,8 @@ internal object Grounding {
     /** [Token]:夹在英文字母里的编号(G7541、a3f899c),整个按一个词比,不按数比。[Quote] 含依据里的引文。 */
     enum class Kind { Quote, Number, Date, Token }
 
-    /** 回答里的一条具体事实。数和日期是能写成文字的值;不带数字的引文才可能只在画面上(如单选框选中的状态)。 */
-    data class Claim(val kind: Kind, val text: String) {
-        val visualOnly: Boolean get() = kind == Kind.Quote && text.none(Char::isDigit)
-    }
+    /** 回答里的一条具体事实。 */
+    data class Claim(val kind: Kind, val text: String)
 
     /**
      * 兜底的结果。[unmatched] 是在哪个证据来源里都找不到的事实;[anchored] 表示至少有一条事实或依据里的一处对上了。
@@ -95,44 +97,6 @@ internal object Grounding {
 
     /** NFKC 之后 … 已是 ...。 */
     private const val CUT = "..."
-    /** 回答里紧挨着 ... 的那段字(至少几个字才拿去比)。 */
-    private val BEFORE_CUT = Regex("([^\\n.「」『』“”\"]{2,20})\\.\\.\\.")
-
-    private fun isCut(line: String) = line.trimEnd().endsWith(CUT)
-
-    /**
-     * 回答是不是建立在被截断的文字上:回答里紧挨着 ... 的那段字、引号里的原文(去掉首尾的 ...),在屏上只出现在被截断的行里,
-     * 而且一直连到截断处。截断的文字只是值的一部分,不能当完整的值核实。
-     * 只看屏上的字是否被截断:回答自己用 ... 省略引文的后半句,而屏上那一行是完整的,不算截断。
-     */
-    fun builtOnTruncated(answer: String, screens: List<String>): Boolean {
-        val a = canon(answer)
-        val raw = screens.flatMap { canon(it).lines() }.filter { it.isNotBlank() && !it.startsWith(APP_HEADER) }
-        fun onlyOnCutLines(piece: String): Boolean {
-            val p = norm(piece)
-            if (p.length < 2) return false
-            val hits = raw.filter { p in norm(it) }
-            return hits.isNotEmpty() && hits.all { l -> isCut(l) && norm(l.trimEnd().removeSuffix(CUT)).endsWith(p) }
-        }
-        // 引文以 ... 开头(屏上那一行前半截被截掉):这段字只出现在以 ... 开头的行里
-        fun onlyOnHeadCutLines(piece: String): Boolean {
-            val p = norm(piece)
-            if (p.length < 2) return false
-            val hits = raw.filter { p in norm(it) }
-            return hits.isNotEmpty() && hits.all { l -> l.trimStart().startsWith(CUT) && norm(l.trimStart().removePrefix(CUT)).startsWith(p) }
-        }
-        val quoted = quotes(a).map(String::trim)
-        if (quoted.any { q -> q.endsWith(CUT) && onlyOnCutLines(q.removeSuffix(CUT)) }) return true
-        if (quoted.any { q -> q.startsWith(CUT) && onlyOnHeadCutLines(q.removePrefix(CUT).removeSuffix(CUT)) }) return true
-        if (quoted.any(::onlyOnCutLines)) return true
-        // 紧挨着 ... 的字前面可能连着回答自己的话(「要求 Kotlin + Jetpack...」):取在屏上出现过的最长的那段尾巴来比
-        return BEFORE_CUT.findAll(a).any { m ->
-            val cap = m.groupValues[1]
-            val tail = cap.indices.map { cap.substring(it) }.firstOrNull { t -> norm(t).length >= 2 && raw.any { norm(t) in norm(it) } }
-            tail != null && onlyOnCutLines(tail)
-        }
-    }
-
     /** 去掉引用编号与脚注(不是回答的内容)。 */
     fun stripRefs(s: String): String = s.replace(REF_CITATION, " ").replace(FOOTNOTE, " ")
 
@@ -185,31 +149,6 @@ internal object Grounding {
         return i == end || i == s.length || s[i] !in '0'..'9'
     }
 
-    /**
-     * [text] 里哪几行(按 [text] 的行号)对上了回答里的事实:给核查模型看节选时,这些行一定留下([EvidenceLedger.excerpt])。不是核对规则。
-     */
-    fun hitLines(goal: String, answer: String, text: String, today: java.time.LocalDate? = null): Set<Int> {
-        val r = check(goal, answer, listOf(text), today)
-        val ok = r.claims.filter { it !in r.unmatched }
-        if (ok.isEmpty()) return emptySet()
-        val pieces = ok.filter { it.kind == Kind.Quote }.flatMap { q -> q.text.split(CUT).flatMap { it.split(PIECE_BREAK) } }.map(::norm).filter { it.length >= 2 }
-        val raw = canon(text).lines()
-        return raw.indices.filter { i ->
-            val l = raw[i]
-            if (l.isBlank() || l.startsWith(APP_HEADER)) return@filter false
-            val line = lines(listOf(l)).single()
-            pieces.any { it in line.text } || ok.any { c ->
-                when (c.kind) {
-                    Kind.Quote -> false
-                    Kind.Number -> numbers(c.text).firstOrNull()?.let { n -> line.nums.any(n::matches) } == true
-                    Kind.Date -> components(c.text).let { v -> v.isNotEmpty() && line.digits.windowed(v.size).any { it == v } } ||
-                        components(c.text).drop(1).let { v -> v.size == 2 && line.digits.windowed(2).any { it == v } }
-                    Kind.Token -> c.text.lowercase() in line.tokens
-                }
-            }
-        }.toSet()
-    }
-
     /** 屏上一行里完整的数(见 [wholeToken])。 */
     private fun screenNumbers(s: String): List<Num> = NUMBER.findAll(s).mapNotNull { m ->
         val n = num(m)
@@ -247,12 +186,6 @@ internal object Grounding {
 
     private fun lines(screens: List<String>) = screens.flatMap { canon(it).lines() }
         .filter { it.isNotBlank() && !it.startsWith(APP_HEADER) }.map { Line(norm(it), screenNumbers(it), screenComponents(it), alnumRuns(it)) }
-
-    /** 引文(可能跨几行)里至少有一行能在屏上的某一行里找到。 */
-    fun quoteInReads(quote: String, screens: List<String>): Boolean {
-        val ls = lines(screens)
-        return canon(quote).lines().map(::norm).filter { it.length >= 2 }.any { q -> ls.any { q in it.text } }
-    }
 
     /** 对得上返回 true,对不上返回 false;回答里没有可核对的东西时返回 null。 */
     fun found(goal: String, answer: String, screens: List<String>): Boolean? = check(goal, answer, screens).found
@@ -337,7 +270,7 @@ internal object Grounding {
 
     /** 货币符号和数后面的字里认出的标准单位;认不出为 null(按没写单位算)。 */
     private fun unitOf(before: String, after: String): Unit? =
-        UNITS.firstOrNull { (k, _) -> before == k }?.second ?: UNITS.firstOrNull { (k, _) -> after.startsWith(k, ignoreCase = k.all { it.isAsciiLetter() }) && !after.drop(k.length).take(1).any { it.isAsciiLetter() } }?.second
+        UNITS.firstOrNull { (k, _) -> before == k }?.second ?: UNITS.firstOrNull { (k, _) -> after.startsWith(k, ignoreCase = k.all { it.isAsciiLetter() }) && !after.drop(k.length).takeWhole(1).any { it.isAsciiLetter() } }?.second
 
     /** 算式里操作数的单位:表里有的按标准单位;写了表里没有的(美元符号、英里……)各算一种量纲,只和自己同类。 */
     private fun operandUnit(before: String, after: String): Unit? =

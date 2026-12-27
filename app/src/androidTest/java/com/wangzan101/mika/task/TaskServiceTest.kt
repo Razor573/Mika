@@ -127,26 +127,9 @@ class TaskServiceTest {
     private fun mikaScreenLock(): String? =
         sh("dumpsys power").lines().map { it.trim() }.firstOrNull { "'Mika:task'" in it }
 
-    /**
-     * 产品路径上回答不另请核查(任务以 reviewFinalAnswer = false 运行):模型给的回答原样交出,结局是办成、未经核查;
-     * 主模型和轻量模型都收不到核查请求。核查本身的规则由核心的单元测试管。
-     */
+    /** 回答不另请核查:模型给的回答原样交出,结局是办成、未经核查。 */
     @Test
     fun answerHandedOverWithoutReview() {
-        val lightChecks = AtomicInteger()
-        testTasks.lightModelFactory = { _, _ ->
-            object : ChatModel {
-                override val capabilities = Capabilities(toolCalls = false, vision = false, contextTokens = 8_000, reasoning = false)
-                override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
-                    // 配了轻量模型时,判意图、起标题先问它;别的只可能是核查,数下来
-                    if (SideCalls.isRole(system, "intent_gate") || SideCalls.isRole(system, "conversation_title"))
-                        return ModelReply(listOf(Part.Text(SideCalls.reply(system))), StopReason.EndTurn, null)
-                    if (SideCalls.isRole(system, "verifier")) lightChecks.incrementAndGet()
-                    return ModelReply(listOf(Part.Text(ScriptedModel.CANNOT_VERIFY)), StopReason.EndTurn, null)
-                }
-            }
-        }
-        model.verdict = ScriptedModel.CANNOT_VERIFY
         start("测试任务")
         assertEquals(1, model.awaitCall().number)
         model.feed("phone_observe")
@@ -154,8 +137,6 @@ class TaskServiceTest {
         model.answer("电量是 9731 毫安时")
         val end = pollUntil(15_000) { DeviceTaskState.state.value.takeIf { !it.running() } }
         assertTrue("$end", end is TaskState.Succeeded && end.answer == "电量是 9731 毫安时" && !end.reviewed && end.unconfirmed.isEmpty())
-        assertEquals(0, lightChecks.get())
-        assertEquals(0, model.verifierRequests.get())
         pollUntil(10_000) { DeviceTaskState.busy.value.takeIf { !it } }
     }
 

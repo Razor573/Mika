@@ -110,6 +110,7 @@
     <string name="licenses_note_kotlin">%1$s qatarliqlar, shundaqla %2$s. %3$s</string>
     <string name="licenses_note_otel">Tepsiliy Trace ning OTLP uchur ëniqlimisi. %1$s</string>
     <string name="licenses_note_protobuf">Tepsiliy Trace ning Protobuf kodlishi. %1$s</string>
+    <string name="licenses_note_webrtc">Neshri %1$s, ChatGPT Skydive heqiqiy waqitliq meshghulati ëkran yollash we buyruq almashturushqa ishlitidu. Ijazetname tëkisti assets/licenses/WebRTC.txt da. %2$s</string>
     <string name="licenses_note_okhttp">Neshri %1$s, modël ulanmisini ziyaret qilishqa ishlitilidu. %2$s</string>
     <string name="licenses_note_okio">Neshri %1$s, OkHttp ning bëqindisi. %2$s</string>
     <string name="licenses_note_androidx">%1$s qatarliq körünme yüz we sistëma zapchas ambarliri. %2$s</string>

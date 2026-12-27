@@ -46,5 +46,5 @@
     <string name="wechat_phone_only">Ponsel</string>
     <string name="wechat_later">Nanti</string>
     <string name="wechat_footer">Mika tidak memiliki server perantara, tetapi memerlukan internet. Pesan tetap melalui WeChat; model cloud menggunakan pengaturan jaringan saat ini. Kredensial bot dienkripsi dengan Android Keystore dan hanya disimpan di ponsel ini.</string>
-    <string name="wechat_image_receive_failed">Mika tidak dapat menerima gambar, jadi pesan ini tidak diteruskan ke tugas. Periksa koneksi dan kirim ulang hingga 8 gambar, masing-masing maksimal 10 MiB.</string>
+    <string name="wechat_image_receive_failed">Mika tidak dapat menerima gambar, jadi pesan ini tidak diteruskan ke tugas. Periksa koneksi dan kirim ulang hingga 10 gambar, masing-masing maksimal 10 MiB.</string>
 </resources>

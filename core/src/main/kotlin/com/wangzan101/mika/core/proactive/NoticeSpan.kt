@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.proactive
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.Message
@@ -12,9 +13,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 当日消息归纳的第 3 级(周)和第 4 级(月):把下一级的句子合成这一周(这个月)的一份——周归纳的输入是那几天的当日归纳,
@@ -30,20 +28,17 @@ class NoticeSpan(private val model: ChatModel, private val language: String, pri
     suspend fun digest(kind: SpanKind, start: Long, input: List<SpanInput>, appLabel: (String) -> String): DayResult {
         require(input.isNotEmpty()) { "empty input" }
         val messages = listOf(Message(Role.User, listOf(Part.Text(buildInput(kind, start, input, language, appLabel))), Author.Mika))
-        val reply = try {
-            withTimeoutOrNull(timeoutMs) { model.complete(Prompts.role(prompt(kind)), messages, emptyList()) }
-                ?: return DayResult.Failed()
-        } catch (e: ModelError.ProactiveBudgetExceeded) {
-            return DayResult.BudgetExhausted
-        } catch (e: CancellationException) {
-            currentCoroutineContext().ensureActive()
-            return DayResult.Failed()
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive()
-            return DayResult.Failed(unreachable = e is ModelError.Network || e is ModelError.Proxy)
+        return when (val reply = RoleCall(model, timeoutMs = timeoutMs).call(prompt(kind), Prompts.role(prompt(kind)), messages) { parse(it, input.size) }) {
+            is RoleCall.Reply.Ok -> reply.value
+            is RoleCall.Reply.Failed -> when (val e = reply.error) {
+                is ModelError.ProactiveBudgetExceeded -> DayResult.BudgetExhausted
+                null -> if (reply.why == RoleCall.Why.Timeout) DayResult.Failed() else DayResult.Failed()
+                // 模型内部的取消(超时之类)算这一批失败
+                is CancellationException -> DayResult.Failed()
+                // 连接没建起来(模型只在家里的网络上、出门了之类):请求没到模型那里,这批没有问题
+                else -> DayResult.Failed(unreachable = e is ModelError.Network || e is ModelError.Proxy)
+            }
         }
-        val text = reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
-        return parse(text, input.size) ?: DayResult.Failed()
     }
 
     companion object {

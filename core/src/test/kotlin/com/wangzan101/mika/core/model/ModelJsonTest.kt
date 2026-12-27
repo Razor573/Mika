@@ -1,21 +1,26 @@
 package com.wangzan101.mika.core.model
 
-import com.wangzan101.mika.core.agent.FakeModel
 import com.wangzan101.mika.core.model.ModelJson.field
-import com.wangzan101.mika.core.safety.verify.Criteria
-import com.wangzan101.mika.core.safety.verify.Evidence
-import com.wangzan101.mika.core.safety.verify.Verdict
-import com.wangzan101.mika.core.safety.verify.Verifier
-import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 各家模型交回 JSON 的样子不同:一个容忍的读法,读不出再问一次只要 JSON。 */
+/** 各家模型交回 JSON 的样子不同:一个容忍的读法(读不出再问一次只要 JSON 见 RoleCallTest)。 */
 class ModelJsonTest {
     private val verdict = """{"checks": [{"criterion": "电量", "status": "met", "quote": "86%"}], "verdict": "pass", "reason": "屏上有"}"""
+
+    // 数组和「只去代码块标记」走同一套容忍:前后带话、套代码块、字符串里有括号都读得出
+    @Test fun readsArraysAndFencedTextInTheSameShapes() {
+        val rows = """[{"goal": "查 [余票]", "label": "查询"}, {"goal": "比价"}]"""
+        for (shape in listOf(rows, "```json\n$rows\n```", "好的,计划如下:\n$rows\n以上。", "按 [goal, label] 的格式:$rows")) {
+            assertEquals(shape, kotlinx.serialization.json.Json.parseToJsonElement(rows), ModelJson.firstArray(shape))
+        }
+        assertNull(ModelJson.firstArray("没有计划 [未完"))
+        for (shape in listOf("[1, 2, 3, 4]", " [1, 2, 3, 4] ", "```json\n[1, 2, 3, 4]\n```", "```\n[1, 2, 3, 4]\n```", "框在这里:\n```json\n[1, 2, 3, 4]\n```\n以上", "```json\n[1, 2, 3, 4]")) {
+            assertEquals(shape, "[1, 2, 3, 4]", ModelJson.unfenced(shape))
+        }
+    }
 
     @Test fun readsObjectsInTheShapesModelsReplyIn() {
         val shapes = listOf(
@@ -29,7 +34,7 @@ class ModelJsonTest {
             // 字符串里的括号不打乱配平
             """{"checks": [{"criterion": "标题含 } 和 {", "status": "met", "quote": "a}b{"}], "verdict": "pass", "reason": "x"}""",
         )
-        for (s in shapes) assertTrue(s, Verifier.parse(s)?.verdict == Verdict.Pass)
+        for (s in shapes) assertEquals(s, "pass", ModelJson.firstObject(s)?.field("verdict")?.jsonPrimitive?.content)
         assertNull(ModelJson.firstObject("没有 JSON"))
         assertNull(ModelJson.firstObject("{坏的"))
     }
@@ -37,23 +42,8 @@ class ModelJsonTest {
     @Test fun keyVariantsAreAccepted() {
         val o = ModelJson.firstObject("""{"Final_Verdict": "x", "VERDICT": "pass"}""")!!
         assertEquals("pass", o.field("verdict")!!.jsonPrimitive.content)
-        val v = Verifier.parse("""{"Checks": [{"Criterion": "电量", "Status": "MET", "Quote": "86%"}], "Verdict": "Pass", "Reason": "ok"}""")!!
-        assertEquals(Verdict.Pass, v.verdict)
-        assertEquals("met", v.checks.single().status)
-    }
-
-    @Test fun verifierRetriesOnceAskingForJsonOnly() = runTest {
-        val criteria = Criteria(listOf("电量"), "read", fallback = false)
-        val ev = Evidence(com.wangzan101.mika.core.safety.verify.freshOf("当前 App:设置\n电量 86%"), null, com.wangzan101.mika.core.safety.verify.EvidenceLedger(), emptyList(), protected = false)
-        fun reply(s: String) = ModelReply(listOf(Part.Text(s)), StopReason.EndTurn, null)
-        val m = FakeModel(reply("我认为通过了。"), reply(verdict))
-        val v = Verifier(m, null).verify("看电量", criteria, "电量 86%\n依据: 「电量 86%」", ev)
-        assertEquals(Verdict.Pass, v.verdict)
-        assertEquals(2, m.requests.size)
-        assertEquals(ModelJson.JSON_ONLY, (m.requests[1].last().parts.single() as Part.Text).text)
-        // 两次都读不出:没能核实,原因照实说
-        val bad = Verifier(FakeModel(reply("通过"), reply("还是通过")), null).verify("看电量", criteria, "电量 86%\n依据: 「电量 86%」", ev)
-        assertEquals(Verdict.CannotVerify, bad.verdict)
-        assertEquals("核查器的回复无法解析", bad.reason)
+        val v = ModelJson.firstObject("""{"Checks": [], "Verdict": "Pass", "Reason": "ok"}""")!!
+        assertEquals("Pass", v.field("verdict")!!.jsonPrimitive.content)
+        assertEquals("ok", v.field("reason")!!.jsonPrimitive.content)
     }
 }

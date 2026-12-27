@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">Fila %1$d</string>
 
     <string name="selfcheck_screen_off_start">Prueba con la pantalla apagada</string>
-    <string name="selfcheck_screen_off_wait">Pulsa el botón de encendido para apagar la pantalla y bloquear el teléfono en 45 segundos. Vuelve aquí después de la prueba para ver el resultado.</string>
+    <string name="selfcheck_screen_off_wait">Apaga la pantalla en 45 segundos. Si usas un bloqueo seguro, espera a que el teléfono se bloquee. Vuelve al terminar la prueba para ver el resultado.</string>
     <string name="selfcheck_screen_off_interrupted">La pantalla se encendió, el teléfono se desbloqueó o empezó otra tarea durante la prueba.</string>
+    <string name="selfcheck_screen_off_no_lock">Pantalla apagada (sin bloqueo seguro configurado)</string>
     <string name="selfcheck_screen_off_lock">Pantalla apagada y teléfono bloqueado</string>
     <string name="selfcheck_screen_off_capture">Captura de la pantalla virtual</string>
     <string name="selfcheck_screen_off_no_app_window">Accesibilidad no informó de ninguna ventana de aplicación en la pantalla virtual</string>

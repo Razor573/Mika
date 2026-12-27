@@ -4,7 +4,6 @@
     <string name="phone_intro">Mika usa las apps por ti en una pantalla virtual aparte, así que puedes seguir usando tu teléfono. Para ello aprovecha la “Depuración por USB” y la “Depuración inalámbrica” que trae Android: vinculas una vez y, desde entonces, Mika se conecta sola, sin ordenador. Las tareas web y de archivos funcionan sin esto. No cambies ningún otro interruptor de las Opciones de desarrollador a menos que Mika te lo pida: algunos pueden borrar tu teléfono.</string>
     <string name="phone_later">Ahora no</string>
     <string name="phone_bar_title">Control del teléfono</string>
-    <string name="phone_skip_note">Puedes omitir esto por ahora y usar solo la web, los archivos y el chat; Mika te lo recordará la primera vez que necesite una app.</string>
     <string name="phone_unavailable">Este entorno no puede usar las apps de tu teléfono; el chat, la web, los archivos y los cálculos funcionan como siempre.</string>
     <string name="phone_unavailable_reason">El control del teléfono necesita las Opciones de desarrollador y la Depuración inalámbrica de Android, y aquí no hay ninguna de las dos.</string>
     <string name="phone_step_dev">Activa las Opciones de desarrollador</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">¿Nada tras unos segundos? Desliza hacia abajo y escribe el código en “%1$s”</string>
     <string name="phone_turned_on_next">Ya está, siguiente</string>
     <string name="phone_revisit_back">Volver donde estaba</string>
-    <string name="phone_revisit_note">Toca cualquier paso de arriba para volver y rehacerlo.</string>
     <string name="phone_suspect_dev">Mika lee “Opciones de desarrollador” como desactivadas (algunos teléfonos lo informan mal). Vuelve atrás y comprueba que estén activadas.</string>
     <string name="phone_suspect_wireless_off">La “Depuración inalámbrica” parece estar desactivada: Mika la lee como desactivada. Vuelve atrás y comprueba que esté activada y que estés en una red Wi-Fi.</string>
     <string name="phone_suspect_wireless_unreadable">Este teléfono no deja que Mika lea el interruptor de la “Depuración inalámbrica”. Vuelve atrás y comprueba que esté activada y que estés en una red Wi-Fi.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Abrir ajustes de Wi-Fi</string>
     <string name="phone_open_wireless">Activar la Depuración inalámbrica</string>
     <string name="phone_reconnect">Reconectar</string>
-    <string name="phone_row_sub">Usa la depuración inalámbrica para manejar apps en una pantalla virtual</string>
     <string name="phone_wireless_off">Depuración inalámbrica desactivada</string>
     <string name="phone_connecting">Conectando</string>
     <string name="phone_line_running">Conectado y listo para usar apps</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s; %2$s</string>
     <string name="phone_no_wifi_line">Sin Wi-Fi; se reanuda cuando te conectes a cualquier red Wi-Fi</string>
     <string name="phone_wifi_not_allowed_line">Activa tú una vez la Depuración inalámbrica y marca “Permitir siempre en esta red”</string>
-    <string name="phone_repair_sub">Si no se conecta, o tras cambiar ajustes del teléfono</string>
     <string name="phone_degraded">El control del teléfono no está listo, así que Mika no puede usar apps esta vez; la web y los archivos funcionan como siempre.</string>
     <string name="phone_channel">Vinculación</string>
     <string name="phone_notify_enter_title">Introduce el código de vinculación</string>

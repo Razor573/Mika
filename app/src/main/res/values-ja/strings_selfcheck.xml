@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">行 %1$d</string>
 
     <string name="selfcheck_screen_off_start">画面オフのセルフチェック</string>
-    <string name="selfcheck_screen_off_wait">45 秒以内に電源ボタンを押して画面を消し、スマートフォンをロックしてください。テスト後にここへ戻ると結果を確認できます。</string>
+    <string name="selfcheck_screen_off_wait">45 秒以内に画面を消してください。画面ロックを設定している場合はロックされるまで待ち、テスト後にここで結果を確認してください。</string>
     <string name="selfcheck_screen_off_interrupted">テスト中に画面が点灯したか、ロックが解除されたか、別のタスクが開始されました。</string>
+    <string name="selfcheck_screen_off_no_lock">画面オフ（安全な画面ロック未設定）</string>
     <string name="selfcheck_screen_off_lock">画面オフ・ロック済み</string>
     <string name="selfcheck_screen_off_capture">仮想ディスプレイのスクリーンショット</string>
     <string name="selfcheck_screen_off_no_app_window">仮想ディスプレイ上にアプリのウィンドウが報告されませんでした</string>

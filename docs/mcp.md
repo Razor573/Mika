@@ -4,7 +4,7 @@
 
 > 从电脑使用 Mika，先看[从电脑使用 Mika](computer.md)：怎么在 CLI + Skill 和 MCP 之间选、怎么连。想在终端或通过 Skill 使用，见 [CLI 与 Skill](cli.md)。
 
-打开「电脑连接」后，Mika 就是一个 MCP 服务器：电脑上或网页版的 AI（MCP 客户端）可以像你一样跟 Mika 说话，把你的原话交给它；Mika 在手机上用自己的方式去做（操作 App、用内置浏览器、处理文件），做的过程和结果它都看得到，原样告诉你。怎么做由手机上的 Mika 决定。
+在「让 AI 用 Mika」里打开电脑连接后，Mika 就是一个 MCP 服务器：电脑上或网页版的 AI（MCP 客户端）可以像你一样跟 Mika 说话，把你的原话交给它；Mika 在手机上用自己的方式去做（操作 App、用内置浏览器、处理文件），做的过程和结果它都看得到，原样告诉你。怎么做由手机上的 Mika 决定。
 
 这些都在手机上「让 AI 用 Mika」那一页：侧栏最上面一行，设置里也有同一行。
 
@@ -66,7 +66,7 @@ adb shell cat /sdcard/Android/data/com.wangzan101.mika/files/mcp-usb.json
 adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh off
 ```
 
-或者在手机 设置 › 让 AI 用 Mika › 其他连接方式 里关掉「经 USB 连接」，或者点通知上的「关闭」（Wi-Fi 那种开着的话也一起关）。
+或者在手机 设置 › 让 AI 用 Mika › 其他连接方式 里关掉「经 USB 连接」。
 
 脚本做的事也可以直接用命令做（打开后等一两秒连接信息文件才写好）：
 

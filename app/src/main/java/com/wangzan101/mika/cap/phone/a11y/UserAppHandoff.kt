@@ -1,11 +1,11 @@
 package com.wangzan101.mika.cap.phone.a11y
 
+import com.wangzan101.mika.device.HomeApps
 import com.wangzan101.mika.device.SystemPackages
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.view.Display
 import com.wangzan101.mika.core.screen.uistate.ActionResult
+import com.wangzan101.mika.shell.shellCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -19,16 +19,12 @@ internal class UserAppHandoff(private val screen: AndroidScreen) {
     @Volatile private var adopted: Int = -1
 
     /** 只认当前默认桌面:设置等 App 也挂着 HOME(开机兜底页),全列出来会把它们当成桌面。 */
-    private fun launchers(): Set<String> = setOfNotNull(
-        screen.a11y.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
-            ?.activityInfo?.packageName,
-        "android",
-    )
+    private fun launchers(): Set<String> = setOfNotNull(HomeApps.default(screen.a11y.packageManager), "android")
 
     suspend fun adopt(): ActionResult = withContext(Dispatchers.IO) {
         val shell = screen.shell
-        val task = runCatching { shell.topTaskId(Display.DEFAULT_DISPLAY) }.getOrDefault(-1)
-        val pkg = if (task >= 0) runCatching { shell.packageOfTask(task) }.getOrNull() else null
+        val task = shellCall("topTaskId", -1) { shell.topTaskId(Display.DEFAULT_DISPLAY) }
+        val pkg = if (task >= 0) shellCall("packageOfTask", null) { shell.packageOfTask(task) } else null
         if (pkg == null || pkg == screen.a11y.packageName || pkg in launchers() || pkg == SystemPackages.SYSTEM_UI) {
             return@withContext ActionResult.Failed(NO_USER_APP,
                 "The user's screen shows no app right now (home screen, Mika itself, or nothing readable). Ask which app they mean, then open it with phone_launch_app.")
@@ -36,7 +32,8 @@ internal class UserAppHandoff(private val screen: AndroidScreen) {
         if (screen.checkOtherTasks && !screen.reserve(pkg)) return@withContext AndroidScreen.IN_USE_BY_OTHER
         screen.ensureDisplay()
         val id = screen.display.get().displayId
-        val moved = runCatching { shell.moveTask(task, id) }.getOrDefault(false)
+        screen.markEventClock()
+        val moved = shellCall("moveTask", false) { shell.moveTask(task, id) }
         if (!moved) {
             // 挪不动(系统不让、任务刚没了):退回今天的做法,在 Mika 的屏上打开同一个 App
             return@withContext when (val r = screen.openApp(pkg, false)) {
@@ -45,8 +42,8 @@ internal class UserAppHandoff(private val screen: AndroidScreen) {
             }
         }
         val deadline = SystemClock.uptimeMillis() + AndroidScreen.LAUNCH_WAIT_MS
-        while (runCatching { shell.topTaskId(id) }.getOrDefault(-1) != task && SystemClock.uptimeMillis() < deadline) delay(AndroidScreen.POLL_MS)
-        screen.waitStable(AndroidScreen.SETTLE_CAP_MS)
+        while (shellCall("topTaskId", -1) { shell.topTaskId(id) } != task && SystemClock.uptimeMillis() < deadline) delay(AndroidScreen.POLL_MS)
+        screen.settleOpened()
         adopted = task
         screen.targetPackage = pkg
         screen._target.value = AndroidScreen.TargetApp(pkg, task, screen.userOf(task))
@@ -61,7 +58,7 @@ internal class UserAppHandoff(private val screen: AndroidScreen) {
         // 先放下目标,免得「目标被挪走」的看守把它又拉回来
         screen._target.value = null
         screen.targetPackage = null
-        if (!runCatching { screen.shell.moveTask(task, Display.DEFAULT_DISPLAY) }.getOrDefault(false)) {
+        if (!shellCall("moveTask", false) { screen.shell.moveTask(task, Display.DEFAULT_DISPLAY) }) {
             screen._target.value = target
             screen.targetPackage = target?.packageName
             return@withContext ActionResult.Failed(PRESENT_FAILED, "Android did not move the app to the user's screen. It stays on Mika's screen; tell the user to open it from recent apps.")

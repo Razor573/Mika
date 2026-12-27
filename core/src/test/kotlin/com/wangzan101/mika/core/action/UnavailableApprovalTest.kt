@@ -84,8 +84,7 @@ class UnavailableApprovalTest {
                 reply("tap", "phone_tap", """{"ref":"@e1","snapshotId":"s1"}"""),
                 reply("stop", "end_not_done", """{"message":"$message"}"""),
             )
-            val loop = AgentLoop(model, toolDispatcher(screen), "BASE", confirmations = ConfirmationGate(),
-                reviewFinalAnswer = false)
+            val loop = AgentLoop(model, toolDispatcher(screen), "BASE", confirmations = ConfirmationGate())
             val state = loop.run(RunSpec(RunId("remote-denial"), "Inspect the target", "test", provenance = provenance), RunInbox())
             assertEquals(TaskState.Failed(message, FailKind.GaveUp), state)
             assertEquals(0, screen.taps)

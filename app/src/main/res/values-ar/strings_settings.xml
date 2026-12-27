@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">اللغة</string>
-    <string name="language_prompt_title">اللغة</string>
-    <string name="language_prompt_hint">اختر اللغة التي يستخدمها Mika للتفكير وشرح الخطوات والردود.</string>
-    <string name="language_search_hint">البحث عن لغة</string>
-    <string name="language_prompt_confirm">تأكيد</string>
-    <string name="language_prompt_dismiss">ليس الآن</string>
     <string name="language_system">اتباع لغة النظام</string>
     <string name="settings_language_appearance">اللغة والمظهر</string>
     <string name="settings_model">النموذج</string>
@@ -225,4 +220,13 @@
     <string name="mcp_catalog_added">مضاف</string>
     <string name="settings_sandbox_sub">حيث يعالج Mika الملفات ويشغّل النصوص البرمجية</string>
     <string name="settings_sandbox_aliases">بيئة معزولة بيئة الحوسبة</string>
+    <string name="provider_custom_headers">ترويسات طلب مخصصة</string>
+    <string name="provider_custom_headers_hint">استخدم {{apiKey}} في القيمة لإدراج مفتاح API المستخدم لكل طلب.</string>
+    <string name="provider_custom_header_delete">حذف الترويسة</string>
+    <string name="provider_custom_header_enabled">تفعيل الترويسة</string>
+    <string name="provider_header_invalid_name">أدخل اسم ترويسة صالحًا وغير محجوز.</string>
+    <string name="provider_header_duplicate">يجب أن تكون الأسماء فريدة بغض النظر عن حالة الأحرف.</string>
+    <string name="provider_header_invalid_value">أدخل قيمة ASCII غير فارغة دون فواصل أسطر.</string>
+    <string name="provider_custom_headers_saved">تم حفظ الترويسات</string>
+    <string name="provider_custom_headers_failed">تعذر حفظ الترويسات. حاول مجددًا.</string>
 </resources>

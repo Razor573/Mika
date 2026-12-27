@@ -54,11 +54,12 @@ internal class ChatLiveFollow(private val vm: ChatViewModel, private val session
 
     /** 开了自动朗读时读一条完成的回答;同一条只读一次。前台路径说完一句也走这里(见 [DeskChatOps])。 */
     internal fun maybeAutoRead(ex: Exchange) {
-        if (!autoRead.value) return
         val status = ex.status as? ExchangeStatus.Done ?: return
-        val key = ex.runId ?: "${ex.startedAt}-${status.answer.hashCode()}"
+        if (status.answer.isBlank()) return
+        val key = ex.runId ?: "${_ui.value.conversationId}-${ex.startedAt}-${status.answer.hashCode()}"
         if (key == autoReadKey) return
         autoReadKey = key
+        if (!vm.conversationSettings().shouldAutoRead(vm.canSpeak.value, autoRead.value)) return
         vm.speak(status.answer)
     }
 
@@ -246,7 +247,7 @@ internal class ChatLiveFollow(private val vm: ChatViewModel, private val session
 
     /**
      * 存储里这个对话变了(别处跑完存进一轮、改了某一轮):屏上按存下的那份重排。这里跟过的那几轮按运行编号认
-     * (没有编号的按原话),用这里的那份(带步骤和用时),不重复;还没存进去的接在后面;正在跟的那一问一答留在最后。
+     * (没有编号的按原话),用这里的那份(带步骤和用时),不重复;没存进去的文字回复按发言时刻插回去,正在跟的任务留在最后。
      */
     fun syncSaved(conversationId: String) = syncSaved(conversationId, session.saved(conversationId))
 
@@ -267,7 +268,7 @@ internal class ChatLiveFollow(private val vm: ChatViewModel, private val session
                 val k = if (s.keptPage != null) m.copy(keptPage = s.keptPage, keptPageClosed = s.keptPageClosed) else m
                 if (k.goal.isEmpty()) k.copy(goal = s.goal) else k
             }.asReversed()
-            val exchanges = merged + tracked + listOfNotNull(live)
+            val exchanges = (vm.desking?.withPendingReplies(conversationId, merged, tracked) ?: (merged + tracked)) + listOfNotNull(live)
             if (exchanges == ui.exchanges) return@update ui
             liveIndex = if (live != null) exchanges.lastIndex else -1
             ui.copy(exchanges = exchanges)

@@ -229,6 +229,10 @@ internal fun RenameConversationDialog(title: String, onSave: (String) -> Unit, o
     )
 }
 
+/** 删对话确认框的第一句:项目里的对话用的是项目的共享工作区,删对话不删它,不说「里面的文件都会删掉」。 */
+internal fun deleteBodyRes(impact: DeleteImpact): Int =
+    if (impact.sharedWorkspace) R.string.drawer_delete_body_project else R.string.drawer_delete_body
+
 /**
  * 删对话前的确认:写明删的是哪个对话;有任务在跑会停掉,绑着定时任务则写明计划会保留,派活开过子对话则写明它们会留着。
  * 和别处删东西的确认一样:右边红字「删除」,左边「取消」。
@@ -236,7 +240,7 @@ internal fun RenameConversationDialog(title: String, onSave: (String) -> Unit, o
 @Composable
 internal fun DeleteConversationDialog(title: String, impact: DeleteImpact, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val body = listOfNotNull(
-        stringResource(R.string.drawer_delete_body, title),
+        stringResource(deleteBodyRes(impact), title),
         if (impact.runningTask) stringResource(R.string.drawer_delete_running) else null,
         if (impact.schedules > 0) trPlural(R.plurals.drawer_delete_schedules, impact.schedules) else null,
         if (impact.keptChildren > 0) trPlural(R.plurals.drawer_delete_children, impact.keptChildren, impact.keptChildren) else null,
@@ -263,9 +267,12 @@ internal fun DeleteManyConversationsDialog(
     count: Int, runningTasks: Int, schedules: Int,
     onConfirm: () -> Unit, onDismiss: () -> Unit,
     keptChildren: Int = 0,
+    projectFilesKept: Boolean = false,
 ) {
     val body = listOfNotNull(
         trPlural(R.plurals.drawer_delete_many_body, count, count),
+        // 选中的里有项目里的对话:它们的文件不随对话删,照实补一行
+        if (projectFilesKept) stringResource(R.string.drawer_delete_many_project_files_kept) else null,
         if (runningTasks > 0) trPlural(R.plurals.drawer_delete_many_running, runningTasks, runningTasks) else null,
         if (schedules > 0) trPlural(R.plurals.drawer_delete_many_schedules, schedules, schedules) else null,
         if (keptChildren > 0) trPlural(R.plurals.drawer_delete_many_children, keptChildren, keptChildren) else null,

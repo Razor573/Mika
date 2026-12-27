@@ -8,17 +8,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class ProactiveBudgetTest {
-    @Test fun defaultIsAValidBudget() {
+    @Test fun theDailyLimitIsFixed() {
         assertEquals(200_000L, ProactiveBudget.DEFAULT_DAILY_LIMIT)
-        assertTrue(TokenBudgetLimits.valid(ProactiveBudget.DEFAULT_DAILY_LIMIT))
-    }
-
-    @Test fun missingOrInvalidStoredLimitFallsBackToDefaultNeverUnlimited() {
-        for (bad in listOf(null, 0L, -1L, TokenBudgetLimits.MIN - 1, TokenBudgetLimits.MAX + 1)) {
-            assertEquals("$bad", ProactiveBudget.DEFAULT_DAILY_LIMIT, ProactiveBudget.limitOf(bad))
-        }
-        assertEquals(TokenBudgetLimits.MIN, ProactiveBudget.limitOf(TokenBudgetLimits.MIN))
-        assertEquals(TokenBudgetLimits.MAX, ProactiveBudget.limitOf(TokenBudgetLimits.MAX))
     }
 
     @Test fun stopsOnceUsageReachesTheLimit() {
@@ -52,13 +43,13 @@ class ProactiveBudgetTest {
     }
 
     @Test fun callLimitFollowsTheTokenLimitWithAFloor() {
-        assertEquals("下限", 200L, ProactiveBudget.callLimit(TokenBudgetLimits.MIN))
+        assertEquals("下限", 200L, ProactiveBudget.callLimit(10_000L))
         assertEquals("下限", 200L, ProactiveBudget.callLimit(50_000))
         assertEquals(200L, ProactiveBudget.callLimit(50_249))
         assertEquals("超过下限后按比例", 201L, ProactiveBudget.callLimit(50_250))
         assertEquals("默认 20 万", 800L, ProactiveBudget.callLimit(ProactiveBudget.DEFAULT_DAILY_LIMIT))
         assertEquals(8_000L, ProactiveBudget.callLimit(2_000_000))
-        assertEquals(400_000L, ProactiveBudget.callLimit(TokenBudgetLimits.MAX))
+        assertEquals(400_000L, ProactiveBudget.callLimit(100_000_000L))
         // 每次约 500 Token 时先到的是 Token 上限
         assertTrue(ProactiveBudget.callLimit(ProactiveBudget.DEFAULT_DAILY_LIMIT) * 500 > ProactiveBudget.DEFAULT_DAILY_LIMIT)
     }

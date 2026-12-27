@@ -1,20 +1,14 @@
 package com.wangzan101.mika.core.agent
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.learn.knowledge.KnowledgeEntry
-import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
-import com.wangzan101.mika.core.model.Message
-import com.wangzan101.mika.core.model.Part
-import com.wangzan101.mika.core.model.Role
+import com.wangzan101.mika.core.model.ModelJson
 import com.wangzan101.mika.core.screen.observation.PlaceKind
 import com.wangzan101.mika.core.prompt.Feedback
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.tool.ToolExecution
 import com.wangzan101.mika.core.tool.Verb
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -49,20 +43,9 @@ class TaskStages(private val changed: () -> Unit = {}) {
     internal suspend fun planIfNeeded(words: String, model: ChatModel) {
         if (explicit || attempted || words.isBlank()) return
         attempted = true
-        val raw = try {
-            withTimeoutOrNull(6_000) {
-                val message = Message(Role.User, listOf(Part.Text(words)), Author.User)
-                model.complete(Prompts.role("task_stages"), listOf(message), emptyList())
-                    .parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
+        val rows = RoleCall(model, timeoutMs = 6_000).ask("task_stages", Prompts.role("task_stages"), words) { raw ->
+            if (raw.length > 4096) null else ModelJson.firstArray(raw)
         } ?: return
-        val json = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        if (json.length > 4096) return
-        val rows = runCatching { Json.parseToJsonElement(json) }.getOrNull() as? JsonArray ?: return
         if (rows.size !in 1..9) return
         val stages = rows.map {
             val row = it as? JsonObject ?: return
@@ -114,32 +97,26 @@ class TaskStages(private val changed: () -> Unit = {}) {
 private val actionLabels = setOf("查票", "订票", "退票", "改签", "查址", "选店", "攻略", "比价", "搜索", "筛选", "核对",
     "整理", "汇总", "预订", "记录", "规划", "查询", "对比", "Tickets", "Book", "Refund", "Find", "Check", "Compare", "Save", "Plan", "Summarize")
 
-private data class App(val pkg: String, val name: String, val label: String, val aliases: List<String> = emptyList())
-private val commonApps = listOf(
-    App("com.autonavi.minimap", "高德地图", "高德", listOf("高德")),
-    App("com.dianping.v1", "大众点评", "点评", listOf("点评")),
-    App("com.xingin.xhs", "小红书", "小红书"),
-    App("ctrip.android.view", "携程旅行", "携程", listOf("携程")),
-    App("com.MobileTicket", "铁路12306", "12306", listOf("12306")),
-)
+private data class App(val pkg: String, val name: String)
 private val ambiguousOrder = Regex("或者|或是|还是|如果|任选其一|任选|任意顺序|不用|不要|别去|之前|以前|\\bor\\b|\\bbefore\\b|或(?=用|去|在|打开)", RegexOption.IGNORE_CASE)
 private val appPrefix = Regex("(?:按|依次|顺序[是为：:]?|在|用|打开|到|上|切到|切换到|进入|回到|去|先|然后|接着|最后|再|\\b(?:in|on|open|then|use)\\s+)\\s*$", RegexOption.IGNORE_CASE)
 private val listSeparator = Regex("\\s*(?:→|->|、|，|,|再|然后|接着)\\s*")
 
-// “12306 查票，携程看酒店” names each app at the head of its own clause.
+// “地图查路线，笔记记下来” names each app at the head of its own clause.
 private val clauseBoundary = Regex("""[,，;；。!！:：→]\s*$""")
 private val choiceQuestion = Regex("""^\s*(?:里|中|里面)?\s*(?:哪个|哪一个|选一个|二选一|三选一)""")
 
 private fun stageAppNames(installed: List<Pair<String, String>>, known: List<KnowledgeEntry>): Map<String, App> {
     val installedNames = installed.toMap()
-    val apps = commonApps + installed.map { (pkg, name) -> App(pkg, name, name) } +
-        known.flatMap { entry -> entry.packages.map { App(it, entry.display, entry.display) } }
+    // App 名只来自这台手机上装着的和知识条目里写的,代码里不带任何 App 的名单
+    val apps = installed.map { (pkg, name) -> App(pkg, name) } +
+        known.flatMap { entry -> entry.packages.map { App(it, entry.display) } }
     val names = mutableMapOf<String, App>()
     for (app in apps.distinctBy { it.pkg }) {
         val aliases = known.filter { app.pkg in it.packages }.flatMap { entry ->
             (entry.aliases + entry.display).filter { (entry.packageAliases[it] ?: entry.packages.first()) == app.pkg }
         }
-        for (name in app.aliases + app.name + installedNames[app.pkg].orEmpty() + aliases) {
+        for (name in listOf(app.name, installedNames[app.pkg].orEmpty()) + aliases) {
             if (name.length >= 2) names.putIfAbsent(name.lowercase(), app)
         }
     }
@@ -169,20 +146,10 @@ private fun orderedApps(words: String, names: Map<String, App>): List<Stage> {
         if (namesOnly || (i == 0 && gap.isBlank()) || appPrefix.containsMatchIn(gap) || startsClause) targets += match
     }
     val result = mutableListOf<Stage>()
-    for ((i, match) in targets.withIndex()) {
+    for (match in targets) {
         val app = names.getValue(match.value.lowercase())
         if (result.lastOrNull()?.pkg == app.pkg) continue
-        val clause = words.substring(match.range.last + 1, targets.getOrNull(i + 1)?.range?.first ?: words.length)
-        val label = if (app.pkg != "com.MobileTicket") app.label else when {
-            Regex("(退票|改签)(规则|政策|手续费)").containsMatchIn(clause) -> "查询"
-            "退票" in clause -> "退票"
-            "改签" in clause -> "改签"
-            Regex("买票|订票|购票").containsMatchIn(clause) -> "订票"
-            Regex("余票|查票|查车票|查火车票|查[^，,。；;]{0,16}(?:票|车次)").containsMatchIn(clause) -> "查票"
-            else -> app.label
-        }
-        val detail = if (label != app.label) "${app.name} · $label" else app.name
-        result += Stage(label, detail, app.pkg)
+        result += Stage(app.name, app.name, app.pkg)
     }
     return result.takeIf { it.size >= 2 }.orEmpty()
 }

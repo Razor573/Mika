@@ -25,7 +25,7 @@ import com.wangzan101.mika.settings.ui.models.edit
 class SidebarDestinationsDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
-    private val preferences = listOf("onboarding" to "model_setup_done", "phone_setup" to "guide_seen", "app_language" to "language_prompted")
+    private val preferences = listOf("onboarding" to "model_setup_done", "phone_setup" to "guide_seen")
     private var saved = emptyList<Boolean?>()
     @get:Rule(order = 0) val setup = object : ExternalResource() {
         override fun before() {

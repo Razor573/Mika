@@ -185,8 +185,6 @@ object UsageCopy {
         RoundingMode.HALF_UP,
     )
 
-    /** 设置首页那一行的值:近 7 天的合计,没有时写「还没有」。 */
-    fun settingsValue(weekTokens: Long): String = if (weekTokens <= 0) NONE else tr(R.string.usage_last_7d, tokens(weekTokens))
 
     fun calls(n: Long) = trPlural(R.plurals.times, n.toInt())
 

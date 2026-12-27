@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.miniapp
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.AtomicFiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -112,7 +113,7 @@ class MiniAppStore(
     /** 名字里的拉丁字母、数字连成小写短横线串（没有就用 app），再加 4 位随机十六进制；和已有的不重。 */
     fun newId(name: String): String = synchronized(lock) {
         val slug = name.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.joinToString("-")
-            .take(MAX_SLUG).trimEnd('-').ifEmpty { "app" }
+            .takeWhole(MAX_SLUG).trimEnd('-').ifEmpty { "app" }
         val taken = loadIndex().map { it.id }.toSet()
         generateSequence { "$slug-" + "%04x".format(random.nextInt(0x10000)) }
             .first { it !in taken && !root.resolve(it).exists() }

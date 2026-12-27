@@ -105,7 +105,7 @@ class WebTakeoverTest {
         assertTrue(WebHandover.show(ctx, tab, host, reason, "请登录示例商城", waitKey = 7, taskId = "task", onAction = { a ->
             actions += a
             when (a) {
-                WebHandover.Action.HandBack, WebHandover.Action.FinishedMyself, WebHandover.Action.Done -> WebHandover.end(loggedIn = true, registry = registry)
+                WebHandover.Action.HandBack, WebHandover.Action.FinishedMyself -> WebHandover.end(loggedIn = true, registry = registry)
                 WebHandover.Action.Cancel, WebHandover.Action.PutAside -> WebHandover.end()
             }
         }))
@@ -167,23 +167,6 @@ class WebTakeoverTest {
         awaitBackHome()
         assertTrue("inputs=${counted.inputCount}", counted.inputCount >= 3)
         assertEquals("inputs", counted.stoppedAt)
-    }
-
-    @Test
-    fun settingsLoginModeHasOnlyDone() = runBlocking<Unit> {
-        val done = Collections.synchronizedList(mutableListOf<String>())
-        instr.runOnMainSync { assertTrue(WebHandover.showLogin(ctx, "appassets.androidplatform.net") { done += it }) }
-        val login = DeviceSupport.pollUntil(5_000) { WebHandover.session.value?.tab }
-        assertNotNull(login)
-        DeviceSupport.pollUntil(5_000) { buttons(login!!).takeIf { it.isNotEmpty() } }
-        assertEquals(listOf("完成"), buttons(login!!).map { it.text.toString() })
-        DeviceSupport.pollUntil(5_000) { WebHandover.session.value?.url }
-        // buttons() 自己在主线程上取;点击另起一次主线程调用(不能嵌套)
-        val doneButton = buttons(login).single()
-        instr.runOnMainSync { doneButton.performClick() }
-        assertNotNull(DeviceSupport.pollUntil(5_000) { done.firstOrNull() })
-        assertEquals("appassets.androidplatform.net", done.single())
-        assertNull(WebHandover.session.value)
     }
 
     @Test

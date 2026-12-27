@@ -9,8 +9,6 @@
     <string name="model_context_range">Phạm vi cho phép (token) · %1$d–%2$d</string>
     <string name="model_context_effective">Ngân sách hiệu dụng (token) · Cửa sổ %1$d · Ngưỡng %2$d</string>
     <string name="model_context_save_failed">Không thể lưu các cài đặt này. Hãy mở lại mô hình và thử lại.</string>
-    <string name="models_lead">Chọn mô hình nào làm từng việc trong “Vai trò”; các mô hình đến từ các nhà cung cấp đã kết nối bên dưới.</string>
-    <string name="models_roles">Vai trò</string>
     <string name="models_providers">Nhà cung cấp</string>
     <plurals name="models_providers_count">
         <item quantity="other">%1$d nhà cung cấp</item>
@@ -38,7 +36,6 @@
     <string name="models_list_failed">Không thể liệt kê mô hình</string>
     <string name="models_url">URL</string>
     <string name="models_key_saved">Đã lưu</string>
-    <string name="models_change">Thay đổi</string>
     <string name="models_change_key">Thay đổi khóa API</string>
     <string name="save">Lưu</string>
     <string name="models_models">Mô hình</string>
@@ -96,7 +93,7 @@
 
     <!-- 用 ChatGPT 登录 -->
     <string name="chatgpt_use_plan_title">Dùng gói ChatGPT của bạn</string>
-    <string name="chatgpt_use_plan_body">Dùng hạn mức trong gói ChatGPT Plus / Pro của bạn. Mika không thu thêm phí.</string>
+    <string name="chatgpt_use_plan_body">Dùng hạn mức trong gói ChatGPT Go / Plus / Pro / Business của bạn. Mika không thu thêm phí.</string>
     <string name="chatgpt_continue">Tiếp tục với ChatGPT</string>
     <string name="chatgpt_waiting">Hãy hoàn tất đăng nhập trong trình duyệt của bạn, rồi quay lại Mika.</string>
     <string name="chatgpt_welcome_title">Bạn đang dùng gói ChatGPT của mình</string>
@@ -108,7 +105,7 @@
     <string name="chatgpt_manage_usage">Quản lý mức sử dụng</string>
     <string name="chatgpt_plan_note">Với Plus, hạn mức 5 giờ dùng chung với các ứng dụng khác dùng gói của bạn.</string>
     <string name="chatgpt_revoke_unconfirmed">Đã đăng xuất trên điện thoại này, nhưng ChatGPT không xác nhận điều đó. Bạn cũng có thể ngắt kết nối Mika trong cài đặt ChatGPT của mình.</string>
-    <string name="chatgpt_fail_denied">Đăng nhập đã bị hủy. Nếu trang báo quyền cần thiết không khả dụng: việc dùng gói của bạn cần ChatGPT Plus hoặc Pro. Với tài khoản miễn phí, hãy thêm khóa API của một nhà cung cấp khác thay thế.</string>
+    <string name="chatgpt_fail_denied">Đăng nhập đã bị hủy. Nếu trang báo quyền cần thiết không khả dụng: việc dùng gói của bạn cần ChatGPT Go / Plus / Pro / Business. Với tài khoản miễn phí, hãy thêm khóa API của một nhà cung cấp khác thay thế. Với ChatGPT Business, quản trị viên không gian làm việc còn phải cho phép dùng gói trong ứng dụng khác (bảng quản trị › External access).</string>
     <string name="chatgpt_fail_mismatch">Phản hồi đăng nhập không khớp với lần thử này. Vui lòng thử lại.</string>
     <string name="chatgpt_fail_no_client">ChatGPT chưa hoàn tất việc đăng ký Mika. Vui lòng thử lại.</string>
     <string name="chatgpt_fail_timed_out">Đăng nhập đã hết thời gian chờ. Vui lòng thử lại.</string>
@@ -117,7 +114,7 @@
     <string name="chatgpt_fail_region">OpenAI không hỗ trợ khu vực mà mạng của bạn đang ở. Hãy thử một mạng khác.</string>
     <string name="chatgpt_fail_blocked">Hệ thống bảo vệ của OpenAI đã chặn yêu cầu. Hãy thử một mạng khác hoặc thử lại sau.</string>
     <string name="chatgpt_fail_id_token">Không thể xác minh tài khoản ChatGPT của bạn. Vui lòng thử lại.</string>
-    <string name="chatgpt_fail_no_plan">Mika không được phép dùng gói ChatGPT của bạn. Hãy đăng nhập lại và cho phép dùng gói (cần Plus hoặc Pro).</string>
+    <string name="chatgpt_fail_no_plan">Mika không được phép dùng gói ChatGPT của bạn. Hãy đăng nhập lại và cho phép dùng gói (cần Go / Plus / Pro / Business). Với ChatGPT Business, quản trị viên không gian làm việc còn phải cho phép dùng gói trong ứng dụng khác (bảng quản trị › External access).</string>
     <string name="chatgpt_fail_network">Không thể kết nối tới ChatGPT. Hãy kiểm tra mạng của bạn và thử lại.</string>
     <string name="chatgpt_page_title">Mika</string>
     <string name="chatgpt_page_done">Đã đăng nhập. Hãy quay lại Mika.</string>
@@ -145,7 +142,7 @@
     <string name="account_signed_in_note_xai">Hạn mức dùng chung với các ứng dụng khác của tài khoản này.</string>
     <string name="account_signed_out_note">Muốn thu hồi cả quyền bên xAI, hãy ngắt kết nối trong cài đặt tài khoản xAI.</string>
     <string name="account_manage_xai">Mở tài khoản xAI</string>
-    <string name="signin_row_chatgpt">Dùng gói Plus / Pro của bạn</string>
+    <string name="signin_row_chatgpt">Dùng gói Go / Plus / Pro / Business của bạn</string>
     <string name="signin_row_xai">Dùng gói đăng ký SuperGrok hoặc X Premium+ của bạn</string>
     <string name="signin_row_openrouter">Một tài khoản cho hàng trăm mô hình, thanh toán từ số dư của chính bạn</string>
     <string name="signin_running">Đang đăng nhập…</string>

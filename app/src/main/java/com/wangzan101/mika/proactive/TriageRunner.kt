@@ -188,12 +188,6 @@ internal class TriageRunner(
         poke()
     }
 
-    /** 用户改了预算:不再认今天请求时被拒的那次,按账本重新算。 */
-    fun budgetChanged() {
-        planner.clearBudgetLatch()
-        poke()
-    }
-
     /** 主动能力关掉时:结果一并清掉(和收件箱同生同灭)。 */
     fun clear() {
         stopRequest()

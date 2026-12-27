@@ -26,7 +26,7 @@ class TaskSourceTest {
 
     private suspend fun firstRequestKinds(origin: RunOrigin): List<ContextKind?> {
         val model = FakeModel(end())
-        AgentLoop(model, toolDispatcher(FakeScreen()), "BASE", reviewFinalAnswer = false)
+        AgentLoop(model, toolDispatcher(FakeScreen()), "BASE")
             .run(RunSpec(RunId("src-$origin"), "if there is no packet, decide yourself", "t", provenance = RunProvenance(origin, Attendance.Unattended)), RunInbox())
         return model.requests.first().map { ContextBuilder.kindOf(it) }
     }

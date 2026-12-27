@@ -43,12 +43,6 @@ class ReadScriptProtocolTest {
         assertTrue(p.contains("const pageFetch = () => { live(); offline(); };"))
     }
 
-    @Test fun originIgnoresDefaultPorts() {
-        assertEquals("https://a.test", ReadScriptProtocol.originOf("https://A.test:443/x?y"))
-        assertEquals("http://a.test:8080", ReadScriptProtocol.originOf("http://a.test:8080/"))
-        assertNull(ReadScriptProtocol.originOf("not a url"))
-    }
-
     @Test fun resultsAreRedactedAndCapped() {
         val jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
         val r = ReadScriptProtocol.result(o("""{"ok":true,"json":"{\"title\":\"Shoes\",\"token\":\"abc123\",\"u\":\"https://shop.test/a/b/c\",\"j\":\"$jwt\"}","truncated":false}"""), fresh = true)

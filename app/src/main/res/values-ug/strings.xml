@@ -10,7 +10,6 @@
     <string name="takeover_reason_payment">پۇل تۆلەش</string>
     <string name="takeover_reason_decision">سىز قارار قىلىشىڭىز كېرەك</string>
     <string name="takeover_handed_over_hint">بۇ ئەپ ئاساسىي ئېكرانغا قويۇلدى. بىر تەرەپ قىلىپ بولغاندىن كېيىن «بىر تەرەپ قىلىپ بولدۇم» نى چېكىڭ؛ ئەگەر ئىشنى ئۆزىڭىز پۈتتۈرۈپ بولغان بولسىڭىز، «ئۆزۈم قىلىپ بولدۇم» نى چېكىڭ.</string>
-    <string name="takeover_web_busy">تەڭشەكتە تور بېكەتكە كىرىلىۋاتىدۇ، ئاۋۋال ئۇ يەردە «تامام» نى چېكىپ، ئاندىن «ئۆزۈم بىر تەرەپ قىلىمەن» نى چېكىڭ.</string>
     <string name="takeover_move_to_main_failed">ئەپنى ئاساسىي ئېكرانغا يۆتكىگىلى بولمىدى، «ئۆزۈم بىر تەرەپ قىلىمەن» نى يەنە بىر قېتىم چېكىپ سىناڭ.</string>
     <string name="takeover_move_back_failed">ئەپنى مۇكانىڭ ئېكرانىغا قايتۇرغىلى بولمىدى، يەنە بىر قېتىم چېكىپ سىناڭ.</string>
     <string name="action_take_over">ئۆزۈم بىر تەرەپ قىلىمەن</string>
@@ -191,7 +190,7 @@
     <string name="star_feat_web">تور كۆرۈش</string>
     <string name="star_feat_code">كود ئىجرا قىلىش</string>
     <string name="star_feat_media">رەسىم ۋە سىن</string>
-    <string name="star_feat_call">تېلېفون قىلىش</string>
+    <string name="star_feat_call">تېلېفونغا جاۋاب بېرىش ۋە تېلېفون قىلىش</string>
     <string name="star_feat_data">تېلېفون سانلىق مەلۇماتى</string>
     <string name="star_ask">سىز بەرگەن Star تېخىمۇ كۆپ كىشىنىڭ مۇكانى تېپىشىغا ياردەم قىلىدۇ، شۇنداقلا بىزنى داۋاملاشتۇرۇشقا كۈچ بېرىدۇ.</string>
     <string name="star_go_github">GitHub دا Star بېرىش</string>

@@ -5,6 +5,7 @@
     <string name="tag_declined">거절함</string>
     <string name="tag_needs_ok">승인이 필요했어요</string>
     <string name="tag_takeover">직접 처리를 요청했어요</string>
+    <string name="tag_takeover_unavailable">직접 처리를 요청하지 못했어요</string>
     <string name="tag_barrier">장애물을 만남</string>
     <string name="timing_unrecorded">시간이 기록되지 않았어요</string>
     <string name="timing_total">약 %1$s</string>

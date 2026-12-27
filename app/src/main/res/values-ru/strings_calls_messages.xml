@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">Включите уведомления ИИ-звонков, чтобы в любой момент можно было отменить или взять звонок на себя</string>
     <string name="calls_msg_helper_not_connected">Встроенный помощник Mika не подключён</string>
     <string name="calls_msg_voice_config_unavailable_model">Настройка голоса в реальном времени недоступна; проверьте голосовую модель</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">Настройка голоса в реальном времени недоступна; выберите заново</string>
     <string name="calls_msg_voice_credentials_unavailable">Учётные данные голоса в реальном времени недоступны; сохраните их заново</string>
     <string name="calls_msg_two_way_audio_unavailable">Двусторонний звук звонка недоступен на этом устройстве</string>
     <string name="calls_msg_audio_setup_changed_retry">Настройки звука звонка изменились; повторите попытку</string>

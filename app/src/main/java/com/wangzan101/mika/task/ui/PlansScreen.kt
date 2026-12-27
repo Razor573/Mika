@@ -7,6 +7,16 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.i18n.trPlural
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import com.wangzan101.mika.task.TaskService
+import com.wangzan101.mika.task.reminderNotificationsOn
+import com.wangzan101.mika.settings.SystemPermissions
+import com.wangzan101.mika.ui.components.NoticeBanner
+import com.wangzan101.mika.ui.components.TileTone
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
@@ -58,6 +68,32 @@ import com.wangzan101.mika.i18n.uiLocale
 import java.time.ZoneId
 import com.wangzan101.mika.chat.ui.draft
 import com.wangzan101.mika.settings.ui.models.refresh
+
+/** 编辑时就提示,从系统设置回来时刷新。已绑定的消息渠道仍可独立送达。 */
+@Composable
+internal fun ReminderNotificationWarning() {
+    val context = LocalContext.current
+    var blocked by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(context) {
+        blocked = !reminderNotificationsOn(context)
+        onPauseOrDispose {}
+    }
+    if (blocked) {
+        NoticeBanner(
+            tr(R.string.reminder_notifications_off),
+            Modifier.padding(vertical = 8.dp).testTag("reminder-notifications-off").clickable {
+                val appSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                val target = if (!SystemPermissions.notificationsOn(context)) appSettings else
+                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, TaskService.CHANNEL_RESULT)
+                runCatching { context.startActivity(target) }.recoverCatching { context.startActivity(appSettings) }
+            },
+            tone = TileTone.Warn,
+        )
+    }
+}
 
 /**
  * 已保存的定时任务:分「进行中」「已停用」两段,每条三行(做什么、什么时候与下次、上次结果),右边开关。
@@ -118,6 +154,7 @@ fun PlansScreen(
         },
     ) {
         error?.let { Text(it, Modifier.padding(bottom = 8.dp), style = MikaType.Caption, color = MikaTheme.colors.bad) }
+        if (snapshot.triggers.any { it.reminderText != null }) ReminderNotificationWarning()
         if (snapshot.triggers.isEmpty()) {
             EmptyNote(tr(R.string.plans_empty))
         }
@@ -169,8 +206,8 @@ fun PlansScreen(
             original = null,
             newThreadId = threadId,
             onDismiss = { creating = null },
-            onSave = { plan ->
-                if (act { TriggerRuntime.schedule(context, plan) }) creating = null
+            onSave = { saved ->
+                if (act { TriggerRuntime.schedule(context, saved.plan) }) creating = null
             },
             deviceAccess = deviceAccess,
         )
@@ -182,8 +219,8 @@ fun PlansScreen(
             original = null,
             newThreadId = plan.threadId,
             onDismiss = { copying = null },
-            onSave = { copy ->
-                if (act { TriggerRuntime.schedule(context, copy) }) copying = null
+            onSave = { saved ->
+                if (act { TriggerRuntime.schedule(context, saved.plan) }) copying = null
             },
             initialDraft = draft,
             deviceAccess = deviceAccess,
@@ -195,8 +232,8 @@ fun PlansScreen(
             original = plan,
             newThreadId = plan.threadId,
             onDismiss = { editing = null },
-            onSave = { updated ->
-                if (act { TriggerRuntime.schedule(context, updated, original = plan) }) editing = null
+            onSave = { saved ->
+                if (act { TriggerRuntime.edit(context, plan.id, saved.edit!!) }) editing = null
             },
             deviceAccess = deviceAccess,
         )

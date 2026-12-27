@@ -1,9 +1,11 @@
 package com.wangzan101.mika.core.cap.sandbox
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.tool.okObj
 import com.wangzan101.mika.core.tool.fail
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.tool.SubActions
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -159,8 +161,7 @@ internal class SandboxTools(
             fail(e.code, e.message ?: e.code, e.recoverable)
         }
         // 任务中途用户在设置里开关了联网:下一个沙箱工具的结果里说一句,模型别按旧的状态做
-        val before = lastNetwork
-        lastNetwork = ready.network
+        val before = synchronized(this) { lastNetwork.also { lastNetwork = ready.network } }
         if (before == null || before == ready.network) return result
         val note = if (ready.network) NOTE_NETWORK_ON else NOTE_NETWORK_OFF
         return ToolExecution(JsonObject(result.content + ("networkNote" to JsonPrimitive(note))), changed = result.changed,
@@ -257,10 +258,10 @@ internal class SandboxTools(
 
     internal fun jobStatus(a: Args): ToolExecution {
         val id = jobArg(a) ?: return ToolExecution(okObj {
-            put("jobs", JsonArray(jobs.all().map { j -> buildJsonObject { jobFields(j); put("command", j.command.take(200)) } }))
+            put("jobs", JsonArray(jobs.all().map { j -> buildJsonObject { jobFields(j); put("command", j.command.takeWhole(200)) } }))
         })
         val j = jobs.get(id) ?: return noJob(id)
-        return ToolExecution(okObj { jobFields(j); put("command", j.command.take(200)) })
+        return ToolExecution(okObj { jobFields(j); put("command", j.command.takeWhole(200)) })
     }
 
     internal fun jobOutput(a: Args): ToolExecution {
@@ -370,7 +371,7 @@ internal class SandboxTools(
         val (shown, clipped) = OutputClip.clip(r.output)
         val truncated = clipped || r.droppedBytes > 0
         // 存不下完整输出也照样交出结果
-        val full = if (clipped) runCatching { sandbox.tree.shared { sandbox.saveOutput(ws, r.output) } }.getOrNull() else null
+        val full = if (clipped) runSuspendCatching("sandbox output save") { sandbox.tree.shared { sandbox.saveOutput(ws, r.output) } }.getOrNull() else null
         val hints = listOfNotNull(
             HINT_TIMED_OUT.takeIf { r.timedOut },
             HINT_KILLED.takeIf { r.killedBySystem },
@@ -748,7 +749,7 @@ internal class SandboxTools(
                         if (!regex.containsMatchIn(Deadlined(line, deadline))) continue
                         if (matches.size >= MAX_MATCHES) { stoppedBy = "matches"; break }
                         matches += buildJsonObject {
-                            put("file", sandboxPathOf(base, rootPath, p)); put("line", i + 1); put("text", line.take(MATCH_TEXT))
+                            put("file", sandboxPathOf(base, rootPath, p)); put("line", i + 1); put("text", line.takeWhole(MATCH_TEXT))
                         }
                     }
                 } catch (e: SearchTimeout) {

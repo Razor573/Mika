@@ -234,13 +234,13 @@ sealed interface RunEvent {
     data class Barrier(override val atMs: Long, val kind: String) : RunEvent
 
     /**
-     * 最终回答的字面核对(第 [step] 步的回答):[claims] 是回答里可核对的事实数,[unmatched] 是在读到的材料里找不到的那几处;
-     * [outward] 表示本任务做过对外或不可逆的事(因此另请了核查模型)。
+     * 只在旧运行记录里有(现在的循环不再核对回答,留着读旧记录)。最终回答的字面核对(第 [step] 步的回答):[claims] 是回答里
+     * 可核对的事实数,[unmatched] 是在读到的材料里找不到的那几处;[outward] 表示那次任务做过对外或不可逆的事。
      */
     @Serializable @SerialName("answer_check")
     data class AnswerCheck(override val atMs: Long, val step: Int, val claims: Int, val unmatched: List<String>, val outward: Boolean = false) : RunEvent
 
-    /** 交出的回答里退回一次后仍没对上、标成未确认的几处。 */
+    /** 只在旧运行记录里有:交出的回答里当时没对上、标成未确认的几处。 */
     @Serializable @SerialName("unconfirmed")
     data class Unconfirmed(override val atMs: Long, val step: Int, val items: List<String>) : RunEvent
 
@@ -248,7 +248,7 @@ sealed interface RunEvent {
     @Serializable @SerialName("sources")
     data class Sources(override val atMs: Long, val items: List<com.wangzan101.mika.core.safety.verify.AnswerSource>) : RunEvent
 
-    /** [step]:核查的是哪一步的最终回答(旧记录里是 finish 调用;这条事件可能记在那次回复之前,也可能在之后);旧记录没有。 */
+    /** 只在旧运行记录里有:当时核查模型对最终回答的结论。[step]:核查的是哪一步的最终回答(更早的记录里是 finish 调用;这条事件可能记在那次回复之前,也可能在之后);更早的记录没有。 */
     @Serializable @SerialName("verifier")
     data class Verifier(override val atMs: Long, val verdict: String, val detailJson: String, val step: Int? = null) : RunEvent
 

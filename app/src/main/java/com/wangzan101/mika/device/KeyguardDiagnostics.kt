@@ -1,10 +1,11 @@
 package com.wangzan101.mika.device
 
 import com.wangzan101.mika.core.device.CredentialKind
+import com.wangzan101.mika.core.model.takeWhole
 
 /** 锁屏识别诊断只保留系统控件的技术属性;资源名和类名也限制字符与长度,不接纳屏上文字。 */
 internal object KeyguardDiagnostics {
-    fun name(value: CharSequence?): String = value?.toString().orEmpty().take(160).map { c ->
+    fun name(value: CharSequence?): String = value?.toString().orEmpty().takeWhole(160).map { c ->
         if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "_.\$:/-") c else '_'
     }.joinToString("").ifEmpty { "unknown" }
 

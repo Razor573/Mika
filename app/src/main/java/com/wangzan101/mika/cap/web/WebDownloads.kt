@@ -1,5 +1,7 @@
 package com.wangzan101.mika.cap.web
 
+import com.wangzan101.mika.core.workspace.FileNames
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.core.workspace.SandboxTree
 import com.wangzan101.mika.core.workspace.GatedFile
@@ -297,7 +299,7 @@ class WebDownloads(
     private fun networkError(e: Throwable): String {
         val chain = generateSequence(e) { it.cause }.toList()
         val root = chain.last()
-        val detail = root.message?.lineSequence()?.firstOrNull()?.take(MAX_ERROR_DETAIL)?.let { ": $it" }.orEmpty()
+        val detail = root.message?.lineSequence()?.firstOrNull()?.takeWhole(MAX_ERROR_DETAIL)?.let { ": $it" }.orEmpty()
         val kind = if (chain.any { it is javax.net.ssl.SSLException }) TLS_ERROR else NETWORK_ERROR
         return "$kind (${root.javaClass.simpleName}$detail)"
     }
@@ -384,17 +386,12 @@ class WebDownloads(
         private const val BUFFER = 64 * 1024
         private const val MAX_SAME_NAME = 999
         private const val MAX_NAME_BYTES = 200
-        private const val MAX_EXT_BYTES = 20
         private const val FALLBACK = "download"
         private const val NAMING_POLL_MS = 20L
 
         private val FILENAME_STAR = Regex("""filename\*\s*=\s*([^']*)'[^']*'([^;]+)""", RegexOption.IGNORE_CASE)
         private val FILENAME_QUOTED = Regex("""filename\s*=\s*"((?:[^"\\]|\\.)*)"""", RegexOption.IGNORE_CASE)
         private val FILENAME_TOKEN = Regex("""filename\s*=\s*([^;\s]+)""", RegexOption.IGNORE_CASE)
-        /** 系统公共目录(FAT 规则)不认的字符,换成下划线。 */
-        private const val RESERVED_CHARS = ":*?\"<>|"
-        /** 控制字符、双向控制符与零宽字符:能把「exe」显示成「pdf」之类。 */
-        private val UNSAFE_CHARS = Regex("[\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200b-\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff]")
         private val MIME_EXT = mapOf(
             "application/pdf" to "pdf", "text/csv" to "csv", "text/plain" to "txt", "application/json" to "json",
             "application/zip" to "zip", "image/png" to "png", "image/jpeg" to "jpg", "image/gif" to "gif", "image/webp" to "webp",
@@ -426,23 +423,9 @@ class WebDownloads(
          */
         fun cleanName(raw: String): String = fitBytes(clean(raw).ifEmpty { FALLBACK })
 
-        private fun clean(raw: String): String {
-            // 只留最后一段:正斜杠、反斜杠都算分隔符
-            val last = raw.substringAfterLast('/').substringAfterLast('\\')
-            return last.replace(UNSAFE_CHARS, "").map { if (it in RESERVED_CHARS) '_' else it }.joinToString("")
-                .trim().trimStart('.').trimEnd('.').trim().takeUnless { it == "." || it == ".." }.orEmpty()
-        }
+        private fun clean(raw: String): String =
+            FileNames.clean(raw, fallback = "", separators = FileNames.Separators.LastSegment, reserved = true)
 
-        private fun fitBytes(name: String): String {
-            fun chars(t: String) = t.codePointCount(0, t.length)
-            if (name.toByteArray().size <= MAX_NAME_BYTES && chars(name) <= MAX_NAME_CHARS) return name
-            val ext = name.substringAfterLast('.', "").takeIf { it.isNotEmpty() && it.toByteArray().size <= MAX_EXT_BYTES }?.let { ".$it" }.orEmpty()
-            var base = name.removeSuffix(ext)
-            // 按码点截,不劈开代理对
-            while (((base + ext).toByteArray().size > MAX_NAME_BYTES || chars(base + ext) > MAX_NAME_CHARS) && base.isNotEmpty()) {
-                base = base.substring(0, base.offsetByCodePoints(base.length, -1))
-            }
-            return (base + ext).ifEmpty { FALLBACK }
-        }
+        private fun fitBytes(name: String): String = FileNames.fit(name, MAX_NAME_BYTES, MAX_NAME_CHARS).ifEmpty { FALLBACK }
     }
 }

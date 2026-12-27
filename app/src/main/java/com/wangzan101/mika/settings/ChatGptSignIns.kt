@@ -2,6 +2,7 @@ package com.wangzan101.mika.settings
 
 import com.wangzan101.mika.about.Diagnostics
 import com.wangzan101.mika.core.model.chatgpt.SignInException
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -128,13 +129,13 @@ class ChatGptSignIns(
     }
 
     fun recordFailure(e: SignInException) {
-        val detail = Diagnostics.sanitize(e.message.orEmpty()).take(MAX_DETAIL)
+        val detail = Diagnostics.sanitize(e.message.orEmpty()).takeWhole(MAX_DETAIL)
         lastFailure = ChatGptSignInFailureRecord(now(), e.reason.name, e.code, detail)
     }
 
     /** 订阅账号登录失败。只记下类别和错误代码,说明再过一遍脱敏。 */
     fun recordAccountFailure(provider: String, reason: String, code: String?) {
-        val detail = Diagnostics.sanitize(listOfNotNull(reason, code).joinToString(": ")).take(MAX_DETAIL)
+        val detail = Diagnostics.sanitize(listOfNotNull(reason, code).joinToString(": ")).takeWhole(MAX_DETAIL)
         lastAccountFailure = ChatGptSignInFailureRecord(now(), provider, code, detail)
     }
 

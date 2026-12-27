@@ -3,6 +3,7 @@ package com.wangzan101.mika.chat
 import android.content.Context
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.sandbox.WorkspaceKey
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.user.CapturedScreen
 import com.wangzan101.mika.core.screen.user.UserScreen
 import com.wangzan101.mika.core.screen.user.UserScreenJson
@@ -25,7 +26,7 @@ class UserScreenFiles(
     /** 存进对话 [conversationId],返回带编号的说明。 */
     suspend fun save(conversationId: String, shot: CapturedScreen): UserScreen = dirs.tree.shared {
         withContext(Dispatchers.IO) {
-            val id = "s" + UUID.randomUUID().toString().replace("-", "").take(12)
+            val id = "s" + UUID.randomUUID().toString().replace("-", "").takeWhole(12)
             val screen = shot.screen.copy(id = id)
             val ws = dirs.workspace(resolveWorkspace(conversationId))
             ws.mkdirs()

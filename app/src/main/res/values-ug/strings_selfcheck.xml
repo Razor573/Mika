@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">%1$d-قۇر</string>
 
     <string name="selfcheck_screen_off_start">ئېكران ئۆچۈك ھالەتتىكى تەكشۈرۈش</string>
-    <string name="selfcheck_screen_off_wait">45 سېكۇنت ئىچىدە توك مەنبەسى كۇنۇپكىسىنى بېسىپ ئېكراننى ئۆچۈرۈپ تېلېفوننى قۇلۇپلاڭ. سىناق تاماملانغاندىن كېيىن بۇ يەرگە قايتىپ نەتىجىنى كۆرۈڭ.</string>
+    <string name="selfcheck_screen_off_wait">45 سېكۇنت ئىچىدە ئېكراننى ئۆچۈرۈڭ. بىخەتەر قۇلۇپ تەڭشىگەن بولسىڭىز، تېلېفون قۇلۇپلانغۇچە ساقلاڭ. سىناق تاماملانغاندىن كېيىن بۇ يەرگە قايتىپ نەتىجىنى كۆرۈڭ.</string>
     <string name="selfcheck_screen_off_interrupted">سىناق جەريانىدا ئاساسىي ئېكران يورۇدى، تېلېفوننىڭ قۇلۇپى ئېچىلدى ياكى باشقا ۋەزىپە باشلاندى.</string>
+    <string name="selfcheck_screen_off_no_lock">ئېكران ئۆچۈك (بىخەتەر قۇلۇپ تەڭشەلمىگەن)</string>
     <string name="selfcheck_screen_off_lock">ئېكران ئۆچۈرۈلۈپ قۇلۇپلاندى</string>
     <string name="selfcheck_screen_off_capture">مەۋھۇم ئېكران كەسمىسى</string>
     <string name="selfcheck_screen_off_no_app_window">قولايلىق مۇلازىمىتى مەۋھۇم ئېكراندىكى ئەپ كۆزنىكىنى مەلۇم قىلمىدى</string>

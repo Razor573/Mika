@@ -2,14 +2,11 @@ package com.wangzan101.mika.media
 
 import android.content.Intent
 import android.graphics.Bitmap
-import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.web.UploadStaging
 import com.wangzan101.mika.core.workspace.SandboxPaths
-import com.wangzan101.mika.settings.ProviderStore
-import com.wangzan101.mika.settings.ttsModel
 import com.wangzan101.mika.voice.model.VoiceModelEnvironment
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -42,8 +39,7 @@ class ChatMedia(private val app: MikaApp) {
                 null
             }
         } ?: return
-        val mime = MimeTypeMap.getSingleton()
-            .getMimeTypeFromExtension(path.substringAfterLast('.', "").lowercase())
+        val mime = Mimes.ofName(path)
             ?.takeIf { it.startsWith("audio/") } ?: "audio/wav"
         app.voicePlayer.play(bytes, mime)
     }
@@ -52,23 +48,13 @@ class ChatMedia(private val app: MikaApp) {
     suspend fun speak(
         text: String,
         synthesize: suspend (String) -> Unit = { words ->
-            val voiceModels = VoiceModelEnvironment.get(app)
-            if (voiceModels.tts.migrated) {
-                readAloudMigrated(
-                    words,
-                    app.voiceSettings,
-                    app,
-                    voiceModels.tts,
-                    play = { model, requests, streaming -> app.voicePlayer.playRequests(model, requests, streaming) },
-                )
-            } else {
-                readAloud(
-                    words,
-                    app.voiceSettings,
-                    model = { choice, caps -> ProviderStore.get(app).ttsModel(choice, caps) },
-                    play = { model, requests, streaming -> app.voicePlayer.playRequests(model, requests, streaming) },
-                )
-            }
+            readAloud(
+                words,
+                app.voiceSettings,
+                app,
+                VoiceModelEnvironment.get(app).tts,
+                play = { model, requests, streaming -> app.voicePlayer.playRequests(model, requests, streaming) },
+            )
         },
     ) = synthesize(text)
 

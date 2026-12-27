@@ -4,7 +4,6 @@
     <string name="phone_intro">Mika 在一块单独的虚拟屏上替你操作 App，你可以照常用手机。为此要借用安卓自带的「USB 调试」和「无线调试」：配对一次就行，之后 Mika 会自动连接，不需要电脑。网页和文件类的事不受影响，不设置也能做。开发者选项里 Mika 没提到的开关都不要动，有的会清除手机数据。</string>
     <string name="phone_later">稍后再说</string>
     <string name="phone_bar_title">手机操作</string>
-    <string name="phone_skip_note">也可以先跳过，只用上网、文件和聊天；第一次要操作 App 时会再提醒。</string>
     <string name="phone_unavailable">这个环境不能操作手机里的 App；聊天、网页、文件和计算照常可用。</string>
     <string name="phone_unavailable_reason">操作手机 App 要用到安卓的「开发者选项」和「无线调试」，这里两样都没有。</string>
     <string name="phone_step_dev">打开开发者选项</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">几秒没反应：下拉通知栏，在「%1$s」里填码</string>
     <string name="phone_turned_on_next">已打开，下一步</string>
     <string name="phone_revisit_back">回到原来的步骤</string>
-    <string name="phone_revisit_note">点上面任一步，可以回去重做。</string>
     <string name="phone_suspect_dev">Mika 读到「开发者选项」是关着的（有的手机读不准）。请回去确认已经打开。</string>
     <string name="phone_suspect_wireless_off">「无线调试」好像没开：Mika 读到它是关着的。请回去确认已经打开，并且连着 Wi-Fi。</string>
     <string name="phone_suspect_wireless_unreadable">这台手机读不到「无线调试」的开关。请回去确认已经打开，并且连着 Wi-Fi。</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">打开 Wi-Fi 设置</string>
     <string name="phone_open_wireless">去打开无线调试</string>
     <string name="phone_reconnect">重新连接</string>
-    <string name="phone_row_sub">借用无线调试，在虚拟屏上操作 App</string>
     <string name="phone_wireless_off">无线调试已关</string>
     <string name="phone_connecting">正在连接</string>
     <string name="phone_line_running">已连接，能操作手机 App</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s;%2$s</string>
     <string name="phone_no_wifi_line">没有 Wi-Fi；连上任意 Wi-Fi 后会自动恢复</string>
     <string name="phone_wifi_not_allowed_line">亲手打开一次无线调试，勾选「始终允许使用此网络」</string>
-    <string name="phone_repair_sub">连不上、或换了手机设置时用</string>
     <string name="phone_degraded">手机操作还没准备好，这次没法操作手机 App；网页和文件照常。</string>
     <string name="phone_channel">配对</string>
     <string name="phone_notify_enter_title">输入配对码</string>
@@ -176,11 +172,11 @@
     <string name="phone_root_entry_on">自动启动助手；root 命令已开启</string>
     <string name="phone_root_entry_off">自动启动助手；root 命令已关闭</string>
     <string name="fail_shizuku_not_installed">未安装 Shizuku</string>
-    <string name="fail_shizuku_not_installed_body">请安装并启动 Shizuku、给 Mika 授权，或在「手机控制」里改回无线调试。</string>
+    <string name="fail_shizuku_not_installed_body">请安装并启动 Shizuku、给 Mika 授权，或在「手机操作」里改回无线调试。</string>
     <string name="fail_shizuku_not_running">Shizuku 未运行</string>
-    <string name="fail_shizuku_not_running_body">已安装 Shizuku，但它的服务没有运行（例如手机重启后）。请打开 Shizuku 启动它并点「重试」，或在「手机控制」里配对无线调试。</string>
+    <string name="fail_shizuku_not_running_body">已安装 Shizuku，但它的服务没有运行（例如手机重启后）。请打开 Shizuku 启动它并点「重试」，或在「手机操作」里配对无线调试。</string>
     <string name="fail_shizuku_permission">需要 Shizuku 授权</string>
-    <string name="fail_shizuku_permission_body">Shizuku 正在运行，但 Mika 还没有拿到授权。请打开「手机控制」给 Shizuku 授权，或改用无线调试。</string>
+    <string name="fail_shizuku_permission_body">Shizuku 正在运行，但 Mika 还没有拿到授权。请打开「手机操作」给 Shizuku 授权，或改用无线调试。</string>
     <string name="fail_shizuku_bind_failed">无法通过 Shizuku 启动助手</string>
     <string name="fail_shizuku_bind_failed_body">Shizuku 已运行且已授权，但手机助手没有连上。请点「重试」，或重启 Shizuku 后再试。</string>
     <string name="phone_shizuku_line_starting">手机助手未运行，正在通过 Shizuku 启动…</string>

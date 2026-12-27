@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.screen.uistate
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.net.UrlHost
 import com.wangzan101.mika.core.prompt.Feedback
 import com.wangzan101.mika.core.learn.replay.Anchors
@@ -189,7 +190,7 @@ internal class Interfaces(
         val readsAtAction = session.reads
         var result = raw
         val ok = result.content["ok"] == JsonPrimitive(true)
-        if (inlineScreen && tool.showsScreenAfter && ok) result = session.withScreen(result)
+        if (inlineScreen && tool.showsScreenAfter && ok) result = session.withScreen(result, tap = tool.verb == Verb.Tap)
         // 旧模式的视觉主模型直接看动作后画面；分级模式只在界面差异或下次 observe 需要时补图。
         if (tool.showsScreenAfter && ok && !config.adaptiveVision && result.images.isEmpty() && "screen" !in result.content) result = session.withFrame(result)
         val probe = prep.probe
@@ -263,7 +264,7 @@ internal class Interfaces(
             return Described.Failed(failCode(DIALOG_OPEN_CODE))
         }
         val observe = session.surface.family.tool("observe")
-        val shown = text.trim().take(80)
+        val shown = text.trim().takeWhole(80)
         val m = DescribedTarget.match(snap.elements, ElementQuery(text, role, field = verb == Verb.TypeText))
         if (m !is DescribedMatch.Found) session.clearPrimed()
         return when (m) {
@@ -272,15 +273,15 @@ internal class Interfaces(
                     mapOf("ref" to JsonPrimitive(m.element.ref), "snapshotId" to JsonPrimitive(snap.snapshotId))),
                 m.element,
                 // 不是完全相同的名字:如实说出按描述对上的是哪个
-                if (m.exact) null else JsonObject(mapOf("resolvedFrom" to JsonPrimitive(shown), "matched" to JsonPrimitive(m.element.name.take(80)),
+                if (m.exact) null else JsonObject(mapOf("resolvedFrom" to JsonPrimitive(shown), "matched" to JsonPrimitive(m.element.name.takeWhole(80)),
                     "matchedRef" to JsonPrimitive(m.element.ref), "snapshotId" to JsonPrimitive(snap.snapshotId))),
             )
             is DescribedMatch.Ambiguous -> Described.Failed(fail("element_ambiguous", Feedback.format("described.ambiguous",
                 "text" to shown, "count" to m.candidates.size, "snapshot" to snap.snapshotId,
                 "candidates" to m.candidates.take(DESCRIBED_LISTED).joinToString("; ") { e ->
-                    val near = DescribedTarget.neighbour(e, snap.elements)?.let { " near 「${it.take(30)}」" }.orEmpty()
+                    val near = DescribedTarget.neighbour(e, snap.elements)?.let { " near 「${it.takeWhole(30)}」" }.orEmpty()
                     val off = if (DescribedTarget.usable(e, verb == Verb.TypeText)) "" else " (not actionable)"
-                    "${e.ref} ${e.role} 「${e.name.take(40)}」 at ${e.bounds}$near$off"
+                    "${e.ref} ${e.role} 「${e.name.takeWhole(40)}」 at ${e.bounds}$near$off"
                 })))
             DescribedMatch.None -> {
                 // 打字而这一屏的树缺了一块或不能用:树里对不上不等于屏上没有,改看图找这个框
@@ -349,8 +350,10 @@ internal class Interfaces(
     suspend fun peek(): ScreenSnapshot? = session.peek()
 
     /** 等最近操作的那块屏稳定,最多 [timeoutMs];读不到状态也照常返回。 */
-    override suspend fun settle(timeoutMs: Long) {
-        screenAttempt { session.screen.waitStable(timeoutMs) }
+    override suspend fun settle(timeoutMs: Long, stableRevision: Long?) {
+        val screen = session.screen
+        if (stableRevision != null && screenAttempt { screen.uiRevision() } == stableRevision) return
+        screenAttempt { screen.waitStable(timeoutMs) }
     }
 
     /** 最近操作的那块屏此刻的一帧(原图)和它的画面编号,登记进回看;受保护页面、付款页不截,截不到为 null。 */

@@ -3,6 +3,7 @@ package com.wangzan101.mika.calls
 import android.content.Context
 import android.util.Base64
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import java.io.File
 import com.wangzan101.mika.backup.PlainData
 import kotlinx.coroutines.Dispatchers
@@ -210,7 +211,7 @@ internal class CallHistory(private val storage: Storage, internal val recordings
         }
 
     private fun persist(records: List<CallRecord>): Result {
-        val saved = runCatching { storage.write(records) }.getOrDefault(false)
+        val saved = runCatchingLogged("call history write") { storage.write(records) }.getOrDefault(false)
         failed.value = !saved
         if (!saved) return Result.WRITE_FAILED
         mutable.value = records

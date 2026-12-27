@@ -52,6 +52,7 @@ class VoicePlayer(private val context: Context) {
     private var file: File? = null
     private var focus: AudioFocusRequest? = null
     private val tickets = PlaybackTickets()
+    val reading get() = tickets.reading
     private val audioManager by lazy { context.getSystemService(AudioManager::class.java) }
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -85,7 +86,8 @@ class VoicePlayer(private val context: Context) {
         requests: List<TtsRequest>,
         streaming: Boolean,
         onStarted: () -> Unit = {},
-    ) = loadAndPlay { ticket ->
+    ) = loadAndPlay(readAloud = true) { ticket ->
+        if (requests.isEmpty()) return@loadAndPlay release(VoicePlayback.Idle)
         val fallback = if (streaming && model is StreamingTtsModel) {
             val response = playStreams(ticket, model, requests, onStarted)
             drainPcm(if (response == null) VoicePlayback.Idle else VoicePlayback.Loading)
@@ -115,10 +117,10 @@ class VoicePlayer(private val context: Context) {
         }
     }
 
-    private suspend fun loadAndPlay(block: suspend (Long) -> Unit) = withContext(Dispatchers.Main.immediate) {
+    private suspend fun loadAndPlay(readAloud: Boolean = false, block: suspend (Long) -> Unit) = withContext(Dispatchers.Main.immediate) {
         stop()
         // 先领代次再挂起:合成/写文件期间来了新请求,本次代次即作废,后续回调一律不落地
-        val ticket = tickets.begin()
+        val ticket = tickets.begin(readAloud)
         val job = currentCoroutineContext().job
         pendingPlayback = job
         _state.value = VoicePlayback.Loading
@@ -128,7 +130,9 @@ class VoicePlayer(private val context: Context) {
             if (pendingPlayback === job) release(VoicePlayback.Idle)
             throw e
         } catch (e: Exception) {
-            if (pendingPlayback === job) release(VoicePlayback.Error(e.message ?: "cannot play audio"))
+            // 旧合成被取消后才抛出的错误，不能经聊天页的失败处理停掉新一轮。
+            if (pendingPlayback !== job) throw CancellationException("playback was replaced")
+            release(VoicePlayback.Error(e.message ?: "cannot play audio"))
             throw e
         } finally {
             if (pendingPlayback === job) pendingPlayback = null
@@ -208,11 +212,12 @@ class VoicePlayer(private val context: Context) {
     private suspend fun drainPcm(nextState: VoicePlayback = VoicePlayback.Idle) {
         val audio = pcmTrack ?: return
         audio.drain()
-        // 只收 PCM 资源:流式会话可能还在继续(格式变化/回退到整段),代次不能作废
+        // 流式会话可能还在继续(格式变化/回退到整段)，最后一段播完才作废代次。
         pcmTrack = null
         runCatching { audio.close() }
         focus?.let { runCatching { audioManager.abandonAudioFocusRequest(it) } }
         focus = null
+        if (nextState == VoicePlayback.Idle) tickets.invalidate()
         _state.value = nextState
     }
 
@@ -326,7 +331,8 @@ class VoicePlayer(private val context: Context) {
                 // 焦点回调挂在旧播放器上时,代次和实例都对不上,直接忽略
                 if (!tickets.owns(ticket) || player !== mp) return@setOnAudioFocusChangeListener
                 when (change) {
-                    AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (mp.isPlaying) mp.pause()
+                    AudioManager.AUDIOFOCUS_LOSS -> stop()
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (mp.isPlaying) mp.pause()
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> mp.setVolume(0.2f, 0.2f)
                     AudioManager.AUDIOFOCUS_GAIN -> {
                         mp.setVolume(1f, 1f)

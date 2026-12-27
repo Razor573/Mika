@@ -8,4 +8,6 @@
     <string name="dev_run_log">Catatan eksekusi</string>
     <string name="dev_tools">Alat</string>
     <string name="dev_device_files">Impor file perangkat</string>
+    <string name="dev_autonomy">Mode otonom</string>
+    <string name="dev_autonomy_sub">Saat aktif, Mika tidak bertanya sebelum membayar, menelepon, atau mencopot dan mereset aplikasi</string>
 </resources>

@@ -58,7 +58,7 @@ class PromptSurfaceTest {
     private val LAYERS = linkedMapOf("chat" to emptyList(), "phone" to listOf("phone"), "web" to listOf("web"), "all" to listOf("phone", "web", "sandbox"))
     private val combos: Map<String, Combo> = linkedMapOf(
         "phone" to Combo({ toolDispatcher(FakeScreen()) }),
-        "phone-inline-batch" to Combo({ toolDispatcher(FakeScreen(), inlineScreen = true) }, SpeedFlags(inlineScreen = true, batchSteps = true)),
+        "phone-inline-batch" to Combo({ toolDispatcher(FakeScreen(), inlineScreen = true) }, SpeedFlags.OFF),
         "phone-web" to Combo({ toolDispatcher(FakeScreen(), web = FakeWebPort()) }),
         "phone-sandbox-offline" to Combo({ toolDispatcher(FakeScreen(), sandbox = FakeSandbox(), workspace = { "w" }) }),
         "phone-web-sandbox-online" to Combo({
@@ -84,7 +84,7 @@ class PromptSurfaceTest {
                     runRecords = NoRecords,
                     miniapps = NoMiniApps,
                 )
-            }, SpeedFlags(inlineScreen = true, batchSteps = true, deepLinks = true), mem)
+            }, SpeedFlags(deepLinks = true), mem)
         },
     )
 

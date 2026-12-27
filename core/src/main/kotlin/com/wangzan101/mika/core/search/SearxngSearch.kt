@@ -1,6 +1,5 @@
 package com.wangzan101.mika.core.search
 
-import com.wangzan101.mika.core.net.NetProxy
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
@@ -14,7 +13,7 @@ import okhttp3.Request
  */
 class SearxngSearch(
     private val base: HttpUrl,
-    private val client: OkHttpClient = NetProxy.shared.client(),
+    private val client: OkHttpClient = SearchHttp.shared,
 ) : WebSearch {
     override suspend fun search(query: String, count: Int): WebSearchResult {
         val n = count.coerceIn(1, WebSearch.MAX_COUNT)

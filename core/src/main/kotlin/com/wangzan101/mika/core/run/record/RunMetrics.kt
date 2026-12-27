@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.run.record
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.model.usage.TaskCost
 import kotlinx.serialization.Serializable
 
@@ -106,7 +107,7 @@ data class RunMetrics(
         fun add(e: RunEvent) {
             last = maxOf(last, e.atMs)
             when (e) {
-                is RunEvent.TaskStarted -> if (started == null) { started = e.atMs; goal = e.goal.take(GOAL_MAX) }
+                is RunEvent.TaskStarted -> if (started == null) { started = e.atMs; goal = e.goal.takeWhole(GOAL_MAX) }
                 is RunEvent.ModelReply -> {
                     calls++
                     if (e.role == ROLE_LIGHT || !e.acted) light++

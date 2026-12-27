@@ -80,6 +80,7 @@
     <string name="drawer_recent">Recientes</string>
     <string name="drawer_delete_title">¿Eliminar este chat?</string>
     <string name="drawer_delete_body">Se eliminarán “%1$s” y los archivos que contiene.</string>
+    <string name="drawer_delete_body_project">“%1$s” se eliminará. Los archivos del proyecto se conservan.</string>
     <string name="drawer_delete_running">Se detendrá su tarea en ejecución.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="one">Se conservará %1$d tarea programada de este chat.</item>
@@ -101,6 +102,7 @@
         <item quantity="many">Se eliminarán %1$d chats y los archivos que contienen.</item>
         <item quantity="other">Se eliminarán %1$d chats y los archivos que contienen.</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">En los chats dentro de un proyecto solo se elimina el chat; los archivos del proyecto se conservan.</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="one">Se detendrá %1$d tarea en ejecución.</item>
         <item quantity="many">Se detendrán %1$d tareas en ejecución.</item>
@@ -305,6 +307,11 @@
     <string name="chat_audio">Audio</string>
     <string name="chat_audio_play">Reproducir</string>
     <string name="chat_audio_stop">Detener</string>
+    <string name="chat_auto_read">Lectura automática en este chat</string>
+    <string name="chat_auto_read_default">Usar el ajuste predeterminado</string>
+    <string name="chat_auto_read_on">Activada</string>
+    <string name="chat_auto_read_off">Desactivada</string>
+    <string name="chat_stop_reading">Detener lectura</string>
     <string name="plus_clipboard">Portapapeles</string>
     <string name="plus_sub_teach">Muéstraselo una vez y Mika lo aprende</string>
     <string name="plus_skills_empty">Aún no hay habilidades personales. Las que Mika aprenda de tareas completadas aparecerán aquí.</string>

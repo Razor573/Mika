@@ -59,7 +59,7 @@ internal fun LearnRunner.sendRollup(
         try {
             // 途中被清空过的(句子换成了新的一份),这次的结果不写回去
             val stillOk = digestPool === pool &&
-                runCatching { on() && digest() && consent() == consented && consented.covers(hooks.target()) }.getOrDefault(false)
+                runCatching { on() && consent() == consented && consented.covers(hooks.target()) }.getOrDefault(false)
             if (!stillOk) {
                 log("$what dropped: switch or consent changed")
             } else when (result) {
@@ -138,7 +138,7 @@ internal fun LearnRunner.sendNotes(scope: CoroutineScope, packageName: String) {
         try {
             // 途中被清空过(日志、句子换成了新的一份)的,这次的结果不能写回去:那会把清掉的东西带回来
             val stillOk = journal === j && digestPool === pool &&
-                runCatching { on() && digest() && eligible(packageName) && consent() == consented && consented.covers(hooks.target()) }
+                runCatching { on() && eligible(packageName) && consent() == consented && consented.covers(hooks.target()) }
                     .getOrDefault(false)
             if (!stillOk) {
                 log("notes result dropped: switch, app or consent changed")

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.device.adb
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.AtomicFiles
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -170,7 +171,7 @@ class AdbIdentitySource(
 
     private fun unreadable(e: AdbKeyUnreadableException): AdbKeyUnreadableException {
         state = AdbKeyState.Unreadable
-        problem = generateSequence<Throwable>(e) { it.cause }.joinToString(" <- ") { it.message ?: it.javaClass.simpleName }.take(200)
+        problem = generateSequence<Throwable>(e) { it.cause }.joinToString(" <- ") { it.message ?: it.javaClass.simpleName }.takeWhole(200)
         log("stored adb key is unreadable; pair again to replace it", e)
         return e
     }

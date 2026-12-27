@@ -3,6 +3,7 @@ package com.wangzan101.mika.core.device.shell
 import com.wangzan101.mika.core.device.adb.AdbConnectionException
 import com.wangzan101.mika.core.device.adb.AdbKeyUnreadableException
 import com.wangzan101.mika.core.device.adb.AdbPairingException
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -606,7 +607,7 @@ class BuiltinShellEngine(
 
     private fun describe(e: Exception): String =
         e.javaClass.simpleName + ((e as? AdbConnectionException)?.reason?.let { "($it)" } ?: (e as? AdbPairingException)?.reason?.let { "($it)" } ?: "") +
-            (e.message?.let { ": " + it.take(200) } ?: "")
+            (e.message?.let { ": " + it.takeWhole(200) } ?: "")
 
     override fun startDiscovery() {
         synchronized(this) {

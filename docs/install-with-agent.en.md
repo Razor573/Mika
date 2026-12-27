@@ -266,7 +266,7 @@ You will normally see `shell ... com.wangzan101.mika:helper` and `u0_aXXX ... co
 
 ## Step 8: Add a model
 
-Tell the user: in Mika, open Settings › Model, add a provider, enter their own API key and tap "Test and save"; or, above the provider directory, tap "Sign in with an account" › ChatGPT › "Continue with ChatGPT" and sign in with a ChatGPT account (Plus or Pro required).
+Tell the user: in Mika, open Settings › Model, add a provider, enter their own API key and tap "Test and save"; or, above the provider directory, tap "Sign in with an account" › ChatGPT › "Continue with ChatGPT" and sign in with a ChatGPT account (Go, Plus, Pro or Business required; on Business the admin must allow plan use in other apps).
 
 **The user does this step entirely on the phone.** Do not ask for the key, and do not type or send it over adb.
 
@@ -348,7 +348,7 @@ Tell the user:
 
 - After unplugging and replugging the cable (or after adb restarts), `adb forward tcp:8765 tcp:8765` has to be run again. The token stays the same.
 - After a phone restart USB mode is off. Run the command in 1 again; the token changes then, so the MCP configuration needs the new one.
-- To turn it off: `adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh off`, the "Connect through USB" switch in Mika's Settings › Use from other AIs › Other ways to connect, or "Turn off" on the notification. The old token stops working at once.
+- To turn it off: `adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh off`, the "Connect through USB" switch in Mika's Settings › Use from other AIs › Other ways to connect. The old token stops working at once.
 
 ## Troubleshooting
 

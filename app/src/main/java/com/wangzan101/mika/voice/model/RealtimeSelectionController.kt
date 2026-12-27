@@ -2,12 +2,16 @@ package com.wangzan101.mika.voice.model
 
 import com.wangzan101.mika.calls.CallRealtimeProvider
 import com.wangzan101.mika.calls.CallVoiceProfile
-import com.wangzan101.mika.calls.VolcRealtimeCredentials
+import com.wangzan101.mika.calls.RealtimeCredentials
 import com.wangzan101.mika.voice.model.adapters.realtimeProfile
 
 /** Reads and writes only Realtime selection; resolution and connection work happen through the registry. */
 class RealtimeSelectionController(private val environment: VoiceModelEnvironment) {
     internal val catalog: VoiceCatalogStore get() = environment.catalog
+    /**
+     * 旧设置有没有迁进目录。只给设置页用:没迁成时设置页还改旧设置(改完由 [VoiceModelEnvironment.projectLegacy] 重新投影);
+     * 运行路径不看它,一律按目录解析。
+     */
     val migrated: Boolean get() = environment.catalog.state.value.legacyMigrationComplete
 
     fun current(): VoiceModelRef? = environment.catalog.state.value.selections.realtime
@@ -39,7 +43,7 @@ class RealtimeSelectionController(private val environment: VoiceModelEnvironment
     private fun requireCallRef(): VoiceModelRef =
         callCurrent() ?: throw VoiceModelError.IncompleteConfig("No Realtime model is selected")
 
-    fun callCredentials(): VolcRealtimeCredentials = credentials(requireCallRef())
+    fun callCredentials(): RealtimeCredentials = credentials(requireCallRef())
 
     fun callProvider(): CallRealtimeProvider {
         val resolved = requireModel(requireCallRef()).let { it.copy(model = forCalls(it.model)) }
@@ -58,7 +62,7 @@ class RealtimeSelectionController(private val environment: VoiceModelEnvironment
     /** Catalog lookup + capability validation; no account resolution or secret decryption. */
     private fun requireBinding(ref: VoiceModelRef): Pair<VoiceService, VoiceModel> {
         val snapshot = environment.catalog.state.value
-        if (snapshot.error != null) throw VoiceModelError.IncompleteConfig("Voice catalog is not readable")
+        if (!snapshot.usable) throw VoiceModelError.IncompleteConfig("Voice catalog is not readable")
         if (ref.capability != VoiceCapability.REALTIME) throw VoiceModelError.Unsupported(VoiceCapability.REALTIME)
         val model = snapshot.models.firstOrNull { it.serviceId == ref.serviceId && it.id == ref.modelId }
             ?: throw VoiceModelError.IncompleteConfig("Selected Realtime model is not registered")
@@ -101,12 +105,12 @@ class RealtimeSelectionController(private val environment: VoiceModelEnvironment
     }
 
     /** Decrypted only at connection time; never returned through StateFlow or catalog state. */
-    fun credentials(ref: VoiceModelRef): VolcRealtimeCredentials {
+    fun credentials(ref: VoiceModelRef): RealtimeCredentials {
         val credentials = requireModel(ref).account.credentials
-        return VolcRealtimeCredentials(credentials.apiKey, credentials.appId, credentials.accessKey)
+        return RealtimeCredentials(credentials.apiKey, credentials.appId, credentials.accessKey)
     }
 
-    fun credentials(): VolcRealtimeCredentials {
+    fun credentials(): RealtimeCredentials {
         val ref = current() ?: throw VoiceModelError.IncompleteConfig("No Realtime model is selected")
         return credentials(ref)
     }

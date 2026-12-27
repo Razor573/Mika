@@ -1,5 +1,6 @@
 package com.wangzan101.mika.cap.sandbox
 
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 import java.nio.file.Files
 
 /**
@@ -79,7 +80,7 @@ class SandboxUsageReader(
         for (name in names) {
             // 前面的工作区可能删很久:每个工作区删除前都重新查。
             if (name in busyDirs()) busy++
-            else runCatching { dirs.deleteWorkDir(name) }
+            else runSuspendCatching { dirs.deleteWorkDir(name) }
         }
         busy
     }

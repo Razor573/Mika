@@ -36,7 +36,7 @@ class WorkspaceFileGate(private val sys: FdSys) {
     /** 在 `<root>/<dir>/` 里新建 [name];重名时依次试「name (2).ext」……,至多 [max] 个。返回实际名字与句柄。 */
     fun createNumbered(root: File, dir: String, name: String, max: Int = 999): Pair<String, GatedFile> {
         for (n in 1..max) {
-            val candidate = numbered(name, n)
+            val candidate = FileNames.numbered(name, n)
             try {
                 return candidate to createNew(root, "$dir/$candidate", under = dir)
             } catch (e: SandboxError) {
@@ -237,13 +237,6 @@ class WorkspaceFileGate(private val sys: FdSys) {
             return rel.split('/').filter { it.isNotEmpty() && it != "." }.onEach {
                 if (it == "..") throw SandboxError(OUTSIDE, "The path is not allowed.", recoverable = true)
             }
-        }
-
-        /** 「a.csv」→「a (2).csv」;没有扩展名的直接加在后面。 */
-        fun numbered(name: String, n: Int): String {
-            if (n <= 1) return name
-            val dot = name.lastIndexOf('.')
-            return if (dot > 0) "${name.substring(0, dot)} ($n)${name.substring(dot)}" else "$name ($n)"
         }
 
         internal fun inside(path: String, root: String): Boolean = path == root || path.startsWith(root.trimEnd('/') + "/")

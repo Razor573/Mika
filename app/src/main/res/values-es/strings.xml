@@ -10,7 +10,6 @@
     <string name="takeover_reason_payment">Pago</string>
     <string name="takeover_reason_decision">Tú decides</string>
     <string name="takeover_handed_over_hint">La app ya está en tu pantalla principal. Toca “Listo” cuando termines; si ya lo hiciste todo tú, toca “Lo hice yo”.</string>
-    <string name="takeover_web_busy">Hay un inicio de sesión web abierto en Ajustes. Toca “Listo” allí primero y luego toca “Me encargo yo”.</string>
     <string name="takeover_move_to_main_failed">No se pudo pasar la app a la pantalla principal. Toca “Me encargo yo” para intentarlo de nuevo.</string>
     <string name="takeover_move_back_failed">No se pudo devolver la app a la pantalla de Mika. Inténtalo de nuevo.</string>
     <string name="action_take_over">Me encargo yo</string>

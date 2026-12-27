@@ -198,7 +198,10 @@ internal fun ShellService.sendTap(displayId: Int, x: Int, y: Int): Boolean {
     return try {
         down.source = InputDevice.SOURCE_TOUCHSCREEN
         up.source = InputDevice.SOURCE_TOUCHSCREEN
-        injectPair(down, up, displayId) { exec("input", "-d", "$displayId", "tap", "$x", "$y") == 0 }
+        if (!inject(down, displayId)) return exec("input", "-d", "$displayId", "tap", "$x", "$y") == 0
+        // Boolean 接口只有按下前的拒收能报 false。按下后丢了抬起,交给调用方按结果未知处理。
+        check(inject(up, displayId) || inject(up, displayId)) { "Tap release unconfirmed" }
+        true
     } finally {
         down.recycle()
         up.recycle()
@@ -225,7 +228,8 @@ internal fun ShellService.sendStroke(displayId: Int, xs: IntArray, ys: IntArray,
     }
     if (!send(0, MotionEvent.ACTION_DOWN)) return false
     for (i in 1 until n) send(i, MotionEvent.ACTION_MOVE)
-    return send(n - 1, MotionEvent.ACTION_UP) || send(n - 1, MotionEvent.ACTION_UP)
+    check(send(n - 1, MotionEvent.ACTION_UP) || send(n - 1, MotionEvent.ACTION_UP)) { "Stroke release unconfirmed" }
+    return true
 }
 
 private const val TOUCH_MAX_POINTERS = 10

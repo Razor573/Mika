@@ -20,7 +20,7 @@ data class StepContext(
 )
 
 /**
- * 实验开关 lightSteps 的分工:简单步给轻量模型,其余给主模型。
+ * 大小模型分工:简单步给轻量模型,其余给主模型。
  * 轻量模型没配、不支持工具调用时恒用主模型。一步出了错误、守卫提示或画面没变,接下来 [TROUBLE_STEPS] 步强制主模型。
  * 用户刚插了话的那一步([StepContext.userSpoke])也给主模型。
  *
@@ -44,7 +44,7 @@ class ModelRouter(
     val currentLight: ChatModel? get() = lightChain.getOrNull(lightIndex)
     private val currentPool: ModelPool? get() = lightPools.getOrNull(lightIndex)
 
-    /** 轻量模型能不能接手机步;不能时 lightSteps 不生效。组里只要有一个支持工具的成员就行,具体到每一步再按 need 过滤。 */
+    /** 轻量模型能不能接手机步;不能时不分工。组里只要有一个支持工具的成员就行,具体到每一步再按 need 过滤。 */
     val active: Boolean get() = !disabled && currentPool?.members?.any { it.model.capabilities.toolCalls } == true
 
     /**

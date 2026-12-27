@@ -156,8 +156,8 @@ class DeskRegistry(
         val firstSeen = LinkedHashMap<String, com.wangzan101.mika.core.agent.Turn>()
         for (turn in conversations.turns(conversationId)) for (id in turn.deskTasks) firstSeen.putIfAbsent(id, turn)
         return firstSeen.map { (child, parentTurn) ->
-            val first = conversations.turns(child).firstOrNull()
-            val words = first?.userText.orEmpty()
+            val first = conversations.firstWords(child)
+            val words = first?.text.orEmpty()
             val title = conversations.title(child) ?: words.ifBlank { parentTurn.userText }
             DeskTaskEntry(child, title, words, first?.atMs ?: parentTurn.atMs ?: 0L)
         }

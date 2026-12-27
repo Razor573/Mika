@@ -3,7 +3,6 @@ package com.wangzan101.mika.media
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
-import android.webkit.MimeTypeMap
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.core.cap.video.SavedVideo
 import com.wangzan101.mika.core.cap.video.VideoError
@@ -100,7 +99,7 @@ class AndroidVideoPort(
         "mov" -> "video/quicktime"
         "3gp" -> "video/3gpp"
         "m4v" -> "video/x-m4v"
-        else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.lowercase())?.takeIf { it.startsWith("video/") } ?: "video/mp4"
+        else -> Mimes.ofExtension(ext)?.takeIf { it.startsWith("video/") } ?: "video/mp4"
     }
 
     companion object {

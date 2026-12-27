@@ -55,6 +55,10 @@ class CliError(Exception):
         self.code, self.exit_code, self.details = code, exit_code, details
 
 
+class ReadTimeout(CliError):
+    """Only a timed-out read can be diagnosed after the HTTP request."""
+
+
 class RawExport(str):
     """Export body already formatted for stdout. Do not JSON-encode it again."""
 
@@ -134,9 +138,11 @@ class Client:
             finally:
                 exc.close()
             raise CliError(code, message, 1, http_status=exc.code) from None
-        except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError):
+        except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as exc:
             if mutation:
                 self.unknown(task_id)
+            if isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError):
+                raise ReadTimeout("connection", "Mika did not respond in time; check the connection and run mika connect.") from None
             raise CliError("connection", "Could not read a valid response from Mika; check the connection and run mika connect.") from None
         except KeyboardInterrupt:
             if mutation:
@@ -288,6 +294,20 @@ def progress(args, message):
         print("mika: " + message, file=sys.stderr, flush=True)
 
 
+def check_frozen(adb, package):
+    # Some phones freeze even foreground services. Only report a confirmed freezer group.
+    try:
+        pid = adb.run("shell", "pidof", package, timeout=2)
+        if not re.fullmatch(r"[0-9]+", pid):
+            return
+        groups = adb.run("shell", "cat", f"/proc/{pid}/cgroup", timeout=2)
+    except CliError:
+        return
+    if any(re.fullmatch(r"[0-9]+:freezer:/frozen", line) for line in groups.splitlines()):
+        raise CliError("device_frozen", "Android has frozen Mika. Wake the phone and open Mika. "
+                       "If this recurs with the screen off, check Mika's background battery restrictions.") from None
+
+
 @contextlib.contextmanager
 def connection(args, secrets):
     if args.url:
@@ -316,6 +336,7 @@ def connection(args, secrets):
         except CliError as exc:
             if exc.code != "adb":
                 raise
+            check_frozen(adb, package)
             raise CliError("adb", "Mika's phone bootstrap did not complete. " + RETRY_HINT) from None
     try:
         info = json.loads(adb.run("shell", "cat", phone_files + "/mcp-usb.json"))
@@ -342,6 +363,9 @@ def connection(args, secrets):
         raise CliError("adb", "ADB did not return a valid temporary forwarding port.")
     try:
         yield Client("http://127.0.0.1:" + local + API, token, args.request_timeout), {"transport": "adb", "device": adb.device}
+    except ReadTimeout:
+        check_frozen(adb, package)
+        raise
     finally:
         # Never remove all forwards or a mapping created by another invocation.
         try:
@@ -788,7 +812,7 @@ def export_chunks(client, task_id, events):
     """Read the export in chunks so every connection (LAN, USB, relay) stays under its per-reply limit."""
     suffix = "&events=jsonl" if events else ""
     for _ in range(3):
-        parts, offset, digest = [], 0, None
+        parts, offset, digest, total = [], 0, None, None
         while True:
             chunk = client.request("GET", "/tasks/" + task_id + "/export?offset=" + str(offset) + suffix)
             try:
@@ -796,12 +820,18 @@ def export_chunks(client, task_id, events):
                 size, following, sha = chunk["size"], chunk["next_offset"], chunk["sha256"]
             except (KeyError, TypeError, binascii.Error):
                 raise CliError("protocol", "Mika returned an invalid run export.") from None
-            if not isinstance(size, int) or size > EXPORT_LIMIT:
+            if type(size) is not int or size < 0:
+                raise CliError("protocol", "Mika returned an invalid run export.")
+            if size > EXPORT_LIMIT:
                 raise CliError("export_too_large", "The run record is larger than the CLI can read.")
-            if digest is None:
-                digest = sha
+            if total is None:
+                digest, total = sha, size
             if sha != digest or chunk.get("offset") != offset:
                 break  # The run grew between chunks; read it again from the start.
+            # Bound the bytes actually retained, including the last chunk.
+            end = offset + len(data)
+            if size != total or end > total or (following is None) != (end == total):
+                raise CliError("protocol", "Mika returned an invalid run export.")
             parts.append(data)
             if following is None:
                 raw = b"".join(parts)
@@ -811,7 +841,7 @@ def export_chunks(client, task_id, events):
                     return raw.decode("utf-8")
                 except UnicodeDecodeError:
                     raise CliError("protocol", "Mika returned an invalid run export.") from None
-            if not isinstance(following, int) or following != offset + len(data) or not data:
+            if type(following) is not int or following != end or not data:
                 raise CliError("protocol", "Mika returned an invalid run export.")
             offset = following
     raise CliError("export_changed", "The run kept changing while it was exported. Wait for the task to finish and export again.")

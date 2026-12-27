@@ -28,13 +28,18 @@ class ContactPoolTest {
         n: Int = 1,
         type: ContactType = ContactType.Person,
         topics: Map<Int, Set<String>> = emptyMap(),
-        allowSensitive: Boolean = false,
         pkg: String = "com.chat",
     ): ContactPool.Applied {
         val at = start + d * day + 3_600_000L
         val events = (0 until n).map { ev(it, key, title, at + it, pkg) }
-        return apply(events, listOf(ContactSignal(events.indices.toList(), type, relation)), topics, at + n, utc, allowSensitive, s)
+        return apply(events, listOf(ContactSignal(events.indices.toList(), type, relation)), topics, at + n, utc, s)
     }
+
+    private operator fun ContactPool.get(id: String) = all().firstOrNull { it.id == id }
+    private val ContactPool.blockedCount get() = data().blocked.size
+    /** 存着的这个联系人上有用户以前设的关系(现在没有地方能设,旧数据里可能有)。 */
+    private fun ContactPool.withUserRelation(id: String, relation: ContactRelation) =
+        ContactPool(data().let { d -> d.copy(contacts = d.contacts.map { if (it.id == id) it.copy(userRelation = relation) else it }) })
 
     // ---- 身份只看会话名(现在的默认):通知键变了还是同一个联系人 ----
 
@@ -134,10 +139,6 @@ class ContactPoolTest {
         assertEquals(listOf("别的群"), q.all().map { it.name })
         q.seen(2, "0|com.chat|9|null|1", "家长群")
         assertEquals(listOf("别的群"), q.all().map { it.name })
-        // 重新允许之后才会再记
-        assertTrue(q.allowAgain())
-        q.seen(3, "0|com.chat|9|null|1", "家长群")
-        assertEquals(2, q.all().size)
     }
 
     // 以前同一个群存成了好几条,用户删掉了几条重复的、留着一条。留着的那条换成了现在的身份;之后删掉的某个通知键又来了:
@@ -246,10 +247,11 @@ class ContactPoolTest {
         assertEquals(3, p[cid("Alice")]!!.days.size)
     }
 
-    @Test fun userRelationWinsAndSurvivesVotesAndPersistence() {
-        val p = ContactPool()
-        p.day(0, ContactRelation.Friend)
-        assertTrue(p.setRelation(cid("Alice"), ContactRelation.Classmate))
+    // 用户以前设过的关系(存着的)照旧算数:票数盖不过它,读写不丢
+    @Test fun aStoredUserRelationWinsAndSurvivesVotesAndPersistence() {
+        val first = ContactPool()
+        first.day(0, ContactRelation.Friend)
+        val p = first.withUserRelation(cid("Alice"), ContactRelation.Classmate)
         repeat(5) { p.day(it + 1, ContactRelation.Colleague) }
         assertEquals(ContactRelation.Classmate, p[cid("Alice")]!!.relation)
         assertTrue(p[cid("Alice")]!!.userSet)
@@ -257,9 +259,6 @@ class ContactPoolTest {
         val back = ContactPool(Json.decodeFromString(ContactPoolData.serializer(), json))
         assertEquals(p.data(), back.data())
         assertEquals(ContactRelation.Classmate, back[cid("Alice")]!!.relation)
-        // 交回去按票数猜
-        assertTrue(back.setRelation(cid("Alice"), null))
-        assertEquals(ContactRelation.Colleague, back[cid("Alice")]!!.relation)
     }
 
     @Test fun typeIsTheTopVote() {
@@ -290,18 +289,21 @@ class ContactPoolTest {
         val p = ContactPool()
         val at = start + 3_600_000L
         val events = listOf(ev(0, "a", "A", at), ev(1, "b", "B", at), ev(2, "a", "A", at))
-        val r = p.apply(events, listOf(ContactSignal(listOf(0, 1, 2), ContactType.Person, ContactRelation.Friend)), emptyMap(), at, utc, false, s)
+        val r = p.apply(events, listOf(ContactSignal(listOf(0, 1, 2), ContactType.Person, ContactRelation.Friend)), emptyMap(), at, utc, s)
         assertEquals(1, r.accepted)
         assertEquals(setOf("A", "B"), p.all().map { it.name }.toSet())
         p.all().forEach { assertEquals(listOf(20_000L), it.relationVotes.getValue(ContactRelation.Friend)) }
     }
 
-    @Test fun partnerNeedsTheSensitiveSwitch() {
-        val p = ContactPool()
-        p.day(0, ContactRelation.Partner)
-        assertEquals(setOf(ContactRelation.Unknown), p.all().single().relationVotes.keys)
-        assertFalse(p.all().single().sensitive)
-        p.day(1, ContactRelation.Partner, allowSensitive = true)
+    // 「伴侣」属于敏感类,不推断:模型给了也当不确定;旧版本存下的那种票可以删掉
+    @Test fun partnerIsNeverInferred() {
+        val fresh = ContactPool()
+        fresh.day(0, ContactRelation.Partner)
+        assertEquals(setOf(ContactRelation.Unknown), fresh.all().single().relationVotes.keys)
+        assertFalse(fresh.all().single().sensitive)
+        val p = ContactPool(fresh.data().let { d ->
+            d.copy(contacts = d.contacts.map { it.copy(relationVotes = it.relationVotes + (ContactRelation.Partner to listOf(20_001L))) })
+        })
         assertTrue(p.all().single().sensitive)
         assertTrue(p.deleteSensitive())
         assertFalse(p.all().single().sensitive)
@@ -318,20 +320,19 @@ class ContactPoolTest {
         assertEquals(1, p.blockedCount)
         // 「不再记录」里只有 id
         assertFalse(p.data().blocked.single().contains("alice"))
-        assertTrue(p.allowAgain())
-        p.day(2, ContactRelation.Friend)
-        assertEquals(1, p.all().size)
 
         // 清掉某个 App 的、清空全部:是重来,不挡
-        p.day(2, ContactRelation.Friend, key = "bob", title = "Bob", pkg = "com.other")
-        assertTrue(p.clearApp("com.chat"))
-        assertEquals(listOf("Bob"), p.all().map { it.name })
-        p.day(3, ContactRelation.Friend)
-        assertEquals(2, p.all().size)
-        assertTrue(p.clear())
-        p.day(4, ContactRelation.Friend)
-        assertEquals(1, p.all().size)
-        assertEquals(0, p.blockedCount)
+        val q = ContactPool()
+        q.day(2, ContactRelation.Friend)
+        q.day(2, ContactRelation.Friend, key = "bob", title = "Bob", pkg = "com.other")
+        assertTrue(q.clearApp("com.chat"))
+        assertEquals(listOf("Bob"), q.all().map { it.name })
+        q.day(3, ContactRelation.Friend)
+        assertEquals(2, q.all().size)
+        assertTrue(q.clear())
+        q.day(4, ContactRelation.Friend)
+        assertEquals(1, q.all().size)
+        assertEquals(0, q.blockedCount)
     }
 
     // 话题被用户并进了另一个:连着它的改连那一个,位置不变;两个都连着的只留一个
@@ -376,7 +377,7 @@ class ContactPoolTest {
         assertEquals(listOf("k1", "k2"), p.all().single().topics.sorted())
         // 没有联系人归类,但通知属于已有的联系人:话题照样连上
         val at = start + day
-        p.apply(listOf(ev(0, "alice", "Alice", at), ev(1, "shop", "Promo", at)), emptyList(), mapOf(0 to setOf("k3"), 1 to setOf("k4")), at, utc, false, s)
+        p.apply(listOf(ev(0, "alice", "Alice", at), ev(1, "shop", "Promo", at)), emptyList(), mapOf(0 to setOf("k3"), 1 to setOf("k4")), at, utc, s)
         assertEquals(listOf("k1", "k2", "k3"), p.all().single().topics.sorted())
         assertEquals(1, p.all().size)
         (10 until 30).forEach { p.day(1, ContactRelation.Friend, topics = mapOf(0 to setOf("k$it"))) }
@@ -389,10 +390,10 @@ class ContactPoolTest {
     }
 
     @Test fun forgettingSparesUserSetAndCapApplies() {
-        val p = ContactPool()
-        p.day(0, ContactRelation.Friend)
-        p.day(0, ContactRelation.Friend, key = "bob", title = "Bob")
-        p.setRelation(cid("Bob"), ContactRelation.Family)
+        val both = ContactPool()
+        both.day(0, ContactRelation.Friend)
+        both.day(0, ContactRelation.Friend, key = "bob", title = "Bob")
+        val p = both.withUserRelation(cid("Bob"), ContactRelation.Family)
         // 很久没出现:猜的忘掉,用户设过的留着
         p.maintain(start + 400 * day, emptySet())
         assertEquals(listOf("Bob"), p.all().map { it.name })
@@ -413,7 +414,7 @@ class ContactPoolTest {
         val events = listOf(ev(0, "alice", "Alice", at), ev(1, "alice", "Alice", at + day))
         fun check(signals: List<ContactSignal>) {
             val p = ContactPool()
-            p.apply(events, signals, emptyMap(), at + day, utc, false, s)
+            p.apply(events, signals, emptyMap(), at + day, utc, s)
             val c = p[cid("Alice")]!!
             // 记在引用的通知里最新那条的日子上
             assertEquals(listOf(20_001L), c.days)
@@ -439,7 +440,7 @@ class ContactPoolTest {
         val r = p.apply(events, listOf(
             ContactSignal(listOf(0), ContactType.Person, ContactRelation.Friend),
             ContactSignal(listOf(1), ContactType.Group, ContactRelation.Colleague),
-        ), emptyMap(), at + day, utc, false, s)
+        ), emptyMap(), at + day, utc, s)
         assertEquals(2, r.accepted)
         val c = p[cid("Alice")]!!
         assertEquals(mapOf(ContactRelation.Friend to listOf(20_001L), ContactRelation.Colleague to listOf(20_001L)), c.relationVotes)
@@ -452,8 +453,8 @@ class ContactPoolTest {
         val at = start + 3_600_000L
         val p = ContactPool()
         val one = listOf(ContactSignal(listOf(0), ContactType.Person, ContactRelation.Family))
-        p.apply(listOf(ev(0, "alice", "Alice", at)), one, emptyMap(), at, utc, false, s)
-        p.apply(listOf(ev(0, "alice", "Alice", at + 60_000L)), one, emptyMap(), at + day, utc, false, s)
+        p.apply(listOf(ev(0, "alice", "Alice", at)), one, emptyMap(), at, utc, s)
+        p.apply(listOf(ev(0, "alice", "Alice", at + 60_000L)), one, emptyMap(), at + day, utc, s)
         val c = p[cid("Alice")]!!
         assertEquals(listOf(20_000L), c.days)
         assertEquals(ContactRelation.Unknown, c.relation)
@@ -465,7 +466,7 @@ class ContactPoolTest {
         fun type(group: Boolean?, model: ContactType): ContactType {
             val p = ContactPool()
             val events = listOf(ev(0, "g", "家长群", at).copy(group = group), ev(1, "g", "家长群", at + 1).copy(group = group))
-            p.apply(events, listOf(ContactSignal(listOf(0, 1), model, ContactRelation.Unknown)), emptyMap(), at + 2, utc, false, s)
+            p.apply(events, listOf(ContactSignal(listOf(0, 1), model, ContactRelation.Unknown)), emptyMap(), at + 2, utc, s)
             return p.all().single().type
         }
         assertEquals(ContactType.Group, type(true, ContactType.Person))
@@ -474,7 +475,7 @@ class ContactPoolTest {
         // 引用到的几条互相不一致:用模型给的
         val p = ContactPool()
         val mixed = listOf(ev(0, "g", "家长群", at).copy(group = true), ev(1, "g", "家长群", at + 1).copy(group = false))
-        p.apply(mixed, listOf(ContactSignal(listOf(0, 1), ContactType.Person, ContactRelation.Unknown)), emptyMap(), at + 2, utc, false, s)
+        p.apply(mixed, listOf(ContactSignal(listOf(0, 1), ContactType.Person, ContactRelation.Unknown)), emptyMap(), at + 2, utc, s)
         assertEquals(ContactType.Person, p.all().single().type)
     }
 }

@@ -107,10 +107,10 @@ class PrefixStabilityTest {
         }
     }
 
-    /** 最近一次读屏里第一个元素的编号与读屏编号(带差异屏幕时编号会重排,不能写死)。 */
+    /** 最近一次读屏里第一个元素的编号与读屏编号(带差异屏幕时编号会重排,不能写死);元素给模型时压成表,编号是第一列。 */
     private fun lastRead(msgs: List<JsonObject>): Pair<String, String> {
-        val c = msgs.filter { it.str("role") == "tool" }.map { it.str("content").orEmpty() }.last { "\"elements\":[{" in it }
-        return c.substringAfter("\"ref\":\"").substringBefore('"') to c.substringAfter("\"snapshotId\":\"").substringBefore('"')
+        val c = msgs.filter { it.str("role") == "tool" }.map { it.str("content").orEmpty() }.last { "\"elementTables\":[{" in it }
+        return c.substringAfter("\"rows\":[[\"").substringBefore('"') to c.substringAfter("\"snapshotId\":\"").substringBefore('"')
     }
 
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
@@ -133,7 +133,7 @@ class PrefixStabilityTest {
         runTest {
             AgentLoop(mainModel, toolDispatcher(port, sandbox = sb, workspace = { "w" }, inlineScreen = s.inline, visionEnabled = s.vision),
                 SystemPrompt.identity(), STEPS + 5, clock = { 0L }, zone = ZoneOffset.UTC,
-                flags = SpeedFlags(inlineScreen = s.inline, lightSteps = s.light), router = lightModel?.let { ModelRouter(mainModel, it) },
+                router = lightModel?.let { ModelRouter(mainModel, it) },
             ).run("把每一屏都看一遍", if (s.prior.isEmpty()) emptyList() else listOf(Turn("上一轮", "好", "succeeded", groups = s.prior))).also { assertTrue("$it", it is TaskState.Succeeded) }
         }
         return listOfNotNull(main, light).map { it.bodies.toList() }
@@ -240,7 +240,7 @@ class PrefixStabilityTest {
         assertTrue(bodies.any { ContextCompressor.HEADER in it.toString() })
         // 越过触发点的那一次压缩一次(改写一次),之后只追加,再长一个余量越过时才再压:30 步里改写两次
         // (80K 窗口:提示词和展开的工具约 20K,触发点 47K,压到 30K 以下;新增工具说明、折叠摘要里留的每步要点都会让后续越过触发点提前)
-        assertEquals(listOf(10, 18, 27), r.changed)
+        assertEquals(listOf(9, 18, 27), r.changed)
         assertTrue("${r.share}", r.share > 0.85)
     }
 

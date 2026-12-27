@@ -39,4 +39,14 @@ class ScreenOffReadinessTest {
         assertEquals(PlanUnlockReadiness.Blocked, unlockReadiness(DeviceAccessConfig(kind = pin, localBlocked = true), deviceSecure = true))
         assertEquals(PlanUnlockReadiness.Ready, unlockReadiness(DeviceAccessConfig(kind = pin, blocked = true), deviceSecure = true))
     }
+
+    @Test
+    fun virtualDisplaySkipsOnlyPhysicalUnlockReminders() {
+        for (unlock in listOf(PlanUnlockReadiness.NeedsCredential, PlanUnlockReadiness.Blocked)) {
+            val virtual = ScreenOffReadiness(true, PlanBatteryPolicy.Unrestricted, unlock, virtualDisplayWhileLocked = true)
+            assertEquals(0, virtual.pending)
+            assertEquals(1, virtual.copy(virtualDisplayWhileLocked = false).pending)
+            assertEquals(2, virtual.copy(exactAlarm = false, battery = PlanBatteryPolicy.Restricted).pending)
+        }
+    }
 }

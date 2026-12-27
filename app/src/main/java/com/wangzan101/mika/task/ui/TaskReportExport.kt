@@ -1,6 +1,7 @@
 package com.wangzan101.mika.task.ui
 
 import com.wangzan101.mika.core.miniapp.PageValues
+import com.wangzan101.mika.core.safety.gate.CurrencyMarks
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.font.FontStyle
@@ -23,7 +24,7 @@ object TaskReportExport {
         var fence: String? = null
         val important = buildList {
             if (Regex("票|价|预算|费用|酒店|price|cost|budget|fare|hotel", RegexOption.IGNORE_CASE).containsMatchIn(goal))
-                add("[¥￥$€]\\s?\\d[\\d,.]*(?:元)?|\\d[\\d,.]*\\s?(?:元|人民币)")
+                add(CurrencyMarks.SYMBOL + "\\s?\\d[\\d,.]*(?:元)?|\\d[\\d,.]*\\s?(?:元|人民币)")
             if (Regex("时间|日期|车|票|酒店|行程|出发|到达|预订|几点|周末|旅行|攻略|time|date|train|hotel|schedule", RegexOption.IGNORE_CASE).containsMatchIn(goal))
                 add("(?:\\d{4}年)?\\d{1,2}月(?:\\d{1,2}日)?|\\d{1,2}[:：]\\d{2}|[GDKTZC]\\d{2,5}")
         }.takeIf { it.isNotEmpty() }?.let { Regex(it.joinToString("|")) }

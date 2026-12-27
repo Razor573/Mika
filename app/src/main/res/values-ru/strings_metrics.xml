@@ -5,7 +5,6 @@
     <string name="metrics_act">Действия</string>
     <string name="metrics_other">Прочее (ожидание, повторы)</string>
     <string name="metrics_title">Статистика запусков</string>
-    <string name="metrics_sub">Время, обращения к модели и токены последних запусков</string>
     <string name="metrics_empty">Статистики пока нет. Поручите Mika что-нибудь, и она появится здесь.</string>
     <string name="metrics_note">Учитываются только последние запуски на этом телефоне (не более %1$d). Время отсчитывается с момента, когда Mika приступила к работе; первый отклик — это момент, когда вы впервые увидели, что она делает.</string>
     <string name="metrics_copy">Копировать JSON</string>

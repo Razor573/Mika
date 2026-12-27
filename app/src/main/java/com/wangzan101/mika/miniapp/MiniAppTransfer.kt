@@ -1,5 +1,6 @@
 package com.wangzan101.mika.miniapp
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
 import android.content.ContentResolver
 import android.content.Context
@@ -110,7 +111,7 @@ object MiniAppTransfer {
 
     /** 分享出去的文件名：小应用的名字只留字母、数字和少数标点。 */
     private fun fileName(name: String): String =
-        name.replace(UNSAFE_NAME, "_").trim('.', '_', ' ').take(60).ifEmpty { "mini-app" } + ".mikaapp"
+        name.replace(UNSAFE_NAME, "_").trim('.', '_', ' ').takeWhole(60).ifEmpty { "mini-app" } + ".mikaapp"
 
     // ---- 导入：拿到包 ----
 
@@ -219,7 +220,7 @@ object MiniAppTransfer {
         importData: (String, ByteArray) -> Int): InstallResult {
         require(origin != AppOrigin.Own) { "imported mini apps are never own" }
         val m = MiniAppPackage.stripBindings(content.manifest)
-        val outcome = save(m, content.files, origin, content.meta.note.take(MAX_NOTE))
+        val outcome = save(m, content.files, origin, content.meta.note.takeWhole(MAX_NOTE))
         val saved = outcome as? SaveOutcome.Saved ?: return InstallResult(outcome)
         val data = content.data ?: return InstallResult(outcome)
         return try {

@@ -18,6 +18,12 @@ internal object OpenAiCallProtocol {
     const val TRANSCRIBE_MODEL = "gpt-transcribe"
     const val VOICE = "marin"
 
+    // Self-hosted OpenAI-compatible servers (LocalAI) send a whole reply in one delta and repeat it in response.done.
+    const val MAX_FRAME_CHARS = 16 * 1024 * 1024
+    const val MAX_OUTPUT_BYTES = 24_000 * 2 * 300
+    // OpenAI-protocol servers generate audio faster than real time (LocalAI: whole reply at once), so a reply piles up ahead of playback.
+    const val MAX_PENDING_BYTES = MAX_OUTPUT_BYTES
+
     /**
      * 朗读(文字进、声音出)用的模型。OpenAI 的 `/v1/audio/speech` 模型(gpt-4o-mini-tts、tts-1 一族)2027-01-06 下线,
      * 官方替代 gpt-realtime-2.1-mini 只走 Realtime:https://developers.openai.com/api/docs/guides/text-to-speech
@@ -80,7 +86,7 @@ internal object OpenAiCallProtocol {
             .addQueryParameter("model", RetiredVoiceModels.current(parsed.host, VoiceCapability.REALTIME, model)).build()
     }
 
-    fun configure(config: VolcRealtimeConfig, transcriptionModel: String? = TRANSCRIBE_MODEL) = buildJsonObject {
+    fun configure(config: RealtimeSessionConfig, transcriptionModel: String? = TRANSCRIBE_MODEL) = buildJsonObject {
         put("type", "session.update")
         putJsonObject("session") {
             put("type", "realtime")
@@ -103,16 +109,23 @@ internal object OpenAiCallProtocol {
     }.toString()
 
     /** In-app call makes the model the front desk, so the spoken desk prompt leads the instructions. */
-    private fun instructions(config: VolcRealtimeConfig): String = if (config.agentTools) {
+    private fun instructions(config: RealtimeSessionConfig): String = if (config.agentTools) {
         listOf(DeskPrompt.user(spoken = true, persona = config.deskPersona, toolIndex = DeskToolIndex.text), config.systemPrompt)
             .filter { it.isNotBlank() }.joinToString("\n\n")
     } else config.systemPrompt
 
-    fun errorKind(error: JsonObject?): VolcRealtimeException.Kind = when (error?.string("code")) {
-        "invalid_api_key", "insufficient_permissions" -> VolcRealtimeException.Kind.AUTH
-        "rate_limit_exceeded", "insufficient_quota" -> VolcRealtimeException.Kind.RATE_LIMITED
-        else -> VolcRealtimeException.Kind.PROVIDER
+    fun errorKind(error: JsonObject?): RealtimeException.Kind = when (error?.string("code")) {
+        "invalid_api_key", "insufficient_permissions" -> RealtimeException.Kind.AUTH
+        "rate_limit_exceeded", "insufficient_quota" -> RealtimeException.Kind.RATE_LIMITED
+        else -> RealtimeException.Kind.PROVIDER
     }
+
+    /** 送上去的一小段声音(base64 PCM),带会话的帧编号。 */
+    fun audio(eventId: String, bytes: ByteArray, count: Int) = buildJsonObject {
+        put("type", "input_audio_buffer.append")
+        put("event_id", eventId)
+        put("audio", java.util.Base64.getEncoder().encodeToString(if (bytes.size == count) bytes else bytes.copyOf(count)))
+    }.toString()
 
     fun truncate(itemId: String, index: Int, playedMs: Int) = buildJsonObject {
         put("type", "conversation.item.truncate")

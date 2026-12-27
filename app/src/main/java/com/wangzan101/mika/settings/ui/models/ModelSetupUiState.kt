@@ -6,11 +6,13 @@ import com.wangzan101.mika.core.model.ApiKeyText
 import com.wangzan101.mika.core.model.ModelGroup
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.net.LocalHosts
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.ModelOption
 import com.wangzan101.mika.settings.ModelOptions
 import com.wangzan101.mika.settings.Provider
+import com.wangzan101.mika.settings.ProviderHttpHeader
 import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderConnection
 import com.wangzan101.mika.settings.ProviderPreset
@@ -192,7 +194,7 @@ data class AddForm(
     val defaultName: String
         get() = when {
             isCloudflare && accountId.isNotBlank() -> {
-                val shortId = if (accountId.length >= 8) "${accountId.take(4)}…${accountId.takeLast(4)}" else accountId
+                val shortId = if (accountId.length >= 8) "${accountId.takeWhole(4)}…${accountId.takeLast(4)}" else accountId
                 "$preset ($shortId)"
             }
             else -> ProviderConnection.nameForUrl(baseUrl)
@@ -241,6 +243,7 @@ data class ModelSetupUi(
     val groups: List<ModelGroup> = emptyList(),
     val keyed: Set<String> = emptySet(),
     val providerKeyMap: Map<String, List<String>> = emptyMap(),
+    val providerHeaders: Map<String, List<ProviderHttpHeader>> = emptyMap(),
     /** 各服务商池里被上游拒绝过(401/403)、这次运行里不再参与轮换的 Key,按服务商 id。 */
     val rejectedProviderKeys: Map<String, Set<String>> = emptyMap(),
     val listing: Map<String, ListState> = emptyMap(),

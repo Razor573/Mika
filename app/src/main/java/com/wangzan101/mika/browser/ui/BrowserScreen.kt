@@ -12,7 +12,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.webkit.MimeTypeMap
+import com.wangzan101.mika.media.Mimes
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.widget.Toast
@@ -432,7 +432,7 @@ private fun mediaPermissionText(resources: Array<String>): String = when {
 
 /** 网页给的文件类型换成系统选择器认的 MIME;扩展名查系统表,没有就用全部类型。 */
 private fun chooserMimeTypes(params: WebChromeClient.FileChooserParams): Array<String> =
-    ChooserMimeTypes.of(params.acceptTypes.toList()) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }.toTypedArray()
+    ChooserMimeTypes.of(params.acceptTypes.toList()) { Mimes.ofExtension(it) }.toTypedArray()
 
 @Composable
 private fun WebPermissionDialog(site: String, what: String, onAllow: () -> Unit, onDeny: () -> Unit) {

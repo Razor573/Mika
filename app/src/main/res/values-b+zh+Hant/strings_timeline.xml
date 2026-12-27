@@ -5,6 +5,7 @@
     <string name="tag_declined">你沒同意</string>
     <string name="tag_needs_ok">要你同意</string>
     <string name="tag_takeover">請你接手</string>
+    <string name="tag_takeover_unavailable">沒能請你接手</string>
     <string name="tag_barrier">遇到障礙</string>
     <string name="timing_unrecorded">耗時未記錄</string>
     <string name="timing_total">約 %1$s</string>

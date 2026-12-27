@@ -44,7 +44,7 @@ class ModelCallerRetryWaitTest {
     private val history = listOf(Message(Role.User, listOf(Part.Text("查一下")), Author.User))
 
     private fun caller(model: ChatModel, retry: RetryPolicy) =
-        ModelCaller(model, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, retry, {}, now).also { it.reset("") }
+        ModelCaller(model, toolDispatcher(FakeScreen()), null, retry, {}, now).also { it.reset("") }
 
     @Test fun retryWaitStartsAtTheFirstRequest() = runTest {
         val model = Scripted(now, 100, ModelError.Server(500))

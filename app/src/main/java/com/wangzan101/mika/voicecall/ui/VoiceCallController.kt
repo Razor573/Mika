@@ -18,15 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.ui.components.appDetailsIntent
 import com.wangzan101.mika.R
 import com.wangzan101.mika.calls.CallRealtimeSession
 import com.wangzan101.mika.calls.CallVoiceProfile
-import com.wangzan101.mika.calls.CallVoiceProtocol
-import com.wangzan101.mika.calls.VolcRealtimeClient
-import com.wangzan101.mika.calls.VolcRealtimeConfig
-import com.wangzan101.mika.calls.VolcRealtimeCredentials
-import com.wangzan101.mika.calls.VolcRealtimeException
+import com.wangzan101.mika.calls.RealtimeCredentials
+import com.wangzan101.mika.calls.RealtimeException
 import com.wangzan101.mika.core.agent.Turn as ChatTurn
 import com.wangzan101.mika.core.assembly.DeskToolIndex
 import com.wangzan101.mika.core.frontdesk.DeskPersona
@@ -41,6 +39,7 @@ import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.voice.cascade.CallUse
 import com.wangzan101.mika.voice.cascade.CascadeEngine
 import com.wangzan101.mika.voice.model.CallEngine
+import com.wangzan101.mika.voice.model.VoiceErrorCategory
 import com.wangzan101.mika.voice.model.VoiceModelEnvironment
 import com.wangzan101.mika.voice.model.VoiceModelError
 import com.wangzan101.mika.voice.ui.MicDenial
@@ -60,6 +59,7 @@ import com.wangzan101.mika.voicecall.deskReportSpeech
 import com.wangzan101.mika.voicecall.typedDeskResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import android.graphics.Bitmap
 import com.wangzan101.mika.voicecall.VoiceCallTaskLink
 import com.wangzan101.mika.voicecall.VoiceCallConversation
@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 一通通话的页面侧持有物:会话、前台有没有任务在办([busy])、免提、转写、上屏的对话流,以及页面此刻显不显;
@@ -131,22 +132,20 @@ class VoiceCallController(
     private var callScope: CoroutineScope? = null
 
     /** After migration both entry points resolve the active model through this one controller. */
-    private val realtime = VoiceModelEnvironment.get(deps.context).realtime
+    private val voiceEnvironment = VoiceModelEnvironment.get(deps.context)
+    private val realtime = voiceEnvironment.realtime
     private val cascade = CascadeEngine(deps.context)
 
     /** Standard calls (listen → think → speak) need no realtime model; their gate is the cascade's readiness. */
-    private fun standard(): Boolean = realtime.migrated && cascade.engine(CallUse.InApp) == CallEngine.Standard
+    private fun standard(): Boolean = cascade.engine(CallUse.InApp) == CallEngine.Standard
 
-    /** The active realtime profile; legacy reads the profile store, migrated reads the catalog. */
+    /** The active realtime profile, read from the catalog. */
     private fun activeProfile(): CallVoiceProfile? {
-        if (!realtime.migrated) return deps.profile()
         val ref = realtime.current() ?: return null
         return runCatching { realtime.profile(ref) }.getOrNull()
     }
 
-    private fun activeCredentials(profile: CallVoiceProfile): VolcRealtimeCredentials? =
-        if (realtime.migrated) runCatching { realtime.credentials() }.getOrNull()
-        else deps.credentials(profile.id)
+    private fun activeCredentials(): RealtimeCredentials? = runCatching { realtime.credentials() }.getOrNull()
 
     /** 拆掉当前通话的协程域(换新一通、收起终态通话、宿主离开时);会话自身已是终态或会被调用方先落终态。 */
     private fun cancelCallScope() {
@@ -183,12 +182,7 @@ class VoiceCallController(
             stage = VoiceCallStage.Gate(VoiceCallGateStage.NeedCredentials)
             return
         }
-        // 协议不支持应用内通话时不静默失败,门禁页说明并引到配置
-        if (!profile.protocol.supportsInAppCall) {
-            stage = VoiceCallStage.Gate(VoiceCallGateStage.UnsupportedProtocol)
-            return
-        }
-        if (!profile.credentialsConfigured || activeCredentials(profile) == null) {
+        if (!profile.credentialsConfigured || activeCredentials() == null) {
             stage = VoiceCallStage.Gate(VoiceCallGateStage.NeedCredentials)
             return
         }
@@ -285,7 +279,7 @@ class VoiceCallController(
         cancelCallScope()
         val standard = standard()
         val profile = if (standard) null else activeProfile()
-        if (!standard && (profile == null || !profile.protocol.supportsInAppCall)) {
+        if (!standard && profile == null) {
             stage = VoiceCallStage.Gate(VoiceCallGateStage.UnsupportedProtocol)
             return
         }
@@ -310,6 +304,7 @@ class VoiceCallController(
         val idleMinutes = VoiceModelEnvironment.get(deps.context).catalog.state.value.selections.idleMinutes
         val callScope = CoroutineScope(SupervisorJob(deps.scope.coroutineContext[kotlinx.coroutines.Job]) + Dispatchers.Default)
         this.callScope = callScope
+        val deskToolJobs = ConcurrentHashMap<String, Job>()
         session = VoiceCallSession(
             scope = callScope,
             audio = AndroidVoiceCallAudio(deps.context),
@@ -327,26 +322,32 @@ class VoiceCallController(
                             meter = deps.meter(conversation),
                         ).also { currentRealtime = it }
                     } catch (e: VoiceModelError) {
-                        throw VolcRealtimeException(VolcRealtimeException.Kind.AUTH)
+                        val kind = when (e.category) {
+                            VoiceErrorCategory.UNSUPPORTED -> RealtimeException.Kind.MODEL_UNAVAILABLE
+                            VoiceErrorCategory.AUTH_FAILED -> RealtimeException.Kind.AUTH
+                            VoiceErrorCategory.RATE_LIMITED -> RealtimeException.Kind.RATE_LIMITED
+                            VoiceErrorCategory.TIMEOUT -> RealtimeException.Kind.TIMEOUT
+                            VoiceErrorCategory.NETWORK -> RealtimeException.Kind.NETWORK
+                            VoiceErrorCategory.MISSING_CREDENTIALS,
+                            VoiceErrorCategory.INCOMPLETE_CONFIG -> RealtimeException.Kind.AUTH
+                            VoiceErrorCategory.PROTOCOL_ERROR,
+                            VoiceErrorCategory.SYSTEM_UNAVAILABLE,
+                            VoiceErrorCategory.CANCELLED -> RealtimeException.Kind.PROTOCOL
+                        }
+                        throw RealtimeException(kind)
                     }
                 }
                 val profile = profile!!
-                val credentials = activeCredentials(profile)
-                    ?: throw VolcRealtimeException(VolcRealtimeException.Kind.AUTH)
+                val credentials = activeCredentials()
+                    ?: throw RealtimeException(RealtimeException.Kind.AUTH)
                 // 实时模型没有每轮的背景附注:开场时把任务板和相关记忆放进说明(记忆按这条会话最近一句用户原话检索一次),
                 // 之后的变化由前台汇报念给它听。
-                val board = deps.desks.background(conversation).opening(deps.turns(conversation)).orEmpty().take(MAX_OPENING_BOARD_CHARS)
-                VolcRealtimeClient(endpoint = profile.endpoint).connect(
-                    credentials,
-                    VolcRealtimeConfig(
-                        systemPrompt = board,
-                        speaker = profile.speaker,
-                        model = profile.model,
-                        agentTools = true,
-                        protocol = profile.protocol,
-                        deskPersona = deps.persona(),
-                    ),
-                ).also { currentRealtime = it }
+                val board = deps.desks.background(conversation).opening(deps.turns(conversation)).orEmpty().takeWhole(MAX_OPENING_BOARD_CHARS)
+                // 连接实现按档案上的协议向登记处要;模型当前台(前台说明在前、任务板在后,带前台的用户工具)用 desk 交代,
+                // 怎么放进各自的握手由协议自己管。直接用协议的连接实现,出的错是原始的连接错误,会话按它分类提示。
+                voiceEnvironment.registry.realtimeProvider(profile.protocol)
+                    .connect(profile, credentials, board, desk = deps.persona())
+                    .also { currentRealtime = it }
             },
             greeting = tr(R.string.voicecall_greeting),
             echoWindow = echoWindow,
@@ -356,10 +357,16 @@ class VoiceCallController(
             idleLine = tr(R.string.voicecall_idle_line),
             requestGate = gate,
             onDeskCall = { callId, name, args ->
-                callScope.launch {
+                val job = callScope.launch(start = CoroutineStart.LAZY) {
                     val result = bridge.onFunctionCall(callId, name, args)
                     startedTask(result)?.let(transcript::onTask)
                 }
+                deskToolJobs[callId] = job
+                job.invokeOnCompletion { deskToolJobs.remove(callId, job) }
+                job.start()
+            },
+            onDeskCallCancellation = { callIds ->
+                callIds.forEach { deskToolJobs[it]?.cancel() }
             },
             onTypedText = { text ->
                 callScope.launch {
@@ -433,8 +440,6 @@ class VoiceCallDeps(
     val scope: CoroutineScope,
     /** 应用级作用域(比页面长寿):页面销毁后仍要跑完的收尾用它。 */
     val appScope: CoroutineScope,
-    val profile: () -> CallVoiceProfile,
-    val credentials: (String) -> VolcRealtimeCredentials?,
     val foregroundResumed: StateFlow<Boolean>,
     /** 各会话的前台:通话接着发起会话的那一个。 */
     val desks: DeskRegistry,

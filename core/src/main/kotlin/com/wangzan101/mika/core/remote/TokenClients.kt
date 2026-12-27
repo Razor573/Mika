@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.remote
 
+import com.wangzan101.mika.core.model.takeWhole
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,7 +72,7 @@ class TokenClients(
     @Synchronized fun issue(token: String, source: String) {
         val now = clock()
         prune(now)
-        val id = "t" + newToken().take(12)
+        val id = "t" + newToken().takeWhole(12)
         map[id] = Entry(id = id, kind = TokenKind.Own.name, source = source, hash = hash(token), createdAt = now)
         persist(now)
     }
@@ -123,7 +125,7 @@ class TokenClients(
 
     private fun persist(now: Long) {
         lastSaved = now
-        runCatching { save(json.encodeToString(Stored.serializer(), Stored(map.values.toList()))) }
+        runCatchingLogged("remote token clients write") { save(json.encodeToString(Stored.serializer(), Stored(map.values.toList()))) }
         publish()
     }
 
@@ -153,6 +155,6 @@ class TokenClients(
             Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.UTF_8)))
 
         /** 「claude-code/2.1」「mika-cli/0.1.62」这类写法去掉版本号;名字长度有上限,没报为空。 */
-        fun normalize(raw: String?): String = raw?.trim()?.substringBefore('/')?.trim()?.take(64).orEmpty()
+        fun normalize(raw: String?): String = raw?.trim()?.substringBefore('/')?.trim()?.takeWhole(64).orEmpty()
     }
 }

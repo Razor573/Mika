@@ -110,6 +110,7 @@
     <string name="licenses_note_kotlin">%1$s 등, 그리고 %2$s. %3$s</string>
     <string name="licenses_note_otel">상세 트레이스의 OTLP 메시지 정의. %1$s</string>
     <string name="licenses_note_protobuf">상세 트레이스의 Protobuf 인코딩. %1$s</string>
+    <string name="licenses_note_webrtc">버전 %1$s. ChatGPT Skydive 실시간 조작에서 화면 전송과 명령 주고받기에 사용합니다. 라이선스 원문은 assets/licenses/WebRTC.txt. %2$s</string>
     <string name="licenses_note_okhttp">버전 %1$s. 모델 API 접속에 사용합니다. %2$s</string>
     <string name="licenses_note_okio">버전 %1$s. OkHttp의 종속 라이브러리. %2$s</string>
     <string name="licenses_note_androidx">%1$s 등 UI 및 시스템 컴포넌트 라이브러리. %2$s</string>

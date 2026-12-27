@@ -45,13 +45,16 @@ internal fun ShellService.launchOptions(displayId: Int): ActivityOptions {
     return ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
 }
 
+/** [ShellService.startActivityAsUser] 的参数:[count] 是那台系统上这个方法的参数个数(12 个的多一个 callingFeatureId)。 */
+internal fun startAsUserArgs(count: Int, intent: Intent, resolvedType: String?, options: Bundle, userId: Int): Array<Any?> {
+    val head = if (count == 12) arrayOf<Any?>(null, ShellContext.SHELL_PACKAGE, null) else arrayOf<Any?>(null, ShellContext.SHELL_PACKAGE)
+    return arrayOf(*head, intent, resolvedType, null, null, 0, 0, null, options, userId)
+}
+
 internal fun ShellService.startAsShell(intent: Intent, resolvedType: String?, options: Bundle, userId: Int, what: String): Boolean {
-    // (caller, callingPackage, callingFeatureId, intent, resolvedType, resultTo, resultWho,
-    //  requestCode, flags, profilerInfo, options, userId)
-    val result = startActivityAsUser.invoke(
-        taskManager, null, ShellContext.SHELL_PACKAGE, null, intent, resolvedType, null, null,
-        0, 0, null, options, userId,
-    ) as Int
+    // 安卓 11 起:(caller, callingPackage, callingFeatureId, intent, resolvedType, resultTo, resultWho,
+    //  requestCode, flags, profilerInfo, options, userId);更早没有 callingFeatureId
+    val result = startActivityAsUser.invoke(taskManager, *startAsUserArgs(startActivityAsUser.parameterTypes.size, intent, resolvedType, options, userId)) as Int
     if (result < 0) MikaLog.w(TAG, "startActivityAsUser($what) -> $result")
     return result >= 0
 }

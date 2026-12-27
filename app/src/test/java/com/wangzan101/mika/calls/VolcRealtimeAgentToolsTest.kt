@@ -1,5 +1,6 @@
 package com.wangzan101.mika.calls
 
+import com.wangzan101.mika.voice.model.RealtimeProtocol
 import com.wangzan101.mika.core.assembly.DeskToolIndex
 import com.wangzan101.mika.core.frontdesk.DeskPersona
 import com.wangzan101.mika.core.frontdesk.DeskPrompt
@@ -46,7 +47,7 @@ class VolcRealtimeAgentToolsTest {
 
     @Test fun disabledAgentToolsSendNoUpdateAndKeepInstructionsUntouched() = runBlocking {
         fixture {
-            val session = client.connect(credentials, VolcRealtimeConfig(systemPrompt = "照着说。"))
+            val session = client.connect(credentials, RealtimeSessionConfig(systemPrompt = "照着说。"))
             val create = nextMessage()
             assertEquals("session.create", create.type)
             val created = create.getValue("session").jsonObject
@@ -60,7 +61,7 @@ class VolcRealtimeAgentToolsTest {
     @Test fun enabledAgentToolsRegisterDeskToolsAndWaitForTheAck() = runBlocking {
         fixture(autoAck = false) {
             val connecting = async {
-                client.connect(credentials, VolcRealtimeConfig(systemPrompt = "照着说。", agentTools = true))
+                client.connect(credentials, RealtimeSessionConfig(systemPrompt = "照着说。", agentTools = true))
             }
             val create = nextMessage()
             assertEquals("session.create", create.type)
@@ -93,7 +94,7 @@ class VolcRealtimeAgentToolsTest {
 
     @Test fun blankPromptStillCarriesTheDeskPrompt() = runBlocking {
         fixture {
-            val session = client.connect(credentials, VolcRealtimeConfig(agentTools = true))
+            val session = client.connect(credentials, RealtimeSessionConfig(agentTools = true))
             val create = nextMessage()
             assertEquals("session.create", create.type)
             val instructions = create.getValue("session").jsonObject.getValue("instructions").jsonPrimitive.content
@@ -107,7 +108,7 @@ class VolcRealtimeAgentToolsTest {
         fixture {
             val session = client.connect(
                 credentials,
-                VolcRealtimeConfig(enablePhoneDtmf = true, agentTools = true),
+                RealtimeSessionConfig(enablePhoneDtmf = true, agentTools = true),
             )
             assertEquals("session.create", nextMessage().type)
             val update = nextMessage()
@@ -122,7 +123,7 @@ class VolcRealtimeAgentToolsTest {
     }
 
     @Test fun agentToolsRideOnTheOpenAiProtocol() {
-        val config = VolcRealtimeConfig(agentTools = true, protocol = CallVoiceProtocol.OPENAI_REALTIME)
+        val config = RealtimeSessionConfig(agentTools = true, protocol = RealtimeProtocol.OpenAiRealtime)
         val session = Json.parseToJsonElement(OpenAiCallProtocol.configure(config))
             .jsonObject.getValue("session").jsonObject
         val names = session.getValue("tools").jsonArray
@@ -136,12 +137,12 @@ class VolcRealtimeAgentToolsTest {
     @Test fun dispatchCallsArriveWithFullLengthWordsAndGetResults() = runBlocking {
         fixture {
             val session = connectAgent()
-            val events = Channel<VolcRealtimeEvent>(32)
+            val events = Channel<RealtimeEvent>(32)
             val collector = async { session.events.collect { events.send(it) } }
             // Longer than the 256-char DTMF argument cap, well within the 4096-char utterance cap.
             val utterance = "把这段话完整交给任务系统执行" + "，一字不落".repeat(500)
             peer().send(functionFrame(item("call-1", DeskTools.DISPATCH, """{"words":"$utterance","title":"转交"}""")))
-            val call = nextEvent(events) as VolcRealtimeEvent.FunctionCall
+            val call = nextEvent(events) as RealtimeEvent.FunctionCall
             assertEquals("call-1", call.callId)
             assertEquals(DeskTools.DISPATCH, call.name)
             assertEquals(utterance, call.arguments.getValue("words").jsonPrimitive.content)
@@ -158,7 +159,7 @@ class VolcRealtimeAgentToolsTest {
     @Test fun fullLengthWordsWithTitleAndNoteArriveEvenWhenEscaped() = runBlocking {
         fixture {
             val session = connectAgent()
-            val events = Channel<VolcRealtimeEvent>(32)
+            val events = Channel<RealtimeEvent>(32)
             val collector = async { session.events.collect { events.send(it) } }
             val words = "订".repeat(VolcRealtimeProtocol.MAX_UTTERANCE_CHARS)
             val title = "题".repeat(VolcRealtimeProtocol.MAX_FUNCTION_ARGUMENT_CHARS)
@@ -167,7 +168,7 @@ class VolcRealtimeAgentToolsTest {
             fun escaped(text: String) = text.map { "\\u%04x".format(it.code) }.joinToString("")
             val raw = """{"words":"${escaped(words)}","title":"${escaped(title)}","note":"${escaped(note)}"}"""
             peer().send(functionFrame(item("full", DeskTools.DISPATCH, raw)))
-            val call = nextEvent(events) as VolcRealtimeEvent.FunctionCall
+            val call = nextEvent(events) as RealtimeEvent.FunctionCall
             assertEquals(words, call.arguments.getValue("words").jsonPrimitive.content)
             assertEquals(note, call.arguments.getValue("note").jsonPrimitive.content)
             finish(session)
@@ -183,11 +184,11 @@ class VolcRealtimeAgentToolsTest {
     @Test fun aNoticeEndsSpokenOnlyWhenItsResponseFinishes() = runBlocking {
         fixture {
             val session = connectAgent()
-            val events = Channel<VolcRealtimeEvent>(32)
+            val events = Channel<RealtimeEvent>(32)
             val collector = async { session.events.collect { events.send(it) } }
             // 上一句还在播:它播完不算这条汇报说完。等客户端认到它开播再交汇报,慢机器上也是这个先后
             peer().send(audio(VolcRealtimeProtocol.AUDIO_STARTED, "r0"))
-            withTimeout(3_000) { while (events.receive() !is VolcRealtimeEvent.AssistantAudioStarted) Unit }
+            withTimeout(3_000) { while (events.receive() !is RealtimeEvent.AssistantAudioStarted) Unit }
             val ends = Channel<Boolean>(4)
             assertTrue(session.sendNotice("订日料那件,办好了") { ends.trySend(it) })
             val notice = nextMessage()
@@ -238,7 +239,7 @@ class VolcRealtimeAgentToolsTest {
     @Test fun oversizedOrMalformedDeskArgumentsAreAnsweredWithErrors() = runBlocking {
         fixture {
             val session = connectAgent()
-            val events = Channel<VolcRealtimeEvent>(32)
+            val events = Channel<RealtimeEvent>(32)
             val collector = async { session.events.collect { events.send(it) } }
             val cases = listOf(
                 item("huge", DeskTools.DISPATCH, """{"words":"${"字".repeat(VolcRealtimeProtocol.maxArgumentCharsFor(DeskTools.DISPATCH))}","title":"x"}"""),
@@ -267,11 +268,11 @@ class VolcRealtimeAgentToolsTest {
 
     @Test fun phoneCallsOnlyLetAskOwnerThroughNotTheUserDeskTools() = runBlocking {
         fixture {
-            val session = connectAgent(VolcRealtimeConfig(enablePhoneDtmf = true))
-            val events = Channel<VolcRealtimeEvent>(32)
+            val session = connectAgent(RealtimeSessionConfig(enablePhoneDtmf = true))
+            val events = Channel<RealtimeEvent>(32)
             val collector = async { session.events.collect { events.send(it) } }
             peer().send(functionFrame(item("ask", DeskTools.ASK_OWNER, """{"question":"对方问能不能改到周日"}""")))
-            val call = nextEvent(events) as VolcRealtimeEvent.FunctionCall
+            val call = nextEvent(events) as RealtimeEvent.FunctionCall
             assertEquals(DeskTools.ASK_OWNER, call.name)
             assertEquals("对方问能不能改到周日", call.arguments.getValue("question").jsonPrimitive.content)
             // 用户前台的派活工具在电话里没登记,客户端自己回 unsupported_tool,不交给上层
@@ -288,16 +289,16 @@ class VolcRealtimeAgentToolsTest {
 
     @Test fun toolSetupTimeoutIsBoundedAndNeverRetries() = runBlocking {
         fixture(autoAck = true, ackTools = false, timeoutMs = 250) {
-            val failure = runCatching { client.connect(credentials, VolcRealtimeConfig(agentTools = true)) }
+            val failure = runCatching { client.connect(credentials, RealtimeSessionConfig(agentTools = true)) }
                 .exceptionOrNull()
-            assertEquals(VolcRealtimeException.Kind.TIMEOUT, (failure as VolcRealtimeException).kind)
+            assertEquals(RealtimeException.Kind.TIMEOUT, (failure as RealtimeException).kind)
             assertEquals("session.create", nextMessage().type)
             assertEquals("session.update", nextMessage().type)
             assertEquals(1, server.requestCount)
         }
     }
 
-    private val credentials = VolcRealtimeCredentials(apiKey = "local-test-key")
+    private val credentials = RealtimeCredentials(apiKey = "local-test-key")
     private val JsonObject.type get() = getValue("type").jsonPrimitive.content
 
     private fun item(id: String, name: String, arguments: String) = buildJsonObject {
@@ -309,20 +310,20 @@ class VolcRealtimeAgentToolsTest {
         put("items", JsonArray(items.toList()))
     }.toString()
 
-    private suspend fun nextEvent(events: Channel<VolcRealtimeEvent>) = withTimeout(3_000) { events.receive() }
+    private suspend fun nextEvent(events: Channel<RealtimeEvent>) = withTimeout(3_000) { events.receive() }
 
-    private inner class Fixture(val server: MockWebServer, val client: VolcRealtimeClient, val scope: CoroutineScope) : CoroutineScope by scope {
+    private inner class Fixture(val server: MockWebServer, val client: RealtimeDialogueClient, val scope: CoroutineScope) : CoroutineScope by scope {
         val messages = Channel<JsonObject>(32)
         val socket = CompletableDeferred<WebSocket>()
         suspend fun peer() = withTimeout(3_000) { socket.await() }
         suspend fun nextMessage() = withTimeout(3_000) { messages.receive() }
-        suspend fun connectAgent(config: VolcRealtimeConfig = VolcRealtimeConfig(agentTools = true)): VolcRealtimeSession {
+        suspend fun connectAgent(config: RealtimeSessionConfig = RealtimeSessionConfig(agentTools = true)): RealtimeDialogueSession {
             val session = client.connect(credentials, config)
             assertEquals("session.create", nextMessage().type)
             assertEquals("session.update", nextMessage().type)
             return session
         }
-        suspend fun finish(session: VolcRealtimeSession) {
+        suspend fun finish(session: RealtimeDialogueSession) {
             session.close()
             assertEquals("session.close", nextMessage().type)
             withTimeout(3_000) { session.awaitClosed() }
@@ -337,7 +338,7 @@ class VolcRealtimeAgentToolsTest {
     ) = coroutineScope {
         val server = MockWebServer()
         val http = OkHttpClient()
-        val fixture = Fixture(server, VolcRealtimeClient(http, server.url("/realtime").toString(), timeoutMs, 250), this)
+        val fixture = Fixture(server, RealtimeDialogueClient(http, server.url("/realtime").toString(), timeoutMs, 250), this)
         server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) { fixture.socket.complete(webSocket) }
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -361,7 +362,7 @@ class VolcRealtimeAgentToolsTest {
     // 实时通话的前台说明也带用户选的人格:称呼进第一句,人格层接在前台说明后面,开场的任务板在最后
     @Test fun realtimeDeskInstructionsCarryThePersona() {
         val layer = PersonaPrompt.layer("温柔", "说话温柔一点。", assistant = "小薇")!!
-        val config = VolcRealtimeConfig(systemPrompt = "任务板", agentTools = true, deskPersona = DeskPersona("小薇", layer))
+        val config = RealtimeSessionConfig(systemPrompt = "任务板", agentTools = true, deskPersona = DeskPersona("小薇", layer))
         val session = Json.parseToJsonElement(VolcRealtimeProtocol.create("e1", config)).jsonObject.getValue("session").jsonObject
         val instructions = session.getValue("instructions").jsonPrimitive.content
         assertEquals(DeskPrompt.user(spoken = true, persona = DeskPersona("小薇", layer), toolIndex = DeskToolIndex.text) + "\n\n任务板", instructions)

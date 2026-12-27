@@ -34,14 +34,66 @@ class SelfCheckRunnerTest {
     }
 
     @Test
-    fun runsEveryCheckInOrderAndReleasesOnce() = runTest {
+    fun runsEveryCheckOnceAndReleasesOnce() = runTest {
         val port = FakePort(facts)
         val s = SelfCheckRunner(port, now = { testScheduler.currentTime }).run()
-        assertEquals(SelfCheck.entries, port.calls)
+        assertEquals(SelfCheck.entries.toSet(), port.calls.toSet())
+        assertEquals(SelfCheck.entries.size, port.calls.size)
+        // 依赖项和只排先后的项都在它之前跑完
+        for (c in SelfCheck.entries) for (d in c.needs + c.after) {
+            assertTrue("${c.name} before ${d.name}", port.calls.indexOf(d) < port.calls.indexOf(c))
+        }
         assertEquals(SelfCheckState.Phase.Done, s.phase)
         assertTrue(s.results.all { it.status == CheckStatus.Pass })
         assertEquals(1, port.released)
         assertEquals(facts, s.facts)
+    }
+
+    @Test
+    fun independentChecksRunTogether() = runTest {
+        // 内置浏览器、沙箱、助手各要 4 秒:并行跑时整次约 4 秒,不是一个接一个等十几秒
+        val port = FakePort(
+            facts,
+            mapOf(
+                SelfCheck.BROWSER to { delay(4_000); CheckOutcome.pass("ok") },
+                SelfCheck.SANDBOX to { delay(4_000); CheckOutcome.pass("ok") },
+                SelfCheck.HELPER to { delay(4_000); CheckOutcome.pass("ok") },
+            ),
+        )
+        val s = SelfCheckRunner(port, now = { testScheduler.currentTime }).run()
+        assertEquals(CheckStatus.Pass, s.of(SelfCheck.BROWSER).status)
+        assertEquals(CheckStatus.Pass, s.of(SelfCheck.SANDBOX).status)
+        assertEquals(CheckStatus.Pass, s.of(SelfCheck.HELPER).status)
+        assertEquals(CheckStatus.Pass, s.of(SelfCheck.STAYS_ALIVE).status)
+        assertEquals(4_000L, s.elapsedMs)
+    }
+
+    @Test
+    fun checksThatShareTheVirtualScreenNeverOverlap() = runTest {
+        // 点按和打字、持续观察、主屏检查都落在同一块虚拟屏上:后一项要等前一项跑完(不管它成没成)
+        val deviceFacts = facts
+        val active = mutableSetOf<SelfCheck>()
+        var overlap: String? = null
+        val port = object : SelfCheckPort {
+            override suspend fun facts(): DeviceFacts = deviceFacts
+            override suspend fun check(check: SelfCheck): CheckOutcome {
+                if (check in setOf(SelfCheck.ACTIONS, SelfCheck.STAYS_ALIVE, SelfCheck.MAIN_SCREEN)) {
+                    if (active.isNotEmpty()) overlap = "${check.name} started while $active"
+                    active += check
+                    delay(1_000)
+                    active -= check
+                }
+                return CheckOutcome.pass("ok")
+            }
+            override suspend fun release() {}
+        }
+        val s = SelfCheckRunner(port, now = { testScheduler.currentTime }).run()
+        assertNull(overlap)
+        assertEquals(CheckStatus.Pass, s.of(SelfCheck.ACTIONS).status)
+        assertEquals(CheckStatus.Pass, s.of(SelfCheck.STAYS_ALIVE).status)
+        assertEquals(CheckStatus.Pass, s.of(SelfCheck.MAIN_SCREEN).status)
+        // 三样串行:一共 3 秒
+        assertEquals(3_000L, s.elapsedMs)
     }
 
     @Test
@@ -116,21 +168,22 @@ class SelfCheckRunnerTest {
     }
 
     @Test
-    fun theTotalBudgetSkipsWhatIsLeft() = runTest {
-        // 每项用掉 4 秒,总时限 18 秒:前四项跑完,第五项只剩 2 秒、超时,之后的都因时间用完跳过
-        val port = object : SelfCheckPort {
-            override suspend fun facts(): DeviceFacts { delay(4_000); return facts }
-            override suspend fun check(check: SelfCheck): CheckOutcome { delay(4_000); return CheckOutcome.pass("ok") }
-            override suspend fun release() {}
-        }
-        val s = SelfCheckRunner(port, now = { testScheduler.currentTime }, budgetMs = 18_000).run()
-        for (c in listOf(SelfCheck.DEVICE, SelfCheck.PERMISSIONS, SelfCheck.HELPER, SelfCheck.VIRTUAL_DISPLAY)) assertEquals(c.name, CheckStatus.Pass, s.of(c).status)
-        assertEquals("timed out after 2 s", s.of(SelfCheck.APP_LAUNCH).detail)
-        assertEquals(SelfCheck.APP_LAUNCH, s.of(SelfCheck.SCREEN_READING).blockedBy)
-        for (c in listOf(SelfCheck.MAIN_SCREEN, SelfCheck.BROWSER, SelfCheck.SANDBOX, SelfCheck.APP_COPIES)) {
-            assertEquals(c.name, CheckStatus.Skipped, s.of(c).status)
-            assertEquals(c.name, Advice.OutOfTime, s.of(c).advice)
-        }
+    fun theTotalBudgetLimitsWhatStartsLate() = runTest {
+        // 总预算 6 秒:助手用掉 4 秒,虚拟屏 4 秒后才开始、只剩 2 秒,要跑 4 秒的活按 2 秒超时
+        val port = FakePort(
+            facts,
+            mapOf(
+                SelfCheck.HELPER to { delay(4_000); CheckOutcome.pass("ok") },
+                SelfCheck.VIRTUAL_DISPLAY to { delay(4_000); CheckOutcome.pass("ok") },
+            ),
+        )
+        val s = SelfCheckRunner(port, now = { testScheduler.currentTime }, budgetMs = 6_000).run()
+        assertEquals(CheckStatus.Pass, s.of(SelfCheck.HELPER).status)
+        assertEquals(CheckStatus.Fail, s.of(SelfCheck.VIRTUAL_DISPLAY).status)
+        assertEquals("timed out after 2 s", s.of(SelfCheck.VIRTUAL_DISPLAY).detail)
+        assertEquals(Advice.TimedOut, s.of(SelfCheck.VIRTUAL_DISPLAY).advice)
+        assertEquals(SelfCheck.VIRTUAL_DISPLAY, s.of(SelfCheck.APP_LAUNCH).blockedBy)
+        assertEquals(6_000L, s.elapsedMs)
     }
 
     @Test
@@ -147,7 +200,9 @@ class SelfCheckRunnerTest {
         assertEquals(SelfCheckState.Phase.Cancelled, s.phase)
         assertEquals(1, port.released)
         assertEquals(CheckStatus.Pass, s.of(SelfCheck.ACTIONS).status)
-        for (c in listOf(SelfCheck.STAYS_ALIVE, SelfCheck.MAIN_SCREEN, SelfCheck.APP_COPIES)) {
+        // 并行跑:不靠虚拟屏的「另一份 App」在取消前已经跑完,等「持续运行」的主屏检查还没开始
+        assertEquals(CheckStatus.Pass, s.of(SelfCheck.APP_COPIES).status)
+        for (c in listOf(SelfCheck.STAYS_ALIVE, SelfCheck.MAIN_SCREEN)) {
             assertEquals(c.name, CheckStatus.Skipped, s.of(c).status)
             assertEquals(c.name, Advice.Cancelled, s.of(c).advice)
         }

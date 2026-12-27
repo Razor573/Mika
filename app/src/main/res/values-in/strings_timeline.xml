@@ -5,6 +5,7 @@
     <string name="tag_declined">Anda menolak</string>
     <string name="tag_needs_ok">Perlu persetujuan Anda</string>
     <string name="tag_takeover">Meminta Anda mengambil alih</string>
+    <string name="tag_takeover_unavailable">Tidak bisa meminta Anda mengambil alih</string>
     <string name="tag_barrier">Terhalang</string>
     <string name="timing_unrecorded">Waktu tidak tercatat</string>
     <string name="timing_total">sekitar %1$s</string>

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.remote.OAuthClientInfo
 import com.wangzan101.mika.core.remote.RelayState
 import com.wangzan101.mika.core.remote.RemoteTransport
@@ -128,7 +129,6 @@ internal data class ConnectAiUi(
         }
         ConnectedAi("token:${it.id}", it.name, it.via, how, null, it.firstAt, it.lastAt)
     }).sortedByDescending { it.lastAt ?: it.firstAt }
-    val aiCount: Int get() = clients.size + tokenClients.size
     /** 点开的那个 AI;已移除时为 null。 */
     val selectedAi: ConnectedAi? get() = selected?.let { k -> ais.firstOrNull { it.key == k } }
     val remoteOn: Boolean get() = if (tailscaleMode) tailscaleOn else relayPaired && relayEnabled
@@ -388,13 +388,6 @@ private fun Pill(text: String, onClick: () -> Unit, tag: String? = null, enabled
         modifier = if (tag != null) Modifier.testTag(tag) else Modifier)
 }
 
-/** 会断开连接的动作:红字。 */
-@Composable
-private fun Danger(text: String, onClick: () -> Unit, tag: String? = null) {
-    Text(text, (if (tag != null) Modifier.testTag(tag) else Modifier).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
-        .padding(horizontal = 6.dp, vertical = 6.dp), style = MikaType.Body, color = MikaTheme.colors.bad)
-}
-
 /** 一行:可选的标题,下面一个等宽的值(地址、令牌),右边「复制」。 */
 @Composable
 private fun ValueRow(title: String?, value: String, copy: (String) -> Unit, shown: String = value, tag: String? = null,
@@ -439,7 +432,7 @@ private fun Mono(text: String, tag: String? = null) {
         fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-private fun masked(token: String) = token.take(6) + "…" + token.takeLast(4)
+private fun masked(token: String) = token.takeWhole(6) + "…" + token.takeLast(4)
 
 // ---- 远程连接(Tailscale) ----
 

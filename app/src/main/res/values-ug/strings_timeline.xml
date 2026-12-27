@@ -5,6 +5,7 @@
     <string name="tag_declined">سىز قوشۇلمىدىڭىز</string>
     <string name="tag_needs_ok">قوشۇلۇشىڭىز كېرەك</string>
     <string name="tag_takeover">سىز ئۆتكۈزۈۋېلىڭ</string>
+    <string name="tag_takeover_unavailable">ئۆتكۈزۈۋېلىشنى سورىيالمىدى</string>
     <string name="tag_barrier">توسالغۇغا ئۇچرىدى</string>
     <string name="timing_unrecorded">سەرپ بولغان ۋاقىت خاتىرىلەنمىگەن</string>
     <string name="timing_total">تەخمىنەن %1$s</string>

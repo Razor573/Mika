@@ -9,8 +9,6 @@
     <string name="model_context_range">%1$d–%2$d token تولدۇرغىلى بولىدۇ</string>
     <string name="model_context_effective">كۈچكە ئىگە كۆزنەك %1$d · قوزغىتىش نۇقتىسى %2$d token</string>
     <string name="model_context_save_failed">تەڭشەكنى ساقلىغىلى بولمىدى، مودېلنى قايتا ئېچىپ يەنە سىناڭ.</string>
-    <string name="models_lead">ھەر بىر ئىشقا قايسى مودېلنى ئىشلىتىشنى «ئىشلىتىلىش» تىن تاللاڭ؛ مودېللار تۆۋەندە ئۇلانغان مۇلازىمەت تەمىنلىگۈچىلەردىن كېلىدۇ.</string>
-    <string name="models_roles">ئىشلىتىلىش</string>
     <string name="models_providers">مۇلازىمەت تەمىنلىگۈچى</string>
     <plurals name="models_providers_count">
         <item quantity="one">%1$d تەمىنلىگۈچى</item>
@@ -39,7 +37,6 @@
     <string name="models_list_failed">مودېللارنى تىزىش مەغلۇپ بولدى</string>
     <string name="models_url">ئادرېس</string>
     <string name="models_key_saved">ساقلاندى</string>
-    <string name="models_change">ئالماشتۇرۇش</string>
     <string name="models_change_key">API Key نى ئالماشتۇرۇش</string>
     <string name="save">ساقلاش</string>
     <string name="models_models">مودېل</string>
@@ -99,7 +96,7 @@
     </plurals>
     <string name="models_used_by">%1$s ئىشلىتىۋاتىدۇ</string>
     <string name="chatgpt_use_plan_title">ChatGPT يۈرۈشلۈك مۇلازىمىتىڭىزنى ئىشلىتىش</string>
-    <string name="chatgpt_use_plan_body">ChatGPT Plus / Pro يۈرۈشلۈك مۇلازىمىتىڭىزدىكى ئىشلىتىش مىقدارى ئىشلىتىلىدۇ، مۇكا ئايرىم ھەق ئالمايدۇ.</string>
+    <string name="chatgpt_use_plan_body">ChatGPT Go / Plus / Pro / Business يۈرۈشلۈك مۇلازىمىتىڭىزدىكى ئىشلىتىش مىقدارى ئىشلىتىلىدۇ، مۇكا ئايرىم ھەق ئالمايدۇ.</string>
     <string name="chatgpt_continue">ChatGPT بىلەن داۋاملاشتۇرۇش</string>
     <string name="chatgpt_waiting">توركۆرگۈدە كىرىشنى تاماملاپ، ئاندىن مۇكاغا قايتىڭ.</string>
     <string name="chatgpt_welcome_title">ChatGPT يۈرۈشلۈك مۇلازىمىتىڭىز ئىشلىتىلىۋاتىدۇ</string>
@@ -111,7 +108,7 @@
     <string name="chatgpt_manage_usage">ئىشلىتىش مىقدارىنى باشقۇرۇش</string>
     <string name="chatgpt_plan_note">Plus نىڭ ھەر 5 سائەتلىك ئىشلىتىش مىقدارى يۈرۈشلۈك مۇلازىمەتنى ئىشلىتىدىغان باشقا ئەپلىرىڭىز بىلەن ئورتاق.</string>
     <string name="chatgpt_revoke_unconfirmed">بۇ تېلېفوندا چېكىنىلدى، لېكىن ChatGPT تەرەپ جەزملىمىدى. ChatGPT تەڭشىكىدىن مۇكانى ئۈزۈۋەتسىڭىزمۇ بولىدۇ.</string>
-    <string name="chatgpt_fail_denied">كىرىش بىكار قىلىندى. ئەگەر ھوقۇق بېرىش بېتىدە «لازىملىق ئىجازەتنى ئىشلەتكىلى بولمايدۇ» دەپ ئەسكەرتىلسە: يۈرۈشلۈك مۇلازىمەت ئىشلىتىش چېكىنى ئىشلىتىش ئۈچۈن ChatGPT Plus ياكى Pro كېرەك، ھەقسىز ھېسابات باشقا مۇلازىمەت تەمىنلىگۈچىنىڭ API Key نى ئىشلەتسە بولىدۇ.</string>
+    <string name="chatgpt_fail_denied">كىرىش بىكار قىلىندى. ئەگەر ئىجازەت بېرىش بېتىدە «لازىملىق ئىجازەتنى ئىشلەتكىلى بولمايدۇ» دەپ ئەسكەرتىلسە: يۈرۈشلۈك مۇلازىمەت ئىشلىتىش چېكىنى ئىشلىتىش ئۈچۈن ChatGPT Go / Plus / Pro / Business كېرەك، ھەقسىز ھېسابات باشقا مۇلازىمەت تەمىنلىگۈچىنىڭ API Key نى ئىشلەتسە بولىدۇ. ChatGPT Business دا خىزمەت بوشلۇقى باشقۇرغۇچىسى باشقا ئەپلەردە پىلاننى ئىشلىتىشكە يەنە رۇخسەت قىلىشى كېرەك (باشقۇرۇش سۇپىسى › External access).</string>
     <string name="chatgpt_fail_mismatch">كىرىشتىن قايتقان ئۇچۇر بۇ قېتىمقىسى بىلەن ماس كەلمىدى، يەنە بىر قېتىم سىناڭ.</string>
     <string name="chatgpt_fail_no_client">ChatGPT مۇكانى تىزىملاشنى تاماملىمىدى، يەنە بىر قېتىم سىناڭ.</string>
     <string name="chatgpt_fail_timed_out">كىرىش ۋاقتى ئۆتۈپ كەتتى، يەنە بىر قېتىم سىناڭ.</string>
@@ -120,7 +117,7 @@
     <string name="chatgpt_fail_region">نۆۋەتتىكى تور تۇرۇشلۇق رايوننى OpenAI قوللىمايدۇ، باشقا تورغا ئالماشتۇرۇپ قايتا سىناڭ.</string>
     <string name="chatgpt_fail_blocked">تەلەپنى OpenAI نىڭ مۇداپىئەسى توسۇۋالدى، باشقا تورغا ئالماشتۇرۇڭ ياكى سەل تۇرۇپ قايتا سىناڭ.</string>
     <string name="chatgpt_fail_id_token">ChatGPT ھېساباتىڭىزنى سېلىشتۇرۇپ تەكشۈرگىلى بولمىدى، يەنە بىر قېتىم سىناڭ.</string>
-    <string name="chatgpt_fail_no_plan">مۇكانىڭ ChatGPT يۈرۈشلۈك مۇلازىمىتىڭىزنى ئىشلىتىشىگە يول قويۇلمىدى. قايتا كىرىپ يۈرۈشلۈك مۇلازىمەت ئىشلىتىش چېكىنى ئىشلىتىشكە يول قويۇڭ (Plus ياكى Pro كېرەك).</string>
+    <string name="chatgpt_fail_no_plan">مۇكانىڭ ChatGPT يۈرۈشلۈك مۇلازىمىتىڭىزنى ئىشلىتىشىگە يول قويۇلمىدى. قايتا كىرىپ يۈرۈشلۈك مۇلازىمەت ئىشلىتىش چېكىنى ئىشلىتىشكە يول قويۇڭ (Go / Plus / Pro / Business كېرەك). ChatGPT Business دا خىزمەت بوشلۇقى باشقۇرغۇچىسى باشقا ئەپلەردە پىلاننى ئىشلىتىشكە يەنە رۇخسەت قىلىشى كېرەك (باشقۇرۇش سۇپىسى › External access).</string>
     <string name="chatgpt_fail_network">ChatGPT غا ئۇلانغىلى بولمىدى، تورنى تەكشۈرۈپ قايتا سىناڭ.</string>
     <string name="chatgpt_page_title">مۇكا</string>
     <string name="chatgpt_page_done">كىرىش مۇۋەپپەقىيەتلىك بولدى، مۇكاغا قايتىڭ.</string>
@@ -147,7 +144,7 @@
     <string name="account_signed_in_note_xai">ئىشلىتىش مىقدارى بۇ ھېساباتنىڭ باشقا خېرىدار ئۇچلىرى بىلەن ئورتاق.</string>
     <string name="account_signed_out_note">xAI تەرەپتىكى ئىجازەتنىمۇ بىللە بىكار قىلماقچى بولسىڭىز، xAI ھېسابات تەڭشىكىدىن ئۇلىنىشنى ئۈزۈڭ.</string>
     <string name="account_manage_xai">xAI ھېساباتىنى ئېچىش</string>
-    <string name="signin_row_chatgpt">Plus / Pro يۈرۈشلۈك مۇلازىمىتىنىڭ ئىشلىتىش چېكىنى ئىشلىتىش</string>
+    <string name="signin_row_chatgpt">Go / Plus / Pro / Business يۈرۈشلۈك مۇلازىمىتىنىڭ ئىشلىتىش چېكىنى ئىشلىتىش</string>
     <string name="signin_row_xai">SuperGrok ياكى X Premium+ مۇشتەرىلىكىنى ئىشلىتىش</string>
     <string name="signin_row_openrouter">بىر ھېسابات بىلەن نەچچە يۈز مودېلغا ئۇلىنىش، ئۆزىڭىزنىڭ قالدۇقىنى ئىشلىتىش</string>
     <string name="signin_running">كىرىلىۋاتىدۇ…</string>

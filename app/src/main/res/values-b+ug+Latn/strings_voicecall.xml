@@ -24,6 +24,7 @@
     <string name="voicecall_idle_line">Yenila barmusiz? Awaz bolmisa men awwal tëlëfonni qoyimen.</string>
     <string name="voicecall_ended_background">Mukagha qaytip andin dawamlashturung</string>
     <string name="voicecall_error_auth">Heqiqiy waqitliq awaz kimlik uchuri ötmidi, seplimidin tekshürüng</string>
+    <string name="voicecall_error_model_unavailable">Tallan\'ghan awaz modëlini ishletkili bolmaydu — bashqa modëlni tallang</string>
     <string name="voicecall_error_timeout">Ulinish waqti ötüp ketti, yene bir qëtim sinang</string>
     <string name="voicecall_error_disconnected">Ulinish üzülüp qaldi</string>
     <string name="voicecall_error_rate_limited">Telep bek qoyuq, sel turup qayta sinang</string>

@@ -1,7 +1,6 @@
 package com.wangzan101.mika.calls
 
 import com.wangzan101.mika.core.assembly.DeskToolIndex
-import com.wangzan101.mika.core.frontdesk.DeskPersona
 import com.wangzan101.mika.core.frontdesk.DeskPrompt
 import com.wangzan101.mika.core.frontdesk.DeskToolSet
 import com.wangzan101.mika.core.frontdesk.DeskTools
@@ -14,49 +13,19 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-data class VolcRealtimeConfig(
-    val systemPrompt: String = "",
-    val speaker: String = DEFAULT_SPEAKER,
-    val model: String = MODEL,
-    /** Tools are enabled only for an owned carrier call, never a briefing or connection test. */
-    val enablePhoneDtmf: Boolean = false,
-    /** 应用内语音通话:模型当前台,带前台的用户工具(派单、补充、回答、取消),[systemPrompt] 只放开场时的任务板。 */
-    val agentTools: Boolean = false,
-    val protocol: CallVoiceProtocol = CallVoiceProtocol.VOLC_DUPLEX,
-    /** [agentTools] 时前台说明用的人格(称呼和人格层),和聊天里的前台同一套。 */
-    val deskPersona: DeskPersona = DeskPersona(),
-    /** [enablePhoneDtmf] 时电话工具说明用的语言,跟通话提示同一种;null 按中文(见 [CallPolicy.isChineseLanguage])。 */
-    val languageTag: String? = null,
-) {
-    init {
-        require(systemPrompt.length <= MAX_PROMPT_CHARS) { "Realtime system prompt is too long" }
-        require(speaker.isNotBlank() && speaker.length <= 128) { "Invalid realtime speaker" }
-        require(model.isNotBlank() && model.length <= 128 && model.all { it.code in 33..126 }) { "Invalid realtime model" }
-    }
-
-    companion object {
-        const val MODEL = "1.2.6.1"
-        const val DEFAULT_SPEAKER = "zh_female_vv_jupiter_bigtts"
-        private const val MAX_PROMPT_CHARS = 16_384
-    }
-}
-
 /** The realtime dialogue API uses JSON WebSocket text frames with Base64 PCM. */
 internal object VolcRealtimeProtocol {
     const val ENDPOINT = "wss://openspeech.bytedance.com/api/v3/duplex/realtime/dialogue"
     const val RESOURCE = "volc.speech.dialog"
     const val LEGACY_APP_KEY = "PlgvMymc7f3tQnJ6" // Fixed protocol identifier, not a user credential.
+    const val MODEL = "1.2.6.1"
+    const val DEFAULT_SPEAKER = "zh_female_vv_jupiter_bigtts"
     const val INPUT_RATE = 16_000
     const val OUTPUT_RATE = 24_000
     const val CHUNK_BYTES = 640 // 20 ms of 16 kHz mono s16le.
     const val MAX_INPUT_BYTES = 5 * CHUNK_BYTES
     const val MAX_FRAME_CHARS = 72 * 1024
     const val MAX_OUTPUT_BYTES = OUTPUT_RATE * 2 // At most one second in one packet.
-    // Self-hosted OpenAI-compatible servers (LocalAI) send a whole reply in one delta and repeat it in response.done.
-    const val OPENAI_MAX_FRAME_CHARS = 16 * 1024 * 1024
-    const val OPENAI_MAX_OUTPUT_BYTES = OUTPUT_RATE * 2 * 300
-    // OpenAI-protocol servers generate audio faster than real time (LocalAI: whole reply at once), so a reply piles up ahead of playback.
-    const val OPENAI_MAX_PENDING_BYTES = OPENAI_MAX_OUTPUT_BYTES
 
     const val SESSION_CREATED = "session.created"
     const val SESSION_UPDATED = "session.updated"
@@ -83,7 +52,7 @@ internal object VolcRealtimeProtocol {
     const val CANCELED = "response.canceled"
     const val ERROR = "error"
 
-    fun create(eventId: String, config: VolcRealtimeConfig): String = message("session.create", eventId) {
+    fun create(eventId: String, config: RealtimeSessionConfig): String = message("session.create", eventId) {
         putJsonObject("session") {
             put("model", config.model)
             // 前台说明在前,开场时的任务板(若有)接在后面。
@@ -119,7 +88,7 @@ internal object VolcRealtimeProtocol {
     }
 
     /** tools is a complete replacement, not an incremental addition (server-side semantics), so one update carries every enabled tool. */
-    fun enableTools(eventId: String, config: VolcRealtimeConfig): String = message("session.update", eventId) {
+    fun enableTools(eventId: String, config: RealtimeSessionConfig): String = message("session.update", eventId) {
         putJsonObject("session") {
             put("tools", JsonArray(mutableListOf<kotlinx.serialization.json.JsonElement>().apply {
                 if (config.enablePhoneDtmf) addAll(phoneCallTools(config.languageTag))

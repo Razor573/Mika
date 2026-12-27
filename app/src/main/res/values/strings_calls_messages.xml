@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">Turn on AI call notifications so you can cancel or take over anytime</string>
     <string name="calls_msg_helper_not_connected">Mika\'s built-in helper isn\'t connected</string>
     <string name="calls_msg_voice_config_unavailable_model">Realtime voice setup unavailable; check the voice model</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">Realtime voice setup unavailable; choose again</string>
     <string name="calls_msg_voice_credentials_unavailable">Realtime voice credentials unavailable; save them again</string>
     <string name="calls_msg_two_way_audio_unavailable">Two-way call audio isn\'t available on this device</string>
     <string name="calls_msg_audio_setup_changed_retry">Call audio settings changed; try again</string>

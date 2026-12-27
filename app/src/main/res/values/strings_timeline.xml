@@ -5,6 +5,7 @@
     <string name="tag_declined">You declined</string>
     <string name="tag_needs_ok">Needed your OK</string>
     <string name="tag_takeover">Asked you to take over</string>
+    <string name="tag_takeover_unavailable">Couldn’t ask you to take over</string>
     <string name="tag_barrier">Hit an obstacle</string>
     <string name="timing_unrecorded">Time not recorded</string>
     <string name="timing_total">about %1$s</string>

@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">Idioma</string>
-    <string name="language_prompt_title">Idioma</string>
-    <string name="language_prompt_hint">Escolha o idioma que o Mika usará para pensar, narrar etapas e responder.</string>
-    <string name="language_search_hint">Pesquisar idioma</string>
-    <string name="language_prompt_confirm">Confirmar</string>
-    <string name="language_prompt_dismiss">Agora não</string>
     <string name="language_system">Seguir o sistema</string>
     <string name="settings_language_appearance">Idioma e aparência</string>
     <string name="settings_model">Modelo</string>
@@ -216,4 +211,13 @@
     <string name="mcp_catalog_added">Adicionado</string>
     <string name="settings_sandbox_sub">Onde o Mika processa arquivos e executa scripts</string>
     <string name="settings_sandbox_aliases">sandbox ambiente de computação</string>
+    <string name="provider_custom_headers">Cabeçalhos personalizados</string>
+    <string name="provider_custom_headers_hint">Use {{apiKey}} no valor para inserir a chave de API de cada solicitação.</string>
+    <string name="provider_custom_header_delete">Excluir cabeçalho</string>
+    <string name="provider_custom_header_enabled">Ativar cabeçalho</string>
+    <string name="provider_header_invalid_name">Insira um nome válido que não seja reservado.</string>
+    <string name="provider_header_duplicate">Os nomes devem ser únicos, sem diferenciar maiúsculas de minúsculas.</string>
+    <string name="provider_header_invalid_value">Insira um valor ASCII não vazio e sem quebras de linha.</string>
+    <string name="provider_custom_headers_saved">Cabeçalhos salvos</string>
+    <string name="provider_custom_headers_failed">Não foi possível salvar os cabeçalhos. Tente novamente.</string>
 </resources>

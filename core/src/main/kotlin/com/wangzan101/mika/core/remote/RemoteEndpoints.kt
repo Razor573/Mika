@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.remote
 
 import com.wangzan101.mika.core.device.DeviceAccess
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -65,7 +66,7 @@ class RemoteEndpoints(
         val phone = PhoneTools(device.takeIf { deviceAccess }, calls.takeIf { deviceAccess }, miniapps(), miniappInstall, paused)
         if (protocol != null && req.path == protocol.path) return protocol.handle(req, service, phone, desk, serverVersion) { seen(req, it) }
         if (req.path == RemoteTaskApi.ROOT || req.path.startsWith("${RemoteTaskApi.ROOT}/")) {
-            seen(req, req.header("x-mika-client")?.take(64))
+            seen(req, req.header("x-mika-client")?.takeWhole(64))
             if (companionApi != null && CompanionApi.owns(req.path)) return companionApi.handle(req)
             val api = RemoteTaskApi(service, serverVersion, device.takeIf { deviceAccess }, history, companion = companion != null, phone = phone)
             return api.handle(req)

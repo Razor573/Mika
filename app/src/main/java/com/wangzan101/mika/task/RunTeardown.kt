@@ -44,7 +44,7 @@ internal class LearnKit(
     val switches: MemorySwitches, val memory: MemoryStore?, val utterances: UserUtterances?, val dispatcher: ToolDispatcher,
     val agent: AgentLoop, val catalog: GuideCatalog, val knowledge: KnowledgeStore,
     val model: ChatModel, val light: ChatModel?, val runRecords: RunRecordStore?,
-    val routesOn: Boolean, val priorTurns: List<Turn>,
+    val priorTurns: List<Turn>,
 )
 
 /**
@@ -124,7 +124,7 @@ internal class RunTeardown(
         }
         k.agent.noteOutcome(judged.outcome)
         // 只有办成的才记成路线;从落盘的运行事件里取
-        if (runId != null && LearnGate.shouldSaveRoute(k.routesOn, end, judged.outcome, runId, goal)) k.runRecords?.let { s ->
+        if (runId != null && LearnGate.shouldSaveRoute(end, judged.outcome, runId, goal)) k.runRecords?.let { s ->
             saveRoute(goal, withContext(Dispatchers.IO) { s.events(runId) }, k.dispatcher.index)
         }
         return judged

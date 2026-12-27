@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.learn.skills
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.SandboxPaths
 
 /**
@@ -69,7 +70,7 @@ data class SkillMeta(
                 if (line.startsWith("#") || line.startsWith("<!--") || line.startsWith("![")) { if (para.isNotEmpty()) break; continue }
                 para.append(if (para.isEmpty()) "" else " ").append(line)
             }
-            return para.toString().take(300)
+            return para.toString().takeWhole(300)
         }
     }
 }
@@ -95,7 +96,7 @@ object ImportedSkillNote {
         }
         appendLine("(Lines like !`command` were not run in advance; run the command yourself if you need its output. \$ARGUMENTS and \$1… mean what the user asked for in this task.)")
         if (meta.mcp.isNotEmpty()) appendLine("(It expects these MCP servers: ${meta.mcp.joinToString()}. Use them only if their tools are in your tool list; otherwise do the step another way or tell the user.)")
-        if (meta.compatibility != null) appendLine("(Stated requirements: ${meta.compatibility.take(300)})")
+        if (meta.compatibility != null) appendLine("(Stated requirements: ${meta.compatibility.takeWhole(300)})")
     }.trimEnd()
 
     /** 一种写法包含另一种时长的在前:`{{baseDir}}` 先于 `{baseDir}` 换掉。 */

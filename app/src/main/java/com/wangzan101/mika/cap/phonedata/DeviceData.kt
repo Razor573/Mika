@@ -28,7 +28,9 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.telephony.SubscriptionManager
 import com.wangzan101.mika.core.device.shell.PermissionCommands
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.device.MainScreen
+import com.wangzan101.mika.shell.shellCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -330,7 +332,7 @@ internal class DeviceData(private val context: Context, private val shell: Shell
             val before = pid()
             val r = shell.run(if (op == "force_stop") "am force-stop --user $u $pkg" else "pm clear --user $u $pkg")
                 ?: return failResult("shell_unavailable", "This needs the built-in helper.")
-            return readback(before, pid(), JsonPrimitive("")) { put("package", pkg); put("op", op); put("exit", r.first); put("output", r.second.take(200)) }
+            return readback(before, pid(), JsonPrimitive("")) { put("package", pkg); put("op", op); put("exit", r.first); put("output", r.second.takeWhole(200)) }
         }
         val (cmd, expect) = when (op) {
             "disable" -> "pm disable-user --user $u $pkg" to "disabled"
@@ -340,7 +342,7 @@ internal class DeviceData(private val context: Context, private val shell: Shell
         }
         val before = appState(pkg)
         val r = shell.run(cmd) ?: return failResult("shell_unavailable", "This needs the built-in helper.")
-        return readback(before, appState(pkg), JsonPrimitive(expect)) { put("package", pkg); put("output", r.second.take(200)) }
+        return readback(before, appState(pkg), JsonPrimitive(expect)) { put("package", pkg); put("output", r.second.takeWhole(200)) }
     }
 
     // ---- 屏幕 ----
@@ -351,7 +353,7 @@ internal class DeviceData(private val context: Context, private val shell: Shell
             "on", "off", "lock" -> {
                 val before = mainScreen.on
                 // 亮屏先走助手的唤醒(按屏号只点亮主屏,见 DisplayWake),不行再发唤醒键
-                val woke = op == "on" && withContext(Dispatchers.IO) { runCatching { shell.helper()?.wakeDevice() == true }.getOrDefault(false) }
+                val woke = op == "on" && withContext(Dispatchers.IO) { shellCall("wakeDevice", false) { shell.helper()?.wakeDevice() == true } }
                 if (!woke) shell.run("input keyevent ${if (op == "on") "KEYCODE_WAKEUP" else "KEYCODE_SLEEP"}") ?: return failResult("shell_unavailable", "This needs the built-in helper.")
                 waitFor { mainScreen.on == (op == "on") }
                 readback(JsonPrimitive(before), JsonPrimitive(mainScreen.on), JsonPrimitive(op == "on")) { put("unit", "screen on") }

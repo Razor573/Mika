@@ -20,7 +20,7 @@ class TaskRegistryTest {
     }
 
     private var limit = ParallelLimit(2, null)
-    private val registry = TaskRegistry({ limit }, { it.conversationId }, { it.key }) { c, g -> Run(c, g) }
+    private val registry = TaskCenter({ limit }, { it.conversationId }, { it.key }) { c, g -> Run(c, g) }
 
     @Test fun secondConversationStartsWhenLimitTwo() {
         val a = registry.tryStart("a", "设置版本号")
@@ -105,7 +105,7 @@ class TaskRegistryTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun endingRunReleasesItsSeat() = runTest {
-        val center = TaskRegistry({ limit }, { it.conversationId }, { it.key }, seatCount = { 1 }) { c, g -> Run(c, g) }
+        val center = TaskCenter({ limit }, { it.conversationId }, { it.key }, seatCount = { 1 }) { c, g -> Run(c, g) }
         val a = (center.tryStart("a", "一") as StartResult.Started).run
         val b = (center.tryStart("b", "二") as StartResult.Started).run
         center.seats.take(a.key) {}
@@ -122,7 +122,7 @@ class TaskRegistryTest {
 
     // 两个用手机的任务同时收尾:各自先放座位再判断回锁,后判断的那个不会因为前一个还没走完 onEnded 而等
     @Test fun runsEndingTogetherSeeNoPhoneUsersAfterReleasingSeats() = runTest {
-        val registry = TaskRegistry({ limit }, { it.conversationId }, { it.key }, seatCount = { 2 }) { c, g -> Run(c, g) }
+        val registry = TaskCenter({ limit }, { it.conversationId }, { it.key }, seatCount = { 2 }) { c, g -> Run(c, g) }
         val a = (registry.tryStart("a", "一") as StartResult.Started).run
         val b = (registry.tryStart("b", "二") as StartResult.Started).run
         registry.seats.take(a.key) {}
@@ -252,7 +252,7 @@ class TaskRegistryTest {
 
     @Test fun sameWorkspaceConversationsSerializeWhileOtherWorkspacesRunInParallel() {
         val workspaces = mapOf("p1-a" to "p:proj-1", "p1-b" to "p:proj-1", "p1-c" to "p:proj-1", "other" to "other")
-        val shared = TaskRegistry<Run>(
+        val shared = TaskCenter<Run>(
             { ParallelLimit(2, null) },
             { it.conversationId },
             { it.key },

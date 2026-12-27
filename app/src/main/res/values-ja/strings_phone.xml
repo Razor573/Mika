@@ -4,7 +4,6 @@
     <string name="phone_intro">Mika は、別の仮想画面であなたの代わりにアプリを操作するので、その間もスマホを使い続けられます。そのために、Android 標準の「USB デバッグ」と「ワイヤレス デバッグ」を借ります。一度ペア設定すれば、以降は Mika が自動で接続します。パソコンは不要です。ウェブやファイルのタスクは、これがなくても使えます。「開発者向けオプション」のほかのスイッチは、Mika に頼まれない限り変更しないでください。スマホのデータが消えるものもあります。</string>
     <string name="phone_later">あとで</string>
     <string name="phone_bar_title">スマホの操作</string>
-    <string name="phone_skip_note">今はスキップして、ウェブ、ファイル、チャットだけ使うこともできます。最初にアプリが必要になったとき、Mika がお知らせします。</string>
     <string name="phone_unavailable">この環境ではスマホのアプリを操作できません。チャット、ウェブ、ファイル、計算はいつもどおり使えます。</string>
     <string name="phone_unavailable_reason">スマホのアプリの操作には Android の「開発者向けオプション」と「ワイヤレス デバッグ」が必要ですが、ここにはどちらもありません。</string>
     <string name="phone_step_dev">開発者向けオプションをオンにする</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">数秒たっても反応がない場合：通知を下にスワイプして「%1$s」にコードを入力</string>
     <string name="phone_turned_on_next">オンにしました。次へ</string>
     <string name="phone_revisit_back">元の場所に戻る</string>
-    <string name="phone_revisit_note">上のステップをタップすると、戻ってやり直せます。</string>
     <string name="phone_suspect_dev">Mika には「開発者向けオプション」がオフと読み取れます(機種によっては誤って報告されます)。戻って、オンになっているか確認してください。</string>
     <string name="phone_suspect_wireless_off">「ワイヤレス デバッグ」がオフのようです。Mika にはオフと読み取れます。戻って、オンになっていて Wi-Fi に接続しているか確認してください。</string>
     <string name="phone_suspect_wireless_unreadable">このスマホでは、Mika が「ワイヤレス デバッグ」のスイッチを読み取れません。戻って、オンになっていて Wi-Fi に接続しているか確認してください。</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Wi-Fi の設定を開く</string>
     <string name="phone_open_wireless">ワイヤレス デバッグをオンにする</string>
     <string name="phone_reconnect">再接続</string>
-    <string name="phone_row_sub">ワイヤレス デバッグを使って、仮想画面でアプリを操作します</string>
     <string name="phone_wireless_off">ワイヤレス デバッグがオフ</string>
     <string name="phone_connecting">接続中</string>
     <string name="phone_line_running">接続済み。アプリを操作できます</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s、%2$s</string>
     <string name="phone_no_wifi_line">Wi-Fi なし。どれかの Wi-Fi に接続すると再開します</string>
     <string name="phone_wifi_not_allowed_line">一度ご自身でワイヤレス デバッグをオンにして、「このネットワークで常に許可」にチェックを入れてください</string>
-    <string name="phone_repair_sub">接続できないときや、スマホの設定を変えたあとに</string>
     <string name="phone_degraded">スマホの操作の準備ができていないため、今回 Mika はアプリを使えません。ウェブとファイルはいつもどおり使えます。</string>
     <string name="phone_channel">ペア設定</string>
     <string name="phone_notify_enter_title">ペア設定コードを入力</string>
@@ -176,11 +172,11 @@
     <string name="phone_root_entry_on">ヘルパーを自動起動;root コマンドはオン</string>
     <string name="phone_root_entry_off">ヘルパーを自動起動;root コマンドはオフ</string>
     <string name="fail_shizuku_not_installed">Shizuku がインストールされていません</string>
-    <string name="fail_shizuku_not_installed_body">Shizuku をインストールして起動して Mika に権限を与えるか、「電話操作」でワイヤレスデバッグに戻してください。</string>
+    <string name="fail_shizuku_not_installed_body">Shizuku をインストールして起動して Mika に権限を与えるか、「スマホの操作」でワイヤレスデバッグに戻してください。</string>
     <string name="fail_shizuku_not_running">Shizuku が動いていません</string>
-    <string name="fail_shizuku_not_running_body">Shizuku はインストール済みですが、サービスが動いていません（例：再起動後）。Shizuku を開いて起動し「再試行」をタップするか、「電話操作」でワイヤレスデバッグをペアリングしてください。</string>
+    <string name="fail_shizuku_not_running_body">Shizuku はインストール済みですが、サービスが動いていません（例：再起動後）。Shizuku を開いて起動し「再試行」をタップするか、「スマホの操作」でワイヤレスデバッグをペアリングしてください。</string>
     <string name="fail_shizuku_permission">Shizuku の権限が必要です</string>
-    <string name="fail_shizuku_permission_body">Shizuku は動いていますが、Mika にまだ権限がありません。「電話操作」を開いて権限を与えるか、ワイヤレスデバッグに切り替えてください。</string>
+    <string name="fail_shizuku_permission_body">Shizuku は動いていますが、Mika にまだ権限がありません。「スマホの操作」を開いて権限を与えるか、ワイヤレスデバッグに切り替えてください。</string>
     <string name="fail_shizuku_bind_failed">Shizuku 経由でヘルパーを起動できませんでした</string>
     <string name="fail_shizuku_bind_failed_body">Shizuku は動作・許可済みですが、電話ヘルパーが接続しませんでした。「再試行」をタップするか、Shizuku を再起動して再度お試しください。</string>
     <string name="phone_shizuku_line_starting">電話ヘルパーが動いていません。Shizuku 経由で起動中…</string>

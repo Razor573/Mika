@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.cap.mcp
 
 import com.wangzan101.mika.core.model.oauth.Pkce
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -186,7 +187,7 @@ class McpOAuth(
         if (state != attempt.state) return McpOAuthException("oauth_state_mismatch")
         val code = params["code"]?.takeIf { it.isNotBlank() }
         if (code != null) return null
-        return McpOAuthException("oauth_denied_" + (params["error"]?.take(40) ?: "no_code"))
+        return McpOAuthException("oauth_denied_" + (params["error"]?.takeWhole(40) ?: "no_code"))
     }
 
     /** 回调里取授权码;state 必须匹配。 */

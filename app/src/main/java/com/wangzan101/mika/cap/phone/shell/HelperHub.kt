@@ -18,6 +18,7 @@ import com.wangzan101.mika.core.device.shell.HelperHandoff
 import com.wangzan101.mika.core.device.shell.HelperRestoreReport
 import com.wangzan101.mika.core.device.shell.NonceSlots
 import com.wangzan101.mika.core.device.shell.NonceStore
+import com.wangzan101.mika.shell.shellCall
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -164,7 +165,7 @@ class HelperHub internal constructor(
         // 口令不对就不碰对方给的 Binder
         if (!gate.matches(nonce)) return reject(callingUid, HelperHandoff.Reject.BadNonce)
         val shell = IMikaShell.Stub.asInterface(binder!!)
-        val ids = runCatching { shell.identity() }.getOrNull()
+        val ids = shellCall("identity", null) { shell.identity() }
         if (ids == null || ids.size < 2 || ids[0] != callingUid || ids[1] != callingPid) {
             return reject(callingUid, HelperHandoff.Reject.BinderElsewhere)
         }
@@ -204,7 +205,7 @@ class HelperHub internal constructor(
             return null
         }
         val shell = IMikaShell.Stub.asInterface(binder) ?: return null
-        val ids = runCatching { shell.identity() }.getOrNull()
+        val ids = shellCall("identity", null) { shell.identity() }
         if (ids == null || ids.size < 2 || (ids[0] != HelperHandoff.SHELL_UID && ids[0] != 0)) {
             MikaLog.w(TAG, "shizuku helper identity rejected: ${ids?.contentToString()}")
             return null

@@ -46,5 +46,5 @@
     <string name="wechat_phone_only">Tëlëfon</string>
     <string name="wechat_later">Këyin</string>
     <string name="wechat_footer">Muka ötküzgüch mulazimëtir qurmaydu, lëkin torgha ulinish kërek; uchurlar yenila ündidarning arqa uchidin ötidu, bulut modëlliri mewjut seplime boyiche torgha ulinidu. Bot kimlik uchuri Android achquch ambiri bilen shifirlinip, peqet mushu üskünidila saqlinidu.</string>
-    <string name="wechat_image_receive_failed">Muka resimni qobul qilalmidi, bu uchur wezipige tapshurulmidi. Torni tekshürüp qayta eweting, her bir uchurda eng köp bolghanda 8 resim, her biri 10 MiB tin ëship ketmesliki kërek.</string>
+    <string name="wechat_image_receive_failed">Muka resimni qobul qilalmidi, bu uchur wezipige tapshurulmidi. Torni tekshürüp qayta eweting, her bir uchurda eng köp bolghanda 10 resim, her biri 10 MiB tin ëship ketmesliki kërek.</string>
 </resources>

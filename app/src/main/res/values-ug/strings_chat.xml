@@ -80,6 +80,7 @@
     <string name="drawer_recent">يېقىنقى</string>
     <string name="drawer_delete_title">بۇ سۆھبەتنى ئۆچۈرەمسىز؟</string>
     <string name="drawer_delete_body">«%1$s» ۋە ئۇنىڭ ئىچىدىكى ھۆججەتلەرنىڭ ھەممىسى ئۆچۈرۈلىدۇ.</string>
+    <string name="drawer_delete_body_project">«%1$s» ئۆچۈرۈلىدۇ. تۈر ئىچىدىكى ھۆججەتلەر قالىدۇ.</string>
     <string name="drawer_delete_running">ئېلىپ بېرىلىۋاتقان ۋەزىپە توختىتىلىدۇ.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="one">بۇ سۆھبەتتىكى %1$d قەرەللىك ۋەزىپە ساقلاپ قېلىنىدۇ.</item>
@@ -98,6 +99,7 @@
         <item quantity="one">%1$d سۆھبەت ئۆچۈرۈلىدۇ، ئىچىدىكى ھۆججەتلەرنىڭ ھەممىسى ئۆچۈرۈلىدۇ.</item>
         <item quantity="other">%1$d سۆھبەت ئۆچۈرۈلىدۇ، ئىچىدىكى ھۆججەتلەرنىڭ ھەممىسى ئۆچۈرۈلىدۇ.</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">تۈر ئىچىدىكى سۆھبەتلەرنىڭ ئۆزىلا ئۆچۈرۈلىدۇ، تۈر ئىچىدىكى ھۆججەتلەر قالىدۇ.</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="one">بۇنىڭ ئىچىدىكى ئېلىپ بېرىلىۋاتقان %1$d ۋەزىپە توختىتىلىدۇ.</item>
         <item quantity="other">بۇنىڭ ئىچىدىكى ئېلىپ بېرىلىۋاتقان %1$d ۋەزىپە توختىتىلىدۇ.</item>
@@ -292,6 +294,11 @@
     <string name="chat_audio">ئۈن</string>
     <string name="chat_audio_play">قويۇش</string>
     <string name="chat_audio_stop">توختىتىش</string>
+    <string name="chat_auto_read">بۇ سۆھبەتتە ئاپتوماتىك ئوقۇش</string>
+    <string name="chat_auto_read_default">كۆڭۈلدىكى تەڭشەككە ئەگىشىش</string>
+    <string name="chat_auto_read_on">ئېچىش</string>
+    <string name="chat_auto_read_off">تاقاش</string>
+    <string name="chat_stop_reading">ئوقۇشنى توختىتىش</string>
     <string name="plus_clipboard">چاپلاش تاختىسى</string>
     <string name="plus_sub_teach">بىر قېتىم قىلىپ كۆرسىتىپ، ئۇنىڭغا ئۆگىتىڭ</string>
     <string name="plus_skills_empty">تېخى شەخسىي ماھارەت يوق. مۇكا مۇۋەپپەقىيەتلىك تاماملانغان ۋەزىپىلەردىن ئۆگەنگەن ماھارەتلەر بۇ يەردە كۆرۈنىدۇ.</string>

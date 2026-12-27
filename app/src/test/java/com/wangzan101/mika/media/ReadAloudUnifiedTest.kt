@@ -51,7 +51,7 @@ class ReadAloudUnifiedTest {
 
         val requests = mutableListOf<TtsRequest>()
         var streaming = true
-        readAloudMigrated("hello", settings, context, tts, play = { _, reqs, s ->
+        readAloud("hello", settings, context, tts, play = { _, reqs, s ->
             requests += reqs
             streaming = s
         })
@@ -60,7 +60,7 @@ class ReadAloudUnifiedTest {
         assertFalse(streaming)
 
         settings.setSpeed(1f)
-        readAloudMigrated("hello", settings, context, tts, play = { _, _, s -> streaming = s })
+        readAloud("hello", settings, context, tts, play = { _, _, s -> streaming = s })
         assertTrue(streaming)
     }
 
@@ -82,11 +82,11 @@ class ReadAloudUnifiedTest {
         val tts = controller()
 
         settings.setEnabled(false)
-        readAloudMigrated("hello", settings, context, tts, play = { _, _, _ -> error("must not play") })
+        readAloud("hello", settings, context, tts, play = { _, _, _ -> error("must not play") })
 
         settings.setEnabled(true)
         tts.select(null)
-        readAloudMigrated("hello", settings, context, tts, play = { _, _, _ -> error("must not play") })
+        readAloud("hello", settings, context, tts, play = { _, _, _ -> error("must not play") })
     }
 
     @Test fun `built-in system TTS reaches read-aloud without any provider`() = runTest {
@@ -98,7 +98,7 @@ class ReadAloudUnifiedTest {
 
         val requests = mutableListOf<TtsRequest>()
         var modelName: String? = null
-        readAloudMigrated("hello", settings, FakeAppContext(), environment.tts, play = { model, reqs, _ ->
+        readAloud("hello", settings, FakeAppContext(), environment.tts, play = { model, reqs, _ ->
             modelName = model.name
             requests += reqs
         })

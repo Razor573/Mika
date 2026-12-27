@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.agent
 
 import com.wangzan101.mika.core.model.ModelError
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.net.ProxyFailure
 import com.wangzan101.mika.core.safety.guard.GuardCode
 
@@ -83,7 +84,7 @@ sealed interface FailureCode {
             is ModelError.SignInExpired -> SignInExpired(e.account)
             is ModelError.AccountPlanNotAllowed -> AccountPlanNotAllowed(e.account, if (e.detail.isEmpty()) "" else quoted(e.detail))
             is ModelError.ChainFailed -> ChainFailed(of(e.primary), e.entries.map { (name, err) ->
-                ChainLink(name, chainErrorTag(err), err.message.orEmpty().lineSequence().firstOrNull().orEmpty().take(80))
+                ChainLink(name, chainErrorTag(err), err.message.orEmpty().lineSequence().firstOrNull().orEmpty().takeWhole(80))
             })
             is ModelError.GroupUnavailable -> GroupUnavailable(e.group, e.detail)
             is ModelError.GroupExhausted -> GroupExhausted(e.group, e.detail)
@@ -161,7 +162,7 @@ object FailureTexts {
         FailureCode.ChatGptLimitReached ->
             "ChatGPT 额度用完了,稍后再试。用量可以在 ChatGPT 设置 › 用量(chatgpt.com/settings/usage)查看;Plus 每 5 小时的额度和其他用 ChatGPT 登录的 App 共用。也可以先换一个模型。"
         is FailureCode.ChatGptNotEligible ->
-            "这个账号不能在其他 App 里用 ChatGPT 额度(需要 Plus 或 Pro,并且所在地区和账号设置允许)。${if (code.detail.isEmpty()) "" else "服务端说明:${code.detail}。"}可以换一个模型。"
+            "这个账号不能在其他 App 里用 ChatGPT 额度(需要 Go / Plus / Pro / Business,并且所在地区和账号设置允许;Business 还要工作区管理员在管理后台 › External access 里允许)。${if (code.detail.isEmpty()) "" else "服务端说明:${code.detail}。"}可以换一个模型。"
         is FailureCode.SignInExpired -> "${code.account} 登录已失效,请在设置 › 模型里重新用 ${code.account} 登录。"
         is FailureCode.AccountPlanNotAllowed ->
             "你的 ${code.account} 订阅档位不能用这个接口(HTTP 403)。${if (code.detail.isEmpty()) "" else "服务端说明:${code.detail}。"}可以改用 ${code.account} 的 API Key,或在设置 › 模型里换一个模型。"

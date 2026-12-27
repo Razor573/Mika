@@ -10,8 +10,8 @@ import kotlinx.coroutines.ensureActive
  * rebases after completion. The existing bounded pipe owns the capture-backpressure limit.
  */
 internal class CallInputPacer(
-    frameBytes: Int = VolcRealtimeClient.INPUT_CHUNK_BYTES,
-    sampleRate: Int = VolcRealtimeClient.INPUT_SAMPLE_RATE,
+    frameBytes: Int = RealtimeAudioFormat.INPUT_CHUNK_BYTES,
+    sampleRate: Int = RealtimeAudioFormat.INPUT_SAMPLE_RATE,
     private val nowNanos: () -> Long = System::nanoTime,
     private val sleepMs: suspend (Long) -> Unit = { delay(it) },
 ) {

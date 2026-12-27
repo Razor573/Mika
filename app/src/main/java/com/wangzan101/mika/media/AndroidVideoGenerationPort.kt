@@ -2,7 +2,6 @@ package com.wangzan101.mika.media
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
-import android.webkit.MimeTypeMap
 import com.wangzan101.mika.cap.sandbox.Attachments
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.core.cap.video.VideoTake
@@ -15,6 +14,7 @@ import com.wangzan101.mika.core.model.VideoJobStage
 import com.wangzan101.mika.core.model.VideoModel
 import com.wangzan101.mika.core.model.VideoModelError
 import com.wangzan101.mika.core.model.VideoRequest
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.SandboxPaths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -175,12 +175,12 @@ class AndroidVideoGenerationPort(
     }
 
     private fun baseName(prompt: String): String {
-        val safe = Attachments.safeName(prompt.lineSequence().firstOrNull().orEmpty().take(24)).ifBlank { "video" }
+        val safe = Attachments.safeName(prompt.lineSequence().firstOrNull().orEmpty().takeWhole(24)).ifBlank { "video" }
         return if (safe.substringAfterLast('.', "").isEmpty()) "$safe.mp4" else safe
     }
 
     private fun imageMime(path: String): String =
-        MimeTypeMap.getSingleton().getMimeTypeFromExtension(path.substringAfterLast('.', "").lowercase())
+        Mimes.ofName(path)
             ?.takeIf { it.startsWith("image/") } ?: "image/jpeg"
 
     private fun relative(path: String): String? {

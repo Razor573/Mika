@@ -31,6 +31,7 @@ import com.wangzan101.mika.calls.persona.CallPersonaConfig
 import com.wangzan101.mika.calls.persona.CallPersonaStore
 import com.wangzan101.mika.calls.persona.OwnerItem
 import com.wangzan101.mika.calls.persona.PersonaCard
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.ui.components.ActionSheet
 import com.wangzan101.mika.ui.components.GroupCard
 import com.wangzan101.mika.ui.components.GroupLabel
@@ -120,7 +121,7 @@ internal fun CallPersonaScreen(store: CallPersonaStore, onBack: () -> Unit) {
                 modifier = Modifier.testTag("call-persona-none"))
             cfg.personas.forEach { card ->
                 key(card.id) {
-                    val who = card.who.replace('\n', ' ').let { if (it.length > 32) it.take(32) + "…" else it }
+                    val who = card.who.replace('\n', ' ').let { if (it.length > 32) it.takeWhole(32) + "…" else it }
                     RadioRow(card.name, selected = cfg.enabled && card.id == cfg.card.id, enabled = editable, subtitle = who,
                         onClick = { run { store.update { it.copy(enabled = true, activeId = card.id) } } },
                         modifier = Modifier.testTag("call-persona-card-${card.id}")) {
@@ -199,7 +200,7 @@ private fun CardEditor(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.call_persona_card_note), style = MikaType.Hint, color = c.ink3)
                 @Composable fun field(value: String, set: (String) -> Unit, label: Int, max: Int, tag: String, lines: Int = 1) =
-                    MikaTextField(value, { set(it.take(max)); onChange() }, Modifier.testTag("call-persona-card-$tag"),
+                    MikaTextField(value, { set(it.takeWhole(max)); onChange() }, Modifier.testTag("call-persona-card-$tag"),
                         enabled = !saving, label = { Text(stringResource(label)) },
                         singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines + 4)
                 field(name, { name = it }, R.string.call_persona_card_name, CallPersonaStore.MAX_NAME_CHARS, "name")
@@ -238,9 +239,9 @@ private fun OwnerEditor(
         title = { Text(stringResource(if (isNew) R.string.call_persona_profile_add else R.string.call_persona_profile_edit)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MikaTextField(key, { key = it.take(CallPersonaStore.MAX_KEY_CHARS); onChange() }, Modifier.testTag("call-persona-profile-key"),
+                MikaTextField(key, { key = it.takeWhole(CallPersonaStore.MAX_KEY_CHARS); onChange() }, Modifier.testTag("call-persona-profile-key"),
                     enabled = !saving, label = { Text(stringResource(R.string.call_persona_profile_key)) }, singleLine = true)
-                MikaTextField(value, { value = it.take(CallPersonaStore.MAX_VALUE_CHARS); onChange() },
+                MikaTextField(value, { value = it.takeWhole(CallPersonaStore.MAX_VALUE_CHARS); onChange() },
                     Modifier.testTag("call-persona-profile-value"), enabled = !saving,
                     label = { Text(stringResource(R.string.call_persona_profile_value)) }, minLines = 1, maxLines = 4)
                 saveError?.let { Text(it, style = MikaType.Hint, color = c.bad) }
@@ -268,7 +269,7 @@ private fun OwnerNameEditor(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.call_persona_owner_name_note), style = MikaType.Hint, color = c.ink3)
-                MikaTextField(name, { name = it.take(CallPersonaStore.MAX_NAME_CHARS); onChange() },
+                MikaTextField(name, { name = it.takeWhole(CallPersonaStore.MAX_NAME_CHARS); onChange() },
                     Modifier.testTag("call-persona-owner-name-field"), enabled = !saving, singleLine = true)
                 saveError?.let { Text(it, style = MikaType.Hint, color = c.bad) }
             }

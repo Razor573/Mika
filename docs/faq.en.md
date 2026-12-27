@@ -33,7 +33,7 @@ Stock Android turns off wireless debugging when Wi-Fi disconnects or the phone r
 Some phone systems leave it out. You can start the phone helper from a computer with adb over a USB cable instead; see [Start it from a computer](setup-guide.en.md#another-way-start-it-from-a-computer-usb-cable) in the setup guide.
 
 **The accessibility service got turned off?**
-The system sometimes stops accessibility services (e.g. after the process is cleaned up). Mika turns it back on by itself; if that fails, the Settings page prompts you to turn it on manually.
+The system sometimes stops accessibility services (e.g. after the process is cleaned up). Mika turns it back on by itself; if that fails, the Settings page prompts you to turn it on manually. If you turned it off yourself in system settings, that does not apply: Mika remembers you did and stops turning it back on (handy for using banking or payment apps that check); turn it on yourself once and the automatic repair resumes.
 
 **Can scheduled or remote tasks run while the phone is locked?**
 From Android 13 on, yes: keep "Wake and unlock" (亮屏和解锁) on in "Screen off and locked" under Settings › Phone control (设置 › 手机操作) — it is on by default and is the one switch for Mika's own tasks, scheduled tasks, chat-app tasks and tasks from computers — and save your screen lock PIN or password on the same row; Mika wakes and unlocks the phone when a task needs it. On Android 12 the system does not give the background screen "trusted" status and Mika cannot enter a PIN or password on the lock screen, so a phone with a screen lock PIN or password cannot run on its own while locked. The settings page says so and does not let you save a credential that cannot be used; phone steps wait until you unlock, while reminder, web and sandbox steps are not affected. Phones with swipe or no screen lock are not affected. Pattern locks cannot be unlocked automatically on any version yet.
@@ -53,7 +53,7 @@ Built-in automatic call recording or AI call assistants can take the call audio 
 Yes: pick "Custom" as the provider and enter its address on your local network; see [Models and sign-in](models.en.md#models-on-your-own-computer-or-lan).
 
 **Can I use Mika without an API key?**
-Yes, sign in with a ChatGPT (Plus / Pro), xAI / Grok or OpenRouter account; see [Models and sign-in](models.en.md#sign-in-with-an-account-no-key-needed).
+Yes, sign in with a ChatGPT (Go / Plus / Pro / Business), xAI / Grok or OpenRouter account; see [Models and sign-in](models.en.md#sign-in-with-an-account-no-key-needed).
 
 ## Using it from a computer
 

@@ -66,6 +66,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -101,7 +102,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     /** 通话功能：设置页负责开关与凭证；CallRuntime 是本地状态与实时语音的宿主，AndroidPhoneCallPort 是交给模型的工具入口。 */
     private val callRuntime = lazy { com.wangzan101.mika.calls.CallRuntime(this) }
     val calls by callRuntime
-    internal val runningCalls get() = if (callRuntime.isInitialized()) calls else null
     val callPort by lazy { com.wangzan101.mika.calls.AndroidPhoneCallPort(calls) }
 
     /** 手机数据工具(短信、通话记录、联系人、日历、健康、设置……)的 App 侧实现。 */
@@ -172,6 +172,10 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             com.wangzan101.mika.settings.RelayOAuthStore(settingsDir, com.wangzan101.mika.settings.KeystoreKeyCipher("mika-remote-oauth")))
     }
     val childRuns by lazy { FileChildRunStore(java.io.File(filesDir, "children-v3.json")) }
+    /** 询问 / 自主(默认自主);手机操作「做事时」里的「自主模式」经 [approvalControl] 改。 */
+    val approvals: com.wangzan101.mika.settings.ApprovalStore by lazy { com.wangzan101.mika.settings.ApprovalStore(java.io.File(filesDir, "approvals.json")) }
+    /** 全局的询问 / 自主和各任务自己的那一份。 */
+    val approvalControl: com.wangzan101.mika.settings.ApprovalControl by lazy { com.wangzan101.mika.settings.ApprovalControl(approvals) }
 
     /** 外部 MCP server 的设置(与「连接电脑」的 inbound 设置分开)。 */
     val mcpServers by lazy {
@@ -242,7 +246,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     val speech: com.wangzan101.mika.voice.SpeechSettings by lazy { com.wangzan101.mika.voice.SpeechSettings.get(this) }
 
     /** 语音输入的入口,输入框和悬浮胶囊共用。 */
-    val voice: com.wangzan101.mika.voice.VoiceInput by lazy { com.wangzan101.mika.voice.VoiceInput(this, speech, providers) }
+    val voice: com.wangzan101.mika.voice.VoiceInput by lazy { com.wangzan101.mika.voice.VoiceInput(this, speech) }
 
     /** 用 ChatGPT 登录:跑在 App 的作用域里,期间开前台服务撑住进程(见 [com.wangzan101.mika.settings.ChatGptSignIns])。 */
     val chatGptSignIn by lazy {
@@ -408,8 +412,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             isSharedWorkspace = { id -> workspaceResolver.isShared(id) },
             onDeleted = { id ->
                 com.wangzan101.mika.task.DeviceImportStore.get(app).removeConversation(id)
-                // 任务交给用户、放在这段对话里的文件(没存到手机的那份)跟着对话删
-                com.wangzan101.mika.chat.KeptFiles.deleteFor(app, id)
             },
         )
     }
@@ -460,6 +462,17 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     val selfUi = com.wangzan101.mika.self.SelfUi()
 
     /** 更新镜像:用户可增删改排序;检查更新和下载都按它走,官方 GitHub 始终兜底。 */
+    /** Skydive 握手报的客户端版本;官方地址问不到时走和检查更新同一份镜像。 */
+    val skydiveVersions: com.wangzan101.mika.core.cap.phone.skydive.SkydiveClientVersions by lazy {
+        val prefs = getSharedPreferences("skydive_client", MODE_PRIVATE)
+        val official = com.wangzan101.mika.core.cap.phone.skydive.SkydiveProtocol.CLIENT_VERSION_URL
+        com.wangzan101.mika.core.cap.phone.skydive.SkydiveClientVersions(
+            ProviderStore.shortHttp,
+            urls = { (listOf(official) + com.wangzan101.mika.about.UpdateMirrors.candidates(official, updateMirrors.snapshot())).distinct() },
+            load = { prefs.getString("version", null) },
+            save = { prefs.edit().putString("version", it).apply() },
+        )
+    }
     val updateMirrors: com.wangzan101.mika.about.UpdateMirrorStore by lazy {
         com.wangzan101.mika.about.UpdateMirrorStore(java.io.File(filesDir, com.wangzan101.mika.about.UpdateMirrorStore.FILE))
     }
@@ -525,10 +538,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 MikaLog.flush()
             }
         }
-        // One-time legacy voice migration before any migrated consumer is initialized; a failure retains legacy behavior.
-        t.step("legacy voice migration") { runCatching { migrateLegacyVoice() } }
-        // 以前加密存的非秘密数据(工作流、记忆、人设……)一次改写成明文,换手机时随系统备份带走;要在这些存储读写之前
-        t.step("plain data migration") { runCatching { com.wangzan101.mika.backup.PlainData.migrate(this) } }
+        // 一次性迁移(登记表见 Migrations),按表里的顺序:先是旧语音设置搬进语音目录,要在用到目录的各处初始化之前,失败就继续走旧路径;
+        // 再是以前加密存的非秘密数据(工作流、记忆、人设……)改写成明文,换手机时随系统备份带走,要在这些存储读写之前
+        for (m in Migrations.at(Migrations.Stage.Startup)) t.step(m.name) { runCatching { m.run!!(this) } }
         // 清上次进程留下的东西、一次性整理:后台各自跑,一件失败不影响别的(清单见 StartupChores)
         runStartupChores(scope, startupChores())
         // 界面以外的文字(通知、服务、悬浮胶囊)按 App 语言取
@@ -536,6 +548,10 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         UiText.source = ResourceTexts { AppLanguage.resources(this) }
         // core 的任务失败、停止原因按失败码取当前语言的文案
         com.wangzan101.mika.core.agent.FailureTexts.localized = { com.wangzan101.mika.task.failureText(it) }
+        // 辅助模型调用(起标题、判结局、归纳……)失败的原因记进日志
+        com.wangzan101.mika.core.model.RoleCall.log = { MikaLog.w("MikaRole", it) }
+        // core 里被接住不往外抛的失败(写盘、渠道投递……)记进日志
+        com.wangzan101.mika.core.workspace.FailureLog.sink = { MikaLog.w("MikaFail", it) }
         com.wangzan101.mika.i18n.ClockFormat.uses24Hour = { android.text.format.DateFormat.is24HourFormat(this) }
         t.step("teach recover") {
             teach = TeachRuntime(this, taskState)
@@ -610,18 +626,33 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     }
 
     /** One-time legacy voice migration; builds the read-only snapshot without initializing [calls]. */
-    private fun migrateLegacyVoice() {
+    internal fun migrateLegacyVoice() {
         val environment = com.wangzan101.mika.voice.model.VoiceModelEnvironment.get(this)
-        val source = com.wangzan101.mika.voice.model.LegacyVoiceSnapshotSource {
-            val profileStore = com.wangzan101.mika.calls.CallVoiceProfileStore.create(this)
-            val activeProfileId = com.wangzan101.mika.calls.CallSettings.create(this).state.value.activeVoiceProfileId
-            com.wangzan101.mika.voice.model.LegacyVoiceSnapshot(
-                speech = speech.legacySnapshot(),
-                tts = voiceSettings.legacySnapshot(),
-                realtime = profileStore.legacySnapshot(activeProfileId),
-            )
+        val app = this
+        val source = object : com.wangzan101.mika.voice.model.LegacyVoiceSnapshotSource {
+            override fun readSnapshot() = read(strict = true)
+            override fun readForProjection() = read(strict = false)
+
+            private fun read(strict: Boolean): com.wangzan101.mika.voice.model.LegacyVoiceSnapshot {
+                val profileStore = com.wangzan101.mika.calls.CallVoiceProfileStore.create(app)
+                val activeProfileId = com.wangzan101.mika.calls.CallSettings.create(app).state.value.activeVoiceProfileId
+                return com.wangzan101.mika.voice.model.LegacyVoiceSnapshot(
+                    speech = speech.legacySnapshot(strict),
+                    tts = voiceSettings.legacySnapshot(),
+                    realtime = profileStore.legacySnapshot(activeProfileId, strict),
+                )
+            }
         }
         environment.migrateLegacy(source)
+        // 没迁成时设置页还在改旧设置:旧的听写、朗读选择一变,目录里的投影跟着重算(通话的旧档案由 CallRuntime 自己通知)
+        if (!environment.catalog.state.value.legacyMigrationComplete) {
+            scope.launch {
+                kotlinx.coroutines.flow.merge(
+                    speech.choice.drop(1).map { },
+                    voiceSettings.state.map { it.choice }.distinctUntilChanged().drop(1).map { },
+                ).collect { runCatching { environment.projectLegacy() } }
+            }
+        }
     }
 
     /** 这次进程起来时因为连着崩跳过了自动拉起;用户亲手打开 Mika 后由 [resumeSkippedAutoStart] 补上。 */

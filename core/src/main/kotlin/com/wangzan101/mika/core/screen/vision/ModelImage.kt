@@ -8,7 +8,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * 发给任何模型的图片(主模型的读屏、截图、回看,看图模型,核查器)都按这一种编码:
+ * 发给任何模型的图片(主模型的读屏、截图、回看,看图模型)都按这一种编码:
  * JPEG,长边不超过 [MAX_SIDE],质量 [QUALITY]。全分辨率 PNG 一张要几千 token、上 MB,而读屏靠的是控件树,
  * 画面只要看得清版面和文字。JPEG 也是各家模型服务(含手机上跑的本地服务)都能解的格式;原图可能是 WebP、HEIC 等,
  * 不少服务解不开。哪些画面不能发(受保护页面、付款页)由调用方决定,这里只管编码。
@@ -18,7 +18,7 @@ object ModelImage {
     const val QUALITY = 80
 
     /**
-     * 进程里的图像处理实现,app 启动时装上。调用方没传 [ImageOps] 时用它:哪条路径(子代理、核查器、以后新加的)
+     * 进程里的图像处理实现,app 启动时装上。调用方没传 [ImageOps] 时用它:哪条路径(子代理、以后新加的)
      * 漏传了都照样按 JPEG 发,不会把原图原样发出去。纯 JVM 环境(单元测试)里没装,为空。
      */
     @Volatile var installed: ImageOps? = null

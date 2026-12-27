@@ -1,15 +1,28 @@
 package com.wangzan101.mika.media
 
+import android.media.session.PlaybackState
 import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.voice.VoicePlayback
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.fail
 import org.junit.Test
 
 class ChatMediaReadAloudTest {
+    @Test fun mediaControlsCoverLoadingPlaybackAndSegmentGapsOnlyWhileReading() {
+        val states = listOf(VoicePlayback.Loading, VoicePlayback.Playing, VoicePlayback.Loading, VoicePlayback.Idle)
+        assertEquals(
+            listOf(PlaybackState.STATE_BUFFERING, PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, null),
+            states.map { it.readingMediaState(reading = true) },
+        )
+        assertNull(VoicePlayback.Error("offline").readingMediaState(reading = true))
+        assertNull(VoicePlayback.Playing.readingMediaState(reading = false))
+    }
+
     @Test fun applicationEntryPropagatesSynthesisFailureAndAllowsRetry() = runTest {
         val media = ChatMedia(MikaApp())
         val failure = IOException("voice service offline")

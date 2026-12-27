@@ -139,4 +139,6 @@
     <plurals name="perm_screen_off_hint">
         <item quantity="other">Có thể dừng khi tắt màn hình: %1$d quyền chưa bật</item>
     </plurals>
+    <string name="reminder_notifications_off">Thông báo nhắc nhở đang tắt. Nếu không có kênh nhắn tin được kết nối, lời nhắc chỉ hiện trong cuộc trò chuyện. Nhấn để mở cài đặt thông báo.</string>
+    <string name="reminder_not_delivered">Không gửi được lời nhắc. Hãy kiểm tra thông báo và các kênh nhắn tin.</string>
 </resources>

@@ -139,4 +139,6 @@
     <plurals name="perm_screen_off_hint">
         <item quantity="other">熄屏时可能停下：%1$d 项权限没开</item>
     </plurals>
+    <string name="reminder_notifications_off">提醒通知已关闭。没有可用的消息渠道时，提醒只会留在对话里。点此打开通知设置。</string>
+    <string name="reminder_not_delivered">提醒未送达，请检查通知设置和消息渠道。</string>
 </resources>

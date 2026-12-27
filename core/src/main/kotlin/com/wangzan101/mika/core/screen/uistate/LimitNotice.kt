@@ -1,18 +1,22 @@
 package com.wangzan101.mika.core.screen.uistate
 
+import com.wangzan101.mika.core.screen.words.UiText
+import com.wangzan101.mika.core.screen.words.UiWord
+import com.wangzan101.mika.core.screen.words.UiWords
+
 /**
  * 动作之后界面上新出现的「到上限了」的说法:今天的次数用完了、操作太频繁、明天再来一类。
  * 只认动作之后才出现的短文字(提示条、弹窗、页面弹框的话):动作前就在屏上的(说明文字、帮助页)不算,
  * 长段落不算。不按网站、App 认,只按说法认。
  */
 object LimitNotice {
-    /** 比对时去掉空白、不分大小写。 */
+    /** 比对时两边都过 [UiText.compact](去空白、不分大小写、繁简和全半角不分);中英文之外的说法在词库里。 */
     val WORDS = listOf(
         "次数已用完", "次数用完", "机会已用完", "额度已用完", "已达上限", "已达到上限", "达到上限", "超过上限", "超出上限",
         "明天再来", "明日再来", "明天再试", "明日再试", "操作过于频繁", "操作太频繁", "操作频繁", "请求过于频繁", "访问过于频繁",
         "limitreached", "reachedthelimit", "reachedyourlimit", "reachedthedailylimit", "reachedyourdailylimit", "dailylimit",
         "tryagaintomorrow", "comebacktomorrow", "toomanyrequests", "doingthattoooften",
-    )
+    ) + UiWords.compact(UiWords.beyond(UiWord.LIMIT))
 
     /** 「已达到沟通上限」「超过每日投递上限」这样中间夹着几个字的说法。 */
     private val REACHED = Regex("(已达|达到|超过|超出)[^，,。.!！?？]{0,6}上限")
@@ -33,5 +37,5 @@ object LimitNotice {
     private fun texts(s: ScreenSnapshot): List<String> =
         s.elements.filter { !it.editable && !it.hint && it.name.isNotBlank() }.map { it.name } + listOfNotNull(s.web?.dialog?.message)
 
-    private fun compact(t: String) = t.filterNot(Char::isWhitespace).lowercase()
+    private fun compact(t: String) = UiText.compact(t)
 }

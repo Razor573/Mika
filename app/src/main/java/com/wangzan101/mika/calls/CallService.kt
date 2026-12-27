@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,7 @@ internal fun callSummaryText(context: Context, value: CallSummary): String? = bu
     value.highlights.take(3).forEach { add("• $it") }
     value.actions.filter { it.status == CallFollowUp.Status.PENDING }.take(2)
         .forEach { add("• ${it.text}") }
-}.joinToString("\n").take(700).ifBlank { null }
+}.joinToString("\n").takeWhole(700).ifBlank { null }
 
 internal class CallNotifications(private val context: Context) {
     private val manager get() = context.getSystemService(NotificationManager::class.java)

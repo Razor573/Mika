@@ -5,6 +5,7 @@ import com.wangzan101.mika.core.action.Risk as ApprovalRisk
 import com.wangzan101.mika.core.capability.Capability
 import com.wangzan101.mika.core.capability.CapabilityStatus
 import com.wangzan101.mika.core.capability.PromptEnv
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.screen.observation.Observation
 import com.wangzan101.mika.core.screen.observation.Trust
@@ -18,6 +19,7 @@ import com.wangzan101.mika.core.tool.ToolDef
 import com.wangzan101.mika.core.tool.ToolExecution
 import com.wangzan101.mika.core.tool.ToolSchema
 import com.wangzan101.mika.core.tool.Verb
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -187,10 +189,10 @@ internal class McpCapability(connection: McpConnection, override val id: String)
             serverId = endpoint.serverId,
             def = ToolDef(
                 name = mcpToolName(endpoint.serverId, "resource_read"),
-                description = "Read a resource from the MCP server. Available: $available".take(4000),
+                description = "Read a resource from the MCP server. Available: $available".takeWhole(4000),
                 props = mapOf("uri" to buildJsonObject {
                     put("type", "string")
-                    put("description", "Resource URI from the list: $available".take(4000))
+                    put("description", "Resource URI from the list: $available".takeWhole(4000))
                 }),
                 required = listOf("uri"),
             ),
@@ -213,11 +215,11 @@ internal class McpCapability(connection: McpConnection, override val id: String)
             serverId = endpoint.serverId,
             def = ToolDef(
                 name = mcpToolName(endpoint.serverId, "prompt_get"),
-                description = "Get a prompt template from the MCP server. Available: $names".take(4000),
+                description = "Get a prompt template from the MCP server. Available: $names".takeWhole(4000),
                 props = mapOf(
                     "name" to buildJsonObject {
                         put("type", "string")
-                        put("description", "Prompt name: $names".take(4000))
+                        put("description", "Prompt name: $names".takeWhole(4000))
                     },
                     "arguments" to buildJsonObject {
                         put("type", "object")
@@ -261,7 +263,7 @@ internal fun assembleMcpTool(
 internal fun mcpAssemblyReason(e: Exception): String {
     val type = e::class.simpleName ?: "Exception"
     val detail = e.message?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
-    return "$type$detail".replace(Regex("\\s+"), " ").take(500)
+    return "$type$detail".replace(Regex("\\s+"), " ").takeWhole(500)
 }
 
 internal const val MCP_TOOL_NAME_MAX = 64
@@ -308,8 +310,8 @@ private fun mcpShortToolName(serverId: String, toolName: String, hashChars: Int,
     val material = if (round == 0) "$serverId\u0000$toolName" else "$round\u0000$serverId\u0000$toolName"
     val digest = MessageDigest.getInstance("SHA-256").digest(material.toByteArray(Charsets.UTF_8))
     val hash = digest.take(hashChars / 2).joinToString("") { "%02x".format(it) }
-    val head = "mcp_${mcpSafe(serverId).take(8)}__${mcpSafe(toolName)}"
-    return head.take(MCP_TOOL_NAME_MAX - hashChars - 1) + "_" + hash
+    val head = "mcp_${mcpSafe(serverId).takeWhole(8)}__${mcpSafe(toolName)}"
+    return head.takeWhole(MCP_TOOL_NAME_MAX - hashChars - 1) + "_" + hash
 }
 
 private val UNSAFE_NAME_CHARS = Regex("[^A-Za-z0-9_]")
@@ -456,7 +458,7 @@ private suspend fun mcpExecution(
     }
     // 二进制写进任务工作区,结果里给路径和 mime;能看图的模型同时直接看到图片
     val files = result.attachments.mapIndexed { i, a ->
-        val path = runCatching { resultStore?.saveBytes(serverId, storeName, a.bytes, a.mimeType) }.getOrNull()
+        val path = runCatchingLogged("mcp result file write") { resultStore?.saveBytes(serverId, storeName, a.bytes, a.mimeType) }.getOrNull()
         Triple(i + 1, a, path)
     }
     val images = if (!context.config.visionEnabled) emptyList() else result.attachments.filter {
@@ -470,7 +472,7 @@ private suspend fun mcpExecution(
     if (long && ref == null) return ToolExecution(buildJsonObject {
         put("ok", false); put("error", "mcp_result_too_large")
     })
-    val preview = if (long) text.take(previewChars) else text
+    val preview = if (long) text.takeWhole(previewChars) else text
     return ToolExecution(buildJsonObject {
         put("ok", !result.isError)
         put("text", Untrusted.wrap(preview))

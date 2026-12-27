@@ -77,4 +77,11 @@ class LoginProbeTest {
         assertNull(LoginProbe.parse(null))
         assertNull(LoginProbe.parse("\"not json\""))
     }
+
+    /** 登录、退出的说法走词库:别的语言的网站同样判得出。 */
+    @Test fun otherLanguagesAreRecognised() {
+        for (t in listOf("Cerrar sesión", "ログアウト", "Выйти", "Đăng xuất", "Mi cuenta")) assertEquals(t, LoginState.SignedIn, state(t))
+        for (t in listOf("Iniciar sesión", "ログイン", "Войти", "GİRİŞ YAP", "تسجيل الدخول")) assertEquals(t, LoginState.SignedOut, state(t))
+        assertEquals(LoginState.Unknown, state("Salir de pantalla completa"))
+    }
 }

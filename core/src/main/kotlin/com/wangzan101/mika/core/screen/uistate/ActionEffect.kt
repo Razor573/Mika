@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.screen.uistate
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.visual.FrameChange
 import com.wangzan101.mika.core.prompt.Feedback
 import com.wangzan101.mika.core.tool.Verb
@@ -138,7 +139,7 @@ data class ActionEffect(
         }
         frame?.let { put("frameChanged", (it.whole * 100).roundToInt() / 100.0) }
         readback?.let { r ->
-            put("readback", if (r.secret) HIDDEN else r.text?.take(READBACK_MAX))
+            put("readback", if (r.secret) HIDDEN else r.text?.takeWhole(READBACK_MAX))
             put("readbackMatches", r.matches)
         }
         if (loading) put("mayStillBeLoading", true)
@@ -266,10 +267,8 @@ data class ActionEffect(
             } ?: fields.firstOrNull { it.focused } ?: return null
             if (secret || field.secret) return Readback(null, secret = true, matches = false)
             val text = if (field.hint) "" else field.name
-            return Readback(text, secret = false, matches = norm(text) == norm(want))
+            return Readback(text, secret = false, matches = normText(text) == normText(want))
         }
-
-        private fun norm(s: String) = s.filterNot { it.isWhitespace() }
     }
 }
 

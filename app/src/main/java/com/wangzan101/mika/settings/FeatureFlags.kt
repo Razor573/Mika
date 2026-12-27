@@ -21,7 +21,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** 功能开关。提速开关存成 [SpeedFlags.describe] 的格式,评测跑器可用参数覆盖。 */
+/** 功能开关。实验开关存成 [SpeedFlags.describe] 的格式,评测跑器可用参数覆盖。 */
 class FeatureFlags(private val prefs: SharedPreferences) {
     /** 用户自己打开 App 时自动点掉开屏广告(Mika 任务里打开的 App 一直会点)。默认开。 */
     fun splashSkip(): Boolean = prefs.getBoolean(SPLASH_SKIP, true)
@@ -30,20 +30,12 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putBoolean(SPLASH_SKIP, on).apply()
     }
 
-    /** 还没做过的默认值升级(见 [SPEED_UPGRADES])各做一次;升级之后用户手动关掉就保持关闭。 */
-    fun speedFlags(): SpeedFlags {
-        val flags = prefs.getString(SPEED_FLAGS, null)?.let { runCatching { SpeedFlags.parse(it) }.getOrNull() } ?: SpeedFlags.OFF
-        val pending = SPEED_UPGRADES.filter { (key, _) -> !prefs.getBoolean(key, false) }
-        if (pending.isEmpty()) return flags
-        val upgraded = pending.fold(flags) { f, (_, upgrade) -> upgrade(f) }
-        setSpeed(upgraded)
-        return upgraded
-    }
+    /** 还在实验的开关(见 [SpeedFlags]);存着的已转正开关读到就略过。 */
+    fun speedFlags(): SpeedFlags =
+        prefs.getString(SPEED_FLAGS, null)?.let { runCatching { SpeedFlags.parse(it) }.getOrNull() } ?: SpeedFlags.OFF
 
     fun setSpeed(flags: SpeedFlags) {
-        val edit = prefs.edit().putString(SPEED_FLAGS, flags.describe())
-        SPEED_UPGRADES.forEach { (key, _) -> edit.putBoolean(key, true) }
-        edit.commit()
+        prefs.edit().putString(SPEED_FLAGS, flags.describe()).commit()
     }
 
     /** 在 App 里操作的节奏:快(默认)、标准、像人(见 [OperatingPace])。 */
@@ -146,12 +138,6 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     /** 主动能力开关的当前值,之后每次改动再发一次(胶囊据此才去取「值得提醒」的条数,关着时不建主动能力)。 */
     fun proactiveChanges(): Flow<Boolean> = changes(setOf(PROACTIVE), ::proactive)
 
-    /** 人格:默认开。开关留着,出问题时能整体关掉(关掉后界面不显示入口,任务也不读对话上的绑定)。 */
-    fun persona(): Boolean = prefs.getBoolean(PERSONA, true)
-
-    fun setPersona(on: Boolean) {
-        prefs.edit().putBoolean(PERSONA, on).commit()
-    }
     /** 悬浮胶囊:关闭、有任务时显示(默认)、一直显示。 */
     fun capsuleMode(): CapsuleMode = CapsuleMode.parse(prefs.getString(CAPSULE_MODE, null))
 
@@ -245,20 +231,9 @@ class FeatureFlags(private val prefs: SharedPreferences) {
     companion object {
         const val PREFS = "feature_flags"
         private const val SPEED_FLAGS = "speed_flags"
-        /**
-         * 提速开关默认值的升级,各做一次(键记下做过没有)。以前分 v2–v5 逐项打开,v6 把六项(分级读屏、连续操作、按需看图、
-         * 经验回放、大小模型分工、界面元素压成表)一起转正、以前在调试版关掉过的一并打开,已覆盖前几次,只留这一条
-         * (直接打开页面不动,仍在实验)。之后只有评测经 [setSpeed] 临时关掉它们做对比。
-         */
-        private val SPEED_UPGRADES: List<Pair<String, (SpeedFlags) -> SpeedFlags>> = listOf(
-            "speed_defaults_applied_v6" to { f ->
-                f.copy(inlineScreen = true, batchSteps = true, adaptiveVision = true, replay = true, lightSteps = true, tablesAtBirth = true)
-            },
-        )
         private const val OPERATING_PACE = "operating_pace"
         private const val APP_PACE_OVERRIDES = "app_pace_overrides"
         private const val PROACTIVE = "proactive"
-        private const val PERSONA = "persona"
         private const val THEME_MODE = "theme_mode"
         private const val SPLASH_SKIP = "splash_skip"
         private const val THEME_ACCENT = "theme_accent"

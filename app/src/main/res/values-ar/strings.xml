@@ -10,7 +10,6 @@
     <string name="takeover_reason_payment">الدفع</string>
     <string name="takeover_reason_decision">القرار لك</string>
     <string name="takeover_handed_over_hint">أصبح التطبيق الآن على شاشتك الرئيسية. انقر على «تم» عند الانتهاء؛ وإذا كنت قد أنجزت كل شيء بنفسك، فانقر على «أنجزته بنفسي».</string>
-    <string name="takeover_web_busy">صفحة تسجيل الدخول إلى موقع مفتوحة في الإعدادات. انقر على «تم» هناك أولاً، ثم انقر على «سأتولى الأمر».</string>
     <string name="takeover_move_to_main_failed">تعذر نقل التطبيق إلى الشاشة الرئيسية. انقر على «سأتولى الأمر» للمحاولة مجدداً.</string>
     <string name="takeover_move_back_failed">تعذر إعادة التطبيق إلى شاشة Mika. حاول مجدداً.</string>
     <string name="action_take_over">سأتولى الأمر</string>

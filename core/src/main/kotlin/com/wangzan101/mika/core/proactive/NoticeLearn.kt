@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.proactive
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.learn.memory.SensitiveFilter
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
@@ -11,9 +12,6 @@ import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.screen.observation.Untrusted
 import com.wangzan101.mika.core.prompt.Prompts
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -91,8 +89,6 @@ data class ExistingTopic(val id: String, val kind: TopicKind, val label: String)
 class NoticeLearn(
     private val model: ChatModel,
     private val language: String,
-    /** 「敏感类推断」开着:模型可以给健康、财务等话题,但新话题要标 sensitive。关着时标了的一律丢掉。 */
-    private val sensitiveAllowed: Boolean = false,
     /** 「归纳联系人与关系」开着:模型可以给联系人归类;关着时请求里说不要,回复里给了也丢掉。 */
     private val contactsAllowed: Boolean = false,
     private val timeoutMs: Long = LearnTuning.TIMEOUT_MS,
@@ -101,25 +97,19 @@ class NoticeLearn(
         require(events.isNotEmpty() && events.size <= LearnTuning.BATCH_MAX) { "batch size ${events.size}" }
         require(events.all { it.packageName == packageName }) { "one app per batch" }
         val shown = existing.take(LearnTuning.EXISTING_MAX)
-        val input = buildInput(packageName, events, shown, language, sensitiveAllowed, contactsAllowed)
+        val input = buildInput(packageName, events, shown, language, contactsAllowed)
         val messages = listOf(Message(Role.User, listOf(Part.Text(input)), Author.Mika))
-        val reply = try {
-            withTimeoutOrNull(timeoutMs) { model.complete(Prompts.role(PROMPT), messages, emptyList()) }
-                ?: return LearnResult.Failed()
-        } catch (e: ModelError.ProactiveBudgetExceeded) {
-            return LearnResult.BudgetExhausted
-        } catch (e: CancellationException) {
-            // 只有调用方自己被取消(锁屏、关掉)才往外抛;模型内部的超时之类算失败
-            currentCoroutineContext().ensureActive()
-            return LearnResult.Failed()
-        } catch (e: Exception) {
-            // 调用方被取消时,取消也可能以别的异常冒出来(连接被打断之类):那不是这一批失败
-            currentCoroutineContext().ensureActive()
-            // 连接没建起来(模型只在家里的网络上、出门了之类):请求没到模型那里,这批没有问题
-            return LearnResult.Failed(unreachable = e is ModelError.Network || e is ModelError.Proxy)
+        return when (val reply = RoleCall(model, timeoutMs = timeoutMs).call(PROMPT, Prompts.role(PROMPT), messages) { parse(it, events.size, shown.map { s -> s.id }, contactsAllowed) }) {
+            is RoleCall.Reply.Ok -> reply.value
+            is RoleCall.Reply.Failed -> when (val e = reply.error) {
+                is ModelError.ProactiveBudgetExceeded -> LearnResult.BudgetExhausted
+                null -> if (reply.why == RoleCall.Why.Timeout) LearnResult.Failed() else LearnResult.Failed(unreadable = true)
+                // 模型内部的取消(超时之类)算这一批失败
+                is CancellationException -> LearnResult.Failed()
+                // 连接没建起来(模型只在家里的网络上、出门了之类):请求没到模型那里,这批没有问题
+                else -> LearnResult.Failed(unreachable = e is ModelError.Network || e is ModelError.Proxy)
+            }
         }
-        val text = reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
-        return parse(text, events.size, shown.map { it.id }, sensitiveAllowed, contactsAllowed) ?: LearnResult.Failed(unreadable = true)
     }
 
     companion object {
@@ -144,13 +134,12 @@ class NoticeLearn(
             events: List<LearnEvent>,
             existing: List<ExistingTopic>,
             language: String,
-            sensitiveAllowed: Boolean = false,
             contactsAllowed: Boolean = false,
         ): String = buildString {
             appendLine("Language for labels: $language")
             appendLine("App package: $packageName")
-            // 模式由我们写,在不可信的块外面
-            appendLine("Sensitive topics: ${if (sensitiveAllowed) "allowed" else "not allowed"}")
+            // 模式由我们写,在不可信的块外面。敏感类(健康、财务等)一概不留:模型标了 sensitive 的丢掉
+            appendLine("Sensitive topics: not allowed")
             appendLine("Contacts: ${if (contactsAllowed) "on" else "off"}")
             appendLine()
             if (existing.isEmpty()) {
@@ -185,7 +174,6 @@ class NoticeLearn(
             raw: String,
             eventCount: Int,
             topicIds: List<String>,
-            sensitiveAllowed: Boolean = false,
             contactsAllowed: Boolean = false,
         ): LearnResult.Learned? {
             val (signalItems, contactItems) = itemsOf(raw) ?: return null
@@ -218,16 +206,15 @@ class NoticeLearn(
                     // 该写在 new 里面;写在外面那一层(和 ids 并排)的也认,哪一处标了都算标了
                     val inner = flag(n.field("sensitive")) ?: return@forEachIndexed drop(LearnDrop.Malformed)
                     val outer = flag(o.field("sensitive")) ?: return@forEachIndexed drop(LearnDrop.Malformed)
-                    val sensitive = inner || outer
-                    if (sensitive && !sensitiveAllowed) return@forEachIndexed drop(LearnDrop.SensitiveOff)
+                    if (inner || outer) return@forEachIndexed drop(LearnDrop.SensitiveOff)
                     val rawLabel = (n.field("label") as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
                     when (val r = checkLabel(rawLabel)) {
-                        is LabelCheck.Ok -> out += LearnSignal(valid, newKind = kind, newLabel = r.label, sensitive = sensitive)
+                        is LabelCheck.Ok -> out += LearnSignal(valid, newKind = kind, newLabel = r.label)
                         is LabelCheck.Bad -> drop(r.why)
                     }
                 }
             }
-            val (contacts, contactDropped) = parseContacts(contactItems, eventCount, sensitiveAllowed, contactsAllowed)
+            val (contacts, contactDropped) = parseContacts(contactItems, eventCount, contactsAllowed)
             return LearnResult.Learned(out, dropped, contacts, contactDropped)
         }
 
@@ -235,7 +222,6 @@ class NoticeLearn(
         private fun parseContacts(
             items: List<JsonElement>,
             eventCount: Int,
-            sensitiveAllowed: Boolean,
             contactsAllowed: Boolean,
         ): Pair<List<ContactSignal>, Map<ContactDrop, Int>> {
             val dropped = LinkedHashMap<ContactDrop, Int>()
@@ -252,8 +238,8 @@ class NoticeLearn(
                 if (valid.isEmpty()) return@forEachIndexed drop(ContactDrop.NoIds)
                 val type = ContactType.ofWire(wireOf(o, "type")) ?: return@forEachIndexed drop(ContactDrop.Malformed)
                 var relation = ContactRelation.ofWire(wireOf(o, "relation")) ?: ContactRelation.Unknown
-                // 「敏感类推断」关着时,「伴侣」当不确定
-                if (relation == ContactRelation.Partner && !sensitiveAllowed) relation = ContactRelation.Unknown
+                // 「伴侣」属于敏感类,不推断:当不确定
+                if (relation == ContactRelation.Partner) relation = ContactRelation.Unknown
                 out += ContactSignal(valid, type, relation)
             }
             return out to dropped

@@ -20,7 +20,6 @@
     <string name="usage_others">その他</string>
     <string name="usage_deleted">"(削除済み)"</string>
     <string name="usage_change_dates">日付を変更</string>
-    <string name="usage_last_7d">7 日間で %1$s</string>
     <plurals name="usage_missing">
         <item quantity="other">%1$d 件の呼び出しは、プロバイダーが使用量を報告しなかったため、集計に含まれていません。</item>
     </plurals>

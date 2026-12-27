@@ -1,5 +1,9 @@
 package com.wangzan101.mika.core.screen.uistate
 
+import com.wangzan101.mika.core.screen.words.UiText
+import com.wangzan101.mika.core.screen.words.UiWord
+import com.wangzan101.mika.core.screen.words.UiWords
+
 enum class ScreenState(val wire: String) {
     NORMAL("normal"),
     /** 没有窗口或没有可读元素。 */
@@ -52,24 +56,24 @@ object ScreenDiagnosis {
     /** 网页:网站不支持内置浏览器(要求换浏览器或下载 App)。 */
     const val UNSUPPORTED_BROWSER = "unsupported_browser"
 
-    private val CAPTCHA = listOf(
-        "captcha", "人机验证", "安全验证", "滑块验证", "拖动滑块", "向右滑动完成", "请完成验证", "verify you are human", "not a robot",
-    )
-    private val PAYMENT = listOf(
-        "支付密码", "确认支付", "确认付款", "立即支付", "输入密码支付", "payment password", "confirm payment", "pay now",
-    )
+    // 各语言的说法都在词库里;屏上的字和词都过 UiText.fold 再比
+    private val CAPTCHA = UiWords.of(UiWord.CAPTCHA)
+    private val PAYMENT = UiWords.of(UiWord.PAY_NOW)
+    /** 中文、英文认「获取/发送验证码」这类说法,其余语言认「验证码」的叫法。 */
     private val SMS_CODE = listOf(
         "获取验证码", "发送验证码", "短信验证码", "get code", "send code", "verification code",
-    )
+    ) + UiWords.beyond(UiWord.VERIFICATION_CODE)
+
+    private fun folded(texts: List<String>) = texts.joinToString("\n") { UiText.fold(it) }
 
     /** 屏上文字里第一个付款字样(确认支付、支付密码一类);没有为 null。 */
     fun paymentText(texts: List<String>): String? {
-        val text = Hant.fold(texts.joinToString("\n")).lowercase()
+        val text = folded(texts)
         return PAYMENT.firstOrNull { it in text }
     }
 
     fun classify(f: ScreenFacts): ScreenCheck {
-        val text = Hant.fold(f.texts.joinToString("\n")).lowercase()
+        val text = folded(f.texts)
         fun hit(words: List<String>) = words.firstOrNull { it in text }
         fun human(reason: String, cause: String) = ScreenCheck(ScreenState.NEEDS_HUMAN, f.currentApp, true, reason, cause)
 

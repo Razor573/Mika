@@ -4,7 +4,6 @@
     <string name="phone_intro">Mika работает с приложениями за вас на отдельном виртуальном экране, так что вы можете пользоваться телефоном как обычно. Для этого она использует встроенные в Android «Отладку по USB» и «Отладку по Wi-Fi»: нужно один раз выполнить сопряжение, а дальше Mika подключается сама, без компьютера. Задачи с сайтами и файлами работают и без этого. Не меняйте другие переключатели в разделе «Для разработчиков», если Mika об этом не просит: некоторые из них могут стереть данные телефона.</string>
     <string name="phone_later">Не сейчас</string>
     <string name="phone_bar_title">Управление телефоном</string>
-    <string name="phone_skip_note">Пока можно пропустить и пользоваться только сайтами, файлами и чатом; Mika напомнит, когда ей впервые понадобится приложение.</string>
     <string name="phone_unavailable">В этой среде нельзя управлять приложениями на телефоне; чат, сайты, файлы и вычисления работают как обычно.</string>
     <string name="phone_unavailable_reason">Для управления телефоном нужны «Для разработчиков» и «Отладка по Wi-Fi» из Android, а здесь нет ни того, ни другого.</string>
     <string name="phone_step_dev">Включите режим разработчика</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">Ничего за несколько секунд? Потяните шторку вниз и введите код в «%1$s»</string>
     <string name="phone_turned_on_next">Включено, дальше</string>
     <string name="phone_revisit_back">Вернуться назад</string>
-    <string name="phone_revisit_note">Нажмите на любой шаг выше, чтобы вернуться и выполнить его заново.</string>
     <string name="phone_suspect_dev">Mika считает, что режим разработчика выключен (на некоторых телефонах это определяется неверно). Вернитесь и убедитесь, что он включён.</string>
     <string name="phone_suspect_wireless_off">Похоже, «Отладка по Wi-Fi» выключена: Mika видит её выключенной. Вернитесь и убедитесь, что она включена и телефон подключён к Wi-Fi.</string>
     <string name="phone_suspect_wireless_unreadable">Этот телефон не позволяет Mika узнать состояние переключателя «Отладка по Wi-Fi». Вернитесь и убедитесь, что она включена и телефон подключён к Wi-Fi.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Открыть настройки Wi-Fi</string>
     <string name="phone_open_wireless">Включить отладку по Wi-Fi</string>
     <string name="phone_reconnect">Подключиться снова</string>
-    <string name="phone_row_sub">Управляет приложениями на виртуальном экране через отладку по Wi-Fi</string>
     <string name="phone_wireless_off">Отладка по Wi-Fi выключена</string>
     <string name="phone_connecting">Подключение</string>
     <string name="phone_line_running">Подключено, можно работать с приложениями</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s; %2$s</string>
     <string name="phone_no_wifi_line">Нет Wi-Fi; продолжит, как только вы подключитесь к любой сети Wi-Fi</string>
     <string name="phone_wifi_not_allowed_line">Один раз включите отладку по Wi-Fi сами и отметьте «Всегда разрешать в этой сети»</string>
-    <string name="phone_repair_sub">Если не удаётся подключиться или после смены настроек телефона</string>
     <string name="phone_degraded">Управление телефоном не готово, поэтому в этот раз Mika не может работать с приложениями; сайты и файлы работают как обычно.</string>
     <string name="phone_channel">Сопряжение</string>
     <string name="phone_notify_enter_title">Введите код подключения</string>

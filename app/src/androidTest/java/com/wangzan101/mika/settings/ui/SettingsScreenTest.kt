@@ -205,6 +205,23 @@ class SettingsScreenTest {
         compose.onNodeWithText("不支持").assertIsDisplayed()
     }
 
+    /** 「自主模式」在手机操作的「做事时」里;点开关或整行都切换(默认开由 ApprovalStore 管,这里只看行和开关)。 */
+    @Test
+    fun autonomousSwitchToggles() {
+        val toggled = mutableListOf<Boolean>()
+        var on by mutableStateOf(true)
+        compose.setContent {
+            PhoneOpsScreen(ready, "14", onProblem = {}, onBack = {}, autonomous = on, onAutonomous = { toggled += it; on = it })
+        }
+        val title = "自主模式"
+        compose.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("work-autonomous").assertIsOn().performClick()
+        compose.onNodeWithTag("work-autonomous").assertIsOff()
+        compose.onNodeWithText(title).performClick()
+        compose.onNodeWithTag("work-autonomous").assertIsOn()
+        assertEquals(listOf(false, true), toggled)
+    }
+
     /** 手机操作 › 做事时的操作节奏:一行,右边写全局档位,点了打开操作节奏页。 */
     @Test
     fun operatingPaceIsOneRowOpeningItsPage() {

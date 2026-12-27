@@ -3,6 +3,7 @@ package com.wangzan101.mika.settings
 import android.content.Context
 import android.content.SharedPreferences
 import com.wangzan101.mika.core.model.TtsCapabilities
+import com.wangzan101.mika.voice.model.TtsProtocol
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,21 +17,15 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/** 声音服务的接口形态。存名字，只能往后加、不能改名或删。 */
-enum class TtsProtocol(val wire: String) {
+/**
+ * 旧朗读选择落盘时协议用的名字。旧选择只有过这两种接口;类型已并进目录的 [TtsProtocol],这里只管按旧名字读写,文件格式不变。
+ */
+private val LEGACY_TTS_WIRE = mapOf(
     /** OpenAI Speech:POST /audio/speech。 */
-    OpenAiSpeech("openai-speech"),
-
+    TtsProtocol.OpenAiSpeech to "openai-speech",
     /** Gemini TTS:generateContent + responseModalities AUDIO。 */
-    GeminiTts("gemini-tts"),
-
-    /** 内置 Android 系统语音合成;只用于目录能力提示,旧版选择从不落成它。 */
-    AndroidSystem("android-system");
-
-    companion object {
-        fun of(wire: String?): TtsProtocol? = entries.firstOrNull { it.wire == wire }
-    }
-}
+    TtsProtocol.GeminiTts to "gemini-tts",
+)
 
 internal fun normalizeVoiceSpeed(value: Float): Float =
     if (value.isFinite()) value.coerceIn(0.25f, 4f) else 1f
@@ -110,21 +105,14 @@ class VoiceSettings(private val prefs: SharedPreferences) {
         return capabilities(choice.protocol)
     }
 
-    /** 迁移后按目录模型的协议给能力;单次请求的字数用默认上限(朗读按句子分段,每段都在上限以内)。 */
-    fun capabilities(protocol: TtsProtocol): TtsCapabilities = when (protocol) {
-        TtsProtocol.OpenAiSpeech -> TtsCapabilities(
-            voices = null,
-            formats = setOf("wav", "mp3", "opus", "aac", "flac", "pcm"),
-        )
-        TtsProtocol.GeminiTts -> TtsCapabilities(
-            voices = null,
-            formats = setOf("wav"),
-        )
-        TtsProtocol.AndroidSystem -> TtsCapabilities(
-            voices = null,
-            formats = setOf("wav"),
-        )
-    }
+    /**
+     * 按目录模型的协议给能力;单次请求的字数用默认上限(朗读按句子分段,每段都在上限以内)。
+     * OpenAI Speech 支持多种容器;其余协议(Gemini、系统朗读、各家自己的接口)都只出 WAV/PCM。
+     */
+    fun capabilities(protocol: TtsProtocol): TtsCapabilities = TtsCapabilities(
+        voices = null,
+        formats = if (protocol == TtsProtocol.OpenAiSpeech) setOf("wav", "mp3", "opus", "aac", "flac", "pcm") else setOf("wav"),
+    )
 
     private fun update(block: VoiceSettingsState.() -> VoiceSettingsState) {
         val next = _state.value.block()
@@ -146,7 +134,7 @@ class VoiceSettings(private val prefs: SharedPreferences) {
         state.choice?.let { c ->
             put("providerId", c.providerId)
             put("model", c.model)
-            put("protocol", c.protocol.wire)
+            LEGACY_TTS_WIRE[c.protocol]?.let { put("protocol", it) }
         }
     }
 
@@ -154,7 +142,8 @@ class VoiceSettings(private val prefs: SharedPreferences) {
         fun bool(key: String, fallback: Boolean) = (obj[key] as? JsonPrimitive)?.booleanOrNull ?: fallback
         val providerId = (obj["providerId"] as? JsonPrimitive)?.contentOrNull
         val model = (obj["model"] as? JsonPrimitive)?.contentOrNull
-        val protocol = TtsProtocol.of((obj["protocol"] as? JsonPrimitive)?.contentOrNull)
+        val wire = (obj["protocol"] as? JsonPrimitive)?.contentOrNull
+        val protocol = LEGACY_TTS_WIRE.entries.firstOrNull { it.value == wire }?.key
         val voice = (obj["voice"] as? JsonPrimitive)?.contentOrNull.orEmpty()
         val speed = normalizeVoiceSpeed((obj["speed"] as? JsonPrimitive)?.contentOrNull?.toFloatOrNull() ?: 1f)
         val choice = if (providerId.isNullOrBlank() || model.isNullOrBlank() || protocol == null) null

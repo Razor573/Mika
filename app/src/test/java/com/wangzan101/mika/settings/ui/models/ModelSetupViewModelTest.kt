@@ -1,5 +1,6 @@
 package com.wangzan101.mika.settings.ui.models
 
+import com.wangzan101.mika.voice.model.TtsProtocol
 import com.wangzan101.mika.core.model.ApiKeyText
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel

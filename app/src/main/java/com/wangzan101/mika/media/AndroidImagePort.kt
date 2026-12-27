@@ -16,6 +16,7 @@ import com.wangzan101.mika.core.model.ImageModel
 import com.wangzan101.mika.core.model.ImageReference
 import com.wangzan101.mika.core.model.ImageRequest
 import com.wangzan101.mika.core.model.ImageResponse
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.SandboxPaths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -103,7 +104,7 @@ class AndroidImagePort(
 
     /** 文件名提示:去掉路径分隔符等危险字符,没有扩展名时按图片类型补上。 */
     private fun baseName(hint: String?, prompt: String, mime: String): String {
-        val raw = hint?.takeIf { it.isNotBlank() } ?: prompt.lineSequence().firstOrNull().orEmpty().take(24)
+        val raw = hint?.takeIf { it.isNotBlank() } ?: prompt.lineSequence().firstOrNull().orEmpty().takeWhole(24)
         val safe = Attachments.safeName(raw).ifBlank { "image" }
         return if (safe.substringAfterLast('.', "").isEmpty()) "$safe.${extensionOf(mime)}" else safe
     }

@@ -29,7 +29,7 @@ internal object TracePayload {
         val urls = url.replace(dataUri.replace(value, "[attachment]")) { m ->
             val address = userInfo.replace(m.value, "$1")
             val cut = address.indexOfAny(charArrayOf('?', '#'))
-            if (cut < 0) address else address.take(cut) + "?[redacted]"
+            if (cut < 0) address else address.takeWhole(cut) + "?[redacted]"
         }
         return Redactor.evidence(Redactor.pageData(assignment.replace(headers.replace(urls, MASK), "$1[redacted]")))
     }
@@ -46,7 +46,7 @@ internal object TracePayload {
                 val digest = value.toString().encodeUtf8().sha256().hex()
                 view.truncation = null
                 val cleaned = view.clean(value).toString()
-                add(RequestBlock(path, digest, cleaned.take(MAX_BLOCK), view.reasonFor(cleaned)))
+                add(RequestBlock(path, digest, cleaned.takeWhole(MAX_BLOCK), view.reasonFor(cleaned)))
             }
             for ((k, v) in body) if (k != protocol.instruction && k != "tools" && k != protocol.messages) block(k, v)
             protocol.instruction?.let { path -> body[path]?.let { block(path, it) } }
@@ -75,9 +75,9 @@ internal object TracePayload {
 
     fun errorBody(body: String): CapturedReply {
         if (body.length > MAX_BLOCK) {
-            val prefix = body.take(MAX_BLOCK)
+            val prefix = body.takeWhole(MAX_BLOCK)
             val boundary = prefix.lastIndexOfAny(charArrayOf(' ', '\n', '\r', '\t'))
-            return CapturedReply(scrub(if (boundary < 0) "" else prefix.take(boundary)) + "\n[truncated]", "block_size_limit")
+            return CapturedReply(scrub(if (boundary < 0) "" else prefix.takeWhole(boundary)) + "\n[truncated]", "block_size_limit")
         }
         return CapturedReply(scrub(body), null)
     }
@@ -96,9 +96,9 @@ internal object TracePayload {
             if (v is JsonPrimitive && v.isString && v.content.length > MAX_BLOCK) {
                 truncation = "block_size_limit"
                 // Cut at a boundary so a partial credential cannot evade the redactor.
-                val prefix = v.content.take(MAX_BLOCK)
+                val prefix = v.content.takeWhole(MAX_BLOCK)
                 val boundary = prefix.lastIndexOfAny(charArrayOf(' ', '\n', '\r', '\t'))
-                return JsonPrimitive(scrub(if (boundary < 0) "" else prefix.take(boundary)) + "[truncated]")
+                return JsonPrimitive(scrub(if (boundary < 0) "" else prefix.takeWhole(boundary)) + "[truncated]")
             }
             if (v is JsonArray) return JsonArray(v.map { clean(it, depth + 1) })
             if (v !is JsonObject) return if (v is JsonPrimitive && v.isString) JsonPrimitive(scrub(v.content)) else v

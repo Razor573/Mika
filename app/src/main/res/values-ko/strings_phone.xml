@@ -4,7 +4,6 @@
     <string name="phone_intro">Mika는 별도의 가상 화면에서 앱을 대신 사용해서, 그동안 휴대전화를 계속 쓸 수 있어요. 이를 위해 Android에 내장된 “USB 디버깅”과 “무선 디버깅”을 빌려 써요. 한 번 페어링하면 그다음부터는 Mika가 자동으로 연결해요. 컴퓨터는 필요 없어요. 웹과 파일 작업은 이 설정 없이도 돼요. Mika가 요청하지 않는 한 개발자 옵션의 다른 스위치는 바꾸지 마세요. 일부는 휴대전화를 초기화할 수 있어요.</string>
     <string name="phone_later">나중에</string>
     <string name="phone_bar_title">휴대전화 제어</string>
-    <string name="phone_skip_note">지금은 건너뛰고 웹, 파일, 채팅만 써도 돼요. Mika가 처음 앱이 필요할 때 다시 알려 드릴게요.</string>
     <string name="phone_unavailable">이 환경에서는 휴대전화의 앱을 조작할 수 없어요. 채팅, 웹, 파일, 계산은 평소처럼 쓸 수 있어요.</string>
     <string name="phone_unavailable_reason">휴대전화 앱을 조작하려면 Android의 개발자 옵션과 무선 디버깅이 필요한데, 여기에는 둘 다 없어요.</string>
     <string name="phone_step_dev">개발자 옵션 켜기</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">몇 초가 지나도 반응이 없으면: 알림 창을 내려 “%1$s”에 코드 입력</string>
     <string name="phone_turned_on_next">켰어요, 다음</string>
     <string name="phone_revisit_back">원래 위치로 돌아가기</string>
-    <string name="phone_revisit_note">위의 단계를 누르면 돌아가서 다시 할 수 있어요.</string>
     <string name="phone_suspect_dev">Mika가 “개발자 옵션”을 꺼진 것으로 읽었어요(일부 휴대전화는 잘못 알려 줘요). 돌아가서 켜져 있는지 확인하세요.</string>
     <string name="phone_suspect_wireless_off">“무선 디버깅”이 꺼진 것 같아요. Mika가 꺼진 것으로 읽었어요. 돌아가서 켜져 있고 Wi-Fi에 연결되어 있는지 확인하세요.</string>
     <string name="phone_suspect_wireless_unreadable">이 휴대전화에서는 Mika가 “무선 디버깅” 스위치를 읽을 수 없어요. 돌아가서 켜져 있고 Wi-Fi에 연결되어 있는지 확인하세요.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Wi-Fi 설정 열기</string>
     <string name="phone_open_wireless">무선 디버깅 켜기</string>
     <string name="phone_reconnect">다시 연결</string>
-    <string name="phone_row_sub">무선 디버깅으로 가상 화면의 앱을 제어해요</string>
     <string name="phone_wireless_off">무선 디버깅 꺼짐</string>
     <string name="phone_connecting">연결 중</string>
     <string name="phone_line_running">연결됨, 앱을 사용할 수 있어요</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s, %2$s</string>
     <string name="phone_no_wifi_line">Wi-Fi 없음. 아무 Wi-Fi에 연결하면 다시 진행해요</string>
     <string name="phone_wifi_not_allowed_line">무선 디버깅을 한 번 직접 켜고 “이 네트워크에서 항상 허용”에 체크하세요</string>
-    <string name="phone_repair_sub">연결되지 않거나 휴대전화 설정을 바꾼 뒤에 사용하세요</string>
     <string name="phone_degraded">휴대전화 제어가 준비되지 않아 이번에는 Mika가 앱을 사용할 수 없어요. 웹과 파일은 평소처럼 돼요.</string>
     <string name="phone_channel">페어링</string>
     <string name="phone_notify_enter_title">페어링 코드 입력</string>

@@ -1,12 +1,9 @@
 package com.wangzan101.mika.calls
 
-import com.wangzan101.mika.core.model.Author
+import com.wangzan101.mika.core.model.ModelJson
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.model.ChatModel
-import com.wangzan101.mika.core.model.Message
-import com.wangzan101.mika.core.model.Part
-import com.wangzan101.mika.core.model.Role
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.*
 
@@ -39,20 +36,9 @@ internal object CallSummaryGenerator {
         }.joinToString("\n").takeLast(MAX_INPUT_CHARS)
         if (input.isBlank()) return null
         val prompt = if (chinese) PROMPT else promptFor(languageTag!!)
-        val message = Message(Role.User, listOf(Part.Text(input)), Author.User)
-        val response = try {
-            withTimeoutOrNull(TIMEOUT_MS) {
-                if (!canSend()) return@withTimeoutOrNull null
-                model.complete(prompt, listOf(message), emptyList()).parts
-                    .filterIsInstance<Part.Text>().joinToString("") { it.text }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        } ?: return null
+        if (!canSend()) return null
+        val fields = RoleCall(model, timeoutMs = TIMEOUT_MS).ask("call_summary", prompt, input, parse = ModelJson::firstObject) ?: return null
         return runCatching {
-            val fields = json.parseToJsonElement(response.extractJson()).jsonObject
             // An optional malformed draft must not discard an otherwise usable summary.
             val draft = (fields["followUpDraft"] as? JsonPrimitive)?.takeIf { it.isString }?.content
             json.decodeFromJsonElement<CallSummary>(JsonObject(fields - "followUpDraft")).copy(followUpDraft = draft)
@@ -70,14 +56,7 @@ internal object CallSummaryGenerator {
     ).takeIf { it.purpose != null || it.highlights.isNotEmpty() || it.conclusion != null ||
         it.uncertainties.isNotEmpty() || it.actions.isNotEmpty() || it.followUpDraft != null }
 
-    private fun String.cleanText(max: Int): String? = trim().take(max).takeIf(String::isNotBlank)
-
-    private fun String.extractJson(): String {
-        val start = indexOf('{')
-        val end = lastIndexOf('}')
-        require(start >= 0 && end >= start) { "summary JSON missing" }
-        return substring(start, end + 1)
-    }
+    private fun String.cleanText(max: Int): String? = trim().takeWhole(max).takeIf(String::isNotBlank)
 
     private fun promptFor(languageTag: String): String {
         val lang = java.util.Locale.forLanguageTag(languageTag).getDisplayLanguage(java.util.Locale.ENGLISH)

@@ -1,7 +1,9 @@
 package com.wangzan101.mika.cap.phone.a11y
 
 import com.wangzan101.mika.core.safety.gate.IrreversibleDetector
-import com.wangzan101.mika.core.screen.uistate.Hant
+import com.wangzan101.mika.core.screen.words.UiText
+import com.wangzan101.mika.core.screen.words.UiWord
+import com.wangzan101.mika.core.screen.words.UiWords
 import kotlin.math.hypot
 
 /**
@@ -15,10 +17,9 @@ internal object ClickFallback {
     const val MAX_HEIGHT_SHARE = 0.50
     private const val MAX_BUTTON_LABEL_LEN = 24
 
-    private val CONFIRM_WORDS = setOf(
-        "确认", "确定", "完成", "好", "好的", "允许", "同意",
-        "ok", "okay", "confirm", "done", "yes", "allow", "agree",
-    )
+    /** 各语言的确认、完成、同意(词库 [UiWords]),整个名字相等才算。 */
+    private val CONFIRM_WORDS =
+        UiWords.compact(UiWords.of(UiWord.CONFIRM) + UiWords.of(UiWord.DONE) + UiWords.of(UiWord.AGREE)).toSet()
     private val OUTWARD_ID_WORDS = setOf(
         "send", "submit", "pay", "payment", "checkout", "order",
         "delete", "remove", "confirm", "post", "publish", "reply",
@@ -28,12 +29,24 @@ internal object ClickFallback {
      * 开关类按钮:第二条通道再点一次会把刚打开的状态关回去(收藏、关注、点赞、静音),
      * 或重复发起(接听、拨打)。自绘图标只换颜色时画面差不到 3 格,树也不变,只能靠名字拦。
      */
-    private val STATEFUL_CJK = setOf("关注", "订阅", "收藏", "点赞", "喜欢", "静音", "接听", "拨打", "挂断")
-    private val STATEFUL_EN = setOf(
-        "follow", "following", "unfollow", "like", "liked", "favorite", "favourite",
-        "subscribe", "subscribed", "mute", "muted",
-    )
+    private val STATEFUL_CJK = UiWords.of(UiWord.TOGGLE, "zh").toSet()
+    private val STATEFUL_EN = UiWords.of(UiWord.TOGGLE, "en").toSet()
+    /** 其余语言的开关词:整个名字相等,或以它开头、后面不接着字母(「좋아요 12」)。 */
+    private val STATEFUL_BEYOND = UiWords.beyond(UiWord.TOGGLE)
     private val ID_SPLIT = Regex("(?=[A-Z])|[/_\\-.:]+")
+
+    /** 点落在输入法窗口 [ime]([l, t, r, b] 像素,没有输入法为 null)里:触摸会打到键盘的键上。 */
+    fun underKeyboard(ime: List<Int>?, x: Int, y: Int): Boolean =
+        ime != null && x >= ime[0] && x < ime[2] && y >= ime[1] && y < ime[3]
+
+    /** 控件的框 [box] 去掉输入法 [ime] 盖住的部分,留最大的一块;整个被盖住时为 null。都是 [l, t, r, b] 像素。 */
+    fun clearOfKeyboard(ime: List<Int>?, box: List<Int>): List<Int>? {
+        val (l, t, r, b) = box
+        if (ime == null || l >= ime[2] || ime[0] >= r || t >= ime[3] || ime[1] >= b) return box
+        return listOf(listOf(l, t, r, ime[1]), listOf(l, ime[3], r, b), listOf(l, t, ime[0], b), listOf(ime[2], t, r, b))
+            .filter { it[2] > it[0] && it[3] > it[1] }
+            .maxByOrNull { (it[2] - it[0]).toLong() * (it[3] - it[1]) }
+    }
 
     /** 包含一点的可点候选:[item] 调用方对象,[left]/[top]/[right]/[bottom] 为裁剪到屏幕内的像素边界。 */
     data class Candidate<T>(
@@ -67,11 +80,13 @@ internal object ClickFallback {
         val trimmed = label?.trim().orEmpty()
         val short = trimmed.isNotEmpty() && trimmed.length <= MAX_BUTTON_LABEL_LEN
         if ((short || (clickable && trimmed.isNotEmpty())) && IrreversibleDetector.matchName(trimmed) != null) return true
-        // 确认词、英文开关词整串比,中文开关词按包含比(「点赞(12)」),长段正文里容易出现,都只查短的
+        // 确认词、英文开关词整串比,中文开关词按包含比(「点赞(12)」),其余语言的开关词按开头比;长段正文里容易出现,都只查短的
         if (short) {
-            val norm = Hant.fold(trimmed).filterNot(Char::isWhitespace).lowercase().trimEnd { !it.isLetterOrDigit() }
+            val folded = UiText.fold(trimmed)
+            val norm = folded.filterNot(Char::isWhitespace).trimEnd { !it.isLetterOrDigit() }
             if (norm in CONFIRM_WORDS) return true
             if (STATEFUL_CJK.any { it in norm } || norm in STATEFUL_EN) return true
+            if (UiWords.leading(folded, STATEFUL_BEYOND) != null) return true
         }
         if (!resourceId.isNullOrBlank()) {
             val tail = resourceId.substringAfterLast('/')

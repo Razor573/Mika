@@ -1,5 +1,6 @@
 package com.wangzan101.mika.miniapp
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
@@ -544,7 +545,7 @@ class MiniAppActivity : ComponentActivity() {
 
     private val screen = object : MiniAppBridge.Ui {
         override suspend fun toast(text: String) = withContext(Dispatchers.Main) {
-            Toast.makeText(this@MiniAppActivity, text.take(MAX_TOAST), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@MiniAppActivity, text.takeWhole(MAX_TOAST), Toast.LENGTH_SHORT).show()
         }
 
         override suspend fun shareText(text: String) = withContext(Dispatchers.Main) {

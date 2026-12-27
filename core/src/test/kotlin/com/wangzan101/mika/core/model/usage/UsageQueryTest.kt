@@ -43,7 +43,7 @@ class UsageQueryTest {
         val h = hourOf(now)
         val s = snap(row(h, input = 1), row(h - 23, input = 10), row(h - 24, input = 100), row(h + 1, input = 1000))
         val r = UsageQuery.report(s, UsageRange.Last24Hours, now, shanghai, mapOf("p1" to "甲"))
-        assertTrue(r.hourly)
+        assertEquals(UsageStep.Hour, r.step)
         assertEquals(24, r.series.size)
         assertEquals(11, r.totals.tokens)
         assertEquals(10, r.series.first().tokens)
@@ -56,7 +56,7 @@ class UsageQueryTest {
         // UTC 10-26 17:00 是上海 10-27 01:00
         val s = snap(row(hourOf(Instant.parse("2026-10-26T17:00:00Z")), input = 5))
         val sh = UsageQuery.report(s, UsageRange.LastDays(7), now, shanghai, emptyMap())
-        assertFalse(sh.hourly)
+        assertEquals(UsageStep.Day, sh.step)
         assertEquals(7, sh.series.size)
         assertEquals(LocalDate.of(2026, 10, 21).atStartOfDay(), sh.series.first().start)
         assertEquals(LocalDate.of(2026, 10, 27).atStartOfDay(), sh.series.last().start)

@@ -143,7 +143,6 @@ internal fun TaskService.attentionNotification(run: TaskRun, state: TaskState): 
         is TaskState.WaitingTakeover -> {
             val extra = when (run.takeover?.problem?.value) {
                 Takeover.Problem.MoveToMainFailed -> getString(R.string.takeover_move_to_main_failed)
-                Takeover.Problem.WebBusy -> getString(R.string.takeover_web_busy)
                 Takeover.Problem.MoveBackFailed -> getString(R.string.takeover_move_back_failed)
                 null -> if (run.takeoverStage.value == Takeover.Stage.HandedOver) getString(R.string.takeover_handed_over_hint) else null
             }

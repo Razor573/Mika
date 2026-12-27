@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.cap.audio
 
 import com.wangzan101.mika.core.action.ActionRisk
 import com.wangzan101.mika.core.action.Risk as ApprovalRisk
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.TtsError
@@ -81,7 +82,7 @@ internal object AudioGenerate : AgentTool {
     }
 
     override fun logTarget(o: JsonObject, r: ToolExecution, ctx: ToolContext): String? =
-        (o["text"] as? JsonPrimitive)?.content?.take(200)
+        (o["text"] as? JsonPrimitive)?.content?.takeWhole(200)
 }
 
 internal class AudioSave(private val ask: Boolean) : AgentTool {
@@ -134,7 +135,7 @@ internal class AudioSave(private val ask: Boolean) : AgentTool {
     private fun nameOf(args: JsonObject): String =
         ((args["name"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
             ?: (args["path"] as? JsonPrimitive)?.content?.substringAfterLast('/')
-            ?: "audio").take(120)
+            ?: "audio").takeWhole(120)
 }
 
 private fun failure(e: Throwable): ToolExecution = when (e) {
@@ -151,7 +152,7 @@ private fun failure(e: Throwable): ToolExecution = when (e) {
     is ModelError.Network, is ModelError.Proxy -> fail("audio_network_failed", "Could not reach the voice service. Check the network or proxy.")
     is ModelError.Server -> fail("audio_server_error", "The voice service had a server error. Try again later.")
     is ModelError.BadResponse -> fail("audio_bad_response", "The voice service returned something unreadable.")
-    else -> fail("audio_failed", e.message?.take(300) ?: "Speech generation failed.")
+    else -> fail("audio_failed", e.message?.takeWhole(300) ?: "Speech generation failed.")
 }
 
 /** 让 Mika 在本机主动说一句;默认不提供,用户在声音设置里打开后才给。 */
@@ -186,5 +187,5 @@ internal object Speak : AgentTool {
     }
 
     override fun logTarget(o: JsonObject, r: ToolExecution, ctx: ToolContext): String? =
-        (o["text"] as? JsonPrimitive)?.content?.take(200)
+        (o["text"] as? JsonPrimitive)?.content?.takeWhole(200)
 }

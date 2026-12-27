@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ d60b87d92489 -->
+<!-- translated-from: README.md @ 4826ee1853c8 -->
 
 <div align="center">
 
@@ -74,7 +74,7 @@ Mundaqmu dësingiz bolidu:
 - **Tor körüsh**: «Bu tingshighuchqa köpchilikning bergen bahasini izdep, artuqchiliqi we kemchilikini yighinchaqlap ber», «Bu ilmiy maqalining PDF höjjitini chüshürüp, uyghurchigha terjime qilip ber»<sub> (ichige kompyutër nusxiliq torkörgü ornitilghan, kirgen tor bëketler kirgen pëti turidu, chüshürüsh we yollashqa bolidu)</sub>
 - **Höjjet**: «Bu ünni tëkistke aylandurup, yighin xatirisi qilip retlep ber», «Bu bir qanche ëkran kesmisidiki jedwellerni bir Excel gha yighip ber»<sub> (her bir söhbetning öz Linux qum sanduqi bar, Python, Node we shell ijra qilalaydu)</sub>
 - **Hasil qilish**: bir resim ewetip «Teglikini dëngiz boyigha almashtur» deysiz; «Bu resim bilen 5 sëkuntluq sin yasap ber»<sub> (resim sizishqa OpenAI yaki Gemini, sin yasashqa Volcengine Ark (火山方舟) ning Seedance modëli yaki OpenAI ishlitilidu, hemmisige özingizning Key ishlitilidu)</sub>
-- **Tëlëfon**: «Ustamgha tëlëfon qilip, ete sa'et qanchide këlip hawa tengshigüchni rëmont qilalaydighanliqini sorap baq»; tëlëfonni qobul qilip bolghandin këyin, ishni dawamlashturidighan bir ündidar uchurinimu teyyarlap bëridu<sub> (ölchemlik halet: awaz tonush → sizning söhbet modëlingiz → awaz biriktürüsh, herqandaq modël bolidu; heqiqiy waqitliq haletnimu ishletkili bolidu: OpenAI Realtime yaki Volcengine Ark (火山方舟) ning Doubao (豆包) modëli)</sub>
+- **Tëlëfon**: «Ustamgha tëlëfon qilip, ete sa'et qanchide këlip hawa tengshigüchni rëmont qilalaydighanliqini sorap baq»; tëlëfonni qobul qilip bolghandin këyin, ishni dawamlashturidighan bir ündidar uchurinimu teyyarlap bëridu<sub> (ölchemlik halet: awaz tonush → sizning söhbet modëlingiz → awaz biriktürüsh, herqandaq modël bolidu; heqiqiy waqitliq haletnimu ishletkili bolidu: OpenAI Realtime, Volcengine Ark (火山方舟) ning Doubao (豆包) modëli yaki Google Gemini Live)</sub>
 - **Tëlëfon sanliq melumati**: «Etiki yighinni sa'et 4 ke özgertip, qatnishidighanlargha qisqa uchur bilen uqtur», «Bayiqi delillesh kodi qanche idi», «Aware qilmasliq halitini ach, ete etigen sa'et 7 de taqa»
 - **Aptomatlashturush**: «淘宝, 京东 we 支付宝 ning kündilik yoqlimisini qilip qoy, buningdin këyin her küni sa'et 8 de aptomatik qil», «Bu malning bahasi 50 yüendin köp chüshse manga dep qoy»
 - **Kichik ep**: «Manga su ichish xatirisi yasap ber», «Bu hepte qanchilik su ichtim?»<sub> (Muka söhbet ichide yasaydighan kichik qorallar, her birining öz sanliq melumati we körünme yüzi bar; qerellik wezipe we eskertishlermu uninggha xatiriliyeleydu)</sub>
@@ -136,7 +136,7 @@ Andin mundaq dep bëqing: «Ete etigen 9:40 we 10:00 ge qongghuraqliq sa'et togh
 - **Këngeytish**: MCP mulazimetliri (Notion, GitHub qatarliqlarni yëtekchi boyiche ulighili bolidu) we qisturmilar; Feishu mashina adimi ([Feishu](../feishu.md)).
 - **Jeryanni tekshürgili bolidu**: her bir qedemde nëme chëkilgenliki we nëme kirgüzülgenlikini qayta körgili bolidu; Token ishlitish miqdari kün we mulazimet teminligüchi boyiche statistika qilinidu.
 
-Peqet pul xejleydighan ishlardila (zakaz chüshürüsh, pul tölesh) awwal sizdin soraydu, bashqa ishlarni biwasite püttüridu ([qaysi ishlarda awwal sizdin soraydu](../modes.md)). Her bir türning tepsilatini [iqtidarlarning tepsiliy chüshendürüshi](../features.md) din körüng.
+Süküttiki halette **özlükidin ishlesh haliti** ochuq, ishlarni biwasite püttüridu; Tengshek › Tëlëfon meshghulatida taqisingiz, pul tölesh, tëlëfon qilish, epni öchürüsh yaki eslige qayturushtin burun awwal sizdin soraydu ([qaysi ishlarda awwal sizdin soraydu](../modes.md)). Her bir türning tepsilatini [iqtidarlarning tepsiliy chüshendürüshi](../features.md) din körüng.
 
 <details>
 <summary>Ishlitish bilimi yëzilghan ep we tor bëketler (yëzilmighanlirinimu oxshashla ishletkili bolidu)</summary>

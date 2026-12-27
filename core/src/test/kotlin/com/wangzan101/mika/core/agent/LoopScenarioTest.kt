@@ -22,7 +22,6 @@ import com.wangzan101.mika.core.testing.label
 import com.wangzan101.mika.core.tool.FakeScreen
 import com.wangzan101.mika.core.tool.ScriptWebPort
 import com.wangzan101.mika.core.tool.ToolDispatcher
-import com.wangzan101.mika.core.safety.verify.Verifier
 import com.wangzan101.mika.core.agent.AttachedPage
 import com.wangzan101.mika.core.cap.web.FakeWebPort
 import com.wangzan101.mika.core.cap.web.PageText
@@ -55,12 +54,10 @@ class LoopScenarioTest {
 
     private fun loop(
         model: FakeChatModel, tools: ToolDispatcher, maxSteps: Int = 20,
-        checker: FakeChatModel? = null,
         knowledge: KnowledgeStore? = null, skills: GuideCatalog? = null,
         installed: List<Pair<String, String>> = emptyList(), flags: SpeedFlags = SpeedFlags.OFF,
     ) = AgentLoop(
         model, tools, SystemPrompt.identity(), maxSteps, knowledge = knowledge, installedApps = { installed },
-        verifier = checker?.let { Verifier(it, null) },
         flags = flags, clock = { CLOCK }, skills = skills, zone = ZoneOffset.UTC,
     )
 
@@ -88,16 +85,13 @@ class LoopScenarioTest {
             call("phone_observe")
             answer("蓝牙已开启:蓝牙页显示「已开启」。")
         }
-        val checker = fakeModel("checker") { }
-        val end = loop(main, toolDispatcher(screen, skills = catalog), checker = checker,
+        val end = loop(main, toolDispatcher(screen, skills = catalog),
             knowledge = bundled, skills = catalog, installed = listOf(SETTINGS to "设置")).run("看看蓝牙开没开")
         end as TaskState.Succeeded
         assertEquals("蓝牙已开启:蓝牙页显示「已开启」。", end.answer)
-        assertTrue(end.verified)
         // 来源是读到「已开启」的那一屏(第 3 步)
         assertEquals(listOf(3), end.sources.map { it.step })
         assertEquals(listOf("tap @e2 s1"), screen.calls)
-        assertTrue(checker.requests.isEmpty())
         snapshot("a_simple_phone", end, "main" to main)
     }
 
@@ -144,6 +138,7 @@ class LoopScenarioTest {
             call("phone_tap", "ref" to "@e1", "snapshotId" to "s1")
             call("phone_observe")
             call("phone_tap", "ref" to "@e1", "snapshotId" to "s2")
+            call("phone_observe")
             answer("打开了搜索")
         }
         val end = loop(main, toolDispatcher(screen)).run("点搜索")
@@ -196,7 +191,7 @@ class LoopScenarioTest {
             call("phone_observe")
             answer("咖啡豆 ¥89")
         }
-        val end = loop(main, toolDispatcher(screen), flags = SpeedFlags(batchSteps = true)).run("搜咖啡看价格")
+        val end = loop(main, toolDispatcher(screen)).run("搜咖啡看价格")
         assertTrue("$end", end is TaskState.Succeeded)
         assertEquals(listOf("type @e1 咖啡", "tap @e2 s1"), screen.calls)
         snapshot("f_batch_steps", end, "main" to main)
@@ -281,29 +276,8 @@ class LoopScenarioTest {
         snapshot("k_truncated_malformed", end, "main" to main)
     }
 
-    // (l) 回答里的价格没读到过:请核查模型 → 退回一次,点名那一处 → 仍没对上,照样交出并标成未确认
-    @Test fun ungroundedValueIsNudgedOnceThenLabelled() = runTest {
-        val screen = ScriptedScreen(listOf(Screen(APP, listOf(label("@e1", "咖啡豆 ¥89", 300)))))
-        val main = fakeModel("main") {
-            call("phone_observe")
-            answer("咖啡豆 ¥79")
-            answer("咖啡豆 ¥79(页面上看到的)")
-        }
-        val checker = fakeModel("checker") {
-            verdict("fail", "屏上写的是 ¥89", "看咖啡豆的价格" to null)
-            verdict("fail", "屏上写的是 ¥89", "看咖啡豆的价格" to null)
-        }
-        val end = loop(main, toolDispatcher(screen), checker = checker).run("看咖啡豆的价格")
-        end as TaskState.Succeeded
-        assertFalse(end.verified)
-        assertEquals(listOf("79", "屏上写的是 ¥89"), end.unconfirmed)
-        assertEquals(ContextKind.Notice, ContextBuilder.kindOf(main.requests[2].messages.withoutRuntime().last()))
-        snapshot("l_unconfirmed_labelled", end, "main" to main, "verifier" to checker)
-    }
-
-    // (m) 不可逆操作:被拦下 → 申请确认 → 用户同意 → 发送 → 读到「已发送」→ 回答;做过对外的事,回答另请核查模型
-    // 发送不花钱:不先问,直接发,发完读一遍核实
-    @Test fun irreversibleDoneDirectlyIsVerified() = runTest {
+    // (m) 发送不花钱:不先问,直接发,发完读一遍再回答
+    @Test fun irreversibleDoneDirectlyThenRead() = runTest {
         val screen = ScriptedScreen(listOf(
             Screen(CHAT, listOf(label("@e1", "张三", 40), field("@e2", "发消息"), button("@e3", "+", 950))),
             Screen(CHAT, listOf(label("@e1", "张三", 40), field("@e2", "明天见", hint = false), button("@e3", "发送", 950))),
@@ -316,11 +290,10 @@ class LoopScenarioTest {
             call("phone_observe")
             answer("已给张三发了「明天见」,聊天里显示「已发送」。")
         }
-        val checker = fakeModel("checker") { verdict("pass", "聊天里显示已发送", "给张三发明天见" to "已发送") }
-        val end = loop(main, toolDispatcher(screen), checker = checker).run("给张三发明天见")
-        assertTrue("$end", end is TaskState.Succeeded && end.verified)
+        val end = loop(main, toolDispatcher(screen)).run("给张三发明天见")
+        assertTrue("$end", end is TaskState.Succeeded)
         assertTrue(screen.calls.any { it.startsWith("tap @e3") })
-        snapshot("m_irreversible_verified", end, "main" to main, "verifier" to checker)
+        snapshot("m_irreversible_direct", end, "main" to main)
     }
 
     // (n) 英文问、回答漂成中文:交出前退回一次,让模型整段改写成用户的语言;改写好的英文回答照常交出

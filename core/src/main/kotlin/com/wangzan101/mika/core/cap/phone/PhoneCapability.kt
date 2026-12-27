@@ -39,6 +39,8 @@ internal class PhoneCapability(
     appTempo: (String) -> AppTempo = { AppTempo.NORMAL },
     appCapped: (String) -> Boolean = { false },
     idle: IdleScroll? = null,
+    /** 盯开屏广告计时用的时钟(见 [SplashAdSkipper]);测试给虚拟时间的。 */
+    val clock: kotlin.time.TimeSource = kotlin.time.TimeSource.Monotonic,
 ) : Capability {
     val dwell = AppDwell(pacing, appTempo, appCapped, idle)
 

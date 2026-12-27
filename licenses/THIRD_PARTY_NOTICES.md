@@ -162,6 +162,14 @@ The Apache Software Foundation (https://www.apache.org/).
 - License: Apache-2.0(依据 POM)
 - Usage: 以库的形式依赖,用于访问模型接口。
 
+## WebRTC for Android(webrtc-sdk)
+
+- Project: https://github.com/webrtc-sdk/android
+- Artifact: `io.github.webrtc-sdk:android:150.7871.10`
+- License: BSD-3-Clause(WebRTC 项目,依据 POM;原文见 `app/src/main/assets/licenses/WebRTC.txt`)
+- Usage: 以库的形式依赖,ChatGPT Skydive 实时操控用它推手机屏画面(H.264)、收发数据通道。
+  Skydive 的协议细节参考了 skyphone(https://github.com/qybaihe/skyphone,MIT OR Apache-2.0),没有拷贝它的代码。
+
 ## Okio
 
 - Project: https://github.com/square/okio/

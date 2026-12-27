@@ -10,6 +10,7 @@ import com.wangzan101.mika.core.cap.web.ScriptAbort
 import com.wangzan101.mika.core.cap.web.ScriptBridge
 import com.wangzan101.mika.core.cap.web.ScriptCall
 import com.wangzan101.mika.core.cap.web.ScriptRun
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -247,7 +248,7 @@ class PageScriptRunner(
 
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.int(k: String) = (this[k] as? JsonPrimitive)?.intOrNull
-    private fun JsonObject.requestUrl() = ((this["request"] as? JsonObject)?.get("url") as? JsonPrimitive)?.contentOrNull?.take(200).orEmpty()
+    private fun JsonObject.requestUrl() = ((this["request"] as? JsonObject)?.get("url") as? JsonPrimitive)?.contentOrNull?.takeWhole(200).orEmpty()
 
     private companion object {
         const val STEP_TIMEOUT_MS = 3_000L

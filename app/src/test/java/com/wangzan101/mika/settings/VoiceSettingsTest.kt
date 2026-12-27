@@ -1,5 +1,6 @@
 package com.wangzan101.mika.settings
 
+import com.wangzan101.mika.voice.model.TtsProtocol
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences

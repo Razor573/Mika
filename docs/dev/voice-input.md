@@ -11,7 +11,9 @@
 - **统一的语音目录**(`app/voice/model/`):朗读、语音转文字、实时通话三类能力共用一个目录,不再各自记一份选择。
   `VoiceCatalogStore` 存服务(`VoiceService`,账号是现有服务商、目录自管凭据或没有)、模型(`VoiceModel`,一个模型可同时带 `stt`/`tts`/`realtime` 三种绑定)和选择(`VoiceSelections`:转写是 `SttSelection.Auto`/`Off`/某个模型,朗读和实时是 `VoiceModelRef`),一张快照一段 JSON(`VoiceCatalogSnapshot`)。
   三个选择控制器(`SttSelectionController`/`TtsSelectionController`/`RealtimeSelectionController`)经 `VoiceModelEnvironment` 共享;`VoiceAdapterRegistry` 按绑定的协议把已解析的模型(`ResolvedVoiceModel`)对应到三族带类型的适配器(`SttAdapter`/`TtsAdapter`/`RealtimeAdapter`,实现放 `adapters/`),界面和运行时都不再自己判断用谁。
-  旧选择(`SpeechChoice`/`VoiceChoice`/`CallVoiceProfile`,以及序列化里保留的 `ttsModels` 字段)只在一次性迁移时读一次(`LegacyVoiceMigration`,先整份建好、写自管凭据、再原子生效),之后由 `legacyMigrationComplete` 关上门;迁移失败照旧走旧路径并把原因记在 `VoiceModelEnvironment.migrationError`,旧字段仍可读、不回滚删除。
+  旧选择(`SpeechChoice`/`VoiceChoice`/`CallVoiceProfile`,以及序列化里保留的 `ttsModels` 字段)只在一次性迁移时读一次(`LegacyVoiceMigration`,先整份建好、写自管凭据、再原子生效),之后由 `legacyMigrationComplete` 关上门;旧字段仍可读、不回滚删除。
+  运行路径(语音输入、文件转写、朗读、AI 电话、应用内语音通话)只认目录里的 `VoiceModel` 和 binding,不按「迁没迁」分叉。「旧档案 → 目录条目」的转换是纯函数 `LegacyVoiceProjection.of`,迁移只是把它的结果写盘;迁移失败(原因记在 `VoiceModelEnvironment.migrationError`,下次启动再试),或迁移过但落盘的目录读不出时,`VoiceModelEnvironment.projectLegacy` 把同一份转换的结果放进内存里的目录(`VoiceCatalogStore.overlayLegacy`,不写盘,每次启动、旧设置每次变动都重算;`VoiceCatalogSnapshot.projected`/`usable`),旧账号的密钥用到时现从旧设置读(`LegacyAwareCredentials`)。所以这两种情况下解析出的模型、binding、密钥和迁移成功时一样(`LegacyVoiceProjectionTest`)。读不出的目录仍不让写,目录页照旧报错并给修复。
+  `migrated` 只剩设置页在看:没迁成时设置页还是旧的那几页、改的还是旧设置,改完重新投影。实时协议只有 `RealtimeProtocol` 一个类型、朗读协议只有 `TtsProtocol` 一个类型;旧文件里的旧名字(`VOLC_DUPLEX`、`openai-speech` 一类)只在读写旧文件时对一次(`LegacyRealtimeProtocolSerializer`、`VoiceSettings` 里的 `LEGACY_TTS_WIRE`)。
 - **语音厂商与借用的聊天账号**(`app/voice/model/VoiceVendors.kt`):内置的每家语音厂商(`VoiceVendor`)声明它提供的识别、朗读、实时通话模型、要填的字段,以及 `chatAccounts`:哪些聊天服务商账号和它用同一把 Key(`ChatAccountLink`:https、host 相同、路径前缀、接口类型都对上才算)。
   对上的聊天账号自动带上这家的语音模型(`ProviderVoiceOffers`),在「语音服务」页的「来自聊天账号」一组里列出,选用时直接借聊天服务商的 Key;Key 不通用的不声明(例如火山方舟的文本 Key 和豆包语音控制台的 Key 是两套,智谱 Coding Plan 的 Key 不含语音)。
 

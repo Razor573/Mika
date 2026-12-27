@@ -1,6 +1,7 @@
 package com.wangzan101.mika.skills.ui
 
 import android.content.Context
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.ui.components.LoadingNote
 import android.content.Intent
 import android.net.Uri
@@ -150,7 +151,7 @@ internal fun SkillImportScreen(
                             tr(R.string.skill_import_nonstandard).takeIf { !c.standard },
                             c.warnings.takeIf { it.isNotEmpty() }?.joinToString(" · ", transform = ::warningLabel),
                         ).joinToString(" · ").ifEmpty { null }
-                        ListRow(null, c.display, c.meta.description.take(160).ifEmpty { null }, first = i == 0, detail = notes,
+                        ListRow(null, c.display, c.meta.description.takeWhole(160).ifEmpty { null }, first = i == 0, detail = notes,
                             detailColor = if (c.blocked != null || "sensitive" in c.warnings) MikaTheme.colors.warn else MikaTheme.colors.ink3,
                             onClick = { previewing = c }, modifier = Modifier.testTag("import-candidate")) {
                             Checkbox(c.name in selected, { on -> selected = if (on) selected + c.name else selected - c.name }, enabled = c.blocked == null)
@@ -194,8 +195,8 @@ private fun Preview(flow: SkillImportFlow, origin: SkillOrigin, c: ImportCandida
     GroupCard {
         if (c.meta.description.isNotBlank()) Text(c.meta.description, Modifier.padding(16.dp), style = MikaType.Caption, color = MikaTheme.colors.ink2)
         ListRow(null, stringResource(R.string.skill_import_source), origin.copy(path = c.path).label(), first = c.meta.description.isBlank())
-        c.meta.license?.let { ListRow(null, stringResource(R.string.skill_import_license), it.take(200)) }
-        c.meta.compatibility?.let { ListRow(null, stringResource(R.string.skill_import_requires), it.take(300)) }
+        c.meta.license?.let { ListRow(null, stringResource(R.string.skill_import_license), it.takeWhole(200)) }
+        c.meta.compatibility?.let { ListRow(null, stringResource(R.string.skill_import_requires), it.takeWhole(300)) }
         if (c.files.isNotEmpty()) ListRow(null, stringResource(R.string.skill_import_files),
             (listOf("SKILL.md") + c.files.keys.sorted()).let { f -> f.take(20).joinToString("\n") + if (f.size > 20) "\n…（${f.size}）" else "" })
         if (installs.isNotEmpty()) ListRow(null, stringResource(R.string.skill_import_installs), installs.joinToString(", "))
@@ -218,7 +219,7 @@ private fun Preview(flow: SkillImportFlow, origin: SkillOrigin, c: ImportCandida
 
 /** 规则处理不了时的兜底:把原文交给对话,让 Mika 改写成自己的格式另存一份(原样那份不动)。 */
 private fun rewrite(context: Context, c: ImportCandidate) {
-    val text = tr(R.string.skill_rewrite_prompt, c.markdown.take(90_000))
+    val text = tr(R.string.skill_rewrite_prompt, c.markdown.takeWhole(90_000))
     context.startActivity(Intent(Intent.ACTION_SEND).setClass(context, MainActivity::class.java)
         .setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
 }

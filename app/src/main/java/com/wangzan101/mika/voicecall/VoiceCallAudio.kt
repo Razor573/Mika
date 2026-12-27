@@ -1,12 +1,12 @@
 package com.wangzan101.mika.voicecall
 
+import com.wangzan101.mika.calls.RealtimeAudioFormat
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.AudioTrack
-import com.wangzan101.mika.calls.VolcRealtimeClient
 import com.wangzan101.mika.voice.PcmRecorder
 import com.wangzan101.mika.voice.pcm16MinBuffer
 import com.wangzan101.mika.voice.pcm16Track
@@ -135,7 +135,7 @@ class AndroidVoiceCallAudio(context: Context) : VoiceCallAudio {
     }
 
     override fun startPlayback(): Boolean {
-        val minBuffer = pcm16MinBuffer(VolcRealtimeClient.OUTPUT_SAMPLE_RATE)
+        val minBuffer = pcm16MinBuffer(RealtimeAudioFormat.OUTPUT_SAMPLE_RATE)
         if (minBuffer <= 0) return false
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -143,7 +143,7 @@ class AndroidVoiceCallAudio(context: Context) : VoiceCallAudio {
             .build()
         // Builder 把构造器的 IllegalArgumentException 换成 UnsupportedOperationException;两种都按「起不来」处理
         val next = try {
-            pcm16Track(attributes, VolcRealtimeClient.OUTPUT_SAMPLE_RATE, maxOf(minBuffer, WRITE_BUFFER_BYTES))
+            pcm16Track(attributes, RealtimeAudioFormat.OUTPUT_SAMPLE_RATE, maxOf(minBuffer, WRITE_BUFFER_BYTES))
         } catch (_: IllegalArgumentException) {
             return false
         } catch (_: UnsupportedOperationException) {
@@ -204,6 +204,6 @@ class AndroidVoiceCallAudio(context: Context) : VoiceCallAudio {
     }
 
     private companion object {
-        const val WRITE_BUFFER_BYTES = VolcRealtimeClient.OUTPUT_SAMPLE_RATE * 2 / 25 // 40ms
+        const val WRITE_BUFFER_BYTES = RealtimeAudioFormat.OUTPUT_SAMPLE_RATE * 2 / 25 // 40ms
     }
 }

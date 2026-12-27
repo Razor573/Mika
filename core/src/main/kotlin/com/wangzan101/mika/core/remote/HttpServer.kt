@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.remote
 
+import com.wangzan101.mika.core.model.takeWhole
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -36,7 +37,7 @@ class HttpRequest(
     /** 独立令牌用鉴权得到的编号认客户端。网关不转 User-Agent,同一来源可能有多个客户端。 */
     internal val grantKey: String? = accessGrant?.let { "grant:$it" }
     /** 没有独立令牌时,仍按来源和 User-Agent 记住握手时的名字。 */
-    val connection: String get() = grantKey ?: header("user-agent")?.take(80)?.let { "$source|$it" } ?: source
+    val connection: String get() = grantKey ?: header("user-agent")?.takeWhole(80)?.let { "$source|$it" } ?: source
     fun ownedBy(owner: String, client: RemoteOAuth.ClientRef? = null, grant: String? = null) =
         HttpRequest(method, path, headers, body, remote, query, source, owner, client, watch, grant)
     fun watched(watch: ConnectionWatch) = HttpRequest(method, path, headers, body, remote, query, source, accessOwner, accessClient, watch, accessGrant)

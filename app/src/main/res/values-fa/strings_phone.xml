@@ -4,7 +4,6 @@
     <string name="phone_intro">میکا برنامه‌ها را در صفحه‌ای مجازی و جداگانه برای شما استفاده می‌کند تا بتوانید به کار با گوشی ادامه دهید. برای این کار از «اشکال‌زدایی USB» و «اشکال‌زدایی بی‌سیم» اندروید استفاده می‌کند: یک بار جفت‌سازی کنید تا پس از آن میکا به‌طور خودکار متصل شود؛ به رایانه نیاز نیست. کارهای وب و فایل بدون این قابلیت هم انجام می‌شوند. هیچ گزینهٔ دیگری را در تنظیمات توسعه‌دهنده تغییر ندهید، مگر اینکه میکا از شما بخواهد: بعضی گزینه‌ها ممکن است داده‌های گوشی را پاک کنند.</string>
     <string name="phone_later">فعلاً نه</string>
     <string name="phone_bar_title">کنترل گوشی</string>
-    <string name="phone_skip_note">می‌توانید فعلاً از این مرحله بگذرید و از وب، فایل‌ها و گفتگو استفاده کنید؛ میکا اولین بار که به برنامه‌ای نیاز داشته باشد به شما یادآوری می‌کند.</string>
     <string name="phone_unavailable">این محیط نمی‌تواند برنامه‌های گوشی شما را کنترل کند؛ گفتگو، وب، فایل‌ها و محاسبات طبق معمول کار می‌کنند.</string>
     <string name="phone_unavailable_reason">کنترل گوشی به گزینه‌های توسعه‌دهنده و اشکال‌زدایی بی‌سیم اندروید نیاز دارد و هیچ‌کدام در اینجا در دسترس نیستند.</string>
     <string name="phone_step_dev">فعال کردن گزینه‌های توسعه‌دهنده</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">پس از چند ثانیه اتفاقی نیفتاد؟ پایین بکشید و کد را در «%1$s» وارد کنید</string>
     <string name="phone_turned_on_next">روشن شد، بعدی</string>
     <string name="phone_revisit_back">بازگشت به مرحلهٔ قبلی</string>
-    <string name="phone_revisit_note">برای بازگشت و تکرار هر مرحله، روی آن در بالا بزنید.</string>
     <string name="phone_suspect_dev">میکا «گزینه‌های توسعه‌دهنده» را خاموش تشخیص می‌دهد (بعضی گوشی‌ها وضعیت را اشتباه گزارش می‌کنند). برگردید و از روشن بودن آن مطمئن شوید.</string>
     <string name="phone_suspect_wireless_off">به نظر می‌رسد «اشکال‌زدایی بی‌سیم» خاموش است. برگردید و مطمئن شوید روشن است و به Wi-Fi متصل هستید.</string>
     <string name="phone_suspect_wireless_unreadable">این گوشی اجازه نمی‌دهد میکا وضعیت «اشکال‌زدایی بی‌سیم» را بخواند. برگردید و مطمئن شوید روشن است و به Wi-Fi متصل هستید.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">باز کردن تنظیمات Wi-Fi</string>
     <string name="phone_open_wireless">روشن کردن اشکال‌زدایی بی‌سیم</string>
     <string name="phone_reconnect">اتصال دوباره</string>
-    <string name="phone_row_sub">برای کنترل برنامه‌ها در صفحهٔ مجازی از اشکال‌زدایی بی‌سیم استفاده می‌کند</string>
     <string name="phone_wireless_off">اشکال‌زدایی بی‌سیم خاموش است</string>
     <string name="phone_connecting">در حال اتصال</string>
     <string name="phone_line_running">متصل و آمادهٔ استفاده از برنامه‌ها</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s; %2$s</string>
     <string name="phone_no_wifi_line">Wi-Fi متصل نیست؛ با اتصال به هر Wi-Fi ادامه می‌دهد</string>
     <string name="phone_wifi_not_allowed_line">خودتان یک بار اشکال‌زدایی بی‌سیم را روشن کنید و «همیشه در این شبکه مجاز باشد» را علامت بزنید</string>
-    <string name="phone_repair_sub">در صورت متصل نشدن یا پس از تغییر تنظیمات گوشی</string>
     <string name="phone_degraded">کنترل گوشی آماده نیست، بنابراین این بار میکا نمی‌تواند از برنامه‌ها استفاده کند؛ وب و فایل‌ها طبق معمول کار می‌کنند.</string>
     <string name="phone_channel">جفت‌سازی</string>
     <string name="phone_notify_enter_title">کد جفت‌سازی را وارد کنید</string>

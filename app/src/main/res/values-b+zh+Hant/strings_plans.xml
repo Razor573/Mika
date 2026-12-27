@@ -139,4 +139,6 @@
     <plurals name="perm_screen_off_hint">
         <item quantity="other">螢幕關閉時可能停下：%1$d 項權限沒開</item>
     </plurals>
+    <string name="reminder_notifications_off">提醒通知已關閉。沒有可用的訊息管道時，提醒只會留在對話裡。點此開啟通知設定。</string>
+    <string name="reminder_not_delivered">提醒未送達，請檢查通知設定和訊息管道。</string>
 </resources>

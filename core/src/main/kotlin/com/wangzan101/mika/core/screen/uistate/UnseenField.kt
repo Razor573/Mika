@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.screen.uistate
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.prompt.Feedback
 
 /**
@@ -49,7 +50,7 @@ object UnseenField {
     fun verify(typed: String, before: List<VisibleTextLine>?, after: List<VisibleTextLine>?, changed: Boolean): Verification {
         val want = key(typed)
         if (after != null && before != null && want.isNotEmpty()) {
-            val probes = if (want.length <= LONG) listOf(want) else listOf(want.take(PROBE), want.takeLast(PROBE))
+            val probes = if (want.length <= LONG) listOf(want) else listOf(want.takeWhole(PROBE), want.takeLast(PROBE))
             val a = joined(after); val b = joined(before)
             if (probes.all { count(a, it) > count(b, it) }) return Verification.MATCH
         }
@@ -69,7 +70,7 @@ object UnseenField {
     private fun joined(lines: List<VisibleTextLine>): String =
         lines.sortedWith(compareBy({ it.bounds.getOrElse(1) { 0 } }, { it.bounds.getOrElse(0) { 0 } })).joinToString("") { key(it.text) }
 
-    private fun key(s: String) = s.lowercase().filter(Char::isLetterOrDigit)
+    private fun key(s: String) = normText(s).lowercase().filter(Char::isLetterOrDigit)
 
     private fun count(hay: String, needle: String): Int {
         var n = 0; var i = hay.indexOf(needle)

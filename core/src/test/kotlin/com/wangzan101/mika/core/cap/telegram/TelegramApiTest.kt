@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.cap.telegram
 
+import com.wangzan101.mika.core.run.ChannelFailure
+import com.wangzan101.mika.core.run.channelFailureOf
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -66,8 +68,8 @@ class TelegramApiTest {
         server.enqueue(MockResponse().setResponseCode(409).setBody("""{"ok":false,"error_code":409,"description":"Conflict"}"""))
         server.enqueue(MockResponse().setResponseCode(502).setBody("bad gateway"))
         val errors = List(4) { runCatching { api.getUpdatesCancellable("123456:ABCdefGHIjklMNOpqrsTUVwxyz", 0) }.exceptionOrNull()!! }
-        assertEquals(listOf(true, true, false, false), errors.map { it.isRevokedToken() })
-        assertEquals(false, java.io.IOException("offline").isRevokedToken())
+        assertEquals(listOf(true, true, false, false), errors.map { channelFailureOf(it) == ChannelFailure.CredentialRejected })
+        assertEquals(ChannelFailure.Retryable, channelFailureOf(java.io.IOException("offline")))
     }
 
     @Test

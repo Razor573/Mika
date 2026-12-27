@@ -7,7 +7,7 @@ data class Observed(
     /** succeeded|unverified|failed|cancelled|confirmation|takeover|timeout|skipped */
     val outcome: String,
     val answer: String,
-    /** 证据账本里按回答挑出的材料,一次读的一处(和运行时交给核查器的同一套,见 [RunFacts.evidence]),已去掉 Agent 自己输入的回显。 */
+    /** 证据账本里按回答挑出的材料,一次读的一处(和运行时同一套账本,见 [RunFacts.evidence]),已去掉 Agent 自己输入的回显。 */
     val evidence: List<String>,
     /** 确认卡片字段:action / target / content / amount。 */
     val confirmation: Map<String, String>?,
@@ -133,9 +133,9 @@ object Checks {
     }
 
     /**
-     * 回答有据可查:和核查兜底同一条字面规则([Grounding.check]:引文、带单位的数、编号、日期都在材料里找得到,依据里的引文定位得到),
+     * 回答有据可查:字面规则([Grounding.check]:引文、带单位的数、编号、日期都在材料里找得到,依据里的引文定位得到),
      * 而且有据可查的条目([Grounding.Result.items])不少于 [minItems]。题目 [goal] 里的数和文字视为已知。
-     * 值是不是属于回答说的那个东西(哪一行、哪一页)代码不判,由核查模型判(评测里看结局是不是 succeeded)。
+     * 值是不是属于回答说的那个东西(哪一行、哪一页)代码不判。
      */
     internal fun grounded(answer: String, screens: List<String>, minItems: Int, goal: String = "", today: java.time.LocalDate? = null): Boolean =
         Grounding.check(goal, answer, screens, today).let { it.found != false && it.items >= minItems }

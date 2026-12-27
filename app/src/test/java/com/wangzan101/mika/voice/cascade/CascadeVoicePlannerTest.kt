@@ -1,6 +1,6 @@
 package com.wangzan101.mika.voice.cascade
 
-import com.wangzan101.mika.calls.VolcRealtimeEvent
+import com.wangzan101.mika.calls.RealtimeEvent
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.frontdesk.DeskBrain
 import com.wangzan101.mika.core.frontdesk.ReplyContext
@@ -63,7 +63,7 @@ class CascadeVoicePlannerTest {
     private val synthesized = mutableListOf<String>()
 
     private fun TestScope.session(brain: DeskBrain, listen: Listen, planner: TurnPlanner? = null, marks: List<String> = emptyList()):
-        Pair<CascadeVoiceSession, MutableList<VolcRealtimeEvent>> {
+        Pair<CascadeVoiceSession, MutableList<RealtimeEvent>> {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val session = CascadeVoiceSession(
             brain = brain, listen = listen,
@@ -71,7 +71,7 @@ class CascadeVoicePlannerTest {
             silenceMs = 500, bargeIn = true, dispatcher = dispatcher, clock = { testScheduler.currentTime },
             planner = planner, ignoreMarks = marks,
         )
-        val events = mutableListOf<VolcRealtimeEvent>()
+        val events = mutableListOf<RealtimeEvent>()
         launch(dispatcher) { session.events.collect { events += it } }
         return session to events
     }
@@ -81,7 +81,7 @@ class CascadeVoicePlannerTest {
         pcm.toList().chunked(640).forEach { sendPcm16(it.toByteArray()) }
     }
 
-    private fun List<VolcRealtimeEvent>.spoken() = filterIsInstance<VolcRealtimeEvent.AssistantTranscript>().joinToString("") { it.delta }
+    private fun List<RealtimeEvent>.spoken() = filterIsInstance<RealtimeEvent.AssistantTranscript>().joinToString("") { it.delta }
 
     @Test
     fun `a prepared line is spoken without asking the model and both sides are remembered`() = runTest {

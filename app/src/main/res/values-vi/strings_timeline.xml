@@ -5,6 +5,7 @@
     <string name="tag_declined">Bạn đã từ chối</string>
     <string name="tag_needs_ok">Cần bạn xác nhận</string>
     <string name="tag_takeover">Đã yêu cầu bạn tiếp quản</string>
+    <string name="tag_takeover_unavailable">Không thể yêu cầu bạn tiếp quản</string>
     <string name="tag_barrier">Gặp trở ngại</string>
     <string name="timing_unrecorded">Không ghi lại thời gian</string>
     <string name="timing_total">khoảng %1$s</string>

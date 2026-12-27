@@ -1,11 +1,15 @@
 package com.wangzan101.mika.core.selfcheck
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -25,8 +29,10 @@ data class SelfCheckState(
 }
 
 /**
- * 按顺序跑完 [SelfCheck] 的每一项:先要过的没过就跳过并写明缺哪一项;每项有自己的时限,整次还有总时限 [budgetMs],
- * 时间用完了余下的都记为跳过。出错按失败记,不中断后面的项。不论跑完、出错还是被取消,最后都调 [SelfCheckPort.release]。
+ * 按 [SelfCheck] 的依赖并行跑完每一项:互不依赖的项同时跑(内置浏览器、沙箱和虚拟屏那一串一起走),
+ * 共用同一块虚拟屏的动作与观察按先后顺序来(见 [SelfCheck.after])。先要过的没过就跳过并写明缺哪一项;
+ * 每项有自己的时限,整次还有总时限 [budgetMs],每项开始时剩多少用多少,时间用完的余下项记为跳过。
+ * 出错按失败记,不中断后面的项。不论跑完、出错还是被取消,最后都调 [SelfCheckPort.release]。
  * [state] 随时给出进度,界面照着画。一个实例只跑一次。
  */
 class SelfCheckRunner(
@@ -41,7 +47,17 @@ class SelfCheckRunner(
         val start = now()
         _state.value = SelfCheckState(SelfCheckState.Phase.Running)
         try {
-            for (c in SelfCheck.entries) step(c, start)
+            coroutineScope {
+                // 每项跑完(通过、失败、跳过或被取消)就 complete,等它的项再开始
+                val done = SelfCheck.entries.associateWith { CompletableDeferred<Unit>() }
+                for (c in SelfCheck.entries) launch {
+                    try {
+                        step(c, start, done)
+                    } finally {
+                        done.getValue(c).complete(Unit)
+                    }
+                }
+            }
             finish(SelfCheckState.Phase.Done, start)
         } catch (e: CancellationException) {
             finish(SelfCheckState.Phase.Cancelled, start)
@@ -52,19 +68,22 @@ class SelfCheckRunner(
         return _state.value
     }
 
-    private suspend fun step(c: SelfCheck, start: Long) {
+    private suspend fun step(c: SelfCheck, start: Long, done: Map<SelfCheck, CompletableDeferred<Unit>>) {
+        // 先等依赖项和只排先后的项都跑完;取消时这里会抛出,由 run() 统一收尾
+        for (d in c.needs) done.getValue(d).await()
+        for (d in c.after) done.getValue(d).await()
         val results = _state.value.results
         c.needs.firstOrNull { !results[it.ordinal].status.passed }?.let { blocker ->
             set(CheckResult(c, CheckStatus.Skipped, "needs ${blocker.key} (${results[blocker.ordinal].status.name.lowercase()})", blockedBy = blocker))
             return
         }
-        val left = budgetMs - (now() - start)
+        val t0 = now()
+        val left = budgetMs - (t0 - start)
         if (left <= 0) {
             set(CheckResult(c, CheckStatus.Skipped, "out of time", Advice.OutOfTime))
             return
         }
         set(CheckResult(c, CheckStatus.Running))
-        val t0 = now()
         val limit = minOf(c.timeoutMs, left)
         val outcome = try {
             withTimeoutOrNull(limit) { if (c == SelfCheck.DEVICE) device() else port.check(c) }
@@ -78,28 +97,28 @@ class SelfCheckRunner(
             CheckOutcome.fail("error: ${e.javaClass.simpleName}", Advice.Error)
         }
         set(CheckResult(c, outcome.status, outcome.detail, outcome.advice, durationMs = now() - t0))
-        _state.value = _state.value.copy(elapsedMs = now() - start)
+        _state.update { it.copy(elapsedMs = now() - start) }
     }
 
     private suspend fun device(): CheckOutcome {
         val f = port.facts()
-        _state.value = _state.value.copy(facts = f)
+        _state.update { it.copy(facts = f) }
         return judgeDevice(f)
     }
 
     private fun set(r: CheckResult) {
-        val s = _state.value
-        _state.value = s.copy(results = s.results.map { if (it.check == r.check) r else it })
+        _state.update { s -> s.copy(results = s.results.map { if (it.check == r.check) r else it }) }
     }
 
     /** 结束:还没结论的(取消时正在跑的和后面的)都记为跳过。 */
     private fun finish(phase: SelfCheckState.Phase, start: Long) {
-        val s = _state.value
-        _state.value = s.copy(
-            phase = phase,
-            elapsedMs = now() - start,
-            results = s.results.map { if (it.status.final) it else CheckResult(it.check, CheckStatus.Skipped, "cancelled", Advice.Cancelled) },
-        )
+        _state.update { s ->
+            s.copy(
+                phase = phase,
+                elapsedMs = now() - start,
+                results = s.results.map { if (it.status.final) it else CheckResult(it.check, CheckStatus.Skipped, "cancelled", Advice.Cancelled) },
+            )
+        }
     }
 
     companion object {

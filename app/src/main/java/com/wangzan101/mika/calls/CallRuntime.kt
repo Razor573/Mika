@@ -15,6 +15,7 @@ import android.telephony.TelephonyManager
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import com.wangzan101.mika.i18n.AppLanguage
 import com.wangzan101.mika.calls.instructions.CallInstructionStore
 import com.wangzan101.mika.calls.templates.CallTemplateStore
@@ -109,18 +110,22 @@ class CallRuntime(internal val app: MikaApp) {
     val templates = CallTemplateStore.create(app)
     val personas = com.wangzan101.mika.calls.persona.CallPersonaStore.create(app)
     internal val access = CallTelecomAccess(app)
-    internal val realtimeController by lazy { VoiceModelEnvironment.get(app).realtime }
+    internal val voiceModels by lazy { VoiceModelEnvironment.get(app) }
+    internal val realtimeController by lazy { voiceModels.realtime }
     internal val cascade by lazy { CascadeEngine(app) }
 
     /** AI phone calls run listen → think → speak instead of a realtime voice model. */
     internal val standardCalls: Boolean
-        get() = realtimeController.migrated && cascade.engine(CallUse.Phone) == CallEngine.Standard
+        get() = cascade.engine(CallUse.Phone) == CallEngine.Standard
 
     /** The model phone calls use: the listen model for standard calls, otherwise the realtime call model. */
     internal fun callVoiceRef(): VoiceModelRef? =
         if (standardCalls) cascade.listenRef(CallUse.Phone) else realtimeController.callCurrent()
 
-    /** True once the legacy realtime profiles have been migrated into the unified voice catalog. */
+    /**
+     * True once the legacy realtime profiles have been migrated into the unified voice catalog.
+     * 只决定设置里开哪一页(没迁成时还是旧档案页);通话怎么连不看它,一律按目录。
+     */
     val realtimeMigrated: Boolean get() = realtimeController.migrated
     internal val telecom get() = app.getSystemService(TelecomManager::class.java)
     internal val telephony get() = app.getSystemService(TelephonyManager::class.java)
@@ -375,7 +380,7 @@ class CallRuntime(internal val app: MikaApp) {
             try {
                 val stopped = withContext(NonCancellable) {
                     val savedSettings = withContext(Dispatchers.IO) {
-                        runCatching { settings.save(settings.state.value.copy(enabled = false, autoAnswer = false)) }.isSuccess
+                        runCatchingLogged("call settings write") { settings.save(settings.state.value.copy(enabled = false, autoAnswer = false)) }.isSuccess
                     }
                     val cleanedAudio = awaitCleanup(active)
                     val restoredAccess = withContext(Dispatchers.IO) { access.rollback(shell) }

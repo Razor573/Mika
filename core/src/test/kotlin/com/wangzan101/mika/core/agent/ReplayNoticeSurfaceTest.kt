@@ -34,7 +34,7 @@ class ReplayNoticeSurfaceTest {
     private fun notice(screen: ScreenPort, route: com.wangzan101.mika.core.learn.replay.Route = Notes.route()): String {
         val main = FakeModel(text("写好了"))
         runBlocking {
-            AgentLoop(main, toolDispatcher(screen), "BASE", flags = SpeedFlags(replay = true),
+            AgentLoop(main, toolDispatcher(screen), "BASE",
                 routes = RouteMatcher(FakeModel(text("""{"route": 1, "slots": ["今天天气不错"]}""")), MemRoutes(route), null)).run("在备忘录里写今天天气不错")
         }
         return main.requests.first().flatMap { it.parts }.filterIsInstance<Part.Text>().map { it.text }.single { "following a way that worked before" in it || "earlier way of doing this" in it }

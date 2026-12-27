@@ -3,6 +3,7 @@ package com.wangzan101.mika.core.tool
 import com.wangzan101.mika.core.learn.knowledge.Link
 import com.wangzan101.mika.core.miniapp.PageValues
 import com.wangzan101.mika.core.learn.knowledge.KnowledgeEntry
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.observation.CORE_SOURCE
 import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.screen.observation.Observation
@@ -164,6 +165,14 @@ class ToolDispatcher internal constructor(
 
     fun definitions(): List<ToolSpec> = registry.definitions()
 
+    /** 只有显式标为可并行、又不使用当前屏幕和审批流程的读工具才可同批执行。 */
+    internal fun parallelSafe(name: String, args: JsonObject = JsonObject(emptyMap())): Boolean {
+        val tool = registry[name] ?: return false
+        return tool.concurrency == Concurrency.ParallelSafe && tool.risk == Risk.Read && !tool.composite &&
+            (tool.offScreen || tool.readOnly(args)) && tool.approvalRisk(args) == null && surfaces.surfaceOf(tool) == null &&
+            !tool.routable && !tool.showsScreenAfter && !tool.reportsEffect
+    }
+
     /** 会改变屏幕、页面状态(要过锁屏/暂停关卡):由工具声明的风险推出。 */
     fun writesScreen(name: String): Boolean = registry.declared(name)?.writesScreen == true
 
@@ -262,6 +271,10 @@ class ToolDispatcher internal constructor(
     private suspend fun dispatchAutomatic(call: Part.ToolCall, step: Int?, sub: SubActions?): ToolExecution {
         surfaces.skip()
         val tool = registry[call.name] ?: return unknown(call.name, parseArgs(call.argsJson))
+        return withGroup(tool) { dispatchTool(tool, call, step, sub) }
+    }
+
+    private suspend inline fun withGroup(tool: AgentTool, execute: suspend () -> ToolExecution): ToolExecution {
         // 收着的组里的工具(入口,或模型凭记忆调了没给它看的)照常执行;它那一组就此展开,结果里说一句,下一次调用起看得到整组
         val group = groupOf(tool)
         if (group != null && group != ToolGroups.SCREENS && tool.entry != Entry.Alone) usedGroups += group
@@ -270,7 +283,7 @@ class ToolDispatcher internal constructor(
             group == ToolGroups.SCREENS -> surfaces.current.takeIf { it in screenGroups }
             else -> group
         }?.takeIf(::expand)
-        val result = dispatchTool(tool, call, step, sub)
+        val result = execute()
         val nextGroups = result.followUpTools.mapNotNull { verb ->
             ctx.tools.nameOf(verb)?.let { registry[it] }?.let(::groupOf)
         }.distinct().filter(::expand)
@@ -282,6 +295,18 @@ class ToolDispatcher internal constructor(
     }
 
     private suspend fun dispatchTool(tool: AgentTool, call: Part.ToolCall, step: Int?, sub: SubActions?): ToolExecution {
+        return validated(tool, call) { args ->
+            aim(call.name, args.o)
+            var ok = false
+            try {
+                run(tool, args, call, step, sub).also { ok = it.content["ok"] == JsonPrimitive(true) }
+            } finally {
+                release(ok)
+            }
+        }
+    }
+
+    private suspend inline fun validated(tool: AgentTool, call: Part.ToolCall, execute: suspend (Args) -> ToolExecution): ToolExecution {
         val args = try {
             val el = if (call.argsJson.isBlank()) JsonObject(emptyMap()) else Json.parseToJsonElement(call.argsJson)
             Args(tool.def(ctx), el as? JsonObject ?: throw ArgError("arguments", "must be a JSON object"))
@@ -292,13 +317,46 @@ class ToolDispatcher internal constructor(
         }
         shots.idAsSnapshot(args.o)?.let { return it }
         misaimed(call.name, args.o)?.let { return it }
-        aim(call.name, args.o)
-        var ok = false
-        try {
-            return run(tool, args, call, step, sub).also { ok = it.content["ok"] == JsonPrimitive(true) }
-        } finally {
-            release(ok)
+        return execute(args)
+    }
+
+    /** 只并发执行读取本身。工具组和证据账本由调用方按模型顺序逐一收尾。 */
+    internal inner class ParallelRead internal constructor(private val call: Part.ToolCall) {
+        private val local = ctx.forRead(call.id)
+        private var args: Args? = null
+        private var tool: AgentTool? = null
+
+        suspend fun execute(): ToolExecution = try {
+            withScreenControl(call.name, successful = { it: ToolExecution -> it.content["ok"] != JsonPrimitive(false) }) {
+                val current = registry[call.name] ?: return@withScreenControl unknown(call.name, parseArgs(call.argsJson))
+                tool = current
+                validated(current, call) { a ->
+                    args = a
+                    invokeTool(current, a, local)
+                }
+            }
+        } catch (e: com.wangzan101.mika.core.run.ManualControl.Interrupted) {
+            fail(com.wangzan101.mika.core.run.ManualControl.CHANGED, e.message.orEmpty(), recoverable = true)
         }
+
+        suspend fun finish(result: ToolExecution): ToolExecution {
+            val current = tool ?: return result
+            return withGroup(current) {
+                val a = args ?: return@withGroup result
+                executed++
+                local.memorySearchCandidates()?.let(ctx::noteMemorySearch)
+                finishTool(current, a, result, local.pacedWaitMs, local.idleScrolls, local.mcpConnector)
+            }
+        }
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    internal fun prepareRead(call: Part.ToolCall, pass: ActionPass, step: Int): ParallelRead {
+        require(parallelSafe(call.name, parseArgs(call.argsJson)))
+        surfaces.skip()
+        ctx.currentStep = step
+        evidenceLog.step = step
+        return ParallelRead(call)
     }
 
     private suspend fun run(tool: AgentTool, args: Args, call: Part.ToolCall, step: Int?, sub: SubActions?): ToolExecution {
@@ -320,16 +378,7 @@ class ToolDispatcher internal constructor(
             ctx.mcpConnector = null
             ctx.reportsEffect = reportsEffect
             try {
-                if (!tool.yieldsToSteer) tool.execute(args, ctx)
-                else waitOrSteer { tool.execute(args, ctx) } ?: failCode(SKIPPED_FOR_NEW_MESSAGE)
-            } catch (e: com.wangzan101.mika.core.device.access.AppAccessDenied) {
-                throw e
-            } catch (e: ArgError) {
-                invalid(e)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                fail("operation_failed", Feedback.format("operation_failed", "tool" to tool.name, "error" to (e.message ?: e::class.simpleName)))
+                invokeTool(tool, args, ctx)
             } finally {
                 ctx.reportsEffect = false
                 mcpConnector = ctx.mcpConnector
@@ -340,6 +389,23 @@ class ToolDispatcher internal constructor(
         ctx.pacedWaitMs = outerWait + waited
         val idled = ctx.idleScrolls
         ctx.idleScrolls = outerIdle + idled
+        return finishTool(tool, args, result, waited, idled, mcpConnector)
+    }
+
+    private suspend fun invokeTool(tool: AgentTool, args: Args, ctx: ToolContext): ToolExecution = try {
+        if (!tool.yieldsToSteer) tool.execute(args, ctx)
+        else waitOrSteer { tool.execute(args, ctx) } ?: failCode(SKIPPED_FOR_NEW_MESSAGE)
+    } catch (e: com.wangzan101.mika.core.device.access.AppAccessDenied) {
+        throw e
+    } catch (e: ArgError) {
+        invalid(e)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        fail("operation_failed", Feedback.format("operation_failed", "tool" to tool.name, "error" to (e.message ?: e::class.simpleName)))
+    }
+
+    private fun finishTool(tool: AgentTool, args: Args, result: ToolExecution, waited: Long, idled: Int, mcpConnector: String?): ToolExecution {
         val ok = result.content["ok"] == JsonPrimitive(true)
         if (tool.logged) evidenceLog.logAction(stepLabel(), tool.name, tool.logTarget(args.o, result, ctx), tool.logTyped(args.o, result), result, tool.wideTarget)
         // 读到的(结果里能力给的,和工具按结果另给的)记进账本,结果里换成账本里那几条
@@ -392,7 +458,7 @@ class ToolDispatcher internal constructor(
     fun approvalRisk(name: String, args: JsonObject = JsonObject(emptyMap())): com.wangzan101.mika.core.action.Risk? =
         registry.declared(name)?.approvalRisk(args)
 
-    /** ask_user 拿到的用户回答;核查器按用户给的事实对照。 */
+    /** ask_user 拿到的用户回答:记成用户给的事实。 */
     /** 用户发来的一屏(屏上的字)也是依据:回答里说的屏上内容从这里来。 */
     fun noteUserScreen(screen: com.wangzan101.mika.core.screen.user.UserScreen) {
         if (screen.blocked || screen.lines.isEmpty()) return
@@ -405,17 +471,17 @@ class ToolDispatcher internal constructor(
     fun taskEnded() = capabilities.forEach { it.onTaskEnd(ctx) }
 
     fun noteUserAnswer(prompt: String, answer: String) {
-        evidenceLog.observe(Observation(ObsKind.UserSaid, "问用户「${prompt.take(200)}」,用户答:$answer", source = CORE_SOURCE))
+        evidenceLog.observe(Observation(ObsKind.UserSaid, "问用户「${prompt.takeWhole(200)}」,用户答:$answer", source = CORE_SOURCE))
         capabilities.forEach { it.onUserAnswered(ctx) }
     }
 
     /**
-     * 给核查器的证据:最近在用的那个能力再看一眼([Capability.freshLook],不影响模型手里的东西),加上本次任务的证据账本和动作清单。
-     * [withImage] 时连同一帧画面;防截屏页面不截。[fresh] 为 false 时不再看(只要账本做字面核对时)。
+     * 本次任务此刻的证据:最近在用的那个能力再看一眼([Capability.freshLook],不影响模型手里的东西),加上本次任务的证据账本和动作清单。
+     * [withImage] 时连同一帧画面;防截屏页面不截。[fresh] 为 false 时不再看(只要账本时)。
      */
     suspend fun evidence(withImage: Boolean = false, fresh: Boolean = true): Evidence {
         val e = evidenceLog
-        // 看不到此刻的样子也照样交出之前读到的,由核查器判断
+        // 看不到此刻的样子也照样交出之前读到的
         val look = if (fresh) capabilities.firstOrNull { it.id == surface }?.freshLook(ctx, withImage) else null
         return Evidence(look?.observations.orEmpty(), look?.image, e.ledger.copy(), e.actionLog.toList(), look?.protected == true, ctx.appOpened,
             e.takeovers.toList(), userFacts = e.userFacts.toList())
@@ -430,7 +496,7 @@ class ToolDispatcher internal constructor(
     fun portRecord(tool: String, args: JsonObject): JsonObject = surfaces.portRecord(registry.declared(tool), args)
 
     /** 等此刻在用的那个地方稳定下来,最多 [timeoutMs];读不到状态也照常返回。 */
-    suspend fun settle(timeoutMs: Long) = surfaces.settle(timeoutMs)
+    suspend fun settle(timeoutMs: Long, stableRevision: Long? = null) = surfaces.settle(timeoutMs, stableRevision)
 
     /** 此刻在用的那个地方看得到的字(每个元素一条,不登记编号、不改模型手里的东西);读不到为空。 */
     suspend fun visibleText(): List<String> = surfaces.visibleText()
@@ -459,7 +525,7 @@ class ToolDispatcher internal constructor(
         capabilities.firstOrNull { it.id == surface }?.afterWrite(ctx, verb(tool), result)
     }
 
-    /** 接管的结局交回后才知道,由循环补记进动作清单(核查器据此知道接管有没有真的发生)。 */
+    /** 接管的结局交回后才知道,由循环补记进动作清单(据此知道接管有没有真的发生)。 */
     fun noteTakeover(reason: String, back: HandBack) {
         val effect = when (back.outcome) {
             HandBackOutcome.complete -> if (back.userFinished) "用户说已自己办完(未核实)" else "用户已交回(未核实)"
@@ -469,6 +535,12 @@ class ToolDispatcher internal constructor(
         }
         evidenceLog.noteTakeover("${stepLabel()} ${ctx.tools.nameOf(Verb.HandToUser)}($reason) $effect")
         if (back.outcome == HandBackOutcome.complete) capabilities.forEach { it.onUserAnswered(ctx) }
+    }
+
+    /** 当前运行无法交给用户接管(无人值守、子任务或通道送达失败):不标记用户接手过,但记进证据以免误信那一步已办成。 */
+    fun noteTakeoverUnavailable(reason: String) {
+        val tool = ctx.tools.nameOf(Verb.HandToUser) ?: "hand_to_user"
+        evidenceLog.noteTakeover("${stepLabel()} $tool($reason) 无法接管,无人处理", handedOver = false)
     }
 
     /** 动作清单里的「第 N 步」和循环的轮次一致(批里的几步同属一轮);回放没有轮次。 */

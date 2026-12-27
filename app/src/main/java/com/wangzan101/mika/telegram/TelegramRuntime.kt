@@ -7,10 +7,10 @@ import com.wangzan101.mika.core.cap.telegram.TelegramAccount
 import com.wangzan101.mika.core.cap.telegram.TelegramApi
 import com.wangzan101.mika.core.cap.telegram.TelegramApiException
 import com.wangzan101.mika.core.cap.telegram.TelegramBotInfo
-import com.wangzan101.mika.core.cap.telegram.isRevokedToken
 import com.wangzan101.mika.core.run.ChannelPairing
 import com.wangzan101.mika.core.net.NetProxy
 import com.wangzan101.mika.core.run.ChannelPeer
+import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.cap.sandbox.Attachments
 import com.wangzan101.mika.task.TaskService
@@ -62,7 +62,6 @@ class TelegramRuntime(
     override fun ownerPeer() = store.account()?.let { ChannelPeer(TelegramChannel.ID, it.ownerUserId.toString(), "") }
     override fun clearBinding() = store.clear()
     override fun ownerDeliveryPeer() = store.account()?.let(store::messagePeer)
-    override fun isRevoked(e: Exception) = e.isRevokedToken()
 
     @Volatile private var verifiedConnection = false
 
@@ -129,6 +128,7 @@ class TelegramRuntime(
                 store.saveAccount(account, initialOffset = offset)
                 store.setEnabled(true)
                 runCatching { api.sendMessage(token, msg.chat.id, welcomeMessage) }
+                    .onFailure { MikaLog.w(TAG, "pairing confirmation not sent", it) }
                 ensureRunning()
                 return@withContext account
             }

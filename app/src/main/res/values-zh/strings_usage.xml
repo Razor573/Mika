@@ -20,7 +20,6 @@
     <string name="usage_others">其他</string>
     <string name="usage_deleted">（已删除）</string>
     <string name="usage_change_dates">改日期</string>
-    <string name="usage_last_7d">近 7 天 %1$s</string>
     <plurals name="usage_missing">
         <item quantity="other">有 %1$d 次调用服务商没报用量，没算进去。</item>
     </plurals>

@@ -16,6 +16,10 @@ class DigestSpanTest {
     private fun pool(data: DigestData = DigestData()) = DigestPool(data) { "d${++n}" }
     private fun day(y: Int, m: Int, d: Int) = LocalDate.of(y, m, d).toEpochDay()
 
+    private fun DigestPool.dayRemoved(day: Long) = data().days.any { it.day == day && it.removed }
+    private fun DigestPool.removedSpans(kind: SpanKind) =
+        (if (kind == SpanKind.Week) data().weeks else data().months).filter { it.removed }.mapTo(HashSet()) { it.start }
+
     // 2024-09-30 是周一;这一周到 10-06(周日),算十月的
     private val mon = day(2024, 9, 30)
     private val nextMon = mon + 7
@@ -281,18 +285,6 @@ class DigestSpanTest {
         assertTrue(p.spans(SpanKind.Month).isEmpty())
     }
 
-    // 往上归纳之前,今天的当日归纳要不要先(重)做:今天有句子而没有归纳,或做完之后又来了新句子
-    @Test fun todayIsStaleWhenNotesCameAfterItsDigest() {
-        val p = pool()
-        assertFalse(p.todayStale(mon))
-        notes(p, mon, "早上的事", madeAt = 100)
-        assertTrue(p.todayStale(mon))
-        p.setDay(mon, p.dayInput(mon), listOf(NoteSignal(listOf(0), "到现在的")), 200, partial = true)
-        assertFalse(p.todayStale(mon))
-        notes(p, mon, "下午的事", madeAt = 300)
-        assertTrue(p.todayStale(mon))
-    }
-
     // 旧版本存下来的(没有周、月,句子上没有 days、weeks):照样读得出来
     @Test fun olderFilesStillDecode() {
         val old = """{"version":1,"notes":[],"days":[{"day":$mon,"madeAtMs":5,"lines":[{"text":"旧的一句","notes":["d1"],"apps":["com.chat"]}],"noteCount":1}]}"""
@@ -446,13 +438,12 @@ class DigestSpanTest {
         assertTrue(p.spans(SpanKind.Month).isEmpty())
     }
 
-    // 今天的当日归纳被删了:要本周、本月到现在的,不顺带把它做回来;记号和那一级留得一样久,清空全部时一起清掉
+    // 删掉的记号和那一级留得一样久,清空全部时一起清掉
     @Test fun deletedMarkersDoNotDragTodayBackAndExpireWithTheirLevel() {
         val p = pool()
         dayWith(p, mon, "今天的事", partial = true)
         p.deleteDay(mon)
         notes(p, mon, "后来的", madeAt = mon * dayMs + 23 * 3_600_000L + 5)
-        assertFalse(p.todayStale(mon))
         assertTrue(p.dayRemoved(mon))
         assertTrue(p.expire(mon + LearnTuning.DAYS_KEEP + 1))
         assertFalse(p.dayRemoved(mon))

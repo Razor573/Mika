@@ -5,7 +5,6 @@ import android.content.Context
 import com.wangzan101.mika.R
 import com.wangzan101.mika.channel.ChannelLinkRuntime
 import com.wangzan101.mika.core.cap.discord.DiscordApi
-import com.wangzan101.mika.core.cap.discord.DiscordAuthException
 import com.wangzan101.mika.core.cap.discord.DiscordBotIdentity
 import com.wangzan101.mika.core.cap.discord.DiscordGateway
 import com.wangzan101.mika.core.cap.discord.DiscordMessage
@@ -77,7 +76,6 @@ class DiscordRuntime(
     override fun saveEnabled(enabled: Boolean) = store.setEnabled(enabled)
     override fun ownerPeer() = store.current()?.let { ChannelPeer(DiscordChannel.ID, it.ownerUserId, it.dmChannelId) }
     override fun clearBinding() = store.clear()
-    override fun isRevoked(e: Exception) = e is DiscordAuthException
 
     /** 网关续接信息,每次重新开始监听时清空。 */
     @Volatile private var resume = DiscordGateway.ResumeState()
@@ -148,6 +146,7 @@ class DiscordRuntime(
         store.saveAccount(account)
         store.acknowledge(message.id, privateMessage = true)
         runCatching { api.sendMessage(token, message.channelId, confirmationText, message.id) }
+            .onFailure { MikaLog.w(TAG, "pairing confirmation not sent", it) }
         ensureRunning()
         account
     }

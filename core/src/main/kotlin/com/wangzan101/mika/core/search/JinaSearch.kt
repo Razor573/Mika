@@ -1,6 +1,5 @@
 package com.wangzan101.mika.core.search
 
-import com.wangzan101.mika.core.net.NetProxy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -23,7 +22,7 @@ import okhttp3.Response
  */
 class JinaSearch(
     apiKey: String,
-    private val client: OkHttpClient = NetProxy.shared.client(),
+    private val client: OkHttpClient = SearchHttp.shared,
     private val url: HttpUrl = URL.toHttpUrl(),
 ) : WebSearch {
     private val key = apiKey.trim()

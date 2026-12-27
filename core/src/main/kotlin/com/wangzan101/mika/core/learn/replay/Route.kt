@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.learn.replay
 
+import com.wangzan101.mika.core.safety.gate.CurrencyMarks
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
 import com.wangzan101.mika.core.screen.uistate.UiElement
 import kotlinx.serialization.Serializable
@@ -80,7 +81,7 @@ object RouteAnchors {
     const val MAX = 3
     private const val MAX_LEN = 12
     /** 数字、时间、金额一类每次都可能变,不当锚点。 */
-    private val VOLATILE = Regex("[0-9０-９¥￥$€£%]")
+    private val VOLATILE = Regex("[0-9０-９" + CurrencyMarks.SYMBOL + "%]")
     private val LIST_ROLES = setOf("list", "grid", "recycler", "scroll")
 
     fun stable(text: String): Boolean {

@@ -29,7 +29,7 @@ import org.junit.Test
 class VolcRealtimeDtmfTest {
     @Test fun toolsAreOptInAndConnectWaitsForTheirOwnAck() = runBlocking {
         fixture(autoAck = false) {
-            val connecting = async { client.connect(credentials, VolcRealtimeConfig(enablePhoneDtmf = true)) }
+            val connecting = async { client.connect(credentials, RealtimeSessionConfig(enablePhoneDtmf = true)) }
             val create = nextMessage()
             assertEquals("session.create", create.type)
             assertFalse(create["session"]!!.jsonObject.containsKey("tools"))
@@ -58,12 +58,12 @@ class VolcRealtimeDtmfTest {
     @Test fun providerBatchExecutesOnceAndReturnsOnePairedToolResultBatch() = runBlocking {
         fixture {
             val session = connectTools()
-            val events = Channel<VolcRealtimeEvent>(32)
+            val events = Channel<RealtimeEvent>(32)
             val collector = async { session.events.collect { events.send(it) } }
             val frame = functionFrame(call("one", "1"), call("two", "02*#"))
             peer().send(frame)
-            val first = nextEvent(events) as VolcRealtimeEvent.FunctionCall
-            val second = nextEvent(events) as VolcRealtimeEvent.FunctionCall
+            val first = nextEvent(events) as RealtimeEvent.FunctionCall
+            val second = nextEvent(events) as RealtimeEvent.FunctionCall
             assertEquals("one", first.callId)
             assertEquals("send_dtmf", first.name)
             assertEquals("02*#", second.arguments["digits"]!!.jsonPrimitive.content)
@@ -84,10 +84,10 @@ class VolcRealtimeDtmfTest {
             assertFalse(session.sendToolResult(first.callId, success))
             peer().send(frame) // Completed replay and pending replay never press keys again.
             peer().send(functionFrame(call("three", "3")))
-            val third = nextEvent(events) as VolcRealtimeEvent.FunctionCall
+            val third = nextEvent(events) as RealtimeEvent.FunctionCall
             peer().send(functionFrame(call("three", "3")))
             peer().send("""{"type":"input_audio_buffer.committed"}""")
-            assertEquals(VolcRealtimeEvent.InputAudioCommitted, nextEvent(events))
+            assertEquals(RealtimeEvent.InputAudioCommitted, nextEvent(events))
             assertTrue(session.sendToolResult(third.callId, success))
             assertEquals("conversation.item.create", nextMessage().type)
             finish(session)
@@ -99,7 +99,7 @@ class VolcRealtimeDtmfTest {
     @Test fun malformedUnknownAndOversizedArgumentsReturnErrorsWithoutPhoneEvents() = runBlocking {
         fixture {
             val session = connectTools()
-            val events = Channel<VolcRealtimeEvent>(32)
+            val events = Channel<RealtimeEvent>(32)
             val collector = async { session.events.collect { events.send(it) } }
             val cases = listOf(
                 item("empty", "send_dtmf", """{"digits":""}"""),
@@ -116,7 +116,7 @@ class VolcRealtimeDtmfTest {
             assertEquals(cases.size, results.size)
             results.forEach { assertTrue(it.toString().contains("error")) }
             peer().send("""{"type":"input_audio_buffer.committed"}""")
-            assertEquals(VolcRealtimeEvent.InputAudioCommitted, nextEvent(events))
+            assertEquals(RealtimeEvent.InputAudioCommitted, nextEvent(events))
             finish(session)
             withTimeout(3_000) { collector.await() }
         }
@@ -125,16 +125,16 @@ class VolcRealtimeDtmfTest {
     @Test fun explicitlyRetiredResponseCannotSendKeys() = runBlocking {
         fixture {
             val session = connectTools()
-            val events = Channel<VolcRealtimeEvent>(32)
+            val events = Channel<RealtimeEvent>(32)
             val collector = async { session.events.collect { events.send(it) } }
             peer().send("""{"type":"response.output_text.delta","response_id":"old","delta":"等待菜单"}""")
             peer().send("""{"type":"conversation.item.input_audio_transcription.started","item_id":"menu"}""")
             peer().send(functionFrame(call("stale", "1"), responseId = "old"))
             assertTrue(nextMessage().toString().contains("stale_response"))
-            assertTrue(nextEvent(events) is VolcRealtimeEvent.AssistantTranscript)
-            assertEquals(VolcRealtimeEvent.UserSpeaking, nextEvent(events))
+            assertTrue(nextEvent(events) is RealtimeEvent.AssistantTranscript)
+            assertEquals(RealtimeEvent.UserSpeaking, nextEvent(events))
             peer().send(functionFrame(call("current", "2"), responseId = "new"))
-            assertEquals("current", (nextEvent(events) as VolcRealtimeEvent.FunctionCall).callId)
+            assertEquals("current", (nextEvent(events) as RealtimeEvent.FunctionCall).callId)
             assertTrue(session.sendToolResult("current", success))
             nextMessage()
             finish(session)
@@ -151,13 +151,13 @@ class VolcRealtimeDtmfTest {
             // while the valid call remains buffered with no consumer yet.
             peer().send(functionFrame(item("barrier", "unknown", "{}")))
             assertTrue(nextMessage().toString().contains("unsupported_tool"))
-            val events = Channel<VolcRealtimeEvent>(32)
+            val events = Channel<RealtimeEvent>(32)
             val collector = async { session.events.collect { events.send(it) } }
-            assertEquals(VolcRealtimeEvent.UserSpeaking, nextEvent(events))
+            assertEquals(RealtimeEvent.UserSpeaking, nextEvent(events))
             assertTrue(nextMessage().toString().contains("stale_response"))
             // Anonymous calls have no response identity from which to infer retirement.
             peer().send(functionFrame(call("anonymous", "2")))
-            assertEquals("anonymous", (nextEvent(events) as VolcRealtimeEvent.FunctionCall).callId)
+            assertEquals("anonymous", (nextEvent(events) as RealtimeEvent.FunctionCall).callId)
             assertTrue(session.sendToolResult("anonymous", success))
             nextMessage()
             finish(session)
@@ -181,18 +181,18 @@ class VolcRealtimeDtmfTest {
                 }
                 peer().send(frame)
                 withTimeout(3_000) { session.awaitClosed() }
-                val events = mutableListOf<VolcRealtimeEvent>()
+                val events = mutableListOf<RealtimeEvent>()
                 session.events.collect { events.add(it) }
-                assertFalse(events.any { it is VolcRealtimeEvent.FunctionCall })
-                assertEquals(VolcRealtimeException.Kind.PROTOCOL, (events.last() as VolcRealtimeEvent.Failed).error.kind)
+                assertFalse(events.any { it is RealtimeEvent.FunctionCall })
+                assertEquals(RealtimeException.Kind.PROTOCOL, (events.last() as RealtimeEvent.Failed).error.kind)
             }
         }
     }
 
     @Test fun toolSetupTimeoutIsBoundedAndNeverRetries() = runBlocking {
         fixture(ackTools = false, timeoutMs = 250) {
-            val failure = runCatching { client.connect(credentials, VolcRealtimeConfig(enablePhoneDtmf = true)) }.exceptionOrNull()
-            assertEquals(VolcRealtimeException.Kind.TIMEOUT, (failure as VolcRealtimeException).kind)
+            val failure = runCatching { client.connect(credentials, RealtimeSessionConfig(enablePhoneDtmf = true)) }.exceptionOrNull()
+            assertEquals(RealtimeException.Kind.TIMEOUT, (failure as RealtimeException).kind)
             assertEquals("session.create", nextMessage().type)
             assertEquals("session.update", nextMessage().type)
             assertEquals(1, server.requestCount)
@@ -210,15 +210,15 @@ class VolcRealtimeDtmfTest {
             peer().send(functionFrame(call("id-0", "1")))
             peer().send(functionFrame(call("over-limit", "1")))
             withTimeout(3_000) { session.awaitClosed() }
-            val events = mutableListOf<VolcRealtimeEvent>()
+            val events = mutableListOf<RealtimeEvent>()
             session.events.collect { events.add(it) }
-            assertFalse(events.any { it is VolcRealtimeEvent.FunctionCall })
-            assertEquals(VolcRealtimeException.Kind.PROTOCOL, (events.last() as VolcRealtimeEvent.Failed).error.kind)
+            assertFalse(events.any { it is RealtimeEvent.FunctionCall })
+            assertEquals(RealtimeException.Kind.PROTOCOL, (events.last() as RealtimeEvent.Failed).error.kind)
         }
     }
 
     private val success = buildJsonObject { put("ok", true); put("sent", 1) }
-    private val credentials = VolcRealtimeCredentials(apiKey = "local-test-key")
+    private val credentials = RealtimeCredentials(apiKey = "local-test-key")
     private val JsonObject.type get() = getValue("type").jsonPrimitive.content
     private fun call(id: String, digits: String) = item(id, "send_dtmf", buildJsonObject { put("digits", digits) }.toString())
     private fun item(id: String, name: String, arguments: String) = buildJsonObject {
@@ -229,20 +229,20 @@ class VolcRealtimeDtmfTest {
         if (responseId != null) put("response_id", responseId)
         put("items", JsonArray(items.toList()))
     }.toString()
-    private suspend fun nextEvent(events: Channel<VolcRealtimeEvent>) = withTimeout(3_000) { events.receive() }
+    private suspend fun nextEvent(events: Channel<RealtimeEvent>) = withTimeout(3_000) { events.receive() }
 
-    private inner class Fixture(val server: MockWebServer, val client: VolcRealtimeClient, val scope: CoroutineScope) : CoroutineScope by scope {
+    private inner class Fixture(val server: MockWebServer, val client: RealtimeDialogueClient, val scope: CoroutineScope) : CoroutineScope by scope {
         val messages = Channel<JsonObject>(32)
         val socket = CompletableDeferred<WebSocket>()
         suspend fun peer() = withTimeout(3_000) { socket.await() }
         suspend fun nextMessage() = withTimeout(3_000) { messages.receive() }
-        suspend fun connectTools(): VolcRealtimeSession {
-            val session = client.connect(credentials, VolcRealtimeConfig(enablePhoneDtmf = true))
+        suspend fun connectTools(): RealtimeDialogueSession {
+            val session = client.connect(credentials, RealtimeSessionConfig(enablePhoneDtmf = true))
             assertEquals("session.create", nextMessage().type)
             assertEquals("session.update", nextMessage().type)
             return session
         }
-        suspend fun finish(session: VolcRealtimeSession) {
+        suspend fun finish(session: RealtimeDialogueSession) {
             session.close()
             assertEquals("session.close", nextMessage().type)
             withTimeout(3_000) { session.awaitClosed() }
@@ -257,7 +257,7 @@ class VolcRealtimeDtmfTest {
     ) = coroutineScope {
         val server = MockWebServer()
         val http = OkHttpClient()
-        val fixture = Fixture(server, VolcRealtimeClient(http, server.url("/realtime").toString(), timeoutMs, 250), this)
+        val fixture = Fixture(server, RealtimeDialogueClient(http, server.url("/realtime").toString(), timeoutMs, 250), this)
         server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) { fixture.socket.complete(webSocket) }
             override fun onMessage(webSocket: WebSocket, text: String) {

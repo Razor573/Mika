@@ -78,7 +78,7 @@
     <string name="screens_needs_you">بىر تەرەپ قىلىشىڭىزنى كۈتۈۋاتىدۇ</string>
     <string name="trigger_failed_streak">قەرەللىك ۋەزىپە ئۇدا %1$d قېتىم مەغلۇپ بولدى</string>
     <string name="trigger_failed_streak_hint">قەرەللىك ۋەزىپە بېتىدىن بۇ پىلاننى ۋاقىتلىق توختاتسىڭىز ياكى ئۆزگەرتسىڭىز بولىدۇ.</string>
-    <string name="task_no_phone_helper_shizuku">تېلېفون كونتروللۇقى تېخى تەييار ئەمەس. ئاۋۋال Shizuku نى قوزغىتىپ مۇكاغا ئىجازەت بېرىڭ (ياكى «تەڭشەك › تېلېفون مەشغۇلاتى» دىن تەكشۈرۈڭ). تور بەت ۋە ھۆججەت ۋەزىپىلىرى تەسىرگە ئۇچرىمايدۇ.</string>
+    <string name="task_no_phone_helper_shizuku">تېلېفون مەشغۇلاتى تېخى تەييار ئەمەس. ئاۋۋال Shizuku نى قوزغىتىپ مۇكاغا ئىجازەت بېرىڭ (ياكى «تەڭشەك › تېلېفون مەشغۇلاتى» دىن تەكشۈرۈڭ). تور بەت ۋە ھۆججەت ۋەزىپىلىرى تەسىرگە ئۇچرىمايدۇ.</string>
     <string name="task_video_submitted">سىن ۋەزىپىسى تاپشۇرۇلدى</string>
     <string name="task_video_queued">سىن ۋەزىپىسى ئۆچرەتتە</string>
     <string name="task_video_running">سىن ھاسىل قىلىنىۋاتىدۇ…</string>

@@ -217,20 +217,4 @@ class NoticeJournalTest {
         back.clear()
         assertEquals(now, back.completeSinceMs)
     }
-
-    // 一句分段归纳是照着哪些通知写的:按 App、会话名、起止时间(都含)找;会话名按存句子时同样的办法算(去掉未读条数)
-    @Test fun aroundFindsOneChatsEntriesInsideTheWindow() {
-        val j = NoticeJournal(clock = { 10_000L })
-        fun rec(key: String, pkg: String, at: Long, title: String, text: String) = NoticeRecord(key, pkg, at, title, text)
-        j.add(rec("a", "com.chat", 1_000, "家长群(2条新消息)", "王老师: 明天开会"))
-        j.add(rec("a", "com.chat", 2_000, "家长群(3条新消息)", "李老师: 收到"))
-        j.add(rec("b", "com.chat", 2_500, "同事群", "张三: 周报"))
-        j.add(rec("c", "com.mail", 2_000, "家长群", "别的 App"))
-        j.add(rec("a", "com.chat", 9_000, "家长群(4条新消息)", "王老师: 改到后天"))
-        assertEquals(listOf("王老师: 明天开会", "李老师: 收到"), j.around("com.chat", "家长群", 1_000, 2_000).map { it.text.substringAfter("]") })
-        // 没记会话名的那种句子(依据的几段不是同一个会话):这个 App 这段时间的都给
-        assertEquals(3, j.around("com.chat", null, 1_000, 2_500).size)
-        assertTrue(j.around("com.chat", "家长群", 3_000, 8_000).isEmpty())
-        assertTrue(j.around("com.other", null, 0, 10_000).isEmpty())
-    }
 }

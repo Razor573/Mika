@@ -393,13 +393,13 @@ class ToolDispatcherSandboxTest {
 
     @Test fun longNamesFitInBytesAndKeepExtension() {
         val long = "长".repeat(200) + ".csv"
-        val fit = com.wangzan101.mika.core.cap.sandbox.ShareRules.fitName(long)
+        val fit = com.wangzan101.mika.core.workspace.FileNames.fit(long)
         assertTrue(fit.endsWith(".csv"))
-        assertTrue(fit.toByteArray().size <= com.wangzan101.mika.core.cap.sandbox.ShareRules.NAME_MAX_BYTES)
-        assertEquals("short.txt", com.wangzan101.mika.core.cap.sandbox.ShareRules.fitName("short.txt"))
-        val noExt = com.wangzan101.mika.core.cap.sandbox.ShareRules.fitName("名".repeat(200))
-        assertTrue(noExt.toByteArray().size <= com.wangzan101.mika.core.cap.sandbox.ShareRules.NAME_MAX_BYTES)
-        assertEquals("abc.d", com.wangzan101.mika.core.cap.sandbox.ShareRules.fitName("abcdefgh.d", maxChars = 5))
+        assertTrue(fit.toByteArray().size <= com.wangzan101.mika.core.workspace.FileNames.MAX_BYTES)
+        assertEquals("short.txt", com.wangzan101.mika.core.workspace.FileNames.fit("short.txt"))
+        val noExt = com.wangzan101.mika.core.workspace.FileNames.fit("名".repeat(200))
+        assertTrue(noExt.toByteArray().size <= com.wangzan101.mika.core.workspace.FileNames.MAX_BYTES)
+        assertEquals("abc.d", com.wangzan101.mika.core.workspace.FileNames.fit("abcdefgh.d", maxChars = 5))
     }
 
     /** 沙箱工具产出的事实(命令输出、读到的文件、写入与导出的路径)进核查证据;命令进动作清单。 */
@@ -419,7 +419,6 @@ class ToolDispatcherSandboxTest {
         assertTrue(e.read(ObsKind.Output).toString(), e.read(ObsKind.Output).any { "share_file 已交给用户:r.txt" in it })
         assertTrue(e.actions.toString(), e.actions.any { it.contains("run_command(wc -l data.csv)") })
         assertTrue(e.actions.any { it.contains("share_file(out/r.txt)") })
-        assertFalse(e.nothingRead)
         // 很长的输出按头尾截短
         sb.next = { CommandResult(0, false, false, 10, "头" + "x".repeat(20_000) + "尾", 0, false) }
         d.execute(call("run_command", buildJsonObject { put("command", "cat big") }))

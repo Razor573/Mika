@@ -1,6 +1,5 @@
 package com.wangzan101.mika.core.search
 
-import com.wangzan101.mika.core.net.NetProxy
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -21,7 +20,7 @@ import okhttp3.Request
  */
 class YouSearch(
     apiKey: String? = null,
-    private val client: OkHttpClient = NetProxy.shared.client(),
+    private val client: OkHttpClient = SearchHttp.shared,
     private val keylessUrl: HttpUrl = KEYLESS_URL.toHttpUrl(),
     private val keyedUrl: HttpUrl = KEYED_URL.toHttpUrl(),
 ) : WebSearch {

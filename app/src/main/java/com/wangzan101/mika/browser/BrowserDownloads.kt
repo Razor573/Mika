@@ -1,5 +1,6 @@
 package com.wangzan101.mika.browser
 
+import com.wangzan101.mika.core.workspace.FileNames
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
@@ -9,6 +10,7 @@ import com.wangzan101.mika.cap.web.DataUrl
 import com.wangzan101.mika.cap.web.WebDownloads
 import com.wangzan101.mika.cap.web.WebTab
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -192,7 +194,7 @@ internal class DownloadIds(private val file: File, private val limit: Int = 200)
     fun all(): LongArray = ids.toLongArray()
 
     private fun save() {
-        runCatching {
+        runCatchingLogged("browser downloads list write") {
             file.parentFile?.mkdirs()
             // 先写临时文件再改名,写到一半被杀不会留下半个文件
             AtomicFiles.write(file, ids.joinToString("\n"), durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
@@ -202,16 +204,5 @@ internal class DownloadIds(private val file: File, private val limit: Int = 200)
 
 /** 下载文件名重名时加「 (2)」;名字本身的清洗见 [WebDownloads.cleanName]。 */
 object DownloadNames {
-    fun unique(name: String, taken: Set<String>): String {
-        if (name !in taken) return name
-        val dot = name.lastIndexOf('.')
-        val ext = if (dot > 0) name.substring(dot) else ""
-        val base = if (ext.isEmpty()) name else name.dropLast(ext.length)
-        var i = 2
-        while (true) {
-            val candidate = "$base ($i)$ext"
-            if (candidate !in taken) return candidate
-            i++
-        }
-    }
+    fun unique(name: String, taken: Set<String>): String = FileNames.unique(name) { it in taken }
 }

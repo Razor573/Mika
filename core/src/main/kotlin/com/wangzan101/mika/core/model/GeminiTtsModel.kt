@@ -60,10 +60,8 @@ class GeminiTtsModel(
         }
         return withKeyRotationOnFailure(::resolveKey, keyLedger) { key ->
             val req = Request.Builder().url(endpoint)
-                .withHeaders(headers)
-                .headerOrReject("x-goog-api-key", key.orEmpty())
                 .postInference(InferenceProtocol.Gemini, payload)
-                .build()
+                .build().withHeaders(headers, key, "x-goog-api-key")
             val response = HttpSupport.execute(http, req)
             if (response.status !in 200..299) {
                 throw ModelHttp.geminiError(response.status, response.retryAfter, response.body, model)
@@ -74,7 +72,7 @@ class GeminiTtsModel(
 
     private fun parse(body: String): TtsResponse {
         val root = try { json.parseToJsonElement(body).jsonObject } catch (e: Exception) {
-            throw ModelError.BadResponse(e.message.orEmpty().take(200), e)
+            throw ModelError.BadResponse(e.message.orEmpty().takeWhole(200), e)
         }
         Refusal.check(Refusal.geminiBlocked(root))
         val candidates = root["candidates"] as? JsonArray ?: throw ModelError.BadResponse("missing candidates")

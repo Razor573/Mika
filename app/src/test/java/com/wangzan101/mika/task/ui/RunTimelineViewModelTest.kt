@@ -284,6 +284,20 @@ class RunTimelineViewModelTest {
         assertEquals("已调用 Team notes MCP", rows[1].label)
     }
 
+    /** 接管那一步的标签:真问了人才是「请你接手」;无人在场、子任务或没送达时(`outcome = unavailable`)谁都没被问到,照实说没能问。 */
+    @Test fun aTakeoverNobodyWasAskedAboutDoesNotSayAsked() {
+        val id = run("定时买票") {
+            event(RunEvent.Activity(clock, 1, "act", "hand_to_user", "付款"))
+            event(RunEvent.Takeover(clock, "pay", "unavailable", 0, null))
+            event(RunEvent.Activity(clock, 2, "act", "hand_to_user", "登录"))
+            event(RunEvent.Takeover(clock, "login", "user_finished", 30_000, 4))
+            event(RunEvent.TaskEnded(clock, "succeeded", "买好了"))
+        }
+        val ui = ready(id)
+        assertEquals(listOf(Tag("没能请你接手", TagTone.Warn)), ui.steps.single { it.step == 1 }.tags)
+        assertEquals(listOf(Tag("请你接手", TagTone.Warn)), ui.steps.single { it.step == 2 }.tags)
+    }
+
     @Test fun showsVerifierAndGuardTags() {
         // 和 AgentLoop 一样用守卫自己的序列化拼结果
         fun withGuard(vararg v: GuardVerdict) =

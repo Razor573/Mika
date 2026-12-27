@@ -3,7 +3,7 @@ package com.wangzan101.mika.export
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.webkit.MimeTypeMap
+import com.wangzan101.mika.media.Mimes
 import com.wangzan101.mika.cap.sandbox.SharedFile
 import com.wangzan101.mika.chat.WorkspaceResolver
 import com.wangzan101.mika.core.agent.Turn
@@ -129,12 +129,5 @@ class ConversationExportSource(
 
     private fun nameOf(rel: String) = rel.substringAfterLast('/')
 
-    private fun mimeOf(name: String): String {
-        val ext = name.substringAfterLast('.', "").lowercase()
-        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: when (ext) {
-            "md" -> "text/markdown"
-            "json" -> "application/json"
-            else -> "application/octet-stream"
-        }
-    }
+    private fun mimeOf(name: String): String = Mimes.ofName(name) ?: "application/octet-stream"
 }

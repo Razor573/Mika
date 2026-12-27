@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.proactive
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.Message
@@ -13,9 +14,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** 校验过的一句分段归纳:[entries] 是它依据的那几段通知(这一批里的下标,至少一个),[text] 是清洗过的那句话。 */
 data class NoteSignal(val entries: List<Int>, val text: String)
@@ -55,20 +53,17 @@ class NoticeNotes(private val model: ChatModel, private val language: String, pr
         require(entries.isNotEmpty() && entries.size <= LearnTuning.NOTES_BATCH_MAX) { "batch size ${entries.size}" }
         require(entries.all { it.packageName == packageName }) { "one app per batch" }
         val messages = listOf(Message(Role.User, listOf(Part.Text(buildInput(packageName, entries, language, zone))), Author.Mika))
-        val reply = try {
-            withTimeoutOrNull(timeoutMs) { model.complete(Prompts.role(PROMPT), messages, emptyList()) }
-                ?: return NotesResult.Failed()
-        } catch (e: ModelError.ProactiveBudgetExceeded) {
-            return NotesResult.BudgetExhausted
-        } catch (e: CancellationException) {
-            currentCoroutineContext().ensureActive()
-            return NotesResult.Failed()
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive()
-            return NotesResult.Failed(unreachable = e is ModelError.Network || e is ModelError.Proxy)
+        return when (val reply = RoleCall(model, timeoutMs = timeoutMs).call(PROMPT, Prompts.role(PROMPT), messages) { parse(it, entries.size) }) {
+            is RoleCall.Reply.Ok -> reply.value
+            is RoleCall.Reply.Failed -> when (val e = reply.error) {
+                is ModelError.ProactiveBudgetExceeded -> NotesResult.BudgetExhausted
+                null -> if (reply.why == RoleCall.Why.Timeout) NotesResult.Failed() else NotesResult.Failed()
+                // 模型内部的取消(超时之类)算这一批失败
+                is CancellationException -> NotesResult.Failed()
+                // 连接没建起来(模型只在家里的网络上、出门了之类):请求没到模型那里,这批没有问题
+                else -> NotesResult.Failed(unreachable = e is ModelError.Network || e is ModelError.Proxy)
+            }
         }
-        val text = reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
-        return parse(text, entries.size) ?: NotesResult.Failed()
     }
 
     companion object {

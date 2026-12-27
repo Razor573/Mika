@@ -1,6 +1,5 @@
 package com.wangzan101.mika.core.search
 
-import com.wangzan101.mika.core.net.NetProxy
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -16,7 +15,7 @@ import okhttp3.Request
  */
 class OllamaSearch(
     apiKey: String,
-    private val client: OkHttpClient = NetProxy.shared.client(),
+    private val client: OkHttpClient = SearchHttp.shared,
     private val url: HttpUrl = URL.toHttpUrl(),
 ) : WebSearch {
     private val key = apiKey.trim()

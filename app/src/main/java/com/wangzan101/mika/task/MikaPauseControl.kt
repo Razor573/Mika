@@ -87,6 +87,12 @@ class MikaPauseControl internal constructor(
     private val rearmTriggers: () -> Unit = {
         runCatching { TriggerRuntime.rearm(requireNotNull(app)) }
     },
+    private val readAccessibilityUserOff: () -> Boolean = {
+        app?.let { runCatching { PhoneServices.of(it).recoverySettings.accessibilityUserOff.value }.getOrDefault(false) } ?: false
+    },
+    private val setAccessibilityUserOff: (Boolean) -> Unit = { value ->
+        app?.let { runCatching { PhoneServices.of(it).recoverySettings.accessibilityUserOff.value = value } }
+    },
 ) {
     companion object {
         private const val HANDOFF_MS = 1_500L
@@ -164,7 +170,17 @@ class MikaPauseControl internal constructor(
     suspend fun resume(): ResumeResult? = withContext(NonCancellable) { resumeNow() }
 
     private suspend fun resumeNow(): ResumeResult? {
-        if (!withContext(Dispatchers.IO) { pause.set(false) }) return null
+        val wasPaused = pause.paused()
+        val resumed = withContext(Dispatchers.IO) {
+            val prevUserOff = readAccessibilityUserOff()
+            if (wasPaused && prevUserOff) setAccessibilityUserOff(false)
+            if (!pause.set(false)) {
+                if (wasPaused && prevUserOff) setAccessibilityUserOff(true)
+                return@withContext false
+            }
+            true
+        }
+        if (!resumed) return null
         val before = snapshot()
         if (!before.wirelessDebugging && before.helperPaired && canWriteSecureSettings()) {
             withContext(Dispatchers.IO) { turnOnWireless() }

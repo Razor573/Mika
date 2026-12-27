@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">Idioma</string>
-    <string name="language_prompt_title">Idioma</string>
-    <string name="language_prompt_hint">Elige el idioma que Mika utilizará para pensar, narrar pasos y responder.</string>
-    <string name="language_search_hint">Buscar idioma</string>
-    <string name="language_prompt_confirm">Confirmar</string>
-    <string name="language_prompt_dismiss">Ahora no</string>
     <string name="language_system">Seguir el sistema</string>
     <string name="settings_language_appearance">Idioma y apariencia</string>
     <string name="settings_model">Modelo</string>
@@ -216,4 +211,13 @@
     <string name="mcp_catalog_added">Añadido</string>
     <string name="settings_sandbox_sub">Donde Mika procesa archivos y ejecuta scripts</string>
     <string name="settings_sandbox_aliases">sandbox entorno de cálculo</string>
+    <string name="provider_custom_headers">Cabeceras personalizadas</string>
+    <string name="provider_custom_headers_hint">Usa {{apiKey}} en el valor para insertar la clave de API de cada solicitud.</string>
+    <string name="provider_custom_header_delete">Eliminar cabecera</string>
+    <string name="provider_custom_header_enabled">Activar cabecera</string>
+    <string name="provider_header_invalid_name">Introduce un nombre válido que no esté reservado.</string>
+    <string name="provider_header_duplicate">Los nombres deben ser únicos, sin distinguir mayúsculas y minúsculas.</string>
+    <string name="provider_header_invalid_value">Introduce un valor ASCII no vacío y sin saltos de línea.</string>
+    <string name="provider_custom_headers_saved">Cabeceras guardadas</string>
+    <string name="provider_custom_headers_failed">No se pudieron guardar las cabeceras. Inténtalo de nuevo.</string>
 </resources>

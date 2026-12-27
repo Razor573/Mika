@@ -1,5 +1,6 @@
 package com.wangzan101.mika.diag
 
+import com.wangzan101.mika.core.model.takeWhole
 import java.io.File
 import java.time.Instant
 
@@ -29,7 +30,7 @@ class CrashRecords(private val dir: File, private val clock: () -> Long = System
         var f = File(dir, "$atMs-${kind.id}.txt")
         if (f.exists()) f = File(dir, "$atMs-${kind.id}-${System.nanoTime() % 1000}.txt")
         f.writeText(
-            "kind: ${kind.id}\nprocess: $process\nat: ${Instant.ofEpochMilli(atMs)}\nheadline: ${headline.lineSequence().firstOrNull().orEmpty().take(MAX_HEADLINE)}\n\n$body",
+            "kind: ${kind.id}\nprocess: $process\nat: ${Instant.ofEpochMilli(atMs)}\nheadline: ${headline.lineSequence().firstOrNull().orEmpty().takeWhole(MAX_HEADLINE)}\n\n$body",
         )
         prune()
         f

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.proactive
 
+import com.wangzan101.mika.core.model.takeWhole
 import java.time.ZoneId
 import java.util.UUID
 import kotlinx.serialization.Serializable
@@ -113,7 +114,7 @@ data class DigestData(
  * 记号对谁都当它不在:读的人([days]、[day]、[spans]、[span])看不到它,上一级也不拿它当输入、不因为它重做。
  * 记号和那一级的归纳留得一样久;清空全部时一起清掉。
  */
-class DigestPool(data: DigestData = DigestData(), private val newId: () -> String = { "d" + UUID.randomUUID().toString().replace("-", "").take(12) }) {
+class DigestPool(data: DigestData = DigestData(), private val newId: () -> String = { "d" + UUID.randomUUID().toString().replace("-", "").takeWhole(12) }) {
     private val notes = ArrayList<DigestNote>(data.notes)
     private val days = LinkedHashMap<Long, DayDigest>().apply { data.days.forEach { put(it.day, it) } }
     private val weeks = LinkedHashMap<Long, SpanDigest>().apply { data.weeks.forEach { put(it.start, it) } }
@@ -128,15 +129,6 @@ class DigestPool(data: DigestData = DigestData(), private val newId: () -> Strin
     fun days(): List<DayDigest> = days.values.filter { !it.removed }.sortedByDescending { it.day }
 
     fun day(day: Long): DayDigest? = days[day]?.takeIf { !it.removed }
-
-    /** 被用户删掉了当日归纳的是哪几天(页面上要说清「删掉了,不会再自动做」)。 */
-    fun removedDays(): Set<Long> = days.values.filter { it.removed }.mapTo(HashSet()) { it.day }
-
-    /** 这一天的当日归纳是不是被用户删掉了(不再自动做)。 */
-    fun dayRemoved(day: Long): Boolean = days[day]?.removed == true
-
-    /** 被用户删掉了的周(月)归纳是哪几份(页面上要说清「删掉了,不会再自动做」)。 */
-    fun removedSpans(kind: SpanKind): Set<Long> = store(kind).values.filter { it.removed }.mapTo(HashSet()) { it.start }
 
     /**
      * 该给哪一天做当日归纳:[today] 之前、有分段归纳、[settled] 认的那些天里最早的一天,只要它还没有完整的当日归纳,
@@ -262,7 +254,6 @@ class DigestPool(data: DigestData = DigestData(), private val newId: () -> Strin
         }
     }
 
-    /** 今天的当日归纳是不是该先(重)做一遍再往上归纳:今天有句子,却没有当日归纳,或做完之后又来了新句子。 */
     /**
      * 今天「到现在为止」的当日归纳该不该自动做一份(门槛见 [LearnTuning.TODAY_AUTO_MIN_NOTES] 那一组)。
      * 今天的被用户删掉了的不自动做回来。
@@ -274,13 +265,6 @@ class DigestPool(data: DigestData = DigestData(), private val newId: () -> Strin
         val fresh = notes.filter { it.day == today && (d == null || it.madeAtMs > d.madeAtMs) }
         if (fresh.size < LearnTuning.TODAY_AUTO_MIN_NOTES) return false
         return fresh.size >= LearnTuning.TODAY_AUTO_READY_NOTES || nowMs - fresh.minOf { it.madeAtMs } >= LearnTuning.TODAY_AUTO_WAIT_MS
-    }
-
-    fun todayStale(today: Long): Boolean {
-        val d = days[today]
-        // 今天的被用户删掉了:要了本周、本月的,不顺带把它做回来
-        if (d?.removed == true) return false
-        return notes.any { it.day == today && (d == null || it.madeAtMs > d.madeAtMs) }
     }
 
     /**

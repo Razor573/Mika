@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.cap.web
 
+import com.wangzan101.mika.core.model.takeWhole
+
 /**
  * 一次网页动作前后,本任务的标签有什么变化(页面开了新窗口、页面关掉了自己、为腾位置关掉了旧标签),写成给模型的一句提示。
  * 网页工具只作用于当前标签:当前标签换了而模型不知道,它会以为点了没反应,或在错的页面上接着做。
@@ -15,7 +17,7 @@ object TabChanges {
         val current = after.firstOrNull { it.current }
         val parts = ArrayList<String>()
         for (t in opened) {
-            val where = t.url.takeIf { it.isNotEmpty() && it != "about:blank" }?.let { " (${it.take(URL_CHARS)})" }.orEmpty()
+            val where = t.url.takeIf { it.isNotEmpty() && it != "about:blank" }?.let { " (${it.takeWhole(URL_CHARS)})" }.orEmpty()
             parts += "This opened a new tab ${t.tabId}$where" +
                 if (t.current) " and it is now the current tab: the web_ tools act on it." else "."
         }

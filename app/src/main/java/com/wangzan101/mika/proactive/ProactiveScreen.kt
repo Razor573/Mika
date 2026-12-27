@@ -71,7 +71,7 @@ fun ProactiveScreen(
     val inbox by runtime.inbox.state.collectAsState()
     val triage by runtime.triageState.collectAsState()
     val learnState by runtime.learnState.collectAsState()
-    val limit by runtime.triageLimit.collectAsState()
+    val limit = ProactiveBudget.DEFAULT_DAILY_LIMIT
     // 判定和归纳实际会用的服务商和模型:功能开着时才去取(关着不碰模型配置;打开开关那一下另取);回到本页时重读
     var target by remember { mutableStateOf<TriageTarget?>(null) }
     var targetRead by remember { mutableStateOf(0) }

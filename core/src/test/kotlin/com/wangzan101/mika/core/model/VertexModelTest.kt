@@ -579,4 +579,22 @@ class VertexModelTest {
         built.body!!.writeTo(sink)
         assertEquals(logical.toString(), sink.readUtf8())
     }
+
+    @Test
+    fun appliesCustomProviderRequestHeadersWhileEnforcingBearerAndStrippingApiKeyHeader() = runTest {
+        server.enqueue(ok(cand("""[{"text":"ok"}]""")))
+        val base = server.url("/").toString().trimEnd('/')
+        val custom = ProviderRequestHeaders(
+            baseUrl = base,
+            defaults = mapOf("User-Agent" to "MikaTest/1.0"),
+            templates = mapOf("X-Custom-Gateway" to "tenant-42", "x-goog-api-key" to "leak-attempt"),
+        )
+        val reply = model(headers = custom, baseUrl = base).complete("s", user, emptyList())
+        assertEquals(listOf(Part.Text("ok")), reply.parts)
+        val req = server.takeRequest()
+        assertEquals("tenant-42", req.getHeader("X-Custom-Gateway"))
+        assertEquals("Bearer vt-1", req.getHeader("Authorization"))
+        assertEquals("proj-1", req.getHeader("x-goog-user-project"))
+        assertNull(req.getHeader("x-goog-api-key"))
+    }
 }

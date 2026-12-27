@@ -1,5 +1,6 @@
 package com.wangzan101.mika.miniapp
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.util.Log
@@ -237,7 +238,7 @@ class MiniApps private constructor(context: Context) {
         }
         val text = reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
         val primary = PRIMARY.firstOrNull { it in todo } ?: todo.first()
-        val suggestion = Suggestions.parse(text, primary, now, "s-" + UUID.randomUUID().toString().take(8))
+        val suggestion = Suggestions.parse(text, primary, now, "s-" + UUID.randomUUID().toString().takeWhole(8))
             ?: run {
                 MikaLog.w(TAG, "the suggestion reply for $id was unusable")
                 return

@@ -17,6 +17,7 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.core.frontdesk.DeskNeed
 import com.wangzan101.mika.core.frontdesk.DeskTaskPhase
 import com.wangzan101.mika.core.frontdesk.DeskTaskView
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.takeover.Takeover
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -126,7 +127,7 @@ private fun DirectTaskCard(
 private fun DirectNeed(status: ExchangeStatus, fullTitle: String, conversationId: String?, stage: Takeover.Stage, vm: ChatViewModel) {
     val ops = NeedOps.of(vm)
     // 名字就在卡头上;问题那块的标题里只带个短名(之后几件的名字是整句话,全写会把问题挤下去)
-    val title = if (fullTitle.length > NEED_TITLE_CHARS) fullTitle.take(NEED_TITLE_CHARS - 1).trimEnd() + "…" else fullTitle
+    val title = if (fullTitle.length > NEED_TITLE_CHARS) fullTitle.takeWhole(NEED_TITLE_CHARS - 1).trimEnd() + "…" else fullTitle
     when (status) {
         is ExchangeStatus.NeedsInput -> {
             val view = DeskTaskView(

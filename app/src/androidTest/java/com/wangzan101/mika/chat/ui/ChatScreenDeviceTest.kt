@@ -22,6 +22,7 @@ import com.wangzan101.mika.core.model.usage.UsageSource
 import com.wangzan101.mika.core.model.usage.metered
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.chat.KeptFiles
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import android.net.Uri
 import android.content.Context
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
 import com.wangzan101.mika.ui.viewer.FileViewerActivity
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -40,6 +42,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.wangzan101.mika.MikaApp
@@ -346,6 +349,47 @@ class ChatScreenDeviceTest {
         } finally {
             context.contentResolver.delete(Uri.parse(card.uri), null, null)
             ws.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun branchFileCardOpensAfterDeletingTheOriginalChat() {
+        val app = context.applicationContext as MikaApp
+        val store = app.conversations
+        val source = store.newConversation()
+        val workspace = SandboxDirs(context).workspace(WorkspaceKey.Conversation(source)).apply { mkdirs() }
+        val text = "分支里的文档正文"
+        val file = File(workspace, "report.txt").apply { writeText(text) }
+        var branch: String? = null
+        try {
+            val card = runBlocking {
+                com.wangzan101.mika.cap.sandbox.AndroidFdSys.gate.openRead(workspace, file.name).use {
+                    KeptFiles.keep(context, source, it, file.name)
+                }
+            }
+            store.append(source, Turn("生成报告", "已生成报告", "succeeded"), listOf(card))
+            store.setTitle(source, "原报告对话")
+            compose.runOnUiThread { vm.openConversation(source) }
+            compose.onNodeWithText("已生成报告").performTouchInput { longClick() }
+            compose.onNodeWithTag("message-menu-branch").performClick()
+            compose.waitUntil(10_000) { vm.ui.value.conversationId?.let { it != source } == true }
+            branch = requireNotNull(vm.ui.value.conversationId)
+
+            compose.onNodeWithContentDescription("菜单").performClick()
+            compose.onNode(hasTestTag("conversation-row") and hasText("原报告对话")).performTouchInput { longClick() }
+            compose.onNodeWithTag("drawer-menu-delete").performClick()
+            compose.onNodeWithTag("confirm-delete-conversation").performClick()
+            compose.waitUntil(10_000) { !store.exists(source) }
+            compose.onNode(hasTestTag("conversation-row") and hasText("原报告对话 · 分支")).performClick()
+            compose.onNodeWithText(card.name).performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("viewer.text").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(text, substring = true, useUnmergedTree = true).assertIsDisplayed()
+        } finally {
+            if (onTop(FileViewerActivity::class.java)) sh("input keyevent KEYCODE_BACK")
+            runBlocking {
+                if (store.exists(source)) app.conversationDeleter.delete(source)
+                branch?.let { app.conversationDeleter.delete(it) }
+            }
         }
     }
 

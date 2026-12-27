@@ -28,7 +28,6 @@
     <string name="takeover_reason_payment">Payment</string>
     <string name="takeover_reason_decision">Your call</string>
     <string name="takeover_handed_over_hint">The app is now on your main screen. Tap “Done” when you\'re finished; if you\'ve already done the whole thing yourself, tap “I did it myself”.</string>
-    <string name="takeover_web_busy">A website sign-in is open in Settings. Tap “Done” there first, then tap “I’ll handle it”.</string>
     <string name="takeover_move_to_main_failed">Couldn’t move the app to the main screen. Tap “I’ll handle it” to try again.</string>
     <string name="takeover_move_back_failed">Couldn’t move the app back to Mika’s screen. Try again.</string>
     <string name="action_take_over">I’ll handle it</string>

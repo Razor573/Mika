@@ -80,6 +80,7 @@
     <string name="drawer_recent">최근</string>
     <string name="drawer_delete_title">이 채팅을 삭제할까요?</string>
     <string name="drawer_delete_body">“%1$s”과(와) 그 안의 파일이 삭제돼요.</string>
+    <string name="drawer_delete_body_project">“%1$s”이(가) 삭제돼요. 프로젝트 안의 파일은 남아요.</string>
     <string name="drawer_delete_running">실행 중인 작업도 중지돼요.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="other">이 채팅의 예약 작업 %1$d개는 유지돼요.</item>
@@ -95,6 +96,7 @@
     <plurals name="drawer_delete_many_body">
         <item quantity="other">선택한 채팅 %1$d개와 그 안의 파일이 삭제돼요.</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">프로젝트 안의 채팅은 채팅만 삭제되고 프로젝트 안의 파일은 남아요.</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="other">실행 중인 작업 %1$d개가 중지돼요.</item>
     </plurals>
@@ -279,6 +281,11 @@
     <string name="chat_audio">오디오</string>
     <string name="chat_audio_play">재생</string>
     <string name="chat_audio_stop">중지</string>
+    <string name="chat_auto_read">이 대화에서 자동으로 읽어주기</string>
+    <string name="chat_auto_read_default">기본 설정 따르기</string>
+    <string name="chat_auto_read_on">켜기</string>
+    <string name="chat_auto_read_off">끄기</string>
+    <string name="chat_stop_reading">읽기 중지</string>
     <string name="plus_clipboard">클립보드</string>
     <string name="plus_sub_teach">한 번 보여 주면 Mika가 배웁니다</string>
     <string name="plus_skills_empty">아직 개인 스킬이 없습니다. 완료한 작업에서 Mika가 배운 스킬이 여기에 표시됩니다.</string>

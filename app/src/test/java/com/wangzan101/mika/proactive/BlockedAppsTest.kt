@@ -86,7 +86,7 @@ class BlockedAppsTest {
             hooks(distil), on = { true }, consent = { TriageConsent.of(target) },
             budgetLimit = { ProactiveBudget.DEFAULT_DAILY_LIMIT }, language = { "English" },
             eligible = { BlockedApps.learnEligible(it, allowed, blocked) },
-            sensitive = { false }, store = MemStore(),
+            store = MemStore(),
             clock = { scope.testScheduler.currentTime }, zone = { ZoneOffset.UTC },
         )
 

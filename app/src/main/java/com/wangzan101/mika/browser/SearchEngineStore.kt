@@ -1,6 +1,7 @@
 package com.wangzan101.mika.browser
 
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,7 +74,7 @@ class SearchEngineStore(dir: File) {
     }
 
     private fun save(choices: SearchEngineChoices) {
-        runCatching {
+        runCatchingLogged("search engine choice write") {
             file.parentFile?.mkdirs()
             val json = buildJsonObject {
                 put("selected", choices.selected.id)

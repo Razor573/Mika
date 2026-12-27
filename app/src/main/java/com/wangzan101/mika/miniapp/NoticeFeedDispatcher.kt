@@ -1,5 +1,6 @@
 package com.wangzan101.mika.miniapp
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
 import android.app.Notification
 import android.content.Context
@@ -110,7 +111,7 @@ class NoticeFeedDispatcher(
 
     private suspend fun handle(p: Pending) {
         if (paused()) return
-        val text = p.text()?.take(MAX_TEXT)?.takeIf { it.isNotBlank() } ?: return
+        val text = p.text()?.takeWhole(MAX_TEXT)?.takeIf { it.isNotBlank() } ?: return
         val mark = p.key + "\u0000" + sha1(text)
         if (mark in seen) return
         var hit = false

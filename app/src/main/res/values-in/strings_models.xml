@@ -9,8 +9,6 @@
     <string name="model_context_range">Rentang yang diizinkan (token) · %1$d–%2$d</string>
     <string name="model_context_effective">Anggaran efektif (token) · Jendela %1$d · Pemicu %2$d</string>
     <string name="model_context_save_failed">Gagal menyimpan pengaturan ini. Buka lagi modelnya dan coba lagi.</string>
-    <string name="models_lead">Pilih model untuk setiap tugas di bawah “Peran”; model berasal dari penyedia yang terhubung di bawah.</string>
-    <string name="models_roles">Peran</string>
     <string name="models_providers">Penyedia</string>
     <plurals name="models_providers_count">
         <item quantity="other">%1$d penyedia</item>
@@ -38,7 +36,6 @@
     <string name="models_list_failed">Gagal memuat daftar model</string>
     <string name="models_url">URL</string>
     <string name="models_key_saved">Tersimpan</string>
-    <string name="models_change">Ubah</string>
     <string name="models_change_key">Ubah kunci API</string>
     <string name="save">Simpan</string>
     <string name="models_models">Model</string>
@@ -89,7 +86,7 @@
     <string name="models_used_by">dipakai sebagai %1$s</string>
 
     <string name="chatgpt_use_plan_title">Pakai paket ChatGPT Anda</string>
-    <string name="chatgpt_use_plan_body">Memakai kuota di paket ChatGPT Plus / Pro Anda. Mika tidak memungut biaya tambahan.</string>
+    <string name="chatgpt_use_plan_body">Memakai kuota di paket ChatGPT Go / Plus / Pro / Business Anda. Mika tidak memungut biaya tambahan.</string>
     <string name="chatgpt_continue">Lanjutkan dengan ChatGPT</string>
     <string name="chatgpt_waiting">Selesaikan proses masuk di browser Anda, lalu kembali ke Mika.</string>
     <string name="chatgpt_welcome_title">Anda memakai paket ChatGPT</string>
@@ -101,7 +98,7 @@
     <string name="chatgpt_manage_usage">Kelola penggunaan</string>
     <string name="chatgpt_plan_note">Di Plus, batas 5 jam dibagi dengan aplikasi lain Anda yang memakai paket ini.</string>
     <string name="chatgpt_revoke_unconfirmed">Sudah keluar di ponsel ini, tetapi ChatGPT tidak mengonfirmasinya. Anda juga bisa memutuskan Mika di pengaturan ChatGPT Anda.</string>
-    <string name="chatgpt_fail_denied">Proses masuk dibatalkan. Jika halaman menyebut izin yang diperlukan tidak tersedia: memakai paket Anda memerlukan ChatGPT Plus atau Pro. Dengan akun gratis, tambahkan kunci API penyedia lain.</string>
+    <string name="chatgpt_fail_denied">Proses masuk dibatalkan. Jika halaman menyebut izin yang diperlukan tidak tersedia: memakai paket Anda memerlukan ChatGPT Go / Plus / Pro / Business. Dengan akun gratis, tambahkan kunci API penyedia lain. Di ChatGPT Business, admin ruang kerja juga harus mengizinkan pemakaian paket di aplikasi lain (konsol admin › External access).</string>
     <string name="chatgpt_fail_mismatch">Balasan proses masuk tidak cocok dengan percobaan ini. Silakan coba lagi.</string>
     <string name="chatgpt_fail_no_client">ChatGPT belum selesai mendaftarkan Mika. Silakan coba lagi.</string>
     <string name="chatgpt_fail_timed_out">Waktu proses masuk habis. Silakan coba lagi.</string>
@@ -110,7 +107,7 @@
     <string name="chatgpt_fail_region">OpenAI tidak mendukung wilayah jaringan Anda. Coba jaringan lain.</string>
     <string name="chatgpt_fail_blocked">Perlindungan OpenAI memblokir permintaan ini. Coba jaringan lain atau coba lagi nanti.</string>
     <string name="chatgpt_fail_id_token">Tidak bisa memverifikasi akun ChatGPT Anda. Silakan coba lagi.</string>
-    <string name="chatgpt_fail_no_plan">Mika tidak diizinkan memakai paket ChatGPT Anda. Masuk lagi dan izinkan penggunaan paket (perlu Plus atau Pro).</string>
+    <string name="chatgpt_fail_no_plan">Mika tidak diizinkan memakai paket ChatGPT Anda. Masuk lagi dan izinkan penggunaan paket (perlu Go / Plus / Pro / Business). Di ChatGPT Business, admin ruang kerja juga harus mengizinkan pemakaian paket di aplikasi lain (konsol admin › External access).</string>
     <string name="chatgpt_fail_network">Tidak bisa terhubung ke ChatGPT. Periksa jaringan Anda dan coba lagi.</string>
     <string name="chatgpt_page_title">Mika</string>
     <string name="chatgpt_page_done">Sudah masuk. Kembali ke Mika.</string>
@@ -138,7 +135,7 @@
     <string name="account_signed_in_note_xai">Kuota dibagi dengan klien lain di akun ini.</string>
     <string name="account_signed_out_note">Untuk mencabut izin di xAI juga, putuskan di pengaturan akun xAI Anda.</string>
     <string name="account_manage_xai">Buka akun xAI</string>
-    <string name="signin_row_chatgpt">Memakai paket Plus / Pro Anda</string>
+    <string name="signin_row_chatgpt">Memakai paket Go / Plus / Pro / Business Anda</string>
     <string name="signin_row_xai">Memakai langganan SuperGrok atau X Premium+ Anda</string>
     <string name="signin_row_openrouter">Satu akun untuk ratusan model, dibayar dari saldo Anda sendiri</string>
     <string name="signin_running">Sedang masuk…</string>

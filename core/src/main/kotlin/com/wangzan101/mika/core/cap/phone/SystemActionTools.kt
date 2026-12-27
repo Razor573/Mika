@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.cap.phone
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.screen.observation.Observation
 import com.wangzan101.mika.core.prompt.Feedback
@@ -66,7 +67,7 @@ internal object SetAlarm : PhoneTool {
         val hour = a.int("hour", 0, 23)!!
         val minute = a.int("minute", 0, 59)!!
         val days = a.strList("days", 1, 7)?.map { d ->
-            WEEKDAYS.indexOf(d.trim().uppercase().take(3)).takeIf { it >= 0 }?.plus(1)
+            WEEKDAYS.indexOf(d.trim().uppercase().takeWhole(3)).takeIf { it >= 0 }?.plus(1)
                 ?: throw ArgError("days", "items must be MON, TUE, WED, THU, FRI, SAT or SUN")
         }?.distinct()?.sorted().orEmpty()
         val label = a.str("label", max = 100)

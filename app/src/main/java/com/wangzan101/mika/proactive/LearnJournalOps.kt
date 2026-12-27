@@ -1,6 +1,5 @@
 package com.wangzan101.mika.proactive
 
-import com.wangzan101.mika.core.proactive.DigestNote
 import com.wangzan101.mika.core.proactive.NoticeJournal
 import com.wangzan101.mika.core.proactive.NoticeView
 import kotlinx.coroutines.CancellationException
@@ -22,7 +21,7 @@ internal fun LearnRunner.loadedJournal(): NoticeJournal? {
                 for (w in pending) keyIn(w)?.let { (keyId, since) -> it.removeKey(keyId, since, since + LIVE_WINDOW_MS) }
                 journalPurgesApplied = journalPurgesApplied + pending
             }
-            // 读进来时就有过期的:内存里已经去掉了,文件里还在——马上存一次(存里面会刷新页面上的数)
+            // 读进来时就有过期的:内存里已经去掉了,文件里还在——马上存一次(存里面会刷新诊断页上的数)
             if (it.expiredOnLoad || pending.isNotEmpty()) saveJournal() else publish(status)
         }
     } catch (e: CancellationException) {
@@ -33,9 +32,9 @@ internal fun LearnRunner.loadedJournal(): NoticeJournal? {
     }
 }
 
-/** 到期的删掉,有改动或有没存的就存上。「当日消息归纳」关着、或日志还没用过时什么都不做。 */
+/** 到期的删掉,有改动或有没存的就存上。总开关关着时什么都不做。 */
 internal fun LearnRunner.tendJournal() {
-    if (!on() || !digest()) return
+    if (!on()) return
     val j = loadedJournal() ?: return
     if (j.expire() || journalUnsaved > 0) saveJournal()
 }
@@ -102,10 +101,10 @@ internal fun LearnRunner.journalRemove(packages: Set<String>) {
 
 /**
  * 任务读通知用([NoticeSource]):[fromMs] 到 [toMs] 之间、选了的 App 的通知原文和分段归纳。用户在任务里要的。
- * 归纳或「任务里可以问通知」(存原文的那个开关)关着、日志读不出来时为 null。在串行协程上调。
+ * 总开关关着、日志读不出来时为 null。在串行协程上调。
  */
 internal fun LearnRunner.notices(fromMs: Long, toMs: Long): NoticeView? {
-    if (!on() || !digest()) return null
+    if (!on()) return null
     val ok: (String) -> Boolean = { eligible(it) }
     val j = loadedJournal() ?: return null
     // 到期的先删:读的人不该看到过了保留期的
@@ -118,15 +117,4 @@ internal fun LearnRunner.notices(fromMs: Long, toMs: Long): NoticeView? {
     // 没给的 App 有几个(只给个数):读的人据此说「还有几个 App 的没看」,而不是「今天没别的了」
     val withheld = rest.filter { eligible(it.packageName) }.mapTo(HashSet()) { it.packageName }.size
     return NoticeView(j.completeSinceMs, given, notes, withheld, notesUnavailable = pool == null)
-}
-
-/**
- * 页面用:[note] 这一句分段归纳是照着哪些通知写的(见 [NoticeJournal.around];给用户自己看)。
- * 到期的先删再给。在串行协程上调。
- */
-internal fun LearnRunner.rawFor(note: DigestNote): RawNotices {
-    if (!on() || !digest()) return RawNotices.Off
-    val j = loadedJournal() ?: return RawNotices.Unavailable
-    if (j.expire()) saveJournal()
-    return RawNotices.Found(j.around(note.packageName, note.title, note.fromMs, note.toMs))
 }

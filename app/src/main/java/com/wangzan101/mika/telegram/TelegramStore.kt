@@ -1,10 +1,11 @@
 package com.wangzan101.mika.telegram
 
+import com.wangzan101.mika.channel.ChannelFiles
 import com.wangzan101.mika.channel.ChannelGroups
+import com.wangzan101.mika.channel.ChannelLedger
 import com.wangzan101.mika.core.cap.telegram.TelegramAccount
 import com.wangzan101.mika.core.cap.telegram.TelegramUpdate
 import com.wangzan101.mika.core.run.ChannelPeer
-import com.wangzan101.mika.core.workspace.AtomicFiles
 import com.wangzan101.mika.settings.KeyCipher
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -28,7 +29,10 @@ private data class TelegramState(
     val recentSources: List<IndexedTelegramMessage> = emptyList(),
     val acknowledgedMessages: List<String> = emptyList(),
     val bufferedAlbumUpdates: List<TelegramUpdate> = emptyList(),
-)
+) {
+    fun ledger() = ChannelLedger(pending, acknowledgedMessages)
+    fun with(ledger: ChannelLedger) = copy(pending = ledger.pending, acknowledgedMessages = ledger.acknowledged)
+}
 
 /**
  * Separates encrypted Telegram bot credentials from durable channel state (`offset`,
@@ -39,17 +43,11 @@ class TelegramStore(
     private val cipher: KeyCipher,
 ) {
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
-    private val credentials = File(dir, "account.enc")
-    private val stateFile = File(dir, "state.json")
-    @Volatile private var account: TelegramAccount? = readAccount()
+    private val files = ChannelFiles(dir, cipher, json)
+    @Volatile private var account: TelegramAccount? = files.readAccount(TelegramAccount.serializer())
     /** 群里 @Mika 的开关;主人是绑定的那个 Telegram 用户。 */
     val groups = ChannelGroups(File(dir, "group_policy.json")) { account?.ownerUserId?.toString() }
     private var state = readState()
-
-    init {
-        // 解锁改由「手机操作」统一开关管，旧版单渠道授权文件不再使用
-        runCatching { File(dir, "unlock.json").delete() }
-    }
 
     @Synchronized fun account(): TelegramAccount? = account
 
@@ -62,14 +60,14 @@ class TelegramStore(
             state = state.copy(offset = initialOffset)
             saveState()
         }
-        writeAtomic(credentials, cipher.encrypt(json.encodeToString(TelegramAccount.serializer(), value).toByteArray()))
+        files.writeAccount(TelegramAccount.serializer(), value)
         account = value
     }
 
     @Synchronized fun clear() {
         account = null
         state = TelegramState()
-        credentials.delete()
+        files.deleteAccount()
         saveState()
     }
 
@@ -118,8 +116,7 @@ class TelegramStore(
         }
     }
 
-    @Synchronized fun hasMessage(messageId: String) =
-        messageId in state.acknowledgedMessages || state.pending.any { it.messageId == messageId }
+    @Synchronized fun hasMessage(messageId: String) = state.ledger().has(messageId)
 
     @Synchronized fun messagePeer(expectedAccount: TelegramAccount): ChannelPeer? {
         if (account != expectedAccount || !state.enabled) return null
@@ -133,28 +130,19 @@ class TelegramStore(
     }
 
     @Synchronized fun journal(
-        messageId: String,
-        peer: ChannelPeer,
-        text: String,
-        replyToAskId: String? = null,
-        noticeOnly: Boolean = false,
+        entry: PendingTelegramMessage,
         expectedAccount: TelegramAccount? = null,
-        requireMatchingAsk: Boolean? = null,
         sourceImages: List<SavedTelegramImage>? = null,
         // 同一个相册里其余几条的编号:和这一条一起记成已处理,更新重发时不会再各起一个任务
         alsoHandled: List<String> = emptyList(),
     ): Boolean {
-        if (expectedAccount != null && !accepts(peer, expectedAccount)) return false
-        if (hasMessage(messageId)) return false
+        if (expectedAccount != null && !accepts(entry.peer, expectedAccount)) return false
+        if (hasMessage(entry.messageId)) return false
         val sources = if (sourceImages == null) state.recentSources else {
-            (state.recentSources + IndexedTelegramMessage(peer.threadId, messageId, sourceImages)).takeLast(MAX_ACKNOWLEDGED_MESSAGES)
+            (state.recentSources + IndexedTelegramMessage(entry.peer.threadId, entry.messageId, sourceImages))
+                .takeLast(ChannelLedger.MAX_ACKNOWLEDGED)
         }
-        val next = state.copy(
-            recentSources = sources,
-            pending = state.pending + PendingTelegramMessage(messageId, peer, text, replyToAskId, noticeOnly, requireMatchingAsk),
-            acknowledgedMessages = (state.acknowledgedMessages.filterNot { it in alsoHandled } + alsoHandled)
-                .takeLast(MAX_ACKNOWLEDGED_MESSAGES),
-        )
+        val next = state.copy(recentSources = sources).with(state.ledger().journal(entry, alsoHandled))
         saveState(next)
         state = next
         return true
@@ -174,33 +162,16 @@ class TelegramStore(
     ) {
         if (expectedAccount != null && account != expectedAccount) return
         val ids = listOf(messageId) + alsoHandled
-        if (ids.all { id -> id in state.acknowledgedMessages && state.pending.none { it.messageId == id } }) return
-        val next = state.copy(
-            pending = state.pending.filterNot { it.messageId in ids },
-            acknowledgedMessages = (state.acknowledgedMessages.filterNot { it in ids } + ids)
-                .takeLast(MAX_ACKNOWLEDGED_MESSAGES),
-        )
+        val ledger = state.ledger()
+        if (ledger.settled(ids)) return
+        val next = state.with(ledger.acknowledge(ids))
         saveState(next)
         state = next
     }
 
-    private fun readState(): TelegramState = if (stateFile.isFile) runCatching {
-        json.decodeFromString(TelegramState.serializer(), stateFile.readText())
-    }.getOrElse { TelegramState() } else TelegramState()
+    private fun readState(): TelegramState = runCatching {
+        files.stateText()?.let { json.decodeFromString(TelegramState.serializer(), it) }
+    }.getOrNull() ?: TelegramState()
 
-    private fun readAccount(): TelegramAccount? = if (credentials.isFile) runCatching {
-        json.decodeFromString(TelegramAccount.serializer(), cipher.decrypt(credentials.readBytes()).decodeToString())
-    }.getOrNull() else null
-
-    private fun saveState(value: TelegramState = state) =
-        writeAtomic(stateFile, json.encodeToString(TelegramState.serializer(), value).toByteArray())
-
-    private fun writeAtomic(file: File, bytes: ByteArray) {
-        file.parentFile?.mkdirs()
-        AtomicFiles.write(file, bytes, durable = true)
-    }
-
-    companion object {
-        internal const val MAX_ACKNOWLEDGED_MESSAGES = 512
-    }
+    private fun saveState(value: TelegramState = state) = files.writeState(TelegramState.serializer(), value)
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.device.CredentialKind
 import com.wangzan101.mika.core.device.DeviceCredential
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.device.CredentialUnlock
 import com.wangzan101.mika.settings.DeviceAccessSettings
 import com.wangzan101.mika.ui.components.ButtonKind
@@ -153,7 +154,7 @@ fun DeviceAccessSection(settings: DeviceAccessSettings) {
                     )
                     MikaTextField(
                         value = value,
-                        onValueChange = { if (!busy) value = it.take(64) },
+                        onValueChange = { if (!busy) value = it.takeWhole(64) },
                         modifier = Modifier.fillMaxWidth().testTag("device-access-credential"),
                         enabled = !busy,
                         label = { Text(stringResource(R.string.device_access_value)) },
@@ -164,7 +165,7 @@ fun DeviceAccessSection(settings: DeviceAccessSettings) {
                     )
                     MikaTextField(
                         value = repeat,
-                        onValueChange = { if (!busy) repeat = it.take(64) },
+                        onValueChange = { if (!busy) repeat = it.takeWhole(64) },
                         modifier = Modifier.fillMaxWidth().testTag("device-access-repeat"),
                         enabled = !busy,
                         label = { Text(stringResource(R.string.device_access_repeat)) },

@@ -9,8 +9,6 @@
     <string name="model_context_range">指定できる範囲(トークン) · %1$d～%2$d</string>
     <string name="model_context_effective">実際の上限(トークン) · ウィンドウ %1$d · 圧縮開始 %2$d</string>
     <string name="model_context_save_failed">この設定を保存できませんでした。モデルを開き直して、もう一度お試しください。</string>
-    <string name="models_lead">「役割」で、仕事ごとに使うモデルを選びます。モデルは、下で接続したプロバイダーから選べます。</string>
-    <string name="models_roles">役割</string>
     <string name="models_providers">プロバイダー</string>
     <plurals name="models_providers_count">
         <item quantity="other">%1$d 社</item>
@@ -38,7 +36,6 @@
     <string name="models_list_failed">モデルを一覧にできませんでした</string>
     <string name="models_url">URL</string>
     <string name="models_key_saved">保存済み</string>
-    <string name="models_change">変更</string>
     <string name="models_change_key">API キーを変更</string>
     <string name="save">保存</string>
     <string name="models_models">モデル</string>
@@ -90,7 +87,7 @@
 
     <!-- 用 ChatGPT 登录 -->
     <string name="chatgpt_use_plan_title">ChatGPT のプランを使う</string>
-    <string name="chatgpt_use_plan_body">ChatGPT Plus / Pro プランの利用枠を使います。Mika が別に料金を取ることはありません。</string>
+    <string name="chatgpt_use_plan_body">ChatGPT Go / Plus / Pro / Business プランの利用枠を使います。Mika が別に料金を取ることはありません。</string>
     <string name="chatgpt_continue">ChatGPT で続ける</string>
     <string name="chatgpt_waiting">ブラウザでログインを済ませてから、Mika に戻ってください。</string>
     <string name="chatgpt_welcome_title">ChatGPT のプランを使っています</string>
@@ -102,7 +99,7 @@
     <string name="chatgpt_manage_usage">利用状況を管理</string>
     <string name="chatgpt_plan_note">Plus では 5 時間ごとの枠を、プランを使うほかのアプリと共有します。</string>
     <string name="chatgpt_revoke_unconfirmed">このスマホではログアウトしましたが、ChatGPT 側では確認できませんでした。ChatGPT の設定で Mika の接続を解除することもできます。</string>
-    <string name="chatgpt_fail_denied">ログインがキャンセルされました。必要な権限が使えないとページに表示された場合: プランを使うには ChatGPT Plus または Pro が必要です。無料アカウントの場合は、代わりに他のプロバイダーの API キーを追加してください。</string>
+    <string name="chatgpt_fail_denied">ログインがキャンセルされました。必要な権限が使えないとページに表示された場合: プランを使うには ChatGPT Go / Plus / Pro / Business が必要です。無料アカウントの場合は、代わりに他のプロバイダーの API キーを追加してください。ChatGPT Business の場合は、ワークスペース管理者が他のアプリでのプラン利用を許可している必要もあります(管理コンソール › External access)。</string>
     <string name="chatgpt_fail_mismatch">ログインの応答が、今回の操作と一致しませんでした。もう一度お試しください。</string>
     <string name="chatgpt_fail_no_client">ChatGPT が Mika の登録を完了しませんでした。もう一度お試しください。</string>
     <string name="chatgpt_fail_timed_out">ログインがタイムアウトしました。もう一度お試しください。</string>
@@ -111,7 +108,7 @@
     <string name="chatgpt_fail_region">お使いのネットワークがある地域は、OpenAI が対応していません。別のネットワークをお試しください。</string>
     <string name="chatgpt_fail_blocked">OpenAI の保護機能によりリクエストがブロックされました。別のネットワークを試すか、しばらくしてからもう一度お試しください。</string>
     <string name="chatgpt_fail_id_token">ChatGPT アカウントを確認できませんでした。もう一度お試しください。</string>
-    <string name="chatgpt_fail_no_plan">Mika に ChatGPT のプランの利用が許可されませんでした。もう一度ログインして、プランの利用を許可してください(Plus または Pro が必要です)。</string>
+    <string name="chatgpt_fail_no_plan">Mika に ChatGPT のプランの利用が許可されませんでした。もう一度ログインして、プランの利用を許可してください(Go / Plus / Pro / Business が必要です)。ChatGPT Business の場合は、ワークスペース管理者が他のアプリでのプラン利用を許可している必要もあります(管理コンソール › External access)。</string>
     <string name="chatgpt_fail_network">ChatGPT に接続できませんでした。ネットワークを確認して、もう一度お試しください。</string>
     <string name="chatgpt_page_title">Mika</string>
     <string name="chatgpt_page_done">ログインしました。Mika に戻ってください。</string>
@@ -139,7 +136,7 @@
     <string name="account_signed_in_note_xai">利用枠はこのアカウントのほかのクライアントと共有です。</string>
     <string name="account_signed_out_note">xAI 側の許可も取り消すには、xAI のアカウント設定で接続を解除します。</string>
     <string name="account_manage_xai">xAI アカウントを開く</string>
-    <string name="signin_row_chatgpt">Plus / Pro のプランを使います</string>
+    <string name="signin_row_chatgpt">Go / Plus / Pro / Business のプランを使います</string>
     <string name="signin_row_xai">SuperGrok または X Premium+ のサブスクリプションを使います</string>
     <string name="signin_row_openrouter">1 つのアカウントで数百のモデルを利用でき、ご自身の残高から支払います</string>
     <string name="signin_running">ログイン中…</string>

@@ -78,28 +78,8 @@ object WebUrlPolicy {
     /** 小写 ASCII 域名(国际化域名转成 xn-- 形式),去掉端口和开头的 www.;解析不出为 null。 */
     fun host(url: String): String? = UrlHost.of(url)
 
-    /** 两个地址是否同一站点,见 [UrlHost.sameSite]。 */
-    fun sameSite(a: String, b: String): Boolean = UrlHost.sameSite(a, b)
-
     /** 可注册域名,见 [UrlHost.registrable]。 */
     fun registrable(host: String): String? = UrlHost.registrable(host)
-
-    /** 同源:协议、主机名、端口都相同(缺省端口按协议补齐)。 */
-    fun sameOrigin(a: String, b: String): Boolean {
-        val oa = origin(a) ?: return false
-        return oa == origin(b)
-    }
-
-    private fun origin(url: String): Triple<String, String, Int>? {
-        val u = runCatching { URI(url.trim()) }.getOrNull() ?: return null
-        val scheme = u.scheme?.lowercase() ?: return null
-        val h = UrlHost.raw(url) ?: return null
-        val port = u.port.takeIf { it >= 0 } ?: portOf(u.rawAuthority) ?: when (scheme) { "http" -> 80; "https" -> 443; else -> -1 }
-        return Triple(scheme, h, port)
-    }
-
-    private fun portOf(authority: String?): Int? =
-        authority?.substringAfterLast('@')?.substringAfterLast(']')?.substringAfter(':', "")?.toIntOrNull()
 
     private fun validPackage(raw: String?): String? {
         val p = raw?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.trim() ?: return null

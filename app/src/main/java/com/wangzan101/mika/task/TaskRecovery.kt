@@ -10,6 +10,7 @@ import com.wangzan101.mika.shell.IMikaShell
 import com.wangzan101.mika.cap.phone.shell.AppAudioKey
 import com.wangzan101.mika.cap.phone.a11y.AppCopyReader
 import com.wangzan101.mika.cap.phone.shell.SharedShell
+import com.wangzan101.mika.shell.shellCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -250,7 +251,7 @@ class TaskRecovery(context: Context, private val sharedShell: SharedShell) {
         if (!runCatching { animations(shell).restore() }.getOrDefault(false)) MikaLog.w(TAG, "animations not restored yet")
         // shell 进程还在就还原它记着的原剪贴板(剪贴板已被用户换掉时它不会动);
         // shell 也被杀过就按加密留底还原,两步都只在剪贴板仍是 Mika 的时才换
-        val inShell = runCatching { shell.restoreClip() }.getOrDefault(false)
+        val inShell = shellCall("restoreClip", false) { shell.restoreClip() }
         val fromBackup = restoreClip(clipBackup()) { o, u -> shell.restoreClipText(o, u) }
         if (inShell && fromBackup) markClipHeld(false)
     }

@@ -9,6 +9,7 @@ import com.wangzan101.mika.cap.sandbox.AttachmentLimits
 import com.wangzan101.mika.cap.sandbox.Attachments
 import com.wangzan101.mika.cap.sandbox.ImportResult
 import com.wangzan101.mika.cap.sandbox.JVM_GATE
+import com.wangzan101.mika.cap.sandbox.SharedFile
 import com.wangzan101.mika.chat.BranchCopyResult
 import com.wangzan101.mika.chat.BranchOrigin
 import com.wangzan101.mika.chat.BranchWorkspace
@@ -17,6 +18,7 @@ import com.wangzan101.mika.chat.RetryAttachmentStatus
 import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.chat.CurrentChat
 import com.wangzan101.mika.chat.DeleteBatch
+import com.wangzan101.mika.chat.KeptFiles
 import com.wangzan101.mika.chat.SharedDraft
 import com.wangzan101.mika.chat.SharedDraftAttachment
 import com.wangzan101.mika.chat.SharedDraftStore
@@ -30,6 +32,7 @@ import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.core.safety.gate.IrrevAction
 import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.core.remote.RemoteTaskService
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.settings.AccessibilityState
 import com.wangzan101.mika.settings.ModelChoice
@@ -2986,6 +2989,34 @@ class ChatViewModelTest {
         assertNull(vm.ui.value.quote)
     }
 
+    // 编辑带引用的旧消息时也能给引用写批注:存下的话要能按多段格式读回来,不能让引文变成自己的正文
+    @Test fun editingAQuotedMessageAndAddingANoteKeepsTheQuoteReadable() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val quoted = QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Mika, "明天有小雨"), "那要带伞吗")
+        val vm = editingVm(Turn(quoted, "要带", "succeeded"), store = store)
+        vm.updateNote(0, "这里的明天指哪天")
+        assertTrue(vm.saveEditOnly())
+        val saved = QuoteMessage.parseQuotes(store.turns(vm.ui.value.conversationId!!).single().userText)
+        assertEquals(QuoteMessage.Quotes(QuoteMessage.From.Mika, listOf(QuoteMessage.AnnotatedQuote("明天有小雨", "这里的明天指哪天"))), saved.quotes)
+        assertEquals("那要带伞吗", saved.words)
+    }
+
+    @Test fun editingOneNotePreservesTheOtherAnnotatedPassage() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val first = QuoteMessage.AnnotatedQuote("明天有小雨", "哪一天？")
+        val second = QuoteMessage.AnnotatedQuote("建议带伞", "为什么？")
+        val quotes = QuoteMessage.Quotes(QuoteMessage.From.Mika, listOf(first, second))
+        val goal = QuoteMessage.compose(quotes, "继续")
+        val vm = editingVm(Turn(goal, "好的", "succeeded"), store = store)
+        assertEquals(quotes, vm.ui.value.quote)
+        assertFalse(vm.hasPendingEditChanges())
+        vm.updateNote(1, "需要雨衣吗？")
+        assertTrue(vm.saveEditOnly())
+        val saved = store.turns(vm.ui.value.conversationId!!).single().userText
+        val updated = quotes.copy(items = listOf(first, second.copy(note = "需要雨衣吗？")))
+        assertEquals(QuoteMessage.compose(updated, "继续"), saved)
+    }
+
     // 存下的带引用的话重开时原样回来(界面据此画出引的那条);旧的话没有引用
     @Test fun quotedTurnsSurviveReopening() = runTest {
         val store = ConversationStore(tmp.newFolder())
@@ -3508,6 +3539,72 @@ class ChatViewModelTest {
         assertEquals("原对话 · 分支", store.title(target!!))
         assertEquals(BranchOrigin(source, 1, afterTurn = true, at = 123L), store.branchOrigin(target))
         assertEquals(listOf(source to target), workspace.calls)
+    }
+
+    @Test fun anOldBranchWithMissingFilesCanStillBranchAndRetry() = runTest {
+        val root = tmp.newFolder()
+        val authority = "mika.attachfiles"
+        val store = ConversationStore(tmp.newFolder(), KeptFiles.History(root, authority))
+        val source = "old-branch"
+        val kept = "$source/3fb01ee9-222e-4e8d-a145-5eb6e6fce2eb/report.md"
+        val diskFile = File(root, kept).apply { parentFile!!.mkdirs(); writeText("仍可读的文档") }
+        val live = SharedFile("report.md", diskFile.length(), uri = "content://$authority/kept/$kept")
+        val missing = SharedFile("lost.pdf", uri = "content://$authority/kept/deleted/3fb01ee9-222e-4e8d-a145-5eb6e6fce2eb/lost.pdf")
+        val outside = missing.copy(name = "outside.pdf", uri = missing.uri.replace("lost.pdf", "outside.pdf"))
+        val public = SharedFile("public.txt", 5, "Download/Mika/public.txt", "content://media/external/downloads/42")
+        val path = "/workspace/inbox/input.txt"
+        val question = com.wangzan101.mika.core.agent.AttachmentLines.compose("二", listOf(path to "8 B"))
+        store.append(source, Turn("一", "甲", "succeeded"), listOf(live, missing, public))
+        store.append(source, Turn(question, "乙", "succeeded"))
+        store.append(source, Turn("三", "丙", "succeeded"), listOf(outside))
+        val workspace = object : BranchWorkspace {
+            override suspend fun copyInbox(sourceId: String, targetId: String, maxBytes: Long) = BranchCopyResult(1)
+            override suspend fun copyInboxForRetry(sourceId: String, targetId: String, paths: List<String>, maxBytes: Long) =
+                paths.map { RetryAttachmentResult(it, RetryAttachmentStatus.COPIED, 8) }
+        }
+        val vm = ChatViewModel(backgroundScope, state, stage, actions, store, branchWorkspace = workspace,
+            io = testIo(), shownTask = shown, activeConversations = active).also { runCurrent() }
+        vm.openConversation(source)
+        val branch = requireNotNull(vm.branchFrom(requireNotNull(vm.branchTurn("r1"))))
+        assertEquals(listOf("一", question), store.turns(branch).map { it.userText })
+        assertEquals(listOf(live, public), vm.ui.value.exchanges.first().files)
+        assertEquals(BranchCopyResult(1, missingHistoryFiles = listOf("lost.pdf")), vm.branchCopy.value)
+
+        vm.openConversation(source)
+        val retry = requireNotNull(vm.branchBefore(requireNotNull(vm.retryTurn("u1"))))
+        assertEquals("二", retry.prefill)
+        assertEquals(listOf(path), vm.ui.value.attachments.map { it.workspacePath })
+        assertEquals(listOf(live, public), vm.ui.value.exchanges.single().files)
+        assertEquals(listOf("lost.pdf"), vm.branchCopy.value?.missingHistoryFiles)
+        assertEquals(listOf(live, missing, public), store.records(source).first().second)
+        assertEquals("仍可读的文档", diskFile.readText())
+    }
+
+    @Test fun deletingABranchAfterResendingKeepsTheOriginalRemoteTaskFile() = runTest {
+        val source = RemoteTaskService.newConversation()
+        val kept = KeptFiles.History(tmp.newFolder(), "mika.attachfiles")
+        val store = ConversationStore(tmp.newFolder(), kept)
+        val card = SharedFile("report.txt", uri = "content://mika.attachfiles/kept/$source/3fb01ee9-222e-4e8d-a145-5eb6e6fce2eb/report.txt")
+        val file = requireNotNull(kept.file(card.uri)).apply { parentFile!!.mkdirs(); writeText("original report") }
+        store.append(source, Turn("Make a report", "Done", "succeeded"), listOf(card))
+        val vm = ChatViewModel(backgroundScope, state, stage, actions, store, io = testIo(), shownTask = shown,
+            activeConversations = active, removeConversation = { store.delete(it) }).also { runCurrent() }
+
+        vm.openConversation(source)
+        val branch = requireNotNull(vm.branchFrom(requireNotNull(vm.branchTurn("r0"))))
+        vm.openConversation(source)
+        assertTrue(vm.startEditMessage(0))
+        vm.input("Make a revised report")
+        assertTrue(vm.saveEditAndResend(ok))
+        vm.deleteConversation(branch)
+        runCurrent()
+
+        assertTrue(store.exists(source))
+        assertTrue(store.records(source).isEmpty())
+        assertFalse(store.exists(branch))
+        assertEquals("original report", file.readText())
+        store.delete(source)
+        assertFalse(file.exists())
     }
 
     /** 源对话没有标题时用第一句话当底,再加后缀。 */

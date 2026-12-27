@@ -28,14 +28,14 @@ class VolcNoticeIdentityTest {
             }
             override fun onClosing(ws: WebSocket, code: Int, reason: String) { ws.close(code, null) }
         }))
-        var session: VolcRealtimeSession? = null
+        var session: RealtimeDialogueSession? = null
         var collector: Job? = null
         try {
-            val live = VolcRealtimeClient(http, server.url("/realtime").toString(), 3000, 250)
-                .connect(VolcRealtimeCredentials(apiKey = "test-only"), VolcRealtimeConfig(agentTools = true))
+            val live = RealtimeDialogueClient(http, server.url("/realtime").toString(), 3000, 250)
+                .connect(RealtimeCredentials(apiKey = "test-only"), RealtimeSessionConfig(agentTools = true))
             session = live
             repeat(2) { withTimeout(3000) { requests.receive() } }
-            val events = Channel<VolcRealtimeEvent>(Channel.UNLIMITED)
+            val events = Channel<RealtimeEvent>(Channel.UNLIMITED)
             collector = launch { live.events.collect { events.send(it) } }
             assertTrue(live.sendGreeting("old greeting"))
             withTimeout(3000) { requests.receive() }
@@ -45,7 +45,7 @@ class VolcNoticeIdentityTest {
             val peer = socket.await()
             peer.send("""{"type":"${VolcRealtimeProtocol.AUDIO_STARTED}","response_id":"old-greeting"}""")
             peer.send("""{"type":"${VolcRealtimeProtocol.AUDIO_DONE}","response_id":"old-greeting"}""")
-            withTimeout(3000) { while (events.receive() != VolcRealtimeEvent.AssistantAudioEnded) {} }
+            withTimeout(3000) { while (events.receive() != RealtimeEvent.AssistantAudioEnded) {} }
             assertFalse("An earlier queued response was mistaken for the new report", noticeDone.isCompleted)
         } finally {
             session?.close()

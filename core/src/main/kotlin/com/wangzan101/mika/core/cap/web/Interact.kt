@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.cap.web
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.uistate.CdpKeys
 import com.wangzan101.mika.core.screen.uistate.KeyModifier
 import com.wangzan101.mika.core.safety.gate.GateTarget
@@ -138,7 +139,7 @@ internal object Interact : WebTool {
     }
 
     override fun logTarget(o: JsonObject, r: ToolExecution, ctx: ToolContext) =
-        listOfNotNull(o.argStr("action"), o.argStr("answer"), o.argStr("key") ?: o.argStr("option")?.let { "「${it.take(40)}」" },
+        listOfNotNull(o.argStr("action"), o.argStr("answer"), o.argStr("key") ?: o.argStr("option")?.let { "「${it.takeWhole(40)}」" },
             o.argStr("ref")?.let { ref -> ctx.lastSnapshot?.elements?.firstOrNull { it.ref == ref }?.name?.takeIf(String::isNotBlank) ?: ref },
             o.argStr("toRef")?.let { "→ $it" }).joinToString(" ")
 }

@@ -5,6 +5,7 @@
     <string name="tag_declined">Reddettiniz</string>
     <string name="tag_needs_ok">Onayınızı gerektirdi</string>
     <string name="tag_takeover">Devralmanızı istedi</string>
+    <string name="tag_takeover_unavailable">Devralmanınız istenemedi</string>
     <string name="tag_barrier">Bir engele takıldı</string>
     <string name="timing_unrecorded">Zaman kaydedilmedi</string>
     <string name="timing_total">yaklaşık %1$s</string>

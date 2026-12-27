@@ -9,8 +9,6 @@
     <string name="model_context_range">النطاق المسموح (رموز) · %1$d–%2$d</string>
     <string name="model_context_effective">الميزانية الفعلية (رموز) · النافذة %1$d · الحد %2$d</string>
     <string name="model_context_save_failed">تعذّر حفظ هذه الإعدادات. أعد فتح النموذج وحاول مجددًا.</string>
-    <string name="models_lead">اختر النموذج الذي ينفّذ كل مهمة ضمن «الأدوار»؛ تأتي النماذج من المزوّدين المتصلين أدناه.</string>
-    <string name="models_roles">الأدوار</string>
     <string name="models_providers">المزوّدون</string>
     <plurals name="models_providers_count">
         <item quantity="zero">%1$d موفّر</item>
@@ -43,7 +41,6 @@
     <string name="models_list_failed">تعذّر سرد النماذج</string>
     <string name="models_url">URL</string>
     <string name="models_key_saved">محفوظ</string>
-    <string name="models_change">تغيير</string>
     <string name="models_change_key">تغيير مفتاح API</string>
     <string name="save">حفظ</string>
     <string name="models_models">النماذج</string>
@@ -115,7 +112,7 @@
 
     <!-- 用 ChatGPT 登录 -->
     <string name="chatgpt_use_plan_title">استخدم خطة ChatGPT الخاصة بك</string>
-    <string name="chatgpt_use_plan_body">يستخدم الحصة المضمنة في خطة ChatGPT Plus / Pro لديك، ولا يفرض Mika أي رسوم إضافية.</string>
+    <string name="chatgpt_use_plan_body">يستخدم الحصة المضمنة في خطة ChatGPT Go / Plus / Pro / Business لديك، ولا يفرض Mika أي رسوم إضافية.</string>
     <string name="chatgpt_continue">المتابعة باستخدام ChatGPT</string>
     <string name="chatgpt_waiting">أكمل تسجيل الدخول في المتصفح، ثم عُد إلى Mika.</string>
     <string name="chatgpt_welcome_title">أنت تستخدم خطة ChatGPT الخاصة بك</string>
@@ -127,7 +124,7 @@
     <string name="chatgpt_manage_usage">إدارة الاستخدام</string>
     <string name="chatgpt_plan_note">في Plus، يُتقاسم حد الخمس ساعات مع تطبيقاتك الأخرى التي تستخدم الخطة.</string>
     <string name="chatgpt_revoke_unconfirmed">سُجّل الخروج على هذا الهاتف، لكن ChatGPT لم يؤكد ذلك. يمكنك أيضًا فصل Mika من إعدادات ChatGPT.</string>
-    <string name="chatgpt_fail_denied">أُلغِي تسجيل الدخول. إذا ذكرت الصفحة أن الإذن المطلوب غير متاح، فإن استخدام خطتك يتطلب ChatGPT Plus أو Pro. إن كان لديك حساب مجاني، فأضف مفتاح API لمزوّد آخر.</string>
+    <string name="chatgpt_fail_denied">أُلغِي تسجيل الدخول. إذا ذكرت الصفحة أن الإذن المطلوب غير متاح، فإن استخدام خطتك يتطلب ChatGPT Go / Plus / Pro / Business. إن كان لديك حساب مجاني، فأضف مفتاح API لمزوّد آخر. في ChatGPT Business يجب أيضًا أن يسمح مسؤول مساحة العمل باستخدام الخطة في التطبيقات الأخرى (لوحة الإدارة › External access).</string>
     <string name="chatgpt_fail_mismatch">لم تتطابق استجابة تسجيل الدخول مع هذه المحاولة. يُرجى المحاولة مجددًا.</string>
     <string name="chatgpt_fail_no_client">لم يُكمل ChatGPT تسجيل Mika. يُرجى المحاولة مجددًا.</string>
     <string name="chatgpt_fail_timed_out">انتهت مهلة تسجيل الدخول. يُرجى المحاولة مجددًا.</string>
@@ -136,7 +133,7 @@
     <string name="chatgpt_fail_region">لا تدعم OpenAI المنطقة التي تتصل منها شبكتك. جرّب شبكة أخرى.</string>
     <string name="chatgpt_fail_blocked">حظر نظام الحماية لدى OpenAI الطلب. جرّب شبكة أخرى أو حاول لاحقًا.</string>
     <string name="chatgpt_fail_id_token">تعذّر التحقق من حساب ChatGPT الخاص بك. يُرجى المحاولة مجددًا.</string>
-    <string name="chatgpt_fail_no_plan">لم يُسمح لـ Mika باستخدام خطة ChatGPT الخاصة بك. سجّل الدخول مجددًا واسمح باستخدام الخطة (يتطلب Plus أو Pro).</string>
+    <string name="chatgpt_fail_no_plan">لم يُسمح لـ Mika باستخدام خطة ChatGPT الخاصة بك. سجّل الدخول مجددًا واسمح باستخدام الخطة (يتطلب Go / Plus / Pro / Business). في ChatGPT Business يجب أيضًا أن يسمح مسؤول مساحة العمل باستخدام الخطة في التطبيقات الأخرى (لوحة الإدارة › External access).</string>
     <string name="chatgpt_fail_network">تعذّر الاتصال بـ ChatGPT. تحقق من شبكتك وحاول مجددًا.</string>
     <string name="chatgpt_page_title">Mika</string>
     <string name="chatgpt_page_done">تم تسجيل الدخول. عُد إلى Mika.</string>
@@ -164,7 +161,7 @@
     <string name="account_signed_in_note_xai">تُتقاسم الحصة مع العملاء الآخرين على هذا الحساب.</string>
     <string name="account_signed_out_note">لإلغاء الإذن على xAI أيضًا، افصله من إعدادات حساب xAI.</string>
     <string name="account_manage_xai">فتح حساب xAI</string>
-    <string name="signin_row_chatgpt">يستخدم خطة Plus / Pro الخاصة بك</string>
+    <string name="signin_row_chatgpt">يستخدم خطة Go / Plus / Pro / Business الخاصة بك</string>
     <string name="signin_row_xai">يستخدم اشتراك SuperGrok أو X Premium+ الخاص بك</string>
     <string name="signin_row_openrouter">حساب واحد لمئات النماذج، والدفع من رصيدك الخاص</string>
     <string name="signin_running">جارٍ تسجيل الدخول…</string>

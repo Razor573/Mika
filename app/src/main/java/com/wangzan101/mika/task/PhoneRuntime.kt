@@ -9,7 +9,7 @@ import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.webkit.MimeTypeMap
+import com.wangzan101.mika.media.Mimes
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen
 import com.wangzan101.mika.cap.phone.a11y.AppCopyReader
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
@@ -29,6 +29,7 @@ import com.wangzan101.mika.core.workspace.SandboxPaths
 import com.wangzan101.mika.media.AudioShareExporter
 import com.wangzan101.mika.media.ShareableFile
 import com.wangzan101.mika.shell.IMikaShell
+import com.wangzan101.mika.shell.shellCall
 import com.wangzan101.mika.takeover.Takeover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -142,9 +143,9 @@ internal class PipInputImpl(
         }
     }
 
-    private fun inject(action: Int, touch: Touch): Boolean = runCatching {
+    private fun inject(action: Int, touch: Touch): Boolean = shellCall("injectTouchEvent", false) {
         shell.injectTouchEvent(display.displayId, action, touch.downTime, touch.eventTime, touch.ids, touch.xs, touch.ys)
-    }.getOrDefault(false)
+    }
 
     override suspend fun tap(version: Long, fx: Float, fy: Float) {
         sendInput(version) {
@@ -265,8 +266,7 @@ internal class PhoneRuntime(
                 if (g.size > 20L * 1024 * 1024) null else g.read(0, g.size.toInt())
             }
         } ?: return@withContext null
-        val mime = MimeTypeMap.getSingleton()
-            .getMimeTypeFromExtension(trimmed.substringAfterLast('.', "").lowercase())
+        val mime = Mimes.ofName(trimmed)
             ?.takeIf { it.startsWith("audio/") } ?: "audio/wav"
         AudioShareExporter(service).save(bytes, mime, trimmed.substringAfterLast('/'))
     }
@@ -280,16 +280,16 @@ internal class PhoneRuntime(
         val own = service.packageName
         fun system(pkg: String) = runCatching {
             pm.getApplicationInfo(pkg, 0).flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-        }.getOrElse { runCatching { shell.isSystemPackage(pkg) }.getOrDefault(false) }
+        }.getOrElse { shellCall("isSystemPackage", false) { shell.isSystemPackage(pkg) } }
         return AppMuter(
             audio,
             mutable = { pkg -> pkg != own && (runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull() != null || !system(pkg)) },
-            onMainScreen = { pkg, user -> runCatching { shell.visibleOnMainScreen(pkg, user ?: AppCopyReader.myUser) }.getOrDefault(true) },
+            onMainScreen = { pkg, user -> shellCall("visibleOnMainScreen", true) { shell.visibleOnMainScreen(pkg, user ?: AppCopyReader.myUser) } },
             failed = { pkg ->
                 setMuteFailedFor(pkg)
                 publish(state._state.value)
             },
-            audible = { displayId, keys -> runCatching { shell.audibleApps(displayId, keys.toTypedArray())?.toSet() }.getOrNull() },
+            audible = { displayId, keys -> shellCall("audibleApps", null) { shell.audibleApps(displayId, keys.toTypedArray())?.toSet() } },
         )
     }
 

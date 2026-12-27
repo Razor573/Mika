@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">Aktifkan notifikasi panggilan AI agar Anda dapat membatalkan atau mengambil alih kapan saja</string>
     <string name="calls_msg_helper_not_connected">Asisten bawaan Mika tidak terhubung</string>
     <string name="calls_msg_voice_config_unavailable_model">Konfigurasi suara real-time tidak tersedia; periksa model suara</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">Konfigurasi suara real-time tidak tersedia; pilih lagi</string>
     <string name="calls_msg_voice_credentials_unavailable">Kredensial suara real-time tidak tersedia; simpan ulang</string>
     <string name="calls_msg_two_way_audio_unavailable">Audio panggilan dua arah tidak tersedia di perangkat ini</string>
     <string name="calls_msg_audio_setup_changed_retry">Setelan audio panggilan berubah; coba lagi</string>

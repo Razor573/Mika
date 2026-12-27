@@ -147,4 +147,6 @@
         <item quantity="many">Pode parar com a tela desligada: %1$d permissões desativadas</item>
         <item quantity="other">Pode parar com a tela desligada: %1$d permissões desativadas</item>
     </plurals>
+    <string name="reminder_notifications_off">As notificações de lembretes estão desativadas. Sem um canal de mensagens conectado, os lembretes só aparecem na conversa. Toque para abrir as configurações de notificações.</string>
+    <string name="reminder_not_delivered">O lembrete não foi entregue. Confira as notificações e os canais de mensagens.</string>
 </resources>

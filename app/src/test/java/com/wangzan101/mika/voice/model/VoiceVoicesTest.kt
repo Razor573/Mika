@@ -1,14 +1,14 @@
 package com.wangzan101.mika.voice.model
 
+import com.wangzan101.mika.calls.VolcRealtimeProtocol
 import com.wangzan101.mika.calls.OpenAiCallProtocol
-import com.wangzan101.mika.calls.VolcRealtimeConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceVoicesTest {
     @Test fun `realtime defaults are in their protocol lists`() {
-        assertTrue(VolcRealtimeConfig.DEFAULT_SPEAKER in VoiceVoices.realtime(RealtimeProtocol.VolcDuplex))
+        assertTrue(VolcRealtimeProtocol.DEFAULT_SPEAKER in VoiceVoices.realtime(RealtimeProtocol.VolcDuplex))
         assertTrue(OpenAiCallProtocol.VOICE in VoiceVoices.realtime(RealtimeProtocol.OpenAiRealtime))
     }
 

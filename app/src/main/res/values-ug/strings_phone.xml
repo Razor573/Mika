@@ -4,7 +4,6 @@
     <string name="phone_intro">مۇكا ئايرىم بىر مەۋھۇم ئېكراندا سىزنىڭ ئورنىڭىزدا ئەپلەرنى مەشغۇلات قىلىدۇ، سىز تېلېفوننى ئادەتتىكىدەك ئىشلىتەلەيسىز. بۇنىڭ ئۈچۈن Android نىڭ ئۆزىدىكى «USB سازلاش» ۋە «سىمسىز سازلاش» تىن پايدىلىنىش كېرەك: بىر قېتىم جۈپلىسىڭىزلا بولىدۇ، كېيىن مۇكا ئاپتوماتىك ئۇلىنىدۇ، كومپيۇتېر كېرەك ئەمەس. تور بەت ۋە ھۆججەت تۈرىدىكى ئىشلار تەسىرگە ئۇچرىمايدۇ، تەڭشىمىسىڭىزمۇ قىلغىلى بولىدۇ. ئىجادكار تاللانمىلىرىدىكى مۇكا تىلغا ئالمىغان ئالماشتۇرغۇچلارنىڭ ھېچقايسىسىغا تەگمەڭ، بەزىلىرى تېلېفون سانلىق مەلۇماتىنى تازىلىۋېتىدۇ.</string>
     <string name="phone_later">كېيىن</string>
     <string name="phone_bar_title">تېلېفون مەشغۇلاتى</string>
-    <string name="phone_skip_note">ئاۋۋال ئاتلاپ ئۆتۈپ، پەقەت تور، ھۆججەت ۋە سۆھبەتنىلا ئىشلەتسىڭىزمۇ بولىدۇ؛ تۇنجى قېتىم ئەپ مەشغۇلات قىلىشقا توغرا كەلگەندە قايتا ئەسكەرتىلىدۇ.</string>
     <string name="phone_unavailable">بۇ مۇھىتتا تېلېفوندىكى ئەپلەرنى مەشغۇلات قىلغىلى بولمايدۇ؛ سۆھبەت، تور بەت، ھۆججەت ۋە ھېسابلاشنى ئادەتتىكىدەك ئىشلەتكىلى بولىدۇ.</string>
     <string name="phone_unavailable_reason">تېلېفون ئەپلىرىنى مەشغۇلات قىلىش ئۈچۈن Android نىڭ «ئىجادكار تاللانمىلىرى» ۋە «سىمسىز سازلاش» كېرەك، بۇ يەردە ئىككىلىسى يوق.</string>
     <string name="phone_step_dev">ئىجادكار تاللانمىلىرىنى ئېچىش</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">بىر قانچە سېكۇنتقىچە ئىنكاس بولمىسا: ئۇقتۇرۇش بالدىقىنى تۆۋەنگە تارتىپ، «%1$s» گە كودنى تولدۇرۇڭ</string>
     <string name="phone_turned_on_next">ئېچىلدى، كېيىنكى قەدەم</string>
     <string name="phone_revisit_back">ئەسلىدىكى قەدەمگە قايتىش</string>
-    <string name="phone_revisit_note">يۇقىرىدىكى خالىغان بىر قەدەمنى چېكىپ، قايتىپ قايتا قىلسىڭىز بولىدۇ.</string>
     <string name="phone_suspect_dev">مۇكا «ئىجادكار تاللانمىلىرى» نى تاقاق دەپ ئوقۇدى (بەزى تېلېفونلاردا توغرا ئوقۇلمايدۇ). قايتىپ ئېچىلغانلىقىنى جەزملەڭ.</string>
     <string name="phone_suspect_wireless_off">«سىمسىز سازلاش» ئېچىلمىغاندەك تۇرىدۇ: مۇكا ئۇنى تاقاق دەپ ئوقۇدى. قايتىپ ئۇنىڭ ئېچىلغانلىقىنى ھەمدە Wi-Fi غا ئۇلانغانلىقىنى جەزملەڭ.</string>
     <string name="phone_suspect_wireless_unreadable">بۇ تېلېفوندا «سىمسىز سازلاش» ئالماشتۇرغۇچىنى ئوقۇغىلى بولمايدۇ. قايتىپ ئۇنىڭ ئېچىلغانلىقىنى ھەمدە Wi-Fi غا ئۇلانغانلىقىنى جەزملەڭ.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Wi-Fi تەڭشىكىنى ئېچىش</string>
     <string name="phone_open_wireless">سىمسىز سازلاشنى ئېچىش</string>
     <string name="phone_reconnect">قايتا ئۇلىنىش</string>
-    <string name="phone_row_sub">سىمسىز سازلاشتىن پايدىلىنىپ، مەۋھۇم ئېكراندا ئەپلەرنى مەشغۇلات قىلىدۇ</string>
     <string name="phone_wireless_off">سىمسىز سازلاش تاقاق</string>
     <string name="phone_connecting">ئۇلىنىۋاتىدۇ</string>
     <string name="phone_line_running">ئۇلاندى، تېلېفون ئەپلىرىنى مەشغۇلات قىلالايدۇ</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s؛ %2$s</string>
     <string name="phone_no_wifi_line">Wi-Fi يوق؛ خالىغان بىر Wi-Fi غا ئۇلانغاندىن كېيىن ئاپتوماتىك ئەسلىگە كېلىدۇ</string>
     <string name="phone_wifi_not_allowed_line">سىمسىز سازلاشنى ئۆز قولىڭىز بىلەن بىر قېتىم ئېچىپ، «بۇ توردا ھەمىشە يول قويۇش» نى تاللاڭ</string>
-    <string name="phone_repair_sub">ئۇلانغىلى بولمىغاندا ياكى تېلېفون تەڭشىكى ئۆزگەرگەندە ئىشلىتىلىدۇ</string>
     <string name="phone_degraded">تېلېفون مەشغۇلاتى تېخى تەييار ئەمەس، بۇ قېتىم تېلېفون ئەپلىرىنى مەشغۇلات قىلغىلى بولمايدۇ؛ تور بەت ۋە ھۆججەت ئادەتتىكىدەك.</string>
     <string name="phone_channel">جۈپلەش</string>
     <string name="phone_notify_enter_title">جۈپلەش كودىنى كىرگۈزۈڭ</string>
@@ -176,11 +172,11 @@
     <string name="phone_root_entry_on">ياردەمچى ئاپتوماتىك قوزغىتىلىدۇ؛ root بۇيرۇقلىرى ئېچىلغان</string>
     <string name="phone_root_entry_off">ياردەمچى ئاپتوماتىك قوزغىتىلىدۇ؛ root بۇيرۇقلىرى تاقالغان</string>
     <string name="fail_shizuku_not_installed">Shizuku قاچىلانمىغان</string>
-    <string name="fail_shizuku_not_installed_body">Shizuku نى قاچىلاپ قوزغىتىڭ، مۇكاغا ئىجازەت بېرىڭ ياكى «تېلېفون كونتروللۇقى» دىن سىمسىز سازلاشقا قايتۇرۇڭ.</string>
+    <string name="fail_shizuku_not_installed_body">Shizuku نى قاچىلاپ قوزغىتىڭ، مۇكاغا ئىجازەت بېرىڭ ياكى «تېلېفون مەشغۇلاتى» دىن سىمسىز سازلاشقا قايتۇرۇڭ.</string>
     <string name="fail_shizuku_not_running">Shizuku ئىجرا بولمايۋاتىدۇ</string>
-    <string name="fail_shizuku_not_running_body">Shizuku قاچىلانغان، لېكىن ئۇنىڭ مۇلازىمىتى ئىجرا بولمايۋاتىدۇ (مەسىلەن تېلېفون قايتا قوزغىتىلغاندىن كېيىن). Shizuku نى ئېچىپ قوزغىتىپ «قايتا سىناش» نى چېكىڭ ياكى «تېلېفون كونتروللۇقى» دىن سىمسىز سازلاشنى جۈپلەڭ.</string>
+    <string name="fail_shizuku_not_running_body">Shizuku قاچىلانغان، لېكىن ئۇنىڭ مۇلازىمىتى ئىجرا بولمايۋاتىدۇ (مەسىلەن تېلېفون قايتا قوزغىتىلغاندىن كېيىن). Shizuku نى ئېچىپ قوزغىتىپ «قايتا سىناش» نى چېكىڭ ياكى «تېلېفون مەشغۇلاتى» دىن سىمسىز سازلاشنى جۈپلەڭ.</string>
     <string name="fail_shizuku_permission">Shizuku ئىجازىتى كېرەك</string>
-    <string name="fail_shizuku_permission_body">Shizuku ئىجرا بولۇۋاتىدۇ، لېكىن مۇكا تېخى ئىجازەت ئالمىدى. «تېلېفون كونتروللۇقى» نى ئېچىپ Shizuku غا ئىجازەت بېرىڭ ياكى سىمسىز سازلاشقا ئالماشتۇرۇڭ.</string>
+    <string name="fail_shizuku_permission_body">Shizuku ئىجرا بولۇۋاتىدۇ، لېكىن مۇكا تېخى ئىجازەت ئالمىدى. «تېلېفون مەشغۇلاتى» نى ئېچىپ Shizuku غا ئىجازەت بېرىڭ ياكى سىمسىز سازلاشقا ئالماشتۇرۇڭ.</string>
     <string name="fail_shizuku_bind_failed">Shizuku ئارقىلىق ياردەمچىنى قوزغاتقىلى بولمىدى</string>
     <string name="fail_shizuku_bind_failed_body">Shizuku ئىجرا بولۇۋاتىدۇ ھەمدە ئىجازەت بېرىلگەن، لېكىن تېلېفون ياردەمچىسى ئۇلانمىدى. «قايتا سىناش» نى چېكىڭ ياكى Shizuku نى قايتا قوزغىتىپ ئاندىن سىناڭ.</string>
     <string name="phone_shizuku_line_starting">تېلېفون ياردەمچىسى ئىجرا بولمايۋاتىدۇ، Shizuku ئارقىلىق قوزغىتىلىۋاتىدۇ…</string>

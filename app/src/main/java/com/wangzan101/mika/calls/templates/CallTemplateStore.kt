@@ -4,6 +4,7 @@ import android.content.Context
 import com.wangzan101.mika.core.calls.PhoneCallScene
 import com.wangzan101.mika.core.calls.PhoneCallTemplate
 import com.wangzan101.mika.backup.PlainData
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
@@ -93,7 +94,7 @@ class CallTemplateStore internal constructor(
     fun forAgent(): List<PhoneCallTemplate> = if (load()) mutable.value.map(CallTemplate::toPort) else emptyList()
 
     private fun persist(next: List<CallTemplate>) {
-        check(runCatching { backend.write(json.encodeToString(next)) }.getOrDefault(false)) { "Call templates could not be saved." }
+        check(runCatchingLogged("call templates write") { backend.write(json.encodeToString(next)) }.getOrDefault(false)) { "Call templates could not be saved." }
         mutable.value = next
     }
 

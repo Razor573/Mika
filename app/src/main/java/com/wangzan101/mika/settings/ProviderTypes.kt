@@ -166,11 +166,8 @@ internal const val DEFAULT_MODEL_READ_TIMEOUT_SECONDS = 120
 /** 各用途备援链最长几位。 */
 internal const val MAX_FALLBACKS = 8
 
-/**
- * 临时:真机验证「折叠后任务还能干完」之前,给所有模型每 16 轮折一次历史(超出 keepRecent 后);
- * 验证通过后改为设置项或按模型调,再删掉这个常量。
- */
-internal const val TEMP_COMPACTION_EVERY_ROUNDS = 16
+/** 所有模型都每 16 轮折一次历史(超出 keepRecent 后)。 */
+internal const val COMPACTION_EVERY_ROUNDS = 16
 
 /** 留空的窗口沿用所选模型配置，留空的触发点交给核心自动计算，留空的读超时用全局默认(120 秒)。 */
 data class ModelContextSettings(val windowTokens: Int? = null, val triggerTokens: Int? = null, val readTimeoutSeconds: Int? = null) {
@@ -322,6 +319,8 @@ data class RoleChoices(
  * [maxOutputTokens] 限制回复长度(连接测试、主动能力的短回复用),null 按适配器默认(模型资料写明的上限或默认值,见 [com.wangzan101.mika.core.model.OutputLimit]);[reasoningEffort] 是这个用途选的思考强度;
  * [thinkingTypes] 是模型列表写明这个模型接受的思考方式(见 [ListedModel.thinkingTypes]),没说为 null;
  * [readTimeoutSeconds] 是这条配置单独的读超时,慢速本地推理(#295)可调大,null 用全局默认(120 秒)。
+ * [promptCacheKey] 是这次请求所属对话的会话号([com.wangzan101.mika.core.model.ModelSession.id]),Chat Completions 和 Responses
+ * 发作 `prompt_cache_key`,让同一段对话的请求落到同一处、命中提示词缓存;null 不发。
  */
 data class ClientSetup(
     val headers: Map<String, String> = emptyMap(),
@@ -330,6 +329,7 @@ data class ClientSetup(
     val thinkingTypes: List<String>? = null,
     val readTimeoutSeconds: Int? = null,
     val serviceTier: OpenAiServiceTier? = null,
+    val promptCacheKey: String? = null,
 )
 
 /** 「测试并保存」试调用(见 [ProviderStore.probe])的结果。 */

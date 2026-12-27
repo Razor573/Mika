@@ -12,31 +12,25 @@ class SpeedFlagsTest {
     }
 
     @Test fun parseRoundTripsDescribe() {
-        val f = SpeedFlags.parse("replay=on,inlineScreen=on,batchSteps=off")
-        assertEquals(SpeedFlags(inlineScreen = true, replay = true), f)
-        assertEquals("inlineScreen,replay", f.describe())
+        val f = SpeedFlags.parse("deepLinks=on")
+        assertEquals(SpeedFlags(deepLinks = true), f)
+        assertEquals("deepLinks", f.describe())
         assertEquals(f, SpeedFlags.parse(f.describe()))
-        val all = SpeedFlags(true, true, true, true, true, true, true)
-        assertEquals(all, SpeedFlags.parse(all.describe()))
-        assertEquals(SpeedFlags(adaptiveVision = true), SpeedFlags.parse("adaptiveVision"))
-        val tables = SpeedFlags(tablesAtBirth = true)
-        assertEquals(tables, SpeedFlags.parse(tables.describe()))
+        assertEquals(SpeedFlags.OFF, SpeedFlags.parse("deepLinks=off"))
     }
 
     @Test fun unknownKeyRejected() {
         assertThrows(IllegalArgumentException::class.java) { SpeedFlags.parse("warpSpeed=on") }
-        assertThrows(IllegalArgumentException::class.java) { SpeedFlags.parse("replay=maybe") }
+        assertThrows(IllegalArgumentException::class.java) { SpeedFlags.parse("deepLinks=maybe") }
     }
 
-    @Test fun retiredKeyIgnored() {
-        // 阶梯式裁剪已转正,存着的旧设置照样读得出其余开关
-        assertEquals(SpeedFlags(replay = true), SpeedFlags.parse("cacheFriendlyPrune,replay"))
-    }
-
-    @Test fun legacyParallelTasksKeyIsIgnored() {
-        // 「不同对话同时进行」开关已撤掉,旧存储里打开过的照样读得出其余开关
-        assertEquals(SpeedFlags(replay = true, tablesAtBirth = true), SpeedFlags.parse("parallelTasks,replay,tablesAtBirth"))
-        assertEquals(SpeedFlags(replay = true), SpeedFlags.parse("parallelTasks=on,replay=on"))
-        assertEquals("replay", SpeedFlags.parse("parallelTasks,replay").describe())
+    /** 已转正或撤掉的开关:旧设置、评测参数里还写着的读到就略过,其余开关照样读得出。 */
+    @Test fun retiredKeysIgnored() {
+        assertEquals(SpeedFlags(deepLinks = true), SpeedFlags.parse("cacheFriendlyPrune,parallelTasks=on,deepLinks"))
+        assertEquals(
+            SpeedFlags(deepLinks = true),
+            SpeedFlags.parse("adaptiveVision,batchSteps,deepLinks,inlineScreen,lightSteps=off,replay,tablesAtBirth"),
+        )
+        assertEquals(SpeedFlags.OFF, SpeedFlags.parse("inlineScreen,replay=off"))
     }
 }

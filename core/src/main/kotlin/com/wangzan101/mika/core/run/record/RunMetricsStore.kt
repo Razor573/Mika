@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.run.record
 
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -54,7 +55,7 @@ class RunMetricsStore(private val file: File, private val keep: Int = DEFAULT_KE
     }
 
     private fun write(list: List<RunMetrics>) {
-        runCatching {
+        runCatchingLogged("run metrics write") {
             file.parentFile?.mkdirs()
             AtomicFiles.write(file, list.takeLast(keep).joinToString("") { JSON.encodeToString(RunMetrics.serializer(), it) + "\n" }, durable = false)
         }

@@ -1,5 +1,9 @@
 package com.wangzan101.mika.core.cap.wechat
 
+import com.wangzan101.mika.core.run.ChannelFailure
+import com.wangzan101.mika.core.run.ChannelHttp
+import com.wangzan101.mika.core.run.ChannelHttpError
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.ChannelMarkup
 import com.wangzan101.mika.core.run.ChannelText
 import kotlinx.serialization.KSerializer
@@ -144,7 +148,7 @@ data class WechatMessage(
             .joinToString("\n")
         val images = items.filter { it.type == 2 }.map { it.imageItem ?: WechatImage() }
         val references = if (items.all { it.type == 1 }) items.mapNotNull { it.reference } else emptyList()
-        val unsupported = items.any { it.type > 2 }
+        val unsupported = items.any { it.type > 2 || it.reference?.item?.type?.let { type -> type > 2 } == true }
         return WechatUserContent(text, images, references, unsupported)
             .takeIf { text.isNotBlank() || images.isNotEmpty() || references.isNotEmpty() || unsupported }
     }
@@ -170,8 +174,15 @@ private data class SendRequest(
     @SerialName("base_info") val baseInfo: WechatBaseInfo,
 )
 
-class WechatApiException(val code: Int, message: String) : IOException(message), com.wangzan101.mika.core.run.ChannelRejection
-class WechatHttpException(val httpCode: Int) : IOException("WeChat HTTP $httpCode")
+class WechatApiException(val code: Int, message: String) : IOException(message), com.wangzan101.mika.core.run.ChannelRejection, ChannelHttpError {
+    override val failure get() = ChannelFailure.Rejected
+}
+
+/** HTTP 状态不对:401、403 是 token 被拒;其余不知道服务端收没收,算可重试。微信接口没有限流约定,不做限流重发。 */
+class WechatHttpException(val httpCode: Int) : IOException("WeChat HTTP $httpCode"), ChannelHttpError {
+    override val failure get() =
+        if (httpCode == 401 || httpCode == 403) ChannelFailure.CredentialRejected else ChannelFailure.Retryable
+}
 
 /** 微信 Bot 的 HTTPS JSON 客户端。只负责协议，不持有任务或安卓生命周期。 */
 class WechatApi(
@@ -261,7 +272,7 @@ class WechatApi(
 
     private suspend fun <T> executeCancellable(request: Request,
         serializer: kotlinx.serialization.DeserializationStrategy<T>, http: OkHttpClient = client): T =
-        awaitWechatResponse(http, request) { decode(it, serializer) }
+        ChannelHttp.await(http, request) { decode(it, serializer) }
 
     private fun <T> decode(response: Response, serializer: kotlinx.serialization.DeserializationStrategy<T>): T {
         val text = response.body?.string().orEmpty()
@@ -293,7 +304,7 @@ class WechatApi(
     }.build()
 
     private fun encodeVersion(version: String) =
-        String.format("%08x", version.filter { it.isDigit() }.take(8).ifEmpty { "1" }.toLong().toInt())
+        String.format("%08x", version.filter { it.isDigit() }.takeWhole(8).ifEmpty { "1" }.toLong().toInt())
 
     private fun randomUin(): String = Base64.getEncoder()
         .encodeToString(ByteArray(4).also { Random.nextBytes(it) })

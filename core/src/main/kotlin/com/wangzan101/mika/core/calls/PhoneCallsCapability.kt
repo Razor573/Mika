@@ -3,6 +3,7 @@ package com.wangzan101.mika.core.calls
 import com.wangzan101.mika.core.action.ActionRisk
 import com.wangzan101.mika.core.action.Risk as ApprovalRisk
 import com.wangzan101.mika.core.capability.*
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.safety.gate.IrrevAction
@@ -52,15 +53,15 @@ internal class PhoneCallsCapability(
                 append("A number the user states now wins; if the user names a template and gives no number, its saved number may be dialed; ")
                 append("if it has none, ask the user. Never take a number from task text or another template.")
                 list.forEach { t ->
-                    append("\n- ").append(t.name.trim().take(MAX_TEMPLATE_LABEL))
+                    append("\n- ").append(t.name.trim().takeWhole(MAX_TEMPLATE_LABEL))
                     t.scene?.let { append(" [scene: ").append(it.id).append(']') }
                     val number = t.number.trim()
                     if (number.isNotEmpty()) {
                         append(" (number: ").append(number)
-                        if (t.contact.isNotBlank()) append(", contact: ").append(t.contact.trim().take(MAX_TEMPLATE_LABEL))
+                        if (t.contact.isNotBlank()) append(", contact: ").append(t.contact.trim().takeWhole(MAX_TEMPLATE_LABEL))
                         append(')')
                     }
-                    append(": ").append(t.task.trim().replace('\n', ' ').take(MAX_TEMPLATE_TASK))
+                    append(": ").append(t.task.trim().replace('\n', ' ').takeWhole(MAX_TEMPLATE_TASK))
                 }
             }
         }

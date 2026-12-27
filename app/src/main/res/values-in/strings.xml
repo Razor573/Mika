@@ -10,7 +10,6 @@
     <string name="takeover_reason_payment">Pembayaran</string>
     <string name="takeover_reason_decision">Keputusan Anda</string>
     <string name="takeover_handed_over_hint">Aplikasi kini ada di layar utama Anda. Ketuk “Selesai” setelah Anda selesai; kalau Anda sudah menyelesaikan semuanya sendiri, ketuk “Sudah saya kerjakan sendiri”.</string>
-    <string name="takeover_web_busy">Halaman masuk situs web sedang terbuka di Pengaturan. Ketuk “Selesai” di sana dulu, lalu ketuk “Saya yang tangani”.</string>
     <string name="takeover_move_to_main_failed">Gagal memindahkan aplikasi ke layar utama. Ketuk “Saya yang tangani” untuk mencoba lagi.</string>
     <string name="takeover_move_back_failed">Gagal memindahkan aplikasi kembali ke layar Mika. Coba lagi.</string>
     <string name="action_take_over">Saya yang tangani</string>

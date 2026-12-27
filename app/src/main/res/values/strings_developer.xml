@@ -8,4 +8,6 @@
     <string name="dev_run_log">Run records</string>
     <string name="dev_tools">Tools</string>
     <string name="dev_device_files">Import device files</string>
+    <string name="dev_autonomy">Autonomous mode</string>
+    <string name="dev_autonomy_sub">When on, Mika doesn\'t ask before paying, calling, or uninstalling and resetting apps</string>
 </resources>

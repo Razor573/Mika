@@ -17,7 +17,7 @@ private const val USER_FACTS = 6
 private const val USER_FACT_CHARS = EvidenceLedger.OUTPUT_CHARS
 
 /**
- * 完成前交给核查器的材料。读到的东西都是观察([Observation]:读到的界面与网页、沙箱输出与读到的文件、
+ * 本次任务的证据。读到的东西都是观察([Observation]:读到的界面与网页、沙箱输出与读到的文件、
  * 工具结果里的事实),由能力在工具结果里给出,分发器经 [observe] 记进证据账本 [ledger],带上第几步、什么时候;
  * 用户说的([ObsKind.UserSaid]:记忆检索结果、对提问的回答)另记在 [userFacts]。另有动作清单、每次接管的结局。
  * 每个工具自己决定读到了什么([AgentTool.observations])、动作清单写什么([AgentTool.logTarget])。
@@ -62,8 +62,8 @@ internal class EvidenceLog(private val clock: () -> Long = System::currentTimeMi
         while (userFacts.size > USER_FACTS) userFacts.removeFirst()
     }
 
-    fun noteTakeover(line: String) {
-        ledger.noteTakeover()
+    fun noteTakeover(line: String, handedOver: Boolean = true) {
+        if (handedOver) ledger.noteTakeover()
         takeovers += line
         actionLog.addLast(line)
         while (actionLog.size > MAX_ACTION_LOG) actionLog.removeFirst()
@@ -80,7 +80,7 @@ internal class EvidenceLog(private val clock: () -> Long = System::currentTimeMi
             r.changed == false -> "画面没变化"
             else -> "生效"
         }
-        val what = listOfNotNull(target?.take(if (wide) 120 else 40), typed).joinToString(" ")
+        val what = listOfNotNull(target?.takeWhole(if (wide) 120 else 40), typed).joinToString(" ")
         actionLog.addLast("$label $name($what) $effect")
         while (actionLog.size > MAX_ACTION_LOG) actionLog.removeFirst()
     }

@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ d60b87d92489 -->
+<!-- translated-from: README.md @ 4826ee1853c8 -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Mika" width="88" />
@@ -77,7 +77,7 @@ Anda juga bisa mengucapkan:
 - **Web**: "Lihat apa kata orang tentang earbud ini dan rangkum kelebihan dan kekurangannya", "Unduh PDF makalah ini dan terjemahkan ke bahasa Indonesia" <sub>(peramban bawaan kelas desktop yang tetap masuk, bisa mengunduh dan mengunggah)</sub>
 - **File**: "Transkripsikan rekaman ini dan jadikan notulen rapat", "Gabungkan tabel di tangkapan layar ini menjadi satu lembar Excel" <sub>(setiap obrolan punya sandbox Linux yang menjalankan Python, Node, dan shell)</sub>
 - **Kreasi**: kirim foto, "ganti latar belakangnya jadi pantai"; "buat video 5 detik dari foto ini" <sub>(gambar dengan OpenAI atau Gemini, video dengan Volcengine Ark Seedance atau OpenAI, semuanya memakai kunci Anda sendiri)</sub>
-- **Panggilan**: "Telepon tukang servis dan tanyakan jam berapa dia bisa datang memperbaiki AC besok"; setelah panggilan, susun pesan tindak lanjut <sub>(mode Standar: pengenalan suara → model chat Anda → sintesis suara, model apa pun bisa; atau Waktu nyata dengan OpenAI Realtime atau Volcengine Ark Doubao)</sub>
+- **Panggilan**: "Telepon tukang servis dan tanyakan jam berapa dia bisa datang memperbaiki AC besok"; setelah panggilan, susun pesan tindak lanjut <sub>(mode Standar: pengenalan suara → model chat Anda → sintesis suara, model apa pun bisa; atau Waktu nyata dengan OpenAI Realtime, Volcengine Ark Doubao atau Google Gemini Live)</sub>
 - **Data ponsel**: "Pindahkan rapat besok ke jam 4 dan kirim SMS ke semua yang diundang", "Kode verifikasi barusan berapa?", "Nyalakan Jangan Ganggu dan matikan besok jam 7"
 - **Otomatisasi**: "Lakukan check-in harian saya di aplikasi belanja ini, dan mulai sekarang setiap hari jam 8", "Beri tahu saya kalau harga barang ini turun lebih dari Rp500.000"
 - **Aplikasi mini**: "Buatkan pencatat minum air", "Berapa banyak air yang saya minum minggu ini?" <sub>(alat kecil yang dibuat Mika di chat, masing-masing dengan data dan tampilannya sendiri; tugas terjadwal dan pengingat juga bisa mencatat ke dalamnya)</sub>
@@ -139,7 +139,7 @@ Lalu coba ucapkan: "Pasang alarm jam 9.40 dan 10.00 besok pagi".
 - **Ekstensi**: server MCP (Notion, GitHub, dan lainnya, dengan penyiapan terpandu) dan plugin; bot Feishu ([Feishu](../feishu.en.md)).
 - **Lihat setiap langkah**: putar ulang apa yang diketuk dan diketik di setiap langkah; penggunaan token per hari dan per penyedia.
 
-Mika hanya bertanya kepada Anda sebelum mengeluarkan uang (memesan, membayar) dan langsung mengerjakan sisanya ([apa yang Mika tanyakan dulu](../modes.en.md)). Detail setiap fitur ada di [fitur secara rinci](../features.en.md).
+Secara bawaan Mika berjalan dalam **mode otonom** dan langsung mengerjakan semuanya; matikan di Pengaturan › Kontrol ponsel agar Mika bertanya dulu sebelum membayar, menelepon, atau mencopot dan mereset aplikasi ([apa yang Mika tanyakan dulu](../modes.en.md)). Detail setiap fitur ada di [fitur secara rinci](../features.en.md).
 
 <details>
 <summary>Aplikasi dan situs web dengan pengetahuan penggunaan bawaan (yang tidak tercantum tetap bisa dipakai)</summary>
@@ -153,7 +153,7 @@ Daftar lengkapnya ada di bagian [And more](../../README.md#and-more) README baha
 
 Daftar lengkap penyedia bawaan, serta jenis API yang bisa dihubungkan lewat opsi "Kustom" (Custom), ada di bagian [And more](../../README.md#and-more) README bahasa Inggris dan diperbarui otomatis dari kode sumber.
 
-Anda juga bisa tidak memakai kunci dan masuk dengan akun ChatGPT (Plus / Pro), xAI / Grok, atau OpenRouter. Langkah menambahkan model, dan hal yang perlu diketahui tentang setiap cara masuk, ada di [model dan cara masuk](../models.en.md).
+Anda juga bisa tidak memakai kunci dan masuk dengan akun ChatGPT (Go / Plus / Pro / Business), xAI / Grok, atau OpenRouter. Langkah menambahkan model, dan hal yang perlu diketahui tentang setiap cara masuk, ada di [model dan cara masuk](../models.en.md).
 
 </details>
 

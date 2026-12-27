@@ -62,6 +62,13 @@ data class TriggerDefinition(
     val miniappFeed: String? = null,
     /** 在消息渠道里建的计划:建它的渠道和主人;每次到点的结果、提醒发回这里。手机上建的为 null。 */
     val channelPeer: com.wangzan101.mika.core.run.ChannelPeer? = null,
+    /**
+     * [calendarZone] 跟不跟设备时区走:定下时区时判一次存下来(见 [TriggerSpec.withZoneFollowing]),时区变化时以它为准。
+     * null 是旧数据没存过,第一次时区变化时由 [TriggerEngine.rezone] 按旧猜法定下。
+     */
+    val followsDevice: Boolean? = null,
+    /** 同上,管自定义执行时段的 [executionWindowZone]。 */
+    val executionWindowFollowsDevice: Boolean? = null,
 ) {
     init {
         require(id.isNotBlank() && threadId.isNotBlank() && goal.isNotBlank())
@@ -159,17 +166,18 @@ class MemoryTriggerStore(initial: TriggerSnapshot = TriggerSnapshot(emptyList(),
 
     @Synchronized override fun upsert(trigger: TriggerDefinition) { triggers[trigger.id] = trigger.storable() }
 
-    /** 保存编辑并终止旧条件检查的派发资格；已经开始的动作继续收尾。 */
-    @Synchronized fun edit(trigger: TriggerDefinition, original: TriggerDefinition? = null): Boolean {
-        val previous = triggers[trigger.id] ?: return false
-        val updated = if (original != null) trigger.withLatestSchedule(original, previous) else trigger
+    /**
+     * 保存编辑([edited]:配置换新,运行状态留着)并终止旧条件检查的派发资格；已经开始的动作继续收尾。
+     * 返回存下的计划;计划已不在时为 null。
+     */
+    @Synchronized fun edit(id: String, edit: TriggerEdit): TriggerDefinition? {
+        val previous = triggers[id] ?: return null
         if (previous.conditionGoal != null) {
-            ledger.values.filter { it.triggerId == trigger.id &&
+            ledger.values.filter { it.triggerId == id &&
                 (it.state == TriggerWindowState.Claimed || it.state == TriggerWindowState.Dispatched) }
                 .forEach { mark(it.key, TriggerWindowState.Skipped, CONDITION_PLAN_EDITED) }
         }
-        triggers[trigger.id] = updated.storable().withConditionHistoryFrom(previous)
-        return true
+        return previous.edited(edit, ledger.values.toList()).also { triggers[id] = it }
     }
 
     @Synchronized override fun remove(id: String) {
@@ -233,27 +241,6 @@ class MemoryTriggerStore(initial: TriggerSnapshot = TriggerSnapshot(emptyList(),
     }
 }
 
-private fun TriggerDefinition.withLatestSchedule(original: TriggerDefinition, previous: TriggerDefinition): TriggerDefinition {
-    // 编辑器打开期间固定间隔可能已触发；排期未改时沿用账本已推进的下次时间。
-    if (intervalMs != null && intervalMs == original.intervalMs && intervalMs == previous.intervalMs &&
-        nextAtMs == original.nextAtMs
-    ) return copy(nextAtMs = previous.nextAtMs)
-
-    // 日历排期也可能已推进或被聊天改期。表单未改规则时沿用存储中更新过的排期。
-    val zone = calendarZone ?: return this
-    val clocks = calendarClocks()
-    if (!original.matchesCalendarRule(clocks, zone, calendarDays)) return this
-    if (previous.nextAtMs == original.nextAtMs && previous.matchesCalendarRule(clocks, zone, calendarDays)) return this
-    return copy(
-        nextAtMs = previous.nextAtMs,
-        intervalMs = previous.intervalMs,
-        calendarTime = previous.calendarTime,
-        calendarTimes = previous.calendarTimes,
-        calendarZone = previous.calendarZone,
-        calendarDays = previous.calendarDays,
-    )
-}
-
 /**
  * 这个计划眼下这一次的时段已经记过账(认领过,跑过或正在跑):[TriggerStore.claimDue] 不会再认领它,两边的条件要一致。
  * 一次性计划认领后下次时间不往前走,就是这样;循环的计划认领时就换到下一个时段了。
@@ -302,12 +289,9 @@ fun normalizedCalendarTimes(times: List<String>): List<String> {
 
 /**
  * 修改下次时间时,日历计划把被挪的那个钟点(当前下次时间对应的钟点)换成新钟点,其他钟点保留;
- * 对不上任何钟点时,只有一个钟点就换掉它,有多个就都保留、加上新钟点。保存与预览必须共用这份转换。
- * 开关:用户暂停的计划改完还是暂停,要再跑得另外恢复([TriggerEngine.setEnabled]);跑完被认领时自动关掉的一次性计划
- * (这次时段已经记过账,见 [slotTaken],用户关不了这种计划,见 [canToggle])改了时间就是要再来一次,重新打开。
- * [windows] 是执行账本,用来区分这两种「关着」。
+ * 对不上任何钟点时,只有一个钟点就换掉它,有多个就都保留、加上新钟点。
  */
-fun TriggerDefinition.rescheduledTo(nextAtMs: Long, windows: List<TriggerWindow>): TriggerDefinition {
+fun TriggerDefinition.rescheduleEdit(nextAtMs: Long): TriggerEdit {
     val local = calendarZone?.let { zone ->
         CALENDAR_CLOCK.format(Instant.ofEpochMilli(nextAtMs).atZone(ZoneId.of(zone)))
     }
@@ -321,15 +305,12 @@ fun TriggerDefinition.rescheduledTo(nextAtMs: Long, windows: List<TriggerWindow>
     } ?: clocks.singleOrNull()
     val times = if (calendarTime == null) emptyList()
         else normalizedCalendarTimes(listOfNotNull(local) + (clocks - setOfNotNull(moved)))
-    return copy(nextAtMs = nextAtMs, enabled = enabled || slotTaken(windows), calendarTime = times.firstOrNull(), calendarTimes = times)
+    return TriggerEdit(spec.copy(calendarTime = times.firstOrNull(), calendarTimes = times), startAtMs = nextAtMs)
 }
 
-/**
- * 模型 edit 改完之后的开关,和 [rescheduledTo] 同一规则:edit 本身不拨开关(开 / 关只走 pause / resume),
- * 用户暂停的仍暂停;跑完被认领时自动关掉的一次性计划([original] 这次时段已记过账)改了时间就重新打开。
- */
-fun TriggerDefinition.reopenedIfRanAndMoved(original: TriggerDefinition, windows: List<TriggerWindow>): TriggerDefinition =
-    if (!enabled && nextAtMs != original.nextAtMs && original.slotTaken(windows)) copy(enabled = true) else this
+/** 改时间后的计划;开关的规则和其他编辑一样,见 [edited]。保存与预览共用这份转换。 */
+fun TriggerDefinition.rescheduledTo(nextAtMs: Long, windows: List<TriggerWindow>): TriggerDefinition =
+    edited(rescheduleEdit(nextAtMs), windows)
 
 /** 编辑/创建时预览:首个不早于 [afterMs] 的触发也计入,再按计划自身的时区与重复规则递进。 */
 fun upcoming(def: TriggerDefinition, afterMs: Long, count: Int): List<Long> {
@@ -390,7 +371,7 @@ class TriggerEngine(private val store: TriggerStore, private val scheduleAlarm: 
 
     /**
      * 暂停或恢复 [id];没有这个计划、或要恢复的计划这一次的时段已经记过账([slotTaken],认领过的一次性计划)时不改,返回 false:
-     * 恢复了也不会再跑,要再跑用改时间(会重新打开,见 [rescheduledTo])或立即执行(计划页对这种计划也不给开关)。
+     * 恢复了也不会再跑,要再跑用改时间(会重新打开,见 [edited])或立即执行(计划页对这种计划也不给开关)。
      */
     fun setEnabled(id: String, enabled: Boolean, nowMs: Long): Boolean {
         val trigger = store.get(id) ?: return false
@@ -401,28 +382,32 @@ class TriggerEngine(private val store: TriggerStore, private val scheduleAlarm: 
                 (it.state == TriggerWindowState.Claimed || it.state == TriggerWindowState.Dispatched) }
                 .forEach { store.mark(it.key, TriggerWindowState.Skipped, CONDITION_PLAN_DISABLED) }
         }
-        store.upsert(trigger.copy(enabled = enabled))
+        store.upsert(trigger.withState(trigger.state.copy(enabled = enabled)))
         rearm(nowMs)
         return true
     }
 
-    /** 时区变化后,跟随设备旧时区的当地时间与自定义窗口重算到新时区;显式钉了其他时区(如 UTC 价格窗口)的不动。 */
+    /**
+     * 时区变化后,跟随设备的当地钟点与自定义执行时段重算到新时区;钉在某个时区的不动。
+     * 跟不跟以存的为准([TriggerDefinition.followsDevice]);旧数据没存过的,这里按原来的猜法定一次
+     * (时区等于旧设备时区 [fromZone] 就算跟随)并存下。暂停的计划钟点先不搬,恢复后的下一次时区变化再跟上。
+     */
     fun rezone(nowMs: Long, fromZone: String, toZone: ZoneId) {
         if (fromZone == toZone.id) return
-        store.all().filter { (it.enabled && it.calendarTime != null && it.calendarZone == fromZone) ||
-            it.executionWindowZone == fromZone }
-            .forEach { t ->
-                val moveCalendar = t.enabled && t.calendarTime != null && t.calendarZone == fromZone
-                val moveExecution = t.executionWindowZone == fromZone &&
-                    !(t.executionWindowZone == DEEPSEEK_OFF_PEAK_ZONE && t.executionWindows == DEEPSEEK_OFF_PEAK_WINDOWS)
-                store.upsert(
-                    t.copy(
-                        calendarZone = if (moveCalendar) toZone.id else t.calendarZone,
-                        nextAtMs = if (moveCalendar) nextCalendarAt(t.calendarClocks(), toZone.id, t.calendarDays, nowMs) else t.nextAtMs,
-                        executionWindowZone = if (moveExecution) toZone.id else t.executionWindowZone,
-                    )
-                )
-            }
+        store.all().forEach { t ->
+            val spec = t.spec
+            val calendarFollows = spec.calendarTime?.let { spec.followsDevice ?: (spec.calendarZone == fromZone) }
+            val windowFollows = spec.customWindowZone?.let { spec.executionWindowFollowsDevice ?: (it == fromZone) }
+            val moveCalendar = t.enabled && calendarFollows == true
+            val moved = spec.copy(
+                calendarZone = if (moveCalendar) toZone.id else spec.calendarZone,
+                followsDevice = calendarFollows,
+                executionWindowZone = if (windowFollows == true) toZone.id else spec.executionWindowZone,
+                executionWindowFollowsDevice = windowFollows,
+            )
+            if (moved != spec) store.upsert(t.edited(TriggerEdit(moved, startAtMs =
+                if (moveCalendar) nextCalendarAt(t.calendarClocks(), toZone.id, t.calendarDays, nowMs) else null), store.windows()))
+        }
         rearm(nowMs)
     }
 

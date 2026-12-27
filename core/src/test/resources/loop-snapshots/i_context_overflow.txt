@@ -1,7 +1,7 @@
 outcome: Succeeded(answer=等完了, verified=false, note=null, sources=[], unconfirmed=[], reviewed=false)
 
 ## main #1
-system: len=19349 #0e27d8e0 | You are Mika, the user's personal assistant on their phone. Your job is to get ⏎…
+system: len=19041 #a8a09911 | You are Mika, the user's personal assistant on their phone. Your job is to get ⏎…
 tools: #89c59966 [wait, ask_user, request_confirmation, end_not_done, phone_system_command, phone_list_apps, phone_launch_app, phone_take_user_app, phone_set_alarm, phone_set_timer, phone_add_calendar_event, phone_calendar_bulk_insert]
 user:
   text #68045003 | 等一会儿

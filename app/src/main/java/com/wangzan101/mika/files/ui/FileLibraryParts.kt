@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.ui.components.*
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -347,7 +348,7 @@ internal fun fileBadge(name: String): Pair<ImageVector, String> {
         "XML", "YAML", "YML", "TOML", "GO", "RS", "RB", "C", "CPP", "H" -> MikaIcons.Code
         else -> MikaIcons.Doc
     }
-    return icon to ext.take(4).ifBlank { "FILE" }
+    return icon to ext.takeWhole(4).ifBlank { "FILE" }
 }
 
 /** 多选底部操作条:次按钮分享,主按钮把所选加入待发栏;进行中显示进度。 */

@@ -210,11 +210,6 @@ class TriagePlanner(
         budgetOutDay = dayOf(nowMs)
     }
 
-    /** 用户改了预算:不再认「今天已用完」,按账本重新算。 */
-    fun clearBudgetLatch() {
-        budgetOutDay = null
-    }
-
     fun budgetLatched(nowMs: Long): Boolean = budgetOutDay == dayOf(nowMs)
 
     /**

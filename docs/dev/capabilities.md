@@ -27,6 +27,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   几个进行中的任务(主任务、子任务、条件检查)静同一个 App 时,原值只认最早那份(别的任务记录里有就沿用,不把已静的值当原值),收尾时还有别的进行中任务占着就只删自己的记录、不写系统设置,最后一个收尾的写回;崩溃后 `TaskRecovery` 恢复遗留记录时同样跳过仍被进行中任务占着的,三处都在同一把锁下。
   恢复规则:原来明确是 allow/ignore/deny 等的照原样写回,没设置过的写 allow、不写 default(安卓只认 allow 才放声音),只动记录里的包。
 - **虚拟屏的方向**:虚拟屏建好后先设成全屏窗口模式(`setFullscreenWindowingMode`,有的系统默认给新屏 freeform),拿不到接口退回 `wm set-display-windowing-mode`。
+  Android 16 起主屏熄灭时顶层焦点窗口可能为空,导致系统暂停更新所有屏的无障碍窗口。内置助手为还在使用的可信任务屏共用一块临时小屏,只在主屏熄灭时打开空白的 `ScreenOffFocusActivity` 提供焦点。它不接收触摸,不计入 Mika 前台界面,主屏亮起或最后一个任务屏释放时一同销毁。不支持额外建屏的设备保留原来的任务屏和读屏结果。
   为了不抢主屏焦点,虚拟屏带 STEAL_TOP_FOCUS_DISABLED,有的系统因此不采纳后台屏上 Activity 的转屏请求,横屏 App 被缩在竖屏里加黑边。
   安卓 14 起,有 Mika 的屏时内置助手开一个方向监听(`app/cap/phone/shell/DisplayOrientationWatch.kt`):向任务管理器登记任务栈监听(ITaskStackListener),任务一变就合并成一次扫描(`CoalescedScan`,50 毫秒内的事件只扫一次);登记不上时退回每 500 毫秒扫一次,只在还有 Mika 的屏时扫,屏都放掉后停下。
   每次扫描(`ShellService.syncDisplayOrientations`)在锁里只拍一份 Mika 屏的快照,查任务、读字段、改方向都在锁外,不挡建屏、放屏;对每块 Mika 屏读最上面任务的 letterbox 字段(`appCompatTaskInfo`:15 起有 `topActivityBoundsLetterboxed`,14 直接读任务里的应用窗口宽高,但部分 letterbox 模式不填宽高);尺寸有效时按应用窗口的横竖计算,否则用监听保存的 Activity/Task requestedOrientation 判断固定横竖请求(静态 `topActivityInfo` 不反映运行时 `setRequestedOrientation`,不能替代回调),再和屏此刻的方向算出该转到哪(纯逻辑 `DisplayOrientation.rotation`,一致就不动),用隐藏接口 `IWindowManager.freezeDisplayRotation` 只锁这块屏,接口不可用时退回 `wm user-rotation -d <屏> lock <方向>`;主屏不碰。
@@ -76,12 +77,12 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   引导页除了成功,哪个阶段(等用户、正在连、失败)底部都有「稍后再说」,返回也总能离开,不把用户困在这一页。
   几项能力「替我打开无障碍」「不受省电限制」「重启后自动恢复」「自动打开无线调试」默认打开:都要靠已配对的连接才能生效,所以助手每次变成运行中(配对完、掉线重起、App 启动时已配对、开机自动恢复连上)由 `BuiltinShellRecovery.start`(`app/cap/phone/setup/BuiltinShellRecovery.kt`)看着状态,经 `RecoveryPermissions.applyPending`(`core/device/shell/RecoveryPermissions.kt`)补上用户没亲手关掉、还没生效的几项,不弹框,失败只记下给设置页说一句。
   记录(`app/settings/RecoverySettings.kt`)每项分两样:「已生效」和「用户亲手关掉」;旧版本只有前一样,没关掉过的一律按默认打开。
-  解除配对收回已生效的几项,不动用户的选择,再配对时照样自动打开,亲手关掉的仍关着;开机自动恢复看「重启后自动恢复」是否已生效。
+  界面上现在没有「解除配对」的入口:`BuiltinShell.unpair` 和 `RecoveryPermissions.revokeAll`(收回已生效的几项,不动用户的选择)的代码还在,产品路径上没有调用方。开机自动恢复看「重启后自动恢复」是否已生效。
   无障碍只加 Mika 自己的服务,别的服务不动。
   Mika 的无障碍服务可能因为两种原因停掉:进程被系统杀掉后,系统把它当成崩溃了,设置里还开着却不再绑定;被强行停止时,系统直接把它从无障碍列表里拿掉。
   `BuiltinShellRecovery.start` 同时看着系统列表里有没有 Mika 的服务、服务实例连没连上和助手的状态(都有回调,不轮询);服务没在运行超过 3 秒、又有办法写系统设置时(App 自己有修改系统设置的授权就直接写,不用等助手,无线调试关着也能修;没有授权才等助手在运行),由 `AccessibilityRepair`(`core/device/shell/AccessibilityRepair.kt`)经 `RecoveryPermissions.restartAccessibility` 把它打开:列表里没有就直接加上,有却没绑定就去掉、停一下再加回去,系统就会重新绑定;等服务连上才算修好;加回失败时把原来的列表(连同总开关)写回,仍按失败算。
   开机后用户还没解锁过一次时(`UserManager.isUserUnlocked` 为假)服务本来就绑不上,这时不修,状态卡片也只说解锁后会恢复;收到 `ACTION_USER_UNLOCKED` 后再判断一次,还没连上就照常修。
-  不分是谁关的,一律自动打开,只有在 Mika 里关掉了「替我打开无障碍」才不管;每次卡住最多试两次,还不行就停下,留给界面上手动处理的提示。
+  用户在系统设置里亲手关掉的不写回:Mika 开着时看到它从列表里没了、过了 3 秒还没回来(没了和断开分两次到、或在等的时候才没了都算),就当用户关掉的,记在 `RecoverySettings.accessibilityUserOff`(跨进程、跨重启记着),之后不再自动打开,直到用户自己再打开(系统设置里,或 Mika 状态卡的修复按钮)才清掉。这是给检测无障碍的银行、支付 App 留的出口(#1485)。强行停止时进程先被杀,看不到它出列表,下次启动时不在列表里照旧当被拿掉来修;自己去掉再加回只停一两秒,不会被当成亲手关掉。别的情况(崩溃后在列表里却没绑定、进程被杀后被拿掉)照旧自动打开;每次卡住最多试两次,还不行就停下,留给界面上手动处理的提示。
   修好了只在设置页那一项下面说一句时间。
   任务接上手机时照常等无障碍服务 5 秒;正要修或正在修(`AccessibilityRepair.phase`)就接着等到修完(最长约半分钟),放弃了才报手机不可用。
   只在安卓 12 及以上启用。
@@ -93,7 +94,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 - **Root 启动与 Root 命令**:手机本来就有 `su` 时,设置 › 高级才显示独立 Root 页(`app/settings/ui/RootSection.kt`),能力检测只看通用 `su` 路径,不执行授权请求、不识别具体 root 实现。
   助手启动没有可见开关:用户首次亲手点授权后,`RootControl` 才请求 `su 2000`,并持久化明确的 shell UID 授权结果;`RootStart.of` 在没有历史答复时始终为 Off,所以打开 App、看门狗重启或能力刷新都不会突然弹授权。
   授权后 `BuiltinShellEngine` 优先经 root 以同一个受限 shell 身份起助手,握手、口令和签名核对与无线调试相同;拒绝、无回应、身份不对或 `su` 消失后停止自动请求,只有用户再次点授权才重试。
-  无线调试配对仍存在时 root 失败可回退,USB 启动路径不变;解除配对会清掉自动启动请求,并作废尚未完成的授权回调。
+  无线调试配对仍存在时 root 失败可回退,USB 启动路径不变;`BuiltinShell.unpair` 会清掉自动启动请求,并作废尚未完成的授权回调,但现在没有入口会调它(见上面「解除配对」的说明)。
   Root 命令是另一项默认关闭的高风险设置,单独请求 UID 0 授权;只有开关与授权都有效时,主任务 `TaskRun` 才装配 `RootCapability`,子任务和条件检查不给。
   `RootCommandClass` 只让确定的只读命令直接执行,修改、删除或无法判定的命令仍走 `ActionExecutor` 的统一审批,输出统一截断。
 - **adb 身份(配对钥匙)**:Mika 自己的一把 RSA-2048 钥匙(公开指数 F4)加自签名证书(`core/device/adb/AdbIdentity.kt`),配对时把公钥交给设备,之后每次 TLS 连接出示证书,设备只认配对时那一把。
@@ -185,7 +186,8 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   设闹钟、计时器是收着的手机一组里单用就够的入口(`Entry.Alone`,不展开整组),新日程是展开整组的入口,闹钟列表在组里;风险同打开 App(只改手机上的东西、不花钱,不要确认)。
 - **滚轮选择器**:时间、日期、地区这类一格一格转的滚轮,`phone_set_wheel`(滚轮或它此刻显示的那一项的编号、要显示的值)一次调用在端口里转到位,不用模型看一眼滑一格(`core/cap/phone/SetWheel.kt`、`app/cap/phone/a11y/WheelDriver.kt`)。
   给的编号可以是滚轮,也可以是它显示的某一项(自己画的滚轮常是选中的那一项):这时滚轮是往上找到的、和这一项横向对齐的那一列(不少于三项、间距差不多,`WheelMath.column`),同一块里并排的别的滚轮(时旁边的分)不读、不拖;往上找到的能滚的容器要横向罩着这一项的正中才拿来无障碍滚(整页的滚动区不算)。
-  按控件能做什么依次试:滚轮里有输入框(原版的数字滚轮有)就把值写进去、让它失去焦点确认(因此弹出的输入法收起来),读回来;能无障碍「往前 / 往后滚」(原版数字滚轮一下一格)就读出当前值,按 `WheelSteps` 一批至多 5 下地滚、每批读回重算,数字按数差定方向、看得出循环(…58 59 00 01…)就走近的一边,第一次读回时校正「往前」是变大还是变小,值不动了:看不出循环是这一边到头、目标不在范围里(`at_end`),看得出循环(没有头)是这一下没起作用、交给拖动(`not_moving`),一下转过不止一格、来回越过目标几次就交给拖动,至多 80 下;文字列表目标在眼前按位置差,不在就往一边扫、到头反过来;都不行(App 自己画的滚轮)就读这一列看得到的几项(无障碍读不到就认屏上的字)估一格多高和当前值,手指落在这一列横向正中、往上拖从靠下的一项起(往下拖从靠上的起,可以拖出这一列),按格数慢拖(不短于 1 秒,按节奏走时末尾停稳再抬手、不甩,免得转过头),读回后按实际转过的格数校准一格多高再补拖,至多 5 轮(`WheelDrags`);拖了值不动不算到头,只有看不出循环、往要去的那边已经没有项才是 `at_end`,否则换快划(0.4 秒)再试、只差一格的拖远一点,连着 3 次不动报 `not_moving`,提示模型自己用 phone_swipe 在这一列上划。
+  量中线之前先等控件停下来(页面打开的动画里量会差一格),之后跟着页面平移走。
+  按控件能做什么依次试:滚轮里有输入框(原版的数字滚轮有)就把值写进去、让它失去焦点确认(因此弹出的输入法收起来),读回来,上下的邻居也跟着换了才算数(`WheelMath.adopted`;拿不到焦点、又能滚的不写,直接滚);能无障碍「往前 / 往后滚」(原版数字滚轮一下一格)就读出当前值,按 `WheelSteps` 一批至多 5 下(每下隔 60ms,滚轮吞掉了就改成一下一下)地滚、每批读回重算,数字按数差定方向、看得出循环(…58 59 00 01…)就走近的一边,第一次读回时校正「往前」是变大还是变小,值不动了:看不出循环是这一边到头、目标不在范围里(`at_end`),看得出循环(没有头)是这一下没起作用、交给拖动(`not_moving`),一下转过不止一格、来回越过目标几次就交给拖动,至多 80 下;文字列表目标在眼前按位置差,不在就往一边扫、到头反过来;都不行(App 自己画的滚轮)就读这一列看得到的几项(无障碍读不到就认屏上的字)估一格多高和当前值,手指落在这一列横向正中、往上拖从靠下的一项起(往下拖从靠上的起,可以拖出这一列),按格数慢拖(不短于 1 秒,按节奏走时末尾停稳再抬手、不甩,免得转过头),读回后按实际转过的格数校准一格多高再补拖,至多 5 轮(`WheelDrags`);拖了值不动不算到头,只有看不出循环、往要去的那边已经没有项才是 `at_end`,否则换快划(0.4 秒)再试、只差一格的拖远一点,连着 3 次不动报 `not_moving`,提示模型自己用 phone_swipe 在这一列上划。
   认值、方向、循环、格数、一格多高这些纯算法在 `core/cap/phone/WheelMath.kt`(`"09"` 就是 `"9"`、`"40分"` 就是 `"40"`;选中项的无障碍名字常带状态词,`"已选中，21"`、`"Selected, 21"` 就是 `"21"`,整段只有一个数时取它;文字值也按标点切开的段比;系统单独报的 stateDescription 被拼进名字时先拿掉;只有一项标着 isSelected 时它就是选中的,否则是自己的上下范围盖住中线的那一项,都没盖住(有的滚轮只报上下两格)就按上下紧挨着的两个数推出中间那一格(39、41 中间是 40,59、01 中间是 00,11、1 中间是 12,`WheelMath.between`),推不出才退回离中线最近的;每次滚动、拖动、输入之后都等停稳(隔 0.35 秒连读两次值相同)再读,读到目标后停稳了再核对一次,不对就接着转,停稳的值对上才报到了;报给模型的 `value`、`from` 只留值那一段)。
   结果给 `value`(此刻显示的)、`from`、`attempts`、`method`(text、actions、drag),没转到时报 `wheel_at_end`、`wheel_unreadable`、`wheel_not_moving`、`wheel_not_reached` 并照实给此刻显示的值。
   读屏树里像滚轮的节点标 `wheel: true`(原版数字滚轮控件,或能滚、里面三到九项短值在正中竖着等距排开的,宁可漏认,`WheelMath.looksLikeWheel`、`ScreenReader.isWheel`)。
@@ -222,6 +224,21 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
   一批动作、手机脚本遇到它就停。
 - **接管**:需要用户亲手处理(登录、验证码等)时,`hand_to_user` 发通知;用户点「我来处理」,虚拟屏上的 App 挪到主屏;处理完点「处理好了」或「我自己做完了」挪回去,Agent 先重新读界面核实再继续;「跳过」不算办成(`app/takeover/Takeover.kt`)。多个任务的接管排队。
 - **用户打开了任务正在用的 App**:用户在主屏上打开它时,安卓把它的任务挪到主屏,任务暂停在「你打开了这个 App,用完点继续」,点「继续」之后再挪回虚拟屏;Mika 不自己判断用户用完没有,免得当着用户把 App 抽走(`app/task/TaskGate.kt`,发现挪走的是 `DeviceStateWatcher` 每半秒看一眼任务在哪块屏)。定时任务这类无人在场的运行没有人在等「继续」:最多等 10 分钟,到点没人点就以「你打开了这个 App,等了 10 分钟没人点继续」失败收尾(和无人值守时解不开锁屏同一条路),不再占着手机座位;用户在场、只联系得上的运行照旧一直等。
+
+### ChatGPT Skydive
+
+用户自己的 ChatGPT 账号(Mika 不预先按套餐拦,以 ChatGPT 回的为准;被拒 403 时可能是账号没有 Skydive,也可能是请求头里的客户端版本 `SkydiveProtocol.CLIENT_VERSION` 太旧——Plus 开放后旧版本号仍一律 403,换成新的才放行——两者应答相同,页面两种都提示;被拒时 `SkydiveClientVersions` 会去读仓库 main 上的 `docs/skydive-client.json`,有更新的版本号就记下并重试一次,所以官方客户端升级后改这个文件就行,不用发版,并给「重新连接」和「换一个账号」)接 OpenAI 的实时操作模型 Skydive:画面经 WebRTC 推过去,它回桌面鼠标键盘指令,Mika 换成触屏执行。Skydive 没有开放给第三方的接口,登录借用 Codex CLI 的公开 OAuth client(回调固定 `http://localhost:1455/auth/callback`),请求头按 OpenAI 自己的 macOS 客户端写,随时可能失效;默认没有,用户登录了才有。
+
+- 协议、指令换算、会话:`core/cap/phone/skydive/`(`SkydiveProtocol` 消息格式,`SkydiveDriver` 鼠标语义换触屏,`SkydiveConnection` 握手、收消息、执行并回执,下面两种会话共用,`SkydiveSession` 任务里的一次性会话,`SkydiveLive` 实时操控页的常驻会话,`SkydiveSignIn` 登录与刷新)。
+- 安卓一侧:`app/cap/phone/skydive/`。`SkydiveWebRtc` 用 libwebrtc 推 H.264(编码器按 `org.webrtc.AnyH264EncoderFactory` 挑手机上有的 AVC 编码器,硬件优先;原生库只带 arm64-v8a,别的架构不提供 Skydive);`SkydiveStage` 是实时操控页自己的虚拟屏,指令和用户触摸都由内置助手直接注入,不走任务那套核实;打字和几根手指的手势例外,经架在这块屏上的 `AndroidScreen` 走任务那一套(同一份实现);令牌加密存在 `settings/SkydiveAccountStore`。
+- 任务里:登录了就有 `skydive_operate`(能力 id `skydive`),模型把手机屏上的一段操作整段交给它;用不了(套餐、登录失效)时回到普通手机工具。
+- 实时操控页(页面 `Route.Skydive`,`skydive/ui/SkydiveScreen.kt`,聊天页右上角 ⋯ 进入,设计稿 `docs/design/prototypes/2026-12-21-skydive-voice-v7.html`):独立一页、不进聊天记录;白底,虚拟屏上除了 Skydive 的手指(小黑箭头)什么都不放,状态写在屏下面两行。
+  - 虚拟屏上先放 Mika 的桌面页 `SkydiveHomeActivity`:顶上搜索框(中文名、英文名、包名都认;Skydive 按 Cmd+空格 直接进搜索)、一行「最近用过」(`SkydiveRecents`)、下面三列全部 App,整格可点。搜索后按回车打开排在最前面的那个。打字时话里提到了装着的 App,就把准确名字附给 Skydive(`NamedApp.kt`),开不开由它按意思决定。
+  - 底部:左边打字,中间一颗主按钮管会话(在听点了暂停、干活点了停下、暂停点了继续),右边全屏(虚拟屏铺满,顶部一条半透明胶囊显示状态)。「点中间暂停」只教前 3 次(`SkydiveTeach`)。
+  - 暂停是真正断开 Skydive(不推画面、不耗额度),虚拟屏留着;2 分钟没动静、Mika 退到后台也自动暂停,后者回来自动续上(`SkydiveController`)。
+  - 每次连上先发一条只给它看的说明(`SkydiveProtocol.phonePrimer`):这是安卓手机;点了输入框直接打字(虚拟屏上不弹键盘、不显示光标,它看不到就不敢打字);发消息点发送按钮;返回用左上角箭头。任务里的 `skydive_operate` 同样带上;怎么开 App 那句按这块屏有没有自己的桌面(`SkydivePort.launcher`)给,任务的屏没有。
+  - 执行:滑动按距离定时长、终点停一下再抬手(不甩,`SkydiveDriver.settledStroke`);点在空白时靠到 24dp 内最近的可点控件(`TapSnap`);打字走任务的 `TextInput.insertText`:在光标处接着打(原有的字留着),读得到输入框就整框写入并读回核对,读不到(App 自己画的框)才粘贴并比对前后画面确认;无障碍没开时只发 Ctrl+V。快捷键它分三条发(`computer.hold` cmd、`computer.press` character=a、`computer.release`,release 和松开鼠标是同一条;系统快捷键按名字发,如 `computer.hotkey` name=spotlight),走 `ScreenPort.pressChord`(Cmd 当 Ctrl;内置助手目前只会按住 Ctrl),按不了就回失败,不把字符打进输入框。
+  - Skydive 在这个模式下不开口说话(实测没有声音),声音开关只在右上角 ⋯ 里。
 
 ## web:内置浏览器
 
@@ -329,7 +346,7 @@ AI 电话能力在 `core/calls/`(§19([calls.md](calls.md)))。
 ## sandbox:Linux 沙箱
 
 - 基于 PRoot 和 Alpine 3.22 的运行环境,随 APK 自带,App 启动时在后台离线解包(`app/cap/sandbox/RuntimePreparer.kt`、`RootfsInstaller.kt`);Mika 升级后自动重新解包。沙箱程序只有 arm64 版本,其他设备显示「此设备不支持(需要 arm64)」,模型也被告知不用这组工具。来源与构建见 `tools/sandbox/README.md`。
-- 每个对话一个工作区,沙箱里是 `/workspace`,跨消息保留;聊天里附加的文件放进 `/workspace/inbox/`;`share_file` 把文件交给用户:默认放进这段对话(复制到 Mika 私有的 `files/conversation-files/<对话>/`,`app/chat/KeptFiles.kt`,经 `AttachFilesProvider` 的只读地址打开),对话里显示为文件卡片、侧栏「文件」也列着,对话删掉时一起删;用户要存到手机时(`download: true`,或查看页顶栏的「存到手机」)才存进「下载/Mika」;没有对话的沙箱(终端)和 `mika share` 照旧存进「下载/Mika」;点卡片时网页、Markdown、PDF、图片和文本类文件在 App 里的查看页打开(`FileViewerActivity`,见第 15 节([ui.md](ui.md))),其余交给系统里能打开它的 App。
+- 每个对话一个工作区,沙箱里是 `/workspace`,跨消息保留;聊天里附加的文件放进 `/workspace/inbox/`;`share_file` 把文件交给用户:默认放进这段对话(复制到 Mika 私有的 `files/conversation-files/<对话>/`,`app/chat/KeptFiles.kt`,经 `AttachFilesProvider` 的只读地址打开),对话里显示为文件卡片、侧栏「文件」也列着,对话删掉时一起删(分支和原对话共用同一份文件,别的对话还在引用的那份留着,删到最后一段引用它的对话才删);用户要存到手机时(`download: true`,或查看页顶栏的「存到手机」)才存进「下载/Mika」;没有对话的沙箱(终端)和 `mika share` 照旧存进「下载/Mika」;点卡片时网页、Markdown、PDF、图片和文本类文件在 App 里的查看页打开(`FileViewerActivity`,见第 15 节([ui.md](ui.md))),其余交给系统里能打开它的 App。
 - 默认联网,设置 → 高级 → 运行环境里关闭「允许脚本联网」后才断网;设备无法隔离网络时,只有打开「允许脚本联网」才能运行(`AndroidSandbox`、`AdvancedSection` 的提示)。每个任务有累计运行时间预算,同一条命令反复失败会被叫停(`core/cap/sandbox/SandboxGuard.kt`)。
 - **网络代理**:用的是设置 › 高级的「网络代理」(见architecture.md 第 12 节「网络代理」),这一页不再重复显示。只在允许联网的命令里给(`AndroidSandbox` 不联网时传空),经 `ProcRunner.env` 放进 `http_proxy`/`https_proxy`/`all_proxy`(大小写各一份)和 `no_proxy`(`LocalHosts.NO_PROXY`:本机、局域网网段和后缀直连);`https://` 代理只有这里的命令用得上。
 - **已用空间**:同一页下面一组(`SandboxUsageReader`,`app/cap/sandbox/SandboxUsage.kt`):合计、运行环境、技能、对话的工作区各占多少,再按对话列出工作区(按对话标题,对话已删掉的写「已删除的对话」,大的在前)。
@@ -389,7 +406,7 @@ App 侧 `settings/VideoSelection.kt` 的 `VideoProviders` 按登记表筛服务�
 `history_read`(`core/general/HistoryRead.kt`)让模型自己查:不带 `turn` 列出之前的轮次(新的在前,最多 20 轮:第几轮、用户原话、结局、开始时刻、还有没有详细记录);带 `turn`(1 = 刚过去的那一轮)读那一轮的完整结局、用户中途插的话、Mika 的进度说明(带了调用的回复里的字)和读到的原文(运行记录里的 `observed`,同样的原文只给一次),按条分页(`offset` / `nextOffset`,一页约 8,000 字,一条最多 2,000 字),不带截图。
 只认这次运行开局带来的、同一个对话的轮次(`RunSpec.priorTurns` 里的 `Turn.runId`),别的对话、别的运行查不到;只读。
 原文取自运行记录(`core/run/record/RunRecords.kt`,app 一侧是 `RunRecordStore.reader()`,在 IO 线程上读),落盘时已脱敏、截短,读出来原样给;网页一类不可信的照样包进 `<untrusted>`。
-读到的原文作为观察交给核查(来源记为 `history`),回答里用到之前读到的值时有据可查。
+读到的原文作为观察记进证据账本(来源记为 `history`),回答里用到之前读到的值时来源找得到。
 运行记录只留最近 30 次,更早的那一轮只剩结局(`recorded=false`)。
 有运行记录、之前有记过运行的轮次时才提供,这时上文末尾多一句提示(`feedback/loop.md` 里的 history_hint 一条)。
 子任务没有之前的轮次,不提供。

@@ -99,7 +99,7 @@ class QuoteMessageTest {
         )
         val sent = QuoteMessage.compose(q, "那要带伞吗")
         assertEquals(
-            "> [Quoting your earlier reply]\n> 1. 明天上午有小雨\n>    批注：这里的明天指哪天？\n> 2. 建议带伞，午后转晴\n\n那要带伞吗",
+            "> [Quoting your earlier reply]\n> 1. 明天上午有小雨\n>批注：这里的明天指哪天？\n> 2. 建议带伞，午后转晴\n\n那要带伞吗",
             sent,
         )
         val p = QuoteMessage.parseQuotes(sent)
@@ -133,7 +133,7 @@ class QuoteMessageTest {
         )
         val sent = QuoteMessage.compose(q, "继续")
         assertEquals(
-            "> [Quoting your earlier reply]\n> 1. 1. 首先\n>    2. 其次\n>    批注：展开讲讲\n\n继续",
+            "> [Quoting your earlier reply]\n> 1. 1. 首先\n>    2. 其次\n>批注：展开讲讲\n\n继续",
             sent,
         )
         assertEquals(q, QuoteMessage.parseQuotes(sent).quotes)
@@ -181,6 +181,33 @@ class QuoteMessageTest {
             p.quotes,
         )
         assertEquals("话", p.words)
+    }
+
+    @Test fun ambiguousPassagesRemainOneQuoteAndNeverBecomeUserWords() {
+        val passages = listOf(
+            "1. 第一项\n普通续行\n2. 第二项",
+            "批注：这是原文",
+            "4. 第四项\n5. 第五项",
+            "1. 第一项\n3. 第三项",
+            "1. 第一项\n1. 又一项",
+            "1. 示例\n   批注：第一行\n   批注：第二行",
+            "1. 示例\n   批注：原文\n   后面还有一行",
+        )
+        for (passage in passages) {
+            val raw = QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Mika, passage), "继续")
+            val parsed = QuoteMessage.parseQuotes(raw)
+            assertEquals(passage, "继续", parsed.words)
+            assertEquals(passage, listOf(QuoteMessage.AnnotatedQuote(passage)), parsed.quotes?.items)
+            assertEquals(raw, QuoteMessage.compose(parsed.quotes!!, parsed.words))
+        }
+    }
+
+    @Test fun numberedLinesInUserWordsDoNotChangeTheQuote() {
+        val body = "> 2. 这是我的问题\n> 3. 还有一个问题"
+        val raw = QuoteMessage.compose(QuoteMessage.Quote(QuoteMessage.From.Mika, "1. 这是原文"), body)
+        val parsed = QuoteMessage.parseQuotes(raw)
+        assertEquals("1. 这是原文", parsed.quotes?.items?.single()?.text)
+        assertEquals(body, parsed.words)
     }
 
     @Test fun parseQuotesWithoutQuoteReturnsNull() {

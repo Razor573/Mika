@@ -1,5 +1,6 @@
 package com.wangzan101.mika.frontdesk
 
+import com.wangzan101.mika.core.workspace.FileNames
 import android.net.Uri
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
@@ -20,10 +21,12 @@ import com.wangzan101.mika.core.frontdesk.DeskReport
 import com.wangzan101.mika.core.frontdesk.DeskSurface
 import com.wangzan101.mika.core.frontdesk.DeskTaskView
 import com.wangzan101.mika.core.frontdesk.DeskTranscript
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.remote.ClientHolds
 import com.wangzan101.mika.core.remote.ExternalDesk
 import com.wangzan101.mika.core.remote.RemoteUploads
 import com.wangzan101.mika.core.remote.Upload
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.i18n.tr
 import kotlinx.coroutines.CoroutineScope
@@ -268,7 +271,7 @@ class ExternalDeskEntry(
             }
 
             private fun located(turn: Int, kind: String, path: String, workspaces: List<String>) =
-                Located(turn, DeskTranscript.Item(idOf(kind.take(1), path + workspaces.joinToString()), path.substringAfterLast('/'), null, kind), path = path, workspaces = workspaces)
+                Located(turn, DeskTranscript.Item(idOf(kind.takeWhole(1), path + workspaces.joinToString()), path.substringAfterLast('/'), null, kind), path = path, workspaces = workspaces)
         }
 
         fun read(app: MikaApp, offset: Long): ExternalDesk.FileChunk {
@@ -313,7 +316,7 @@ class ExternalDeskEntry(
             kotlinx.coroutines.runBlocking {
                 dirs.tree.shared {
                     list.map { u ->
-                        val (name, out) = dirs.gate.createNumbered(root, INBOX, ShareRules.fitName(u.name.takeIf(ShareRules::plainName) ?: "file"))
+                        val (name, out) = dirs.gate.createNumbered(root, INBOX, FileNames.fit(u.name.takeIf(ShareRules::plainName) ?: "file"))
                         out.use { g -> u.path.inputStream().use { "/workspace/$INBOX/$name" to it.copyTo(g.output()) } }
                     }
                 }
@@ -340,7 +343,7 @@ class ExternalDeskEntry(
 
         override suspend fun deliver(report: DeskReport): Boolean {
             if (report.event is DeskEvent.NeedsAction) return false
-            runCatching { rows.record(conversation, report) }.onFailure { MikaLog.w(TAG, "could not write a report row", it) }
+            runSuspendCatching { rows.record(conversation, report) }.onFailure { MikaLog.w(TAG, "could not write a report row", it) }
             return true
         }
     }
@@ -382,7 +385,7 @@ class ExternalDeskEntry(
         }
 
         fun mimeOf(name: String): String =
-            android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+            com.wangzan101.mika.media.Mimes.ofName(name) ?: "application/octet-stream"
     }
 }
 

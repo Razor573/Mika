@@ -7,10 +7,14 @@ import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Companion.NO_FOCUS
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Companion.QUIET_MS
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Companion.SAME_FIELD_SIZE
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Companion.SEARCH_WORDS
+import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Companion.SEARCH_WORDS_BEYOND
+import com.wangzan101.mika.core.screen.words.UiText
+import com.wangzan101.mika.core.screen.words.UiWords
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.Field
 import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.FieldShape
 import com.wangzan101.mika.core.screen.uistate.RELOCATE_MAX_SHIFT
 import com.wangzan101.mika.core.screen.uistate.Relocation
+import com.wangzan101.mika.core.screen.uistate.nudged
 import com.wangzan101.mika.core.screen.uistate.relocate
 import kotlin.math.min
 
@@ -25,6 +29,7 @@ internal fun AndroidScreen.resolve(ref: String, snapshotId: String): Pair<Access
         is NodeIds.Lookup.Unknown -> return null
         is NodeIds.Lookup.Current -> {
             if (unchanged(l.entry)) return l.entry.node to null
+            if (moved(l.entry)) return l.entry.node to null
             l.entry to l.snapshot
         }
         is NodeIds.Lookup.Old -> l.entry to l.snapshot
@@ -44,6 +49,14 @@ internal fun AndroidScreen.unchanged(entry: NodeEntry): Boolean {
     return now == entry.locator.copy(context = null)
 }
 
+/** 没有名字的控件还是原来那个节点,只是挪了一小段(见 [nudged])。 */
+private fun AndroidScreen.moved(entry: NodeEntry): Boolean {
+    val n = entry.node
+    if (!n.refresh()) return false
+    val now = ScreenReader.locatorOf(n, screenWidth, screenHeight) ?: return false
+    return nudged(entry.locator, now, min(screenWidth, screenHeight))
+}
+
 
 /**
  * 找要输入的框。给了编号:元素本身或它里面的输入框;都不是、而它看上去是输入入口(首页那条「假搜索框」:
@@ -61,10 +74,9 @@ internal suspend fun AndroidScreen.findField(ref: String?, snapshotId: String?, 
         }
         if (!tapToFocus || !looksLikeInputEntry(node)) return Field.Missing("not_editable")
         val focusedBefore = focusedEditable()
-        val clicked = withEventClock { clock ->
-            clock.mark()
-            click(node).also { if (it) clock.awaitQuiet(QUIET_MS, FOCUS_WAIT_MS) }
-        }
+        val clock = eventClock()
+        clock.mark()
+        val clicked = click(node).also { if (it) clock.awaitQuiet(QUIET_MS, FOCUS_WAIT_MS) }
         val now = focusedField()
         return when {
             clicked && now is Field.Found && now.node != focusedBefore ->
@@ -95,7 +107,8 @@ internal fun AndroidScreen.looksLikeInputEntry(n: AccessibilityNodeInfo): Boolea
     if (cls.endsWith("Button")) return false
     if (ScreenReader.placeholderOf(n) != null || !n.hintText.isNullOrBlank()) return true
     val name = ScreenReader.ownLabel(n) ?: ScreenReader.ownLabel(target) ?: return false
-    return SEARCH_WORDS.any { name.contains(it, ignoreCase = true) }
+    val folded = UiText.fold(name)
+    return SEARCH_WORDS.any { it in folded } || UiWords.mentioned(folded, SEARCH_WORDS_BEYOND) != null
 }
 
 /**

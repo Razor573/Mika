@@ -1,6 +1,7 @@
 package com.wangzan101.mika.voice
 
 import com.wangzan101.mika.core.model.ModelError
+import com.wangzan101.mika.core.net.NetProxy
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -30,11 +31,13 @@ import okio.ByteString.Companion.toByteString
 
 /**
  * 流式识别(豆包、自建 Fun-ASR、百炼)共用的一个 client,也就只有一个连接池。
- * 独立于对话模型的 client:不跟随重定向(凭据只发往填的那个地址),读不设超时(说话时可能很久没有结果),不自动重试。
+ * 独立于对话模型的 client,同样走设置 › 网络代理:不跟随重定向(凭据只发往填的那个地址),读不设超时(说话时可能很久没有结果),不自动重试。
  */
-internal val streamingAsrHttp: OkHttpClient = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
-    .readTimeout(0, TimeUnit.MILLISECONDS).followRedirects(false).followSslRedirects(false)
-    .retryOnConnectionFailure(false).build()
+internal val streamingAsrHttp: OkHttpClient = NetProxy.shared.client(
+    OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS).followRedirects(false).followSslRedirects(false)
+        .retryOnConnectionFailure(false),
+)
 
 /** 连好的识别 WebSocket:服务端消息进有界的 [incoming],连接断了就关上(异常断开时带着原因)。 */
 internal class AsrWebSocket<T>(val incoming: Channel<T>, private val socket: WebSocket) {

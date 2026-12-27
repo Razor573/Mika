@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.learn.skills
 
 import com.wangzan101.mika.core.learn.memory.NumberText
 import com.wangzan101.mika.core.miniapp.PageValues
+import com.wangzan101.mika.core.safety.gate.CurrencyMarks
 
 /**
  * 沉淀技能时去掉这一次的具体值:目标与回答里引号内的内容、2 位以上的数字串、金额;
@@ -13,7 +14,7 @@ object SkillRedactor {
 
     private val QUOTED = listOf("「", "」", "『", "』", "“", "”", "\"", "\"", "‘", "’", "《", "》")
         .chunked(2).map { (open, close) -> Regex(Regex.escape(open) + "([^" + Regex.escape(close) + "\\n]+)" + Regex.escape(close)) }
-    private val AMOUNT = Regex("[¥$]\\s*\\d+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?\\s*(?:元|块钱|块|万元|万|美元)")
+    private val AMOUNT = Regex(CurrencyMarks.SYMBOL + "\\s*\\d+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?\\s*(?:元|块钱|块|万元|万|美元)")
     private val DIGITS = Regex("\\d{2,}")
     private val ONLY_DIGITS = Regex("\\d+")
     private val PIECE_SPLIT = Regex("[\\s,.:;!?、。·]+")

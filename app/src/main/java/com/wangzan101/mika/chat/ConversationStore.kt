@@ -1,13 +1,15 @@
 package com.wangzan101.mika.chat
 
-import com.wangzan101.mika.cap.sandbox.SharedFile
 import android.content.Context
+import com.wangzan101.mika.cap.sandbox.SharedFile
 import com.wangzan101.mika.core.agent.NoticeTurn
 import com.wangzan101.mika.core.run.record.RunMetricsStore
 import com.wangzan101.mika.core.model.usage.ConversationMeter
 import com.wangzan101.mika.core.model.usage.ConversationUsage
+import com.wangzan101.mika.core.remote.RemoteTaskService
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import com.wangzan101.mika.settings.ModelChoice
 import com.wangzan101.mika.settings.PersonaStore
 import com.wangzan101.mika.core.agent.GeneratedAudio
@@ -46,12 +48,18 @@ import java.nio.file.LinkOption
 import java.util.UUID
 
 /** 每个对话一个小 JSON 文件,放在 App 私有目录;重启后仍在。 */
-class ConversationStore(
+class ConversationStore private constructor(
     private val dir: File,
-    private val clock: () -> Long = System::currentTimeMillis,
-    private val readConversation: (File) -> String = { it.readText() },
+    private val clock: () -> Long,
+    private val readConversation: (File) -> String,
+    private val keptFiles: KeptFiles.History?,
 ) {
-    constructor(context: Context) : this(File(context.filesDir, "conversations"))
+    constructor(dir: File, clock: () -> Long = System::currentTimeMillis, readConversation: (File) -> String = { it.readText() }) :
+        this(dir, clock, readConversation, null)
+
+    internal constructor(dir: File, keptFiles: KeptFiles.History) : this(dir, System::currentTimeMillis, { it.readText() }, keptFiles)
+
+    constructor(context: Context) : this(File(context.filesDir, "conversations"), KeptFiles.history(context))
 
     fun newConversation(): String = UUID.randomUUID().toString()
 
@@ -65,7 +73,7 @@ class ConversationStore(
 
     fun meter(id: String) = ConversationMeter { change -> updateUsage(id, change) }
 
-    private fun usageFile(id: String) = File(dir, "${file(id).name}.usage")
+    private fun usageFile(id: String) = sidecar(ConversationSidecar.USAGE, id)
 
     @Synchronized
     internal fun usageSnapshot(id: String): ConversationUsage {
@@ -97,7 +105,7 @@ class ConversationStore(
         val next = change(old)
         if (old == next) return false
         dir.mkdirs()
-        AtomicFiles.write(usageFile(id), usageJson.encodeToString(ConversationUsage.serializer(), next), durable = false)
+        writeSidecar(ConversationSidecar.USAGE, id, usageJson.encodeToString(ConversationUsage.serializer(), next))
         return true
     }
 
@@ -133,7 +141,7 @@ class ConversationStore(
         }
         if (target == _current.value) return
         dir.mkdirs()
-        runCatching {
+        runCatchingLogged("current conversation write") {
             when (target) {
                 null -> currentFile().delete()
                 CurrentChat.Fresh -> currentFile().writeText(CURRENT_FRESH)
@@ -232,6 +240,8 @@ class ConversationStore(
         val mainConfigId: String? = null,
         /** 第一句是经哪个 AI 说的([Turn.via]);读过正文才有。 */
         val firstVia: String? = null,
+        /** 第一句说的时刻([Turn.atMs]);读过正文才有。 */
+        val firstAtMs: Long? = null,
     )
 
     /** 摘要表;null 表示还没加载。只在本类的锁内读写。 */
@@ -241,7 +251,7 @@ class ConversationStore(
 
     private fun Meta.withRecords(records: List<Pair<Turn, List<SharedFile>>>?, modified: Long) = copy(
         saved = true, bodyKnown = true, first = records?.firstOrNull()?.first?.userText, firstVia = records?.firstOrNull()?.first?.via,
-        turnCount = records?.size ?: 0, updatedAt = modified,
+        firstAtMs = records?.firstOrNull()?.first?.atMs, turnCount = records?.size ?: 0, updatedAt = modified,
         memoryIds = records.orEmpty().flatMapTo(mutableSetOf()) { (t, _) -> t.memoryNotes.map { it.memoryId } + t.usedMemory },
     )
 
@@ -263,14 +273,21 @@ class ConversationStore(
         return m.withRecords(records, modified).also { next -> metas?.let { if (it.containsKey(id)) it[id] = next } }
     }
 
-    /** 从盘上读一个对话的旁挂文件和文件时间;不读正文(见 [withBody])。 */
-    private fun readMeta(id: String): Meta {
+    /**
+     * 从盘上读一个对话的旁挂文件和文件时间;不读正文(见 [withBody])。
+     * [present] 是已经列出来的目录文件名:给了就只读名字在里面的那几种,不逐个去探不存在的文件。
+     */
+    private fun readMeta(id: String, present: Set<String>? = null): Meta {
+        fun <T> at(kind: ConversationSidecar, read: (String) -> T?): T? =
+            if (present == null || kind.name(id) in present) read(id) else null
         val f = file(id)
-        val base = if (f.isFile) Meta(saved = true, updatedAt = f.lastModified()) else Meta()
+        val base = if ((present == null || f.name in present) && f.isFile) Meta(saved = true, updatedAt = f.lastModified()) else Meta()
         return base.copy(
-            title = title(id), pinnedAt = pinnedAt(id), page = pageOrigin(id), branch = branchOrigin(id),
-            archivedAt = archivedAt(id), restoredAt = restoredAt(id), projectId = projectId(id),
-            deskParent = deskParent(id), mainConfigId = mainConfigId(id),
+            title = at(ConversationSidecar.TITLE) { title(it) }, pinnedAt = at(ConversationSidecar.PIN) { pinnedAt(it) },
+            page = at(ConversationSidecar.PAGE) { pageOrigin(it) }, branch = at(ConversationSidecar.BRANCH) { branchOrigin(it) },
+            archivedAt = at(ConversationSidecar.ARCHIVE) { archivedAt(it) }, restoredAt = at(ConversationSidecar.RESTORED) { restoredAt(it) },
+            projectId = at(ConversationSidecar.PROJECT) { projectId(it) }, deskParent = at(ConversationSidecar.DESK_PARENT) { deskParent(it) },
+            mainConfigId = at(ConversationSidecar.SETTINGS) { mainConfigId(it) },
         )
     }
 
@@ -280,9 +297,10 @@ class ConversationStore(
             if (metas != null) return
             if (touchedWhileLoading == null) touchedWhileLoading = mutableSetOf()
         }
-        val ids = dir.list().orEmpty().mapNotNullTo(sortedSetOf()) { n -> n.substringBefore('.', "").takeIf(String::isNotEmpty) }
+        val names = dir.list().orEmpty().toHashSet()
+        val ids = names.mapNotNullTo(sortedSetOf()) { n -> n.substringBefore('.', "").takeIf(String::isNotEmpty) }
         val built = mutableMapOf<String, Meta>()
-        ids.forEach { id -> readMeta(id).takeIf { it != Meta() }?.let { built[id] = it } }
+        ids.forEach { id -> readMeta(id, names).takeIf { it != Meta() }?.let { built[id] = it } }
         synchronized(this) {
             if (metas != null) return
             touchedWhileLoading.orEmpty().forEach { id ->
@@ -337,7 +355,7 @@ class ConversationStore(
     @Synchronized
     fun epoch(conversationId: String): Long = readEpoch(conversationId)
 
-    private fun epochFile(id: String) = File(dir, "${safe(id)}.epoch")
+    private fun epochFile(id: String) = sidecar(ConversationSidecar.EPOCH, id)
 
     private fun readEpoch(conversationId: String): Long =
         runCatching { epochFile(conversationId).takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull() }.getOrNull() ?: 0L
@@ -345,16 +363,14 @@ class ConversationStore(
     /** 把代次落盘(改名前落盘,断电也不会留下半个);落不了盘返回 false,调用方就不能接着删历史。 */
     private fun writeEpoch(conversationId: String, value: Long): Boolean {
         dir.mkdirs()
-        return runCatching {
-            AtomicFiles.write(epochFile(conversationId), value.toString(), durable = true, move = AtomicFiles.Move.Atomic)
-        }.getOrDefault(false)
+        return runCatchingLogged("conversation epoch write") { writeSidecar(ConversationSidecar.EPOCH, conversationId, value.toString()) }.getOrDefault(false)
     }
 
     /**
      * 删掉一个对话存下的一切:对话文件、标题、置顶、网页来源、分支来源,以及写到一半的临时文件和挪到一边的损坏文件。
      * 删之前先把代次持久加一(和写入同一把锁):旧任务随后收尾或恢复补写的那一轮,因代次过期被丢弃,不会把对话写回来。
      * 代次写不进去就不删,不会出现「历史删了、代次还是旧的」;代次文件本身不在删除范围里,删完仍然留着。
-     * 删了什么都发一次 [changes] 和 [deletions]。
+     * 删完后清理已没有历史引用的私有文件，并发出 [changes] 和 [deletions]。
      * 对话的工作区、定时任务、在跑的任务不归这里管,见 [ConversationDeleter]。
      */
     @Synchronized
@@ -365,13 +381,12 @@ class ConversationStore(
             throw IOException("Cannot persist conversation epoch")
         }
         bumpArchiveVersion(conversationId)
+        val removedFiles = if (keptFiles == null) emptyList() else {
+            runCatching { records(conversationId).flatMap { it.second } }.getOrDefault(emptyList())
+        }
         val main = file(conversationId).name
-        val metadata = setOf(titleFile(conversationId).name, pinFile(conversationId).name,
-            pageFile(conversationId).name, branchFile(conversationId).name, branchFile(conversationId).name + ".tmp", archiveFile(conversationId).name,
-            restoreFile(conversationId).name, personaFile(conversationId).name, personaFile(conversationId).name + ".tmp",
-            projectFile(conversationId).name, projectFile(conversationId).name + ".tmp", deskParentFile(conversationId).name,
-            settingsFile(conversationId).name, settingsFile(conversationId).name + ".tmp")
-        val files = dir.listFiles { f -> f.name == main || f.name.startsWith("$main.") || f.name in metadata }
+        val removed = ConversationSidecar.removedWith(safe(conversationId))
+        val files = dir.listFiles { f -> removed(f.name) }
             ?: if (Files.notExists(dir.toPath())) emptyArray() else throw IOException("Cannot list conversation files")
         // Leave the history in place if any of its companion files cannot be removed.
         files.sortedBy { it.name == main }.forEach { file ->
@@ -379,17 +394,45 @@ class ConversationStore(
             if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) throw IOException("Unexpected conversation directory: ${file.name}")
             Files.deleteIfExists(path)
         }
+        cleanKeptFiles(conversationId, removedFiles, deleting = true)
         usageRevision.value++
         deleted += safe(conversationId)
         liveDeskParents.remove(safe(conversationId))
         pendingSettings.remove(safe(conversationId))
         messageTimes.remove(main)
+        cache.drop(main)
         touchedWhileLoading?.add(safe(conversationId))
         metas?.remove(safe(conversationId))
         // 删掉的正是用户此刻在的那个:不再指着它,胶囊回落到最近那个
         if (_current.value == CurrentChat.Open(safe(conversationId))) setCurrent(null)
         _changes.tryEmit(conversationId)
         _deletions.tryEmit(conversationId)
+    }
+
+    /** 先写历史，再在同一把锁内检查剩下的引用；有对话读不到时保留候选文件。 */
+    private fun cleanKeptFiles(conversationId: String, removed: List<SharedFile>, deleting: Boolean = false) {
+        val kept = keptFiles ?: return
+        runCatching {
+            val candidates = removed.mapNotNullTo(mutableSetOf()) {
+                kept.file(it.uri)?.takeIf { file -> deleting || !kept.isOwnedBy(file, conversationId) }
+            }
+            if (deleting) candidates += kept.owned(conversationId)
+            // 远程回执在原对话删除时才清除；编辑重发截掉的轮次不影响电脑下载。
+            candidates.removeAll { candidate ->
+                val owner = kept.ownerId(candidate)
+                RemoteTaskService.isConversation(owner) && !Files.notExists(file(owner).toPath(), LinkOption.NOFOLLOW_LINKS)
+            }
+            if (candidates.isEmpty()) return
+            val remaining = allRecords()
+            if (remaining.hasReadFailures) return
+            for ((_, records) in remaining.conversations) {
+                for ((_, files) in records) {
+                    files.forEach { kept.file(it.uri)?.let(candidates::remove) }
+                }
+                if (candidates.isEmpty()) return
+            }
+            candidates.forEach { kept.delete(it) }
+        }
     }
 
     /**
@@ -400,7 +443,7 @@ class ConversationStore(
     fun setTitle(conversationId: String, title: String): Boolean {
         if (title(conversationId) != null) return false
         val ok = writeTitle(conversationId, title)
-        if (ok) runCatching { autoTitleFile(conversationId).writeText("") }
+        if (ok) runCatchingLogged("conversation title auto write") { writeSidecar(ConversationSidecar.TITLE_AUTO, conversationId, "") }
         return ok
     }
 
@@ -420,7 +463,7 @@ class ConversationStore(
         val t = title.trim()
         if (t.isEmpty() || safe(conversationId) in deleted) return false
         dir.mkdirs()
-        val ok = runCatching { titleFile(conversationId).writeText(t) }.isSuccess
+        val ok = runCatchingLogged("conversation title write") { writeSidecar(ConversationSidecar.TITLE, conversationId, t) }.isSuccess
         touch(conversationId) { it.copy(title = title(conversationId)) }
         if (ok) _changes.tryEmit(conversationId)
         return ok
@@ -439,7 +482,7 @@ class ConversationStore(
         val f = pinFile(conversationId)
         val ok = if (pinned) {
             dir.mkdirs()
-            runCatching { f.writeText(at.toString()) }.isSuccess
+            runCatchingLogged("conversation pin write") { writeSidecar(ConversationSidecar.PIN, conversationId, at.toString()) }.isSuccess
         } else !f.exists() || f.delete()
         touch(conversationId) { it.copy(pinnedAt = pinnedAt(conversationId)) }
         if (ok) _changes.tryEmit(conversationId)
@@ -467,22 +510,16 @@ class ConversationStore(
         val f = archiveFile(conversationId)
         val ok = if (archived) {
             dir.mkdirs()
-            runCatching { f.writeText(at.toString()) }.isSuccess
+            runCatchingLogged("conversation archive write") { writeSidecar(ConversationSidecar.ARCHIVE, conversationId, at.toString()) }.isSuccess
         } else {
             val removed = !f.exists() || f.delete()
             // 手动恢复的时间单独记着
-            if (removed && dir.isDirectory) runCatching { restoreFile(conversationId).writeText(at.toString()) }
+            if (removed && dir.isDirectory) runCatchingLogged("conversation restored write") { writeSidecar(ConversationSidecar.RESTORED, conversationId, at.toString()) }
             removed
         }
         touch(conversationId) { it.copy(archivedAt = archivedAt(conversationId), restoredAt = restoredAt(conversationId)) }
         if (ok) _changes.tryEmit(conversationId)
         return ok
-    }
-
-    /** 消息时间缺失的旧记录使用文件时间；后台补写不应改变有时间记录的最后消息时间。 */
-    private fun lastMessageAt(f: File): Long? {
-        val records = read(f)?.takeIf { it.isNotEmpty() } ?: return null
-        return records.maxOf { it.first.atMs ?: f.lastModified() }
     }
 
     /**
@@ -502,7 +539,7 @@ class ConversationStore(
         if (safe(conversationId) in deleted) return false
         dir.mkdirs()
         val json = buildJsonObject { put("url", origin.url); put("host", origin.host); put("title", origin.title) }
-        val ok = runCatching { pageFile(conversationId).writeText(json.toString()) }.isSuccess
+        val ok = runCatchingLogged("conversation page write") { writeSidecar(ConversationSidecar.PAGE, conversationId, json.toString()) }.isSuccess
         touch(conversationId) { it.copy(page = pageOrigin(conversationId)) }
         if (ok) _changes.tryEmit(conversationId)
         return ok
@@ -558,9 +595,7 @@ class ConversationStore(
             })
         }
         dir.mkdirs()
-        val ok = runCatching {
-            AtomicFiles.write(f, json.toString(), durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
-        }.isSuccess
+        val ok = runCatchingLogged("conversation persona write") { writeSidecar(ConversationSidecar.PERSONA, conversationId, json.toString()) }.isSuccess
         if (ok) _changes.tryEmit(conversationId)
         return ok
     }
@@ -591,7 +626,7 @@ class ConversationStore(
         if (safe(child) in deleted || safe(parent).isEmpty()) return
         dir.mkdirs()
         liveDeskParents += safe(parent)
-        val ok = runCatching { deskParentFile(child).writeText(safe(parent)) }.isSuccess
+        val ok = runCatchingLogged("conversation desk parent write") { writeSidecar(ConversationSidecar.DESK_PARENT, child, safe(parent)) }.isSuccess
         touch(child) { it.copy(deskParent = deskParent(child)) }
         if (ok) _changes.tryEmit(child)
     }
@@ -645,9 +680,7 @@ class ConversationStore(
         }
         if (!ProjectStore.isValidId(projectId)) return false
         dir.mkdirs()
-        val ok = runCatching {
-            AtomicFiles.write(f, projectId, durable = false, move = AtomicFiles.Move.AtomicThenRename, fallback = AtomicFiles.Fallback.WriteDirect)
-        }.isSuccess
+        val ok = runCatchingLogged("conversation project write") { writeSidecar(ConversationSidecar.PROJECT, conversationId, projectId) }.isSuccess
         touch(conversationId) { it.copy(projectId = projectId(conversationId)) }
         if (ok) _changes.tryEmit(conversationId)
         return ok
@@ -663,15 +696,11 @@ class ConversationStore(
 
     @Synchronized internal fun pendingMainChoice(id: String?): ModelChoice? = pendingSettings[id]?.main
 
-    /** 未物化对话暂存的整份设置（主模型、思考档位）；没有为 null。 */
+    /** 未物化对话暂存的整份设置；没有为 null。 */
     @Synchronized internal fun pendingSettings(id: String?): ConversationSettings? = pendingSettings[id]
 
     @Synchronized internal fun setPendingSettings(id: String?, settings: ConversationSettings) {
         pendingSettings[id] = settings
-    }
-
-    @Synchronized internal fun setPendingMainChoice(id: String?, choice: ModelChoice?) {
-        pendingSettings[id] = (pendingSettings[id] ?: ConversationSettings()).copy(main = choice)
     }
 
     @Synchronized internal fun clearPendingMainChoice(id: String?) {
@@ -724,7 +753,10 @@ class ConversationStore(
                 else -> null
             }
         }
-        ConversationSettings(main, str(o, "effort")?.takeIf(String::isNotEmpty))
+        ConversationSettings(
+            main, str(o, "effort")?.takeIf(String::isNotEmpty),
+            autoRead = str(o, "autoRead")?.toBooleanStrictOrNull(),
+        )
     }.getOrDefault(ConversationSettings())
 
     /**
@@ -735,7 +767,7 @@ class ConversationStore(
     fun setSettings(conversationId: String, settings: ConversationSettings): Boolean {
         if (safe(conversationId) in deleted) return false
         val f = settingsFile(conversationId)
-        val ok = runCatching {
+        val ok = runCatchingLogged("conversation settings write") {
             if (settings == ConversationSettings()) {
                 !f.exists() || Files.deleteIfExists(f.toPath()).let { true }
             } else {
@@ -751,8 +783,9 @@ class ConversationStore(
                         })
                     }
                     settings.effort?.let { put("effort", it) }
+                    settings.autoRead?.let { put("autoRead", it) }
                 }
-                AtomicFiles.write(f, json.toString(), durable = false)
+                writeSidecar(ConversationSidecar.SETTINGS, conversationId, json.toString())
                 true
             }
         }.getOrDefault(false)
@@ -763,7 +796,8 @@ class ConversationStore(
 
     /**
      * 把 [sourceId] 的轮次复制成新对话 [targetId],复制到 [throughTurn](0 起,含在内)为止。
-     * 源不存在、源文件损坏、[throughTurn] 越界、目标已有对话文件时返回 false,什么都不写。
+     * 源不存在、源文件损坏、[throughTurn] 越界、目标已存在或历史写入失败时返回 false。
+     * 已经丢失的私有文件不带进新对话，文件名经 [onMissingFiles] 返回。
      * [title] 非空白时写成新对话标题;[origin] 非空时写 `<targetId>.branch`。
      * 标题、网页来源、分支来源都是旁文件,写不进去不影响对话本身已复制好。
      */
@@ -774,7 +808,9 @@ class ConversationStore(
         throughTurn: Int,
         title: String? = null,
         origin: BranchOrigin? = null,
-    ): Boolean = copyBranch(sourceId, targetId, throughTurn, includeTurn = true, title, origin)
+        checkActive: () -> Unit = {},
+        onMissingFiles: (List<String>) -> Unit = {},
+    ): Boolean = copyBranch(sourceId, targetId, throughTurn, includeTurn = true, title, origin, checkActive, onMissingFiles)
 
     /**
      * 把 [sourceId] 在 [beforeTurn] 之前的轮次(不含这一轮)复制成新对话 [targetId],给「从用户消息重新问」用。
@@ -788,25 +824,46 @@ class ConversationStore(
         beforeTurn: Int,
         title: String? = null,
         origin: BranchOrigin? = null,
-    ): Boolean = copyBranch(sourceId, targetId, beforeTurn, includeTurn = false, title, origin)
+        checkActive: () -> Unit = {},
+        onMissingFiles: (List<String>) -> Unit = {},
+    ): Boolean = copyBranch(sourceId, targetId, beforeTurn, includeTurn = false, title, origin, checkActive, onMissingFiles)
 
     /** [branch] 和 [branchBefore] 共用:复制 [sourceId] 的前 [turn] 轮([includeTurn] 时连这一轮),再写标题、网页来源、分支来源。 */
-    private fun copyBranch(sourceId: String, targetId: String, turn: Int, includeTurn: Boolean, title: String?, origin: BranchOrigin?): Boolean {
+    private fun copyBranch(
+        sourceId: String, targetId: String, turn: Int, includeTurn: Boolean, title: String?, origin: BranchOrigin?,
+        checkActive: () -> Unit, onMissingFiles: (List<String>) -> Unit,
+    ): Boolean {
         val source = file(sourceId)
-        if (!source.isFile) return false
-        val records = read(source) ?: return false
+        if (!source.isFile || file(targetId).exists()) return false
+        val records = try { read(source) } catch (_: IOException) { null } ?: return false
         if (turn !in records.indices) return false
-        if (file(targetId).exists()) return false
+        val missing = mutableSetOf<String>()
+        val present = mutableMapOf<String, Boolean>()
+        val history = records.take(if (includeTurn) turn + 1 else turn).map { (savedTurn, files) ->
+            checkActive()
+            savedTurn to files.filter { shared ->
+                val exists = present.getOrPut(shared.uri) {
+                    // 权限或其他 I/O 问题不能证明文件丢失；只有确认不存在才跳过。
+                    runCatching {
+                        val kept = keptFiles?.file(shared.uri)
+                        kept == null || !Files.notExists(kept.toPath(), LinkOption.NOFOLLOW_LINKS)
+                    }.getOrDefault(true)
+                }
+                if (!exists) missing += shared.name
+                exists
+            }
+        }
+        checkActive()
+        try { write(targetId, history, atomic = true) } catch (_: IOException) { return false }
         deleted -= safe(targetId)
-        write(targetId, records.take(if (includeTurn) turn + 1 else turn))
         title?.let { writeTitle(targetId, it) }
         pageOrigin(sourceId)?.let { setPageOrigin(targetId, it) }
         // 人格与项目归属跟着对话走;切换记录不复制,新对话从当前这一份开始
         persona(sourceId)?.let { setPersona(targetId, it.personaId) }
         projectId(sourceId)?.let { setProject(targetId, it) }
-        // 分支只复制创建时的选择；之后源对话和分支各自独立修改。
         settings(sourceId).takeIf { it != ConversationSettings() }?.let { setSettings(targetId, it) }
         origin?.let { writeBranchOrigin(targetId, it) }
+        onMissingFiles(missing.toList())
         return true
     }
 
@@ -828,10 +885,7 @@ class ConversationStore(
         val json = buildJsonObject {
             put("parent", origin.parentId); put("turn", origin.parentTurn); put("after", origin.afterTurn); put("at", origin.at)
         }
-        runCatching {
-            AtomicFiles.write(branchFile(conversationId), json.toString(), durable = false,
-                move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
-        }
+        runCatchingLogged("conversation branch write") { writeSidecar(ConversationSidecar.BRANCH, conversationId, json.toString()) }
         touch(conversationId) { it.copy(branch = branchOrigin(conversationId)) }
     }
 
@@ -839,7 +893,7 @@ class ConversationStore(
     @Synchronized
     fun turns(conversationId: String): List<Turn> = records(conversationId).map { it.first }
 
-    private fun callsFile(id: String) = File(dir, "${file(id).name}.calls")
+    private fun callsFile(id: String) = sidecar(ConversationSidecar.CALLS, id)
     private val callsJson = Json { ignoreUnknownKeys = true }
 
     /** 这个对话里的语音通话([ConversationCall]),按接通先后;没打过或读不懂时为空。 */
@@ -854,8 +908,8 @@ class ConversationStore(
         if (safe(conversationId) in deleted) return
         val next = calls(conversationId).upsert(call)
         dir.mkdirs()
-        val ok = runCatching {
-            AtomicFiles.write(callsFile(conversationId), callsJson.encodeToString(ListSerializer(ConversationCall.serializer()), next), durable = false)
+        val ok = runCatchingLogged("conversation calls write") {
+            writeSidecar(ConversationSidecar.CALLS, conversationId, callsJson.encodeToString(ListSerializer(ConversationCall.serializer()), next))
         }.isSuccess
         if (ok) _changes.tryEmit(conversationId)
     }
@@ -877,6 +931,23 @@ class ConversationStore(
         return read(f).orEmpty()
     }
 
+    /** 这个对话里有没有运行编号为 [runId] 的那一轮;只想知道在不在的调用方用它,不必把整份轮次取走。 */
+    @Synchronized
+    fun hasRun(conversationId: String, runId: String): Boolean = records(conversationId).any { it.first.runId == runId }
+
+    /** 这个对话存下了几轮(走摘要表:读过一次正文之后不再读文件);没存过、文件损坏为 0。 */
+    fun turnCount(conversationId: String): Int = summary(conversationId)?.turnCount ?: 0
+
+    /** 这个对话的第一句话和说的时刻(走摘要表);没有轮次为 null。 */
+    fun firstWords(conversationId: String): FirstWords? = summary(conversationId)?.let { m -> m.first?.let { FirstWords(it, m.firstAtMs) } }
+
+    /** 摘要表里这个对话带正文摘要的一项;不能在持锁时调用(见 [ensureIndex])。 */
+    private fun summary(conversationId: String): Meta? {
+        ensureIndex()
+        val id = safe(conversationId)
+        return synchronized(this) { metas!![id]?.let { withBody(id, it) } }
+    }
+
     internal data class RecordsSnapshot(
         val conversations: List<Pair<String, List<Pair<Turn, List<SharedFile>>>>>,
         val hasReadFailures: Boolean,
@@ -887,7 +958,7 @@ class ConversationStore(
     internal fun allRecords(): RecordsSnapshot {
         val exists = runCatching { dir.exists() }.getOrElse { return RecordsSnapshot(emptyList(), true) }
         if (!exists) return RecordsSnapshot(emptyList(), false)
-        val files = runCatching { dir.listFiles { f -> f.isFile && f.name.endsWith(".json") && !f.name.endsWith(SETTINGS_SUFFIX) } }.getOrNull()
+        val files = runCatching { dir.listFiles { f -> f.isFile && ConversationSidecar.isMain(f.name) } }.getOrNull()
             ?: return RecordsSnapshot(emptyList(), true)
         var failed = false
         val conversations = files.sortedBy { it.name }.mapNotNull { f ->
@@ -900,11 +971,25 @@ class ConversationStore(
         return RecordsSnapshot(conversations, failed)
     }
 
-    /** 读不懂(不是 JSON 数组)时返回 null。 */
-    private fun read(f: File): List<Pair<Turn, List<SharedFile>>>? = try {
-        ConversationCodec.decode(readConversation(f))
-    } catch (e: SerializationException) {
-        null
+    /**
+     * 解码好的对话记录,按「文件名 + 修改时间 + 大小」认:文件被谁换过(本类写入、备份恢复直接换文件)对不上就重读。
+     * 本类自己写完、删完另外主动清掉([RecordCache.drop]),不靠时间戳的精度。记录是不可变的值,调用方拿去改不了缓存里这份。
+     */
+    private val cache = RecordCache(CACHE_BYTES)
+
+    /** 读不懂(不是 JSON 数组)时返回 null。读得出来的记进 [cache],文件没变就不再读盘、解析。 */
+    private fun read(f: File): List<Pair<Turn, List<SharedFile>>>? {
+        val generation = cache.generation()
+        val modified = f.lastModified()
+        val size = f.length()
+        cache.get(f.name, modified, size)?.let { return it }
+        val records = try {
+            ConversationCodec.decode(readConversation(f))
+        } catch (e: SerializationException) {
+            null
+        }
+        if (records != null) cache.put(f.name, modified, size, records, generation)
+        return records
     }
 
     /** 从别处搬来的一整段对话一次写进来([turns] 按时间排好);这条对话已经有了就不动,返回 false。 */
@@ -1011,6 +1096,7 @@ class ConversationStore(
         val records = read(f) ?: return false
         if (fromTurn !in records.indices) return false
         write(conversationId, records.take(fromTurn))
+        cleanKeptFiles(conversationId, records.drop(fromTurn).flatMap { it.second })
         return true
     }
 
@@ -1032,13 +1118,27 @@ class ConversationStore(
         }
     }
 
-    private fun write(conversationId: String, all: List<Pair<Turn, List<SharedFile>>>) {
+    private fun write(conversationId: String, all: List<Pair<Turn, List<SharedFile>>>, atomic: Boolean = false) {
         bumpArchiveVersion(conversationId)
         messageTimes.remove(file(conversationId).name)
         dir.mkdirs()
         // 先写临时文件再改名,写到一半被杀不会留下半个文件
-        AtomicFiles.write(file(conversationId), ConversationCodec.encode(all), durable = false,
-            move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
+        val target = file(conversationId)
+        // 写之前、写之后各清一次:写到一半出错时盘上可能已经变了
+        cache.drop(target.name)
+        val text = ConversationCodec.encode(all)
+        if (atomic) {
+            // 分支失败时不留下半份历史。
+            val temp = AtomicFiles.tempFor(target)
+            try {
+                AtomicFiles.write(target, text, durable = false)
+            } finally {
+                temp.delete()
+            }
+        } else {
+            AtomicFiles.write(target, text, durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
+        }
+        cache.drop(target.name)
         touch(conversationId) { it.withRecords(all, file(conversationId).lastModified()) }
         _changes.tryEmit(conversationId)
     }
@@ -1057,29 +1157,68 @@ class ConversationStore(
 
         /** 人格切换记录最多留这么多条。 */
         private const val MAX_PERSONA_HISTORY = 50
-        /** 对话自己的运行设置；不是一轮对话，不进入列表、归档或导出。 */
-        private const val SETTINGS_SUFFIX = ".settings.json"
-        private const val DESK_PARENT_SUFFIX = ".desk_parent"
+        /** [cache] 最多留这么多字节(按对话文件大小算)的解码结果。 */
+        private const val CACHE_BYTES = 8L * 1024 * 1024
     }
 
     // id 来自 newConversation 或外部传入,只留安全字符,免得拼出目录外的路径
-    private fun file(id: String) = File(dir, "${safe(id)}.json")
-    private fun titleFile(id: String) = File(dir, "${safe(id)}.title")
-    /** 标题是模型起的标记;跟在对话文件名后面,删对话时一起删。 */
-    private fun autoTitleFile(id: String) = File(dir, "${safe(id)}.json.title_auto")
-    private fun pinFile(id: String) = File(dir, "${safe(id)}.pin")
-    private fun pageFile(id: String) = File(dir, "${safe(id)}.page")
-    private fun branchFile(id: String) = File(dir, "${safe(id)}.branch")
-    private fun archiveFile(id: String) = File(dir, "${safe(id)}.archive")
-    private fun restoreFile(id: String) = File(dir, "${safe(id)}.restored")
-    private fun personaFile(id: String) = File(dir, "${safe(id)}.persona")
-    private fun projectFile(id: String) = File(dir, "${safe(id)}.project")
-    private fun deskParentFile(id: String) = File(dir, "${safe(id)}$DESK_PARENT_SUFFIX")
-    private fun settingsFile(id: String) = File(dir, "${safe(id)}$SETTINGS_SUFFIX")
+    private fun file(id: String) = File(dir, ConversationSidecar.mainName(safe(id)))
+    /** 旁挂文件的名字、写法都在 [ConversationSidecar] 那张表里。 */
+    private fun sidecar(kind: ConversationSidecar, id: String) = kind.file(dir, safe(id))
+    private fun writeSidecar(kind: ConversationSidecar, id: String, text: String) = kind.write(dir, safe(id), text)
+    private fun titleFile(id: String) = sidecar(ConversationSidecar.TITLE, id)
+    private fun autoTitleFile(id: String) = sidecar(ConversationSidecar.TITLE_AUTO, id)
+    private fun pinFile(id: String) = sidecar(ConversationSidecar.PIN, id)
+    private fun pageFile(id: String) = sidecar(ConversationSidecar.PAGE, id)
+    private fun branchFile(id: String) = sidecar(ConversationSidecar.BRANCH, id)
+    private fun archiveFile(id: String) = sidecar(ConversationSidecar.ARCHIVE, id)
+    private fun restoreFile(id: String) = sidecar(ConversationSidecar.RESTORED, id)
+    private fun personaFile(id: String) = sidecar(ConversationSidecar.PERSONA, id)
+    private fun projectFile(id: String) = sidecar(ConversationSidecar.PROJECT, id)
+    private fun deskParentFile(id: String) = sidecar(ConversationSidecar.DESK_PARENT, id)
+    private fun settingsFile(id: String) = sidecar(ConversationSidecar.SETTINGS, id)
 
     /** 用户此刻在哪个对话,见 [CurrentChat];不是 `.json`,不进 [list]。 */
     private fun currentFile() = File(dir, "current")
     private fun safe(id: String) = id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+}
+
+/** 一个对话的第一句话和说的时刻(老记录没有时刻)。 */
+data class FirstWords(val text: String, val atMs: Long?)
+
+/**
+ * 解码好的对话记录的小缓存:按文件名存,连同读它时文件的修改时间和大小,对不上就当没有;最近用过的留着,
+ * 总量(按文件字节数)超过 [budget] 时丢最久没用的。自带一把锁,不占对话存储的锁(侧栏搜索在那把锁外读)。
+ */
+private class RecordCache(private val budget: Long) {
+    private class Entry(val modified: Long, val size: Long, val records: List<Pair<Turn, List<SharedFile>>>)
+
+    private val entries = LinkedHashMap<String, Entry>(16, 0.75f, true)
+    private var bytes = 0L
+    private var generation = 0L
+
+    /** 读盘之前取一次,[put] 时带回来:期间有过 [drop](有人写过)就不记,免得把写之前读到的旧内容记成新的。 */
+    @Synchronized fun generation(): Long = generation
+
+    @Synchronized fun get(name: String, modified: Long, size: Long): List<Pair<Turn, List<SharedFile>>>? =
+        entries[name]?.takeIf { it.modified == modified && it.size == size }?.records
+
+    @Synchronized fun put(name: String, modified: Long, size: Long, records: List<Pair<Turn, List<SharedFile>>>, readAt: Long) {
+        if (readAt != generation || size > budget) return
+        entries.put(name, Entry(modified, size, records))?.let { bytes -= it.size }
+        bytes += size
+        val eldest = entries.entries.iterator()
+        while (bytes > budget && eldest.hasNext()) {
+            bytes -= eldest.next().value.size
+            eldest.remove()
+        }
+    }
+
+    /** 这个文件被写过或删了。 */
+    @Synchronized fun drop(name: String) {
+        generation++
+        entries.remove(name)?.let { bytes -= it.size }
+    }
 }
 
 data class ConversationSummary(

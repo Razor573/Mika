@@ -1,7 +1,6 @@
 package com.wangzan101.mika.voice.model
 
 import com.wangzan101.mika.calls.OpenAiCallProtocol
-import com.wangzan101.mika.calls.VolcRealtimeConfig
 import com.wangzan101.mika.calls.VolcRealtimeProtocol
 import com.wangzan101.mika.voice.AsrLanguage
 import com.wangzan101.mika.voice.BailianProtocol
@@ -118,8 +117,8 @@ object VoicePresets {
             )
             if (p.realtime) add(
                 VoiceModel(
-                    VOLC_SERVICE, VolcRealtimeConfig.MODEL, "Doubao Realtime",
-                    realtime = RealtimeBinding(RealtimeProtocol.VolcDuplex, VolcRealtimeProtocol.ENDPOINT, VolcRealtimeConfig.DEFAULT_SPEAKER),
+                    VOLC_SERVICE, VolcRealtimeProtocol.MODEL, "Doubao Realtime",
+                    realtime = RealtimeBinding(RealtimeProtocol.VolcDuplex, VolcRealtimeProtocol.ENDPOINT, VolcRealtimeProtocol.DEFAULT_SPEAKER),
                 ),
             )
         }

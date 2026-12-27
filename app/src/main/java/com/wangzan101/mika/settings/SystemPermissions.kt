@@ -12,6 +12,7 @@ import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.cap.phone.PhoneServices
 import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
 import com.wangzan101.mika.core.device.shell.PermissionCommands
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 import com.wangzan101.mika.settings.AccessibilityState
 import com.wangzan101.mika.settings.Prerequisites
 import com.wangzan101.mika.settings.SystemStatus
@@ -122,7 +123,7 @@ object SystemPermissions {
             SystemPermission.Contacts -> CONTACTS.map { "pm grant --user $user $pkg $it" }
             SystemPermission.Accessibility, SystemPermission.NotificationAccess -> return false
         }
-        return runCatching {
+        return runSuspendCatching {
             commands.all { cmd ->
                 PermissionCommands.exitCode(services.shellManager.commandRunner.exec(PermissionCommands.checked(cmd))) == 0
             }

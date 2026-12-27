@@ -37,7 +37,7 @@ internal suspend fun CapsuleController.loadIdle(): CardView.Chat = withContext(D
         val recent = store.list().firstOrNull()?.let { CardView.Chat(it.id, title = it.title?.let(ScreenCopy::plain)) }
         CapsuleIdle.chat(store.currentChat(), recent) { id ->
             // 和侧栏一样:用户起的名字或第一句话
-            (store.title(id) ?: store.turns(id).firstOrNull()?.userText)?.let(ScreenCopy::plain)
+            (store.title(id) ?: store.firstWords(id)?.text)?.let(ScreenCopy::plain)
         }
     }.getOrElse { CardView.Chat(null) }
 }

@@ -3,6 +3,7 @@ package com.wangzan101.mika.settings
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelFacts
+import com.wangzan101.mika.core.model.takeWhole
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
@@ -195,10 +196,10 @@ internal data class ModelVersion(val numbers: List<Int>, val stage: Int, val dat
             if (digits.isEmpty()) return null
             val year = digits.firstOrNull { it.length == 4 && it.toInt() in 1990..2099 }
             if (year != null) {
-                val md = (digits - year).take(2).map { it.take(2).toLong() }
+                val md = (digits - year).take(2).map { it.takeWhole(2).toLong() }
                 return year.toLong() * 10_000 + (md.getOrNull(0) ?: 0) * 100 + (md.getOrNull(1) ?: 0)
             }
-            val joined = digits.joinToString("").take(14)
+            val joined = digits.joinToString("").takeWhole(14)
             return if (digits.size == 1 && joined.length == 6) 20_000_000 + joined.toLong() else joined.toLong()
         }
 

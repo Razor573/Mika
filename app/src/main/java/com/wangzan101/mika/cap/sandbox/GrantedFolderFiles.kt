@@ -9,6 +9,7 @@ import android.os.CancellationSignal
 import android.os.OperationCanceledException
 import android.os.SystemClock
 import android.provider.DocumentsContract as Docs
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.DeviceFileEntry
 import com.wangzan101.mika.core.workspace.DeviceFileSearchQuery
 import com.wangzan101.mika.core.workspace.DeviceFileSearchResult
@@ -396,7 +397,7 @@ class GrantedFolderFiles(
     }
     private fun permissions() = resolver.persistedUriPermissions.filter { Docs.isTreeUri(it.uri) && it.isReadPermission }
     private fun document(tree: Uri, id: String) = Docs.buildDocumentUriUsingTree(tree, id)
-    private fun rootPath(uri: Uri) = "/folders/" + FolderFiles.hash(uri.toString().toByteArray()).take(24)
+    private fun rootPath(uri: Uri) = "/folders/" + FolderFiles.hash(uri.toString().toByteArray()).takeWhole(24)
     private fun <T> guarded(block: () -> T): T = synchronized(lock) {
         try { block() }
         catch (e: SandboxError) { throw e }

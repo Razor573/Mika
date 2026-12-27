@@ -1,26 +1,23 @@
 package com.wangzan101.mika.core.cap.telegram
 
+import com.wangzan101.mika.core.run.ChannelFailure
+import com.wangzan101.mika.core.run.ChannelHttp
+import com.wangzan101.mika.core.run.ChannelHttpError
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.ChannelMarkup
 import com.wangzan101.mika.core.run.ChannelText
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
 import java.io.IOException
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 private const val DEFAULT_BASE_URL = "https://api.telegram.org"
 /** 被限流(429)后最多等多久;服务端没说等多久时按这个数。 */
@@ -174,21 +171,23 @@ private data class SendChatActionRequest(
 
 /** [retryAfterSec]:被限流(429)时服务端让等多少秒;别的错误、它没说时为 null。 */
 class TelegramApiException(val code: Int, message: String, val retryAfterSec: Int? = null) :
-    IOException(message), com.wangzan101.mika.core.run.ChannelRejection
+    IOException(message), com.wangzan101.mika.core.run.ChannelRejection, ChannelHttpError {
+    override val failure get() = when (code) {
+        401, 404 -> ChannelFailure.CredentialRejected
+        429 -> ChannelFailure.RateLimited
+        else -> ChannelFailure.Rejected
+    }
+    override val retryAfterMs get() = telegramRetryDelayMs(retryAfterSec)
+}
 
 /** 被限流后等多久:服务端说了按它说的秒数,限在 1 到 [RATE_LIMIT_MAX_SEC] 秒;没说按 [RATE_LIMIT_DEFAULT_SEC] 秒(和 Slack 那边同一个取值)。 */
 internal fun telegramRetryDelayMs(retryAfterSec: Int?): Long =
     (retryAfterSec ?: RATE_LIMIT_DEFAULT_SEC).coerceIn(1, RATE_LIMIT_MAX_SEC) * 1_000L
-class TelegramHttpException(val httpCode: Int) : IOException("Telegram HTTP $httpCode")
 
-/**
- * Bot API 拒绝了这个 token(401 撤销、404 作废):重试不会好,要用户重新绑定。
- * 错误体能解析时是 [TelegramApiException],解析不了时是 [TelegramHttpException],两种都算。
- */
-fun Throwable.isRevokedToken(): Boolean = when (this) {
-    is TelegramApiException -> code == 401 || code == 404
-    is TelegramHttpException -> httpCode == 401 || httpCode == 404
-    else -> false
+/** 错误体解析不了时的 HTTP 状态:不知道服务端收没收,除了 token 被拒都算可重试(这种 429 没有等待时间,不进限流重发)。 */
+class TelegramHttpException(val httpCode: Int) : IOException("Telegram HTTP $httpCode"), ChannelHttpError {
+    override val failure get() =
+        if (httpCode == 401 || httpCode == 404) ChannelFailure.CredentialRejected else ChannelFailure.Retryable
 }
 
 /**
@@ -284,7 +283,7 @@ class TelegramApi(
             .addFormDataPart("chat_id", chatId.toString())
             .addFormDataPart("photo", filename, bytes.toRequestBody(OCTET_MEDIA))
         if (!caption.isNullOrBlank()) {
-            multipart.addFormDataPart("caption", ChannelText.format(caption, ChannelMarkup.Plain).take(MAX_CAPTION_CHARS))
+            multipart.addFormDataPart("caption", ChannelText.format(caption, ChannelMarkup.Plain).takeWhole(MAX_CAPTION_CHARS))
         }
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/bot$botToken/sendPhoto")
@@ -315,7 +314,7 @@ class TelegramApi(
             .url("${baseUrl.trimEnd('/')}/file/bot$botToken/$cleanPath")
             .get()
             .build()
-        return executeBytesCall(http.newCall(request), maxBytes)
+        return executeBytesCall(request, maxBytes)
     }
 
     private suspend fun executeGet(botToken: String, path: String): String {
@@ -342,95 +341,27 @@ class TelegramApi(
         return executeCall(request)
     }
 
-    /**
-     * 被限流(HTTP 429)时按服务端给的秒数等一次、把同一个请求重发一次;别的错误、重发还被拒照旧抛。
-     * 长回复分片连着发时同一个会话大约只放行每秒一条,不等的话第二条起整份回复记成发送失败。
-     * Discord、Slack 的出口也是这么做的。OkHttp 的 Call 不能提交两次,重试要新建,所以这里收 [Request]。
-     */
-    private suspend fun executeCall(request: Request): String {
-        var attempt = 0
-        while (true) {
-            try {
-                return executeOnce(http.newCall(request))
-            } catch (e: TelegramApiException) {
-                if (e.code != 429 || attempt > 0) throw e
-                attempt++
-                delay(telegramRetryDelayMs(e.retryAfterSec))
+    /** 被限流(HTTP 429 且带结构化错误体)时等一次重发,见 [ChannelHttp.retryRateLimited];等多久见 [telegramRetryDelayMs]。 */
+    private suspend fun executeCall(request: Request): String = ChannelHttp.retryRateLimited { executeOnce(request) }
+
+    private suspend fun executeOnce(request: Request): String = ChannelHttp.await(http, request) { res ->
+        val raw = res.body?.string().orEmpty()
+        if (!res.isSuccessful) {
+            val parsed = runCatching {
+                json.decodeFromString(TelegramEnvelope.serializer(JsonElement.serializer()), raw)
+            }.getOrNull()
+            throw if (parsed?.errorCode != null && !parsed.description.isNullOrBlank()) {
+                TelegramApiException(parsed.errorCode, parsed.description, parsed.parameters?.retryAfter)
+            } else {
+                TelegramHttpException(res.code)
             }
         }
+        raw
     }
 
-    private suspend fun executeOnce(call: Call): String = suspendCancellableCoroutine { cont ->
-        cont.invokeOnCancellation { call.cancel() }
-        call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                if (cont.isActive) cont.resumeWithException(e)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                response.use { res ->
-                    val raw = res.body?.string().orEmpty()
-                    if (!res.isSuccessful) {
-                        val parsed = runCatching {
-                            json.decodeFromString(
-                                TelegramEnvelope.serializer(kotlinx.serialization.json.JsonElement.serializer()),
-                                raw,
-                            )
-                        }.getOrNull()
-                        val err = if (parsed?.errorCode != null && !parsed.description.isNullOrBlank()) {
-                            TelegramApiException(parsed.errorCode, parsed.description, parsed.parameters?.retryAfter)
-                        } else {
-                            TelegramHttpException(res.code)
-                        }
-                        if (cont.isActive) cont.resumeWithException(err)
-                        return
-                    }
-                    if (cont.isActive) cont.resume(raw)
-                }
-            }
-        })
-    }
-
-    private suspend fun executeBytesCall(call: Call, maxBytes: Long): ByteArray = suspendCancellableCoroutine { cont ->
-        cont.invokeOnCancellation { call.cancel() }
-        call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                if (cont.isActive) cont.resumeWithException(e)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                response.use { res ->
-                    if (!res.isSuccessful) {
-                        if (cont.isActive) cont.resumeWithException(TelegramHttpException(res.code))
-                        return
-                    }
-                    val len = res.body?.contentLength() ?: -1L
-                    if (len > maxBytes) {
-                        if (cont.isActive) cont.resumeWithException(IOException("Telegram file exceeds max size ($len bytes)"))
-                        return
-                    }
-                    val stream = res.body?.byteStream()
-                    if (stream == null) {
-                        if (cont.isActive) cont.resume(ByteArray(0))
-                        return
-                    }
-                    val out = java.io.ByteArrayOutputStream()
-                    val buf = ByteArray(8192)
-                    var total = 0L
-                    while (true) {
-                        val read = stream.read(buf)
-                        if (read < 0) break
-                        total += read
-                        if (total > maxBytes) {
-                            if (cont.isActive) cont.resumeWithException(IOException("Telegram file exceeds max size"))
-                            return
-                        }
-                        out.write(buf, 0, read)
-                    }
-                    if (cont.isActive) cont.resume(out.toByteArray())
-                }
-            }
-        })
+    private suspend fun executeBytesCall(request: Request, maxBytes: Long): ByteArray = ChannelHttp.await(http, request) { res ->
+        if (!res.isSuccessful) throw TelegramHttpException(res.code)
+        res.body?.let { ChannelHttp.readAtMost(it, maxBytes, "Telegram file") } ?: ByteArray(0)
     }
 
     companion object {

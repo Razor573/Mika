@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.general
 
 import com.wangzan101.mika.core.action.ActionRisk
 import com.wangzan101.mika.core.action.Risk as ApprovalRisk
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.observation.Untrusted
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.tool.AgentTool
@@ -26,8 +27,11 @@ import com.wangzan101.mika.core.trigger.PlanRepeat
 import com.wangzan101.mika.core.trigger.PlanValidation
 import com.wangzan101.mika.core.trigger.PlanValidationException
 import com.wangzan101.mika.core.trigger.TriggerDefinition
+import com.wangzan101.mika.core.trigger.TriggerEdit
+import com.wangzan101.mika.core.trigger.planEdit
+import com.wangzan101.mika.core.trigger.spec
+import com.wangzan101.mika.core.trigger.withSpec
 import com.wangzan101.mika.core.trigger.customExecutionWindow
-import com.wangzan101.mika.core.trigger.editedTrigger
 import com.wangzan101.mika.core.trigger.nextCalendarAt
 import com.wangzan101.mika.core.trigger.normalizedCalendarTimes
 import com.wangzan101.mika.core.trigger.toPlanDraft
@@ -35,11 +39,20 @@ import com.wangzan101.mika.core.trigger.upcoming
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
+import com.wangzan101.mika.core.trigger.Scheduled
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+private fun JsonObjectBuilder.reminderWarning(saved: Scheduled) {
+    if (!saved.reminderNotificationsBlocked) return
+    put("localNotifications", false)
+    put("reminderWarning", "Tell the user Mika cannot post local reminder notifications. " +
+        "Without a connected messaging channel, the reminder will only appear in chat. Check notification settings.")
+}
 
 internal object ScheduleTask : AgentTool {
     override val verb = Verb.ScheduleTask
@@ -90,7 +103,7 @@ internal object ScheduleTask : AgentTool {
                             put("repeatTimes", buildJsonArray { plan.calendarClocks().forEach { add(JsonPrimitive(it)) } })
                         } else plan.calendarTime?.let { put("repeatAt", it) }
                         plan.calendarZone?.let { put("repeatZone", it) }
-                        put("weekdays", buildJsonArray { plan.calendarDays.forEach { add(JsonPrimitive(java.time.DayOfWeek.of(it).name.take(3))) } })
+                        put("weekdays", buildJsonArray { plan.calendarDays.forEach { add(JsonPrimitive(java.time.DayOfWeek.of(it).name.takeWhole(3))) } })
                         put("whenIdle", plan.idleOnly)
                         val execution = plan.toPlanDraft()
                         put("executionWindow", windowWire(execution.executionWindow))
@@ -131,6 +144,7 @@ internal object ScheduleTask : AgentTool {
                     ).joinToString(" ").ifEmpty { null }?.let { put("note", it) }
                     put("nextAt", Instant.ofEpochMilli(updated.nextAtMs).toString())
                     put("upcoming", buildJsonArray { upcoming(updated, System.currentTimeMillis(), 3).forEach { add(JsonPrimitive(Instant.ofEpochMilli(it).toString())) } })
+                    reminderWarning(saved)
                     if (!saved.onTime) { put("exactAlarm", false); put("userNotified", saved.userNotified)
                         put("message", "Saved, but the phone has not granted alarms & reminders permission; this plan may run late or not start. Tell the user plainly.") }
                 })
@@ -215,12 +229,14 @@ internal object ScheduleTask : AgentTool {
             notifyWhen = notifyWhen, cooldownMs = cooldown, enabled = a.bool("enabled", true),
             calendarTimes = clocks?.takeIf { it.size > 1 }.orEmpty(),
             executionWindowZone = execution.zone, executionWindows = execution.windows)
+            .let { it.withSpec(it.spec.withZoneFollowing(null)) }
         val create = ctx.config.scheduleTrigger ?: return ToolExecution(okObj {
             put("scheduled", false); put("reason", "unavailable")
         })
         val saved = create(trigger)
         return ToolExecution(committed = true, content = okObj {
             put("scheduled", true); put("triggerId", trigger.id); put("atMs", at)
+            reminderWarning(saved)
             if (!saved.onTime) {
                 put("exactAlarm", false)
                 put("userNotified", saved.userNotified)
@@ -297,7 +313,7 @@ internal object ScheduleTask : AgentTool {
     }
 
     /** 缺省字段保留；清空钟点/间隔、条件、提醒和冷却有显式的空值语义。验证与页面共用。 */
-    private fun editedPlan(a: Args, original: TriggerDefinition): TriggerDefinition {
+    private fun editedPlan(a: Args, original: TriggerDefinition): TriggerEdit {
         val goal = a.str("goal", max = 4000) ?: original.goal
         val reminder = a.str("reminder", min = 0, max = 2000)?.trim()?.ifEmpty { null }
             .let { if (a.o["reminder"] == null || a.o["reminder"] is JsonNull) original.reminderText else it }
@@ -334,8 +350,9 @@ internal object ScheduleTask : AgentTool {
             repeat = when { clocks.isNotEmpty() -> if (weekdays.isEmpty()) PlanRepeat.Daily else PlanRepeat.Weekly
                 interval != null -> PlanRepeat.Interval; else -> PlanRepeat.Once },
             // 开关不归 edit 管:模型常按对话里过时的「已启用」把 enabled 一并带上,用户在计划页暂停的计划就被悄悄打开。
-            // 开 / 关只走 pause / resume;跑完自动关掉的一次性计划改了时间要重新打开,由宿主按执行账本判断(rescheduledTo 同一规则)
-            whenIdle = a.bool("whenIdle", original.idleOnly), enabled = original.enabled, notifyWhen = notify,
+            // 开 / 关只走 pause / resume:开关是运行状态,编辑产出的 TriggerEdit 里没有它。
+            // 跑完自动关掉的一次性计划改了时间要重新打开,由存储按执行账本判断(edited,和 reschedule 同一规则)
+            whenIdle = a.bool("whenIdle", original.idleOnly), notifyWhen = notify,
             cooldownMinutes = cooldown?.takeIf { it > 0 }?.toString() ?: if (cooldown == null) original.cooldownMs?.let { (it / 60_000).toString() }.orEmpty() else "",
             executionWindow = execution.mode, windowStart = execution.start, windowEnd = execution.end,
             executionZone = execution.zone ?: original.toPlanDraft().executionZone,
@@ -347,13 +364,13 @@ internal object ScheduleTask : AgentTool {
         // 预授权的号码是用户为这件事、这个时机同意的:模型改了目标或条件就作废,要用户回编辑界面重新开
         val keepsCallAuthorization = goal == original.goal && reminder == null && draft.condition.trim().ifEmpty { null } == original.conditionGoal
         // 模型编辑根据是否提交了排期字段决定是否重算，显式的 at 可以把首次时段提前。
-        val updated = editedTrigger(draft, original, original.id, original.threadId, floor, preserveFutureCalendarStart = false)
-            .copy(
-                goal = goal, reminderText = reminder,
-                preauthorizedCallNumber = original.preauthorizedCallNumber.takeIf { keepsCallAuthorization },
-            )
+        val edit = planEdit(draft, original, floor, preserveFutureCalendarStart = false)
+        val spec = edit.spec.copy(
+            goal = goal, reminderText = reminder,
+            preauthorizedCallNumber = original.preauthorizedCallNumber.takeIf { keepsCallAuthorization },
+        )
         val timingChanged = listOf("at", "intervalMinutes", "repeatAt", "repeatTimes", "repeatZone", "weekdays")
             .any { a.o[it] != null && a.o[it] !is JsonNull }
-        return if (timingChanged) updated else updated.copy(nextAtMs = original.nextAtMs)
+        return edit.copy(spec = spec, startAtMs = edit.startAtMs.takeIf { timingChanged })
     }
 }

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.mcp
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.remote.ExternalDesk
 import com.wangzan101.mika.core.remote.RemoteAccess
 import com.wangzan101.mika.core.remote.HttpResponse
@@ -183,7 +184,7 @@ class McpRpc(
     private fun serverInfo() = buildJsonObject { put("name", "mika"); put("title", "Mika"); put("version", serverVersion) }
 
     private fun clientName(info: JsonElement?): String? =
-        ((info as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull?.take(64)
+        ((info as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull?.takeWhole(64)
 
     private fun unsupported(id: JsonElement?, requested: String) = HttpResponse.json(400, buildJsonObject {
         put("jsonrpc", "2.0")

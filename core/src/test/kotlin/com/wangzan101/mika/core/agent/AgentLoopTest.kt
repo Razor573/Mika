@@ -87,7 +87,7 @@ private val FIXED_RETRY = RetryPolicy(jitter = { 1.0 })
 class AgentLoopTest {
     /** 只有手机、展开了手机一组之后的系统提示词:几组的入口、交给用户的规矩、手机一段(去掉没提供的工具那几行)。 */
     private fun phoneOpenedPrompt(base: String) = listOf(
-        base, com.wangzan101.mika.core.capability.PromptEnv(setOf("phone_launch_app", "phone_set_alarm", "phone_system_command"), false).gate(SystemPrompt.read("groups")), SystemPrompt.read("handover"),
+        base, com.wangzan101.mika.core.capability.PromptEnv(setOf("phone_launch_app", "phone_set_alarm", "phone_system_command"), false).gate(SystemPrompt.read("groups")), SystemPrompt.read("handover"), SystemPrompt.read("batch"),
         SystemPrompt.read("phone").lines().filterNot { "<!-- needs: phone_open_link -->" in it || "<!-- needs: phone_find_visually -->" in it }.joinToString("\n"),
     ).joinToString("\n\n")
 
@@ -152,27 +152,17 @@ class AgentLoopTest {
         assertEquals("true", model.requests[1].withoutRuntime().last().results().single().json().s("ok"))
     }
 
-    @Test fun lightStepsOffAlwaysMain() = runTest {
-        val main = FakeModel(tools(call("phone_observe")), tools(call("phone_observe")), tools(call("phone_observe")), finish())
-        val light = FakeModel()
-        val r = AgentLoop(main, toolDispatcher(FakeScreen()), "BASE", router = ModelRouter(main, light)).run("t")
-        assertTrue(r is TaskState.Succeeded)
-        assertEquals(0, light.requests.size)
-        assertEquals(4, main.requests.size)
-    }
-
-    @Test fun inlineScreenPromptOnlyWhenFlagOn() = runTest {
+    @Test fun inlineScreenPromptOnlyWhenScreensAreInline() = runTest {
         val off = FakeModel(reply(call("phone_observe")), finish())
         AgentLoop(off, toolDispatcher(FakeScreen()), SystemPrompt.identity()).run("t")
         assertEquals(phoneOpenedPrompt(SystemPrompt.identity()), off.system)
         assertTrue("You do not need to observe after every" !in off.system!!)
         // 手机一组还收着时没有屏,也就没有动作自带屏幕的说明
         val collapsed = FakeModel(finish())
-        AgentLoop(collapsed, toolDispatcher(FakeScreen(), inlineScreen = true), SystemPrompt.identity(), flags = SpeedFlags(inlineScreen = true)).run("t")
+        AgentLoop(collapsed, toolDispatcher(FakeScreen(), inlineScreen = true), SystemPrompt.identity()).run("t")
         assertTrue("You do not need to observe after every" !in collapsed.system!!)
         val on = FakeModel(reply(call("phone_observe")), finish())
-        AgentLoop(on, toolDispatcher(FakeScreen(), inlineScreen = true), SystemPrompt.identity(),
-            flags = SpeedFlags(inlineScreen = true)).run("t")
+        AgentLoop(on, toolDispatcher(FakeScreen(), inlineScreen = true), SystemPrompt.identity()).run("t")
         assertTrue(on.system!!.startsWith(SystemPrompt.identity()))
         assertTrue("already includes the screen after the action\n  (`screen`: only elements that appeared, disappeared or changed" in on.system!!)
         assertTrue("You do not need to observe after every\n  action" in on.system!!)
@@ -181,7 +171,7 @@ class AgentLoopTest {
     @Test fun stuckGuardSeesInlineScreens() = runTest {
         // 不 observe,反复点同一处、画面一直不变:靠动作结果带的屏幕也能认出没进展
         val m = FakeModel(*Array(8) { reply(call("phone_back")) }, finish())
-        AgentLoop(m, toolDispatcher(FakeScreen(), inlineScreen = true), "BASE", flags = SpeedFlags(inlineScreen = true)).run("t")
+        AgentLoop(m, toolDispatcher(FakeScreen(), inlineScreen = true), "BASE").run("t")
         val seen = m.requests.last().flatMap { it.parts }.filterIsInstance<Part.ToolResult>().map { it.content }
         assertTrue(seen.any { "no_progress" in it })
         // 开关关着、也不 observe:动作自己报的效果(no_effect)也认得出没进展
@@ -207,7 +197,7 @@ class AgentLoopTest {
     @Test fun batchCountsAsOneStepButEachActionGuarded() = runTest {
         val backs = { n: Int -> call("do_steps", """{"steps":[${List(n) { """{"tool":"phone_back","args":{}}""" }.joinToString(",")}]}""") }
         val m = FakeModel(reply(backs(3)), finish())
-        val r = AgentLoop(m, toolDispatcher(FakeScreen().apply { result = ActionResult.Ok(changed = true) }), "BASE", maxSteps = 2, flags = SpeedFlags(batchSteps = true)).run("t")
+        val r = AgentLoop(m, toolDispatcher(FakeScreen().apply { result = ActionResult.Ok(changed = true) }), "BASE", maxSteps = 2).run("t")
         // 整批对步数上限只算一步
         assertTrue(r is TaskState.Succeeded)
         // 一次多步跟着有屏幕的组走:手机一组收着时不给,批里的手机动作展开它之后才有
@@ -217,7 +207,7 @@ class AgentLoopTest {
         assertEquals("true", result.s("ok"))
         // 跨批累计相同动作也可继续执行
         val m2 = FakeModel(reply(backs(5)), reply(backs(5)), reply(backs(5)), finish())
-        val r2 = AgentLoop(m2, toolDispatcher(FakeScreen().also { it.result = ActionResult.Ok(changed = true) }), "BASE", flags = SpeedFlags(batchSteps = true)).run("t")
+        val r2 = AgentLoop(m2, toolDispatcher(FakeScreen().also { it.result = ActionResult.Ok(changed = true) }), "BASE").run("t")
         assertTrue(r2 is TaskState.Succeeded)
         assertEquals(4, m2.requests.size)
     }
@@ -226,21 +216,15 @@ class AgentLoopTest {
         val typing = call("do_steps", """{"steps":[{"tool":"phone_type_text","args":{"text":"咖啡"}},{"tool":"phone_back","args":{}}]}""")
         val again = call("do_steps", """{"steps":[{"tool":"phone_type_text","args":{"text":"咖啡"}},{"tool":"phone_back","args":{}}]}""")
         val m = FakeModel(reply(typing), reply(again), finish())
-        AgentLoop(m, toolDispatcher(FakeScreen()), "BASE", flags = SpeedFlags(batchSteps = true)).run("t")
+        AgentLoop(m, toolDispatcher(FakeScreen()), "BASE").run("t")
         assertTrue(m.requests[1].withoutRuntime().last().results().single().json()["advice"] == null)
         assertTrue(m.requests[2].withoutRuntime().last().results().single().json()["advice"] != null)
     }
 
-    @Test fun doStepsAbsentWhenFlagOff() = runTest {
-        val m = FakeModel(reply(call("do_steps", """{"steps":[{"tool":"phone_back","args":{}},{"tool":"phone_back","args":{}}]}""")), finish())
-        val s = FakeScreen()
-        AgentLoop(m, toolDispatcher(s), SystemPrompt.identity()).run("t")
-        assertTrue("do_steps" !in m.offeredTools.first())
-        assertTrue("do_steps" !in m.system!!)
-        assertEquals("unknown_tool", m.requests[1].withoutRuntime().last().results().single().json().s("error"))
-        assertTrue(s.calls.isEmpty())
+    @Test fun doStepsOfferedAndExplained() = runTest {
         val on = FakeModel(reply(call("phone_observe")), finish())
-        AgentLoop(on, toolDispatcher(FakeScreen()), SystemPrompt.identity(), flags = SpeedFlags(batchSteps = true)).run("t")
+        AgentLoop(on, toolDispatcher(FakeScreen()), SystemPrompt.identity()).run("t")
+        assertTrue("do_steps" in on.offeredTools.last())
         assertTrue("give them in one do_steps call" in on.system!!)
     }
 
@@ -295,14 +279,6 @@ class AgentLoopTest {
         // 最后一轮回了空话或又想调别的工具:算步数用完
         val empty = loop(FakeModel(*waits(3), reply(Part.Text(""))), maxSteps = 3).run("t")
         assertTrue("$empty", empty is TaskState.Failed && empty.kind == FailKind.StepLimit)
-    }
-
-    @Test fun finalTurnUnreadValueIsLabelledNotRetried() = runTest {
-        // 最后一轮没有步数可退回了:没读到过的值直接标成未确认
-        val m = FakeModel(*waits(3), finish("结果是 3.6"))
-        val r = loop(m, maxSteps = 3).run("t")
-        assertEquals(listOf("3.6"), (r as TaskState.Succeeded).unconfirmed)
-        assertEquals(4, m.requests.size)
     }
 
     // 不带调用的回复就是回答,任务结束;不用再提醒
@@ -518,7 +494,7 @@ class AgentLoopTest {
         val s = FakeScreen()
         val open = CompletableDeferred<Unit>()
         var gates = 0
-        val m = FakeModel(tools(call("phone_observe")), tools(call("phone_tap", """{"x":1,"y":1}""")), finish())
+        val m = FakeModel(tools(call("phone_observe")), tools(call("phone_tap", """{"x":1,"y":1}""")), tools(call("phone_observe")), finish())
         val l = loop(m, s) { gates++; open.await() }
         val run = async { l.run("t") }
         advanceUntilIdle()
@@ -546,7 +522,7 @@ class AgentLoopTest {
                 return ActionResult.Ok()
             }
         }
-        val m = FakeModel(reply(Part.Text("点一下"), call("phone_tap", """{"x":1,"y":1}""")), finish())
+        val m = FakeModel(reply(Part.Text("点一下"), call("phone_tap", """{"x":1,"y":1}""")), tools(call("phone_observe")), finish())
         l = AgentLoop(m, toolDispatcher(screen), "B", gate = { setWaiting ->
             setWaiting(waiting)
             open.await()

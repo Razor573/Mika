@@ -59,6 +59,7 @@ import com.wangzan101.mika.cap.sandbox.SandboxState
 import com.wangzan101.mika.chat.WorkspaceResolver
 import com.wangzan101.mika.chat.ui.AttachTray
 import com.wangzan101.mika.chat.ui.ChatViewModel
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.DeviceFileEntry
 import com.wangzan101.mika.core.workspace.DeviceFileSearchQuery
 import com.wangzan101.mika.core.cap.devicefiles.DeviceFilesPort
@@ -391,7 +392,7 @@ internal fun DeviceFileBrowserScreen(
                         query = query,
                         activeQuery = location.search,
                         loading = loading,
-                        onQueryChange = { if (it.isEmpty()) clearSearch() else query = it.take(255) },
+                        onQueryChange = { if (it.isEmpty()) clearSearch() else query = it.takeWhole(255) },
                         onSearch = ::triggerSearch,
                         onClear = ::clearSearch,
                     )

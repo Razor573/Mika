@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat
 
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -189,7 +190,7 @@ class SharedDraftStore(private val dir: File) {
                 pending?.let { put("pending", encodeDraft(it)) }
             }.toString()
             val tmp = File(dir, "$METADATA.tmp")
-            val written = runCatching {
+            val written = runCatchingLogged("shared draft write") {
                 tmp.writeText(json)
                 Files.move(tmp.toPath(), metadata.toPath(), StandardCopyOption.REPLACE_EXISTING)
                 metadata.isFile && metadata.readText() == json

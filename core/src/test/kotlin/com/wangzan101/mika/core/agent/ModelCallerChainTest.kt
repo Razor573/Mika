@@ -35,7 +35,7 @@ class ModelCallerChainTest {
     private val history = listOf(Message(Role.User, listOf(Part.Text("你好")), Author.User))
 
     private fun caller(main: ChatModel, fallbacks: List<ChatModel>) =
-        ModelCaller(main, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, RetryPolicy.NONE, {}, { 0 },
+        ModelCaller(main, toolDispatcher(FakeScreen()), null, RetryPolicy.NONE, {}, { 0 },
             fallbacks = fallbacks).also { it.reset("") }
 
     @Test fun quotaFallsToFallbackAndSticks() = runTest {
@@ -76,7 +76,7 @@ class ModelCallerChainTest {
         val main = Scripted("main-rate-limit-fallback", ModelError.RateLimited(30_000L))
         val backup = Scripted("backup-rate-limit-fallback", null)
         val retry = RetryPolicy(maxRetries = 3, jitter = { 0.0 })
-        val caller = ModelCaller(main, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, retry, {}, { 0 }, fallbacks = listOf(backup))
+        val caller = ModelCaller(main, toolDispatcher(FakeScreen()), null, retry, {}, { 0 }, fallbacks = listOf(backup))
             .also { it.reset("") }
         caller.ask(history, emptyList(), step = 1)
         assertEquals(1, main.calls)
@@ -89,7 +89,7 @@ class ModelCallerChainTest {
         val err = ModelError.RateLimited(1L)
         val main = Scripted("main-rate-limit-single", err)
         val retry = RetryPolicy(maxRetries = 3, jitter = { 0.0 })
-        val caller = ModelCaller(main, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, retry, {}, { 0 })
+        val caller = ModelCaller(main, toolDispatcher(FakeScreen()), null, retry, {}, { 0 })
             .also { it.reset("") }
         var thrown: Throwable? = null
         try { caller.ask(history, emptyList(), step = 1) } catch (e: ModelError) { thrown = e }
@@ -181,7 +181,7 @@ class ModelCallerChainTest {
         // 4xx 是这份请求本身被拒:同一家重试也没用,直接换下一家(MK-1 A-D1 第一点)。
         val main = Scripted("main", ModelError.Server(400))
         val backup = Scripted("backup", null)
-        val caller = ModelCaller(main, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF,
+        val caller = ModelCaller(main, toolDispatcher(FakeScreen()), null,
             RetryPolicy(maxRetries = 3, jitter = { 0.0 }), {}, { 0 }, fallbacks = listOf(backup)).also { it.reset("") }
         caller.ask(history, emptyList(), step = 1)
         assertEquals(1, main.calls)
@@ -193,7 +193,7 @@ class ModelCallerChainTest {
         // 5xx 是一时的故障:先在同一家把重试用完,才换备援。
         val main = Scripted("main", ModelError.Server(500))
         val backup = Scripted("backup", null)
-        val caller = ModelCaller(main, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF,
+        val caller = ModelCaller(main, toolDispatcher(FakeScreen()), null,
             RetryPolicy(maxRetries = 3, jitter = { 0.0 }), {}, { 0 }, fallbacks = listOf(backup)).also { it.reset("") }
         caller.ask(history, emptyList(), step = 1)
         assertEquals(4, main.calls)
@@ -291,8 +291,7 @@ class ModelCallerChainTest {
         // 仍须剥除私有字段,不能因为 map 为空就原样直送(审查 T-1112-b649d2 第 2 轮 D1)。
         val main = Recorder("main", null, null)
         val light = Recorder("light", null, null)
-        val caller = ModelCaller(main, toolDispatcher(FakeScreen()), ModelRouter(main, light),
-            SpeedFlags.OFF, RetryPolicy.NONE, {}, { 0 }).also { it.reset("") }
+        val caller = ModelCaller(main, toolDispatcher(FakeScreen()), ModelRouter(main, light), RetryPolicy.NONE, {}, { 0 }).also { it.reset("") }
         val h = history + Message(Role.Assistant, richReply.parts, Author.Mika)
         caller.ask(h, emptyList(), step = 1, using = light)
         val sent = light.seen.single { it.role == Role.Assistant }

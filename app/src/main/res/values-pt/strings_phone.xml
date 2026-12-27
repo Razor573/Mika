@@ -4,7 +4,6 @@
     <string name="phone_intro">O Mika usa apps por você em uma tela virtual separada, e você pode continuar usando o celular. Para isso, ele aproveita a “Depuração USB” e a “Depuração wireless” do próprio Android: você faz o pareamento uma vez e, depois, o Mika se conecta sozinho — sem precisar de computador. Tarefas de web e de arquivos funcionam sem isso. Não mude nenhuma outra opção em Opções do desenvolvedor a menos que o Mika peça: algumas podem apagar o seu celular.</string>
     <string name="phone_later">Agora não</string>
     <string name="phone_bar_title">Controle do celular</string>
-    <string name="phone_skip_note">Você pode pular isso por enquanto e usar só web, arquivos e conversa; o Mika lembra você na primeira vez que precisar de um app.</string>
     <string name="phone_unavailable">Este ambiente não consegue usar os apps do seu celular; conversa, web, arquivos e cálculos funcionam normalmente.</string>
     <string name="phone_unavailable_reason">O controle do celular precisa das Opções do desenvolvedor e da Depuração wireless do Android, e nenhuma das duas está disponível aqui.</string>
     <string name="phone_step_dev">Ativar Opções do desenvolvedor</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">Nada depois de alguns segundos? Deslize para baixo e digite o código em “%1$s”</string>
     <string name="phone_turned_on_next">Já ativei, próximo</string>
     <string name="phone_revisit_back">Voltar para onde eu estava</string>
-    <string name="phone_revisit_note">Toque em qualquer passo acima para voltar e refazê-lo.</string>
     <string name="phone_suspect_dev">O Mika lê “Opções do desenvolvedor” como desativado (alguns celulares informam errado). Volte e confirme que está ativado.</string>
     <string name="phone_suspect_wireless_off">A “Depuração wireless” parece estar desativada: o Mika a lê como desativada. Volte e confirme que está ativada e que você está no Wi-Fi.</string>
     <string name="phone_suspect_wireless_unreadable">Este celular não deixa o Mika ler a opção “Depuração wireless”. Volte e confirme que está ativada e que você está no Wi-Fi.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Abrir configurações de Wi-Fi</string>
     <string name="phone_open_wireless">Ativar a Depuração wireless</string>
     <string name="phone_reconnect">Reconectar</string>
-    <string name="phone_row_sub">Usa a depuração wireless para controlar apps em uma tela virtual</string>
     <string name="phone_wireless_off">Depuração wireless desativada</string>
     <string name="phone_connecting">Conectando</string>
     <string name="phone_line_running">Conectado e pronto para usar apps</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s; %2$s</string>
     <string name="phone_no_wifi_line">Sem Wi-Fi; retoma assim que você entrar em qualquer Wi-Fi</string>
     <string name="phone_wifi_not_allowed_line">Ative a Depuração wireless você mesmo uma vez e marque “Sempre permitir nesta rede”</string>
-    <string name="phone_repair_sub">Se não conectar, ou depois de mudar configurações do celular</string>
     <string name="phone_degraded">O controle do celular não está pronto, então o Mika não pode usar apps desta vez; web e arquivos funcionam normalmente.</string>
     <string name="phone_channel">Pareamento</string>
     <string name="phone_notify_enter_title">Digite o código de pareamento</string>

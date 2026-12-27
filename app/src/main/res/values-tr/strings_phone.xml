@@ -4,7 +4,6 @@
     <string name="phone_intro">Mika, uygulamaları sizin için ayrı bir sanal ekranda kullanır, böylece telefonunuzu kullanmaya devam edebilirsiniz. Bunun için Android\'in yerleşik \“USB hata ayıklama\” ve \“Kablosuz hata ayıklama\” özelliklerini ödünç alır: bir kez eşleştirin, sonrasında Mika otomatik bağlanır — bilgisayar gerekmez. Web ve dosya görevleri bu olmadan da çalışır. Mika söylemediği sürece Geliştirici seçenekleri\'ndeki başka hiçbir anahtarı değiştirmeyin: bazıları telefonunuzu silebilir.</string>
     <string name="phone_later">Şimdi değil</string>
     <string name="phone_bar_title">Telefon kontrolü</string>
-    <string name="phone_skip_note">Şimdilik bunu atlayıp yalnızca web, dosya ve sohbeti kullanabilirsiniz; Mika bir uygulamaya ihtiyaç duyduğu ilk seferde size hatırlatır.</string>
     <string name="phone_unavailable">Bu ortam telefonunuzdaki uygulamaları çalıştıramaz; sohbet, web, dosyalar ve hesaplamalar her zamanki gibi çalışır.</string>
     <string name="phone_unavailable_reason">Telefon kontrolü, Android\'in Geliştirici seçenekleri ve Kablosuz hata ayıklama özelliklerine ihtiyaç duyar ve ikisi de burada kullanılamıyor.</string>
     <string name="phone_step_dev">Geliştirici seçeneklerini aç</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">Birkaç saniyede bir şey olmadı mı? Aşağı kaydırıp kodu “%1$s”a girin</string>
     <string name="phone_turned_on_next">Açtım, ileri</string>
     <string name="phone_revisit_back">Kaldığım yere geri dön</string>
-    <string name="phone_revisit_note">Geri dönüp yeniden yapmak için yukarıdaki herhangi bir adıma dokunun.</string>
     <string name="phone_suspect_dev">Mika \“Geliştirici seçenekleri\”ni kapalı okuyor (bazı telefonlar yanlış bildirir). Geri dönüp açık olduğundan emin olun.</string>
     <string name="phone_suspect_wireless_off">\“Kablosuz hata ayıklama\” kapalı görünüyor: Mika onu kapalı okuyor. Geri dönüp açık olduğundan ve Wi-Fi\'da olduğunuzdan emin olun.</string>
     <string name="phone_suspect_wireless_unreadable">Bu telefon, Mika\'nın \“Kablosuz hata ayıklama\” anahtarını okumasına izin vermiyor. Geri dönüp açık olduğundan ve Wi-Fi\'da olduğunuzdan emin olun.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Wi-Fi ayarlarını aç</string>
     <string name="phone_open_wireless">Kablosuz hata ayıklamayı aç</string>
     <string name="phone_reconnect">Yeniden bağlan</string>
-    <string name="phone_row_sub">Uygulamaları sanal ekranda kontrol etmek için kablosuz hata ayıklamayı kullanır</string>
     <string name="phone_wireless_off">Kablosuz hata ayıklama kapalı</string>
     <string name="phone_connecting">Bağlanıyor</string>
     <string name="phone_line_running">Bağlı ve uygulamaları kullanabilir</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s; %2$s</string>
     <string name="phone_no_wifi_line">Wi-Fi yok; herhangi bir Wi-Fi\'a katıldığınızda devam eder</string>
     <string name="phone_wifi_not_allowed_line">Kablosuz hata ayıklamayı bir kez kendiniz açın ve \“Bu ağda her zaman izin ver\”i işaretleyin</string>
-    <string name="phone_repair_sub">Bağlanmıyorsa veya telefon ayarlarını değiştirdikten sonra</string>
     <string name="phone_degraded">Telefon kontrolü hazır değil, bu yüzden Mika bu sefer uygulamaları kullanamıyor; web ve dosyalar her zamanki gibi çalışır.</string>
     <string name="phone_channel">Eşleştirme</string>
     <string name="phone_notify_enter_title">Eşleştirme kodunu girin</string>

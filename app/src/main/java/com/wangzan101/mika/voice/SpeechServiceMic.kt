@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.provider.Settings
+import com.wangzan101.mika.core.model.takeWhole
 
 /** 一个识别服务所在的应用有没有录音权限。它和 Mika 是两个应用,各有各的权限。 */
 enum class ServiceMic {
@@ -88,5 +89,5 @@ object SpeechServiceMic {
         packageName
     }
 
-    internal fun clean(label: String): String = label.replace(Regex("\\s+"), " ").trim().take(LABEL_MAX)
+    internal fun clean(label: String): String = label.replace(Regex("\\s+"), " ").trim().takeWhole(LABEL_MAX)
 }

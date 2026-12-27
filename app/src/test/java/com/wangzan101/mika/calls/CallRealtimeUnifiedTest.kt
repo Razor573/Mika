@@ -26,7 +26,7 @@ import org.junit.Test
 /** Records what a delegate provider received so the unified provider mapping can be pinned. */
 private class RecordingRealtimeProvider : CallRealtimeProvider {
     val validated = mutableListOf<CallVoiceProfile>()
-    val connected = mutableListOf<Pair<CallVoiceProfile, VolcRealtimeCredentials>>()
+    val connected = mutableListOf<Pair<CallVoiceProfile, RealtimeCredentials>>()
 
     override fun validate(profile: CallVoiceProfile, systemPrompt: String, enablePhoneDtmf: Boolean) {
         validated += profile
@@ -34,10 +34,11 @@ private class RecordingRealtimeProvider : CallRealtimeProvider {
 
     override suspend fun connect(
         profile: CallVoiceProfile,
-        credentials: VolcRealtimeCredentials,
+        credentials: RealtimeCredentials,
         systemPrompt: String,
         enablePhoneDtmf: Boolean,
         languageTag: String?,
+        desk: com.wangzan101.mika.core.frontdesk.DeskPersona?,
     ): CallRealtimeSession {
         connected += profile to credentials
         return FakeSession
@@ -45,7 +46,7 @@ private class RecordingRealtimeProvider : CallRealtimeProvider {
 }
 
 private object FakeSession : CallRealtimeSession {
-    override val events: Flow<VolcRealtimeEvent> = emptyFlow()
+    override val events: Flow<RealtimeEvent> = emptyFlow()
     override fun sendPcm16(bytes: ByteArray, byteCount: Int): Boolean = true
     override fun sendGreeting(text: String): Boolean = true
     override fun setMuted(muted: Boolean): Boolean = true
@@ -98,7 +99,7 @@ class CallRealtimeUnifiedTest {
         provider.validate(CallVoiceProfile(), "hello", enablePhoneDtmf = true)
 
         val seen = recording.validated.single()
-        assertEquals(CallVoiceProtocol.VOLC_DUPLEX, seen.protocol)
+        assertEquals(RealtimeProtocol.VolcDuplex, seen.protocol)
         assertEquals("wss://volc.example/ws", seen.endpoint)
         assertEquals("volc-model", seen.model)
         assertEquals("speaker_a", seen.speaker)
@@ -113,7 +114,7 @@ class CallRealtimeUnifiedTest {
         provider.validate(CallVoiceProfile(), "hello", enablePhoneDtmf = false)
 
         val seen = recording.validated.single()
-        assertEquals(CallVoiceProtocol.OPENAI_REALTIME, seen.protocol)
+        assertEquals(RealtimeProtocol.OpenAiRealtime, seen.protocol)
         assertEquals(OpenAiCallProtocol.ENDPOINT, seen.endpoint)
         assertEquals("gpt-realtime-test", seen.model)
         assertEquals("alloy", seen.speaker)
@@ -177,7 +178,7 @@ class CallRealtimeUnifiedTest {
 
         // In-app entry point (VoiceCallController) resolves profile + credentials through the same
         // controller: activeProfile() -> profile(), activeCredentials() -> credentials(). It keeps
-        // VolcRealtimeClient for the connection, so the shared invariant is that both entry points
+        // RealtimeDialogueClient for the connection, so the shared invariant is that both entry points
         // read identical endpoint/model/speaker and credentials for the active ref.
         val inAppProfile = controller.profile()
         val inAppCredentials = controller.credentials()
@@ -199,7 +200,7 @@ class CallRealtimeUnifiedTest {
         controller.select(volcRef)
 
         val provider = controller.provider()
-        provider.connect(CallVoiceProfile(), VolcRealtimeCredentials(), "hello", enablePhoneDtmf = true)
+        provider.connect(CallVoiceProfile(), RealtimeCredentials(), "hello", enablePhoneDtmf = true)
 
         val (seenProfile, seenCredentials) = recording.connected.single()
         assertEquals("wss://volc.example/ws", seenProfile.endpoint)

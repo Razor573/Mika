@@ -39,6 +39,7 @@ import com.wangzan101.mika.calls.CallScenes
 import com.wangzan101.mika.calls.templates.CallTemplate
 import com.wangzan101.mika.calls.templates.CallTemplateStore
 import com.wangzan101.mika.core.calls.PhoneCallScene
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.ui.components.*
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
@@ -218,7 +219,7 @@ private fun TemplateEditor(
         title = { Text(stringResource(if (row.id.isBlank()) R.string.call_templates_add else R.string.call_templates_edit)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MikaTextField(name, { name = it.take(CallTemplateStore.MAX_NAME_CHARS); onChange() }, Modifier.testTag("call-template-name"),
+                MikaTextField(name, { name = it.takeWhole(CallTemplateStore.MAX_NAME_CHARS); onChange() }, Modifier.testTag("call-template-name"),
                     enabled = !saving, label = { Text(stringResource(R.string.call_templates_name)) }, singleLine = true)
                 MikaTextField(task, { task = it; onChange() }, Modifier.testTag("call-template-task"),
                     enabled = !saving, label = { Text(stringResource(R.string.call_templates_task)) },
@@ -232,7 +233,7 @@ private fun TemplateEditor(
                     }
                 }
                 if (scene != null) Text(stringResource(R.string.call_templates_scene_note), style = MikaType.Hint, color = c.ink3)
-                MikaTextField(number, { number = it.take(40); numberProblem = null; onChange() }, Modifier.testTag("call-template-number"),
+                MikaTextField(number, { number = it.takeWhole(40); numberProblem = null; onChange() }, Modifier.testTag("call-template-number"),
                     enabled = !saving, label = { Text(stringResource(R.string.call_templates_number)) }, singleLine = true,
                     isError = numberBad || numberProblem != null,
                     supportingText = {

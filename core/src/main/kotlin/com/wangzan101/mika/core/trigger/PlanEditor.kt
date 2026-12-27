@@ -52,6 +52,7 @@ data class PlanDraft(
     val executionZone: String = zone,
     val weekdays: Set<Int> = emptySet(),
     val whenIdle: Boolean = false,
+    /** 只在新建和复制时用;编辑不动开关,开 / 关走 [TriggerEngine.setEnabled]。 */
     val enabled: Boolean = true,
     val notifyWhen: ConditionNotify = ConditionNotify.BecomesMet,
     val cooldownMinutes: String = "",
@@ -178,9 +179,28 @@ private fun PlanDraft.withCopiedFirstAt(atMs: Long): PlanDraft {
 }
 
 /**
- * 把表单变成可持久化的计划。编辑时只替换表单负责的字段，保留 ID、对话和执行账本；
- * 条件语义改变后旧值不能继续作为新条件的比较基线。
+ * 表单保存的结果。新建、复制时 [plan] 就是要存的计划,[edit] 为 null;
+ * 编辑时交给存储的是 [edit](由存储套到最新的计划上),[plan] 只是存下后的样子,用于预览。
  */
+data class PlanSave(val plan: TriggerDefinition, val edit: TriggerEdit?)
+
+fun planSave(
+    draft: PlanDraft,
+    original: TriggerDefinition?,
+    newId: String,
+    newThreadId: String,
+    nowMs: Long,
+    source: TriggerSource = TriggerSource.User,
+    preserveFutureCalendarStart: Boolean = true,
+): PlanSave {
+    val edit = draftEdit(draft, original, nowMs, preserveFutureCalendarStart)
+    if (original != null) return PlanSave(original.edited(edit, emptyList()), edit)
+    val plan = TriggerDefinition(newId, newThreadId, edit.spec.goal, checkNotNull(edit.startAtMs), source = source)
+        .withSpec(edit.spec)
+    return PlanSave(plan.withState(plan.state.copy(enabled = draft.enabled)), null)
+}
+
+/** [planSave] 里存下后的计划:新建、复制用它存,编辑用它预览。 */
 fun editedTrigger(
     draft: PlanDraft,
     original: TriggerDefinition?,
@@ -189,7 +209,26 @@ fun editedTrigger(
     nowMs: Long,
     source: TriggerSource = TriggerSource.User,
     preserveFutureCalendarStart: Boolean = true,
-): TriggerDefinition {
+): TriggerDefinition = planSave(draft, original, newId, newThreadId, nowMs, source, preserveFutureCalendarStart).plan
+
+/**
+ * 编辑 [original] 的表单变成一次编辑:只有配置和「时间动没动」,不带运行状态(开关、下次时间的秒、检查结果都留在存储里)。
+ * [preserveFutureCalendarStart] 为 false 时,钟点规则没变也从 [nowMs] 重算下次时间(模型提交了排期字段时用)。
+ */
+fun planEdit(
+    draft: PlanDraft,
+    original: TriggerDefinition,
+    nowMs: Long,
+    preserveFutureCalendarStart: Boolean = true,
+): TriggerEdit = draftEdit(draft, original, nowMs, preserveFutureCalendarStart)
+
+/** 表单的校验与转换;预览、新建和编辑共用。新建时 [TriggerEdit.startAtMs] 一定有值。 */
+private fun draftEdit(
+    draft: PlanDraft,
+    original: TriggerDefinition?,
+    nowMs: Long,
+    preserveFutureCalendarStart: Boolean,
+): TriggerEdit {
     val content = draft.content.trim()
     if (content.isEmpty()) invalid(PlanValidation.MissingContent)
     if (content.length > if (draft.reminder) 2_000 else 4_000) invalid(PlanValidation.ContentTooLong)
@@ -209,7 +248,10 @@ fun editedTrigger(
             invalid(PlanValidation.InvalidExecutionWindow)
         }
     }
-    val nextAt: Long
+    /** 这次编辑定下的下次时间;null 是没碰,存储里的原样保留。 */
+    val startAt: Long?
+    /** 排期规则(间隔、钟点、时区、星期)和打开编辑器时一样。 */
+    val sameRule: Boolean
     var intervalMs: Long? = null
     var calendarTime: String? = null
     var calendarTimes: List<String> = emptyList()
@@ -218,15 +260,14 @@ fun editedTrigger(
     when (draft.repeat) {
         PlanRepeat.Once, PlanRepeat.Interval -> {
             val firstAt = draft.firstAt.trim()
-            // 表单只显示到分钟；当地时间和时区未修改时保留原计划的秒与毫秒。
-            val originalTime = original?.takeIf {
-                it.calendarTime == null && zone.id == it.toPlanDraft().zone &&
-                    firstAt == formatPlanEditorTime(it.nextAtMs, zone.id)
-            }?.nextAtMs
+            val timed = original?.takeIf { it.calendarTime == null }
+            // 表单只显示到分钟:当地时间和时区没改就是没碰时间,不从文字重建。
+            val untouched = timed != null && zone.id == timed.toPlanDraft().zone &&
+                firstAt == formatPlanEditorTime(timed.nextAtMs, zone.id)
             val copiedTime = draft.copiedFirstAt?.takeIf {
                 it.zone == zone && firstAt == formatPlanEditorTime(it.toLocalDateTime())
             }?.toInstant()?.toEpochMilli()
-            nextAt = originalTime ?: copiedTime ?: try {
+            val nextAt = if (untouched) timed!!.nextAtMs else copiedTime ?: try {
                 // 模型沿用 ISO 时间以保留秒和偏移；页面继续使用当地 yyyy-MM-dd HH:mm。
                 runCatching { Instant.parse(firstAt).toEpochMilli() }.getOrElse {
                     LocalDateTime.parse(firstAt, EDIT_TIME).atZone(zone).toInstant().toEpochMilli()
@@ -239,10 +280,10 @@ fun editedTrigger(
                 if (minutes == null || minutes !in 1..525_600) invalid(PlanValidation.InvalidInterval)
                 intervalMs = minutes * 60_000
             }
-            val unchangedTime = original != null && original.calendarTime == null &&
-                original.nextAtMs == nextAt && original.intervalMs == intervalMs &&
-                (!draft.enabled || original.enabled)
-            if (nextAt <= nowMs && !unchangedTime) invalid(PlanValidation.TimeNotFuture)
+            val sameTime = timed != null && timed.nextAtMs == nextAt
+            sameRule = sameTime && timed!!.intervalMs == intervalMs
+            if (nextAt <= nowMs && !sameRule) invalid(PlanValidation.TimeNotFuture)
+            startAt = nextAt.takeUnless { sameTime }
         }
         PlanRepeat.Daily, PlanRepeat.Weekly -> {
             val days = if (draft.repeat == PlanRepeat.Weekly) draft.weekdays.sorted() else emptyList()
@@ -254,16 +295,13 @@ fun editedTrigger(
             } catch (e: Exception) {
                 invalid(PlanValidation.InvalidClock)
             }
-            // 日历计划认领时才推进排期。等空闲可能跨过执行窗口，仍要保留原钟点给这次执行记账。
-            val originalStart = original?.takeIf {
-                preserveFutureCalendarStart && it.matchesCalendarRule(clocks, zone.id, days)
-            }?.takeIf {
-                // 时段没变(「随时」两侧都是空时段),而且在等什么才没被认领:有执行时段,或随时但只在空闲时执行
-                it.nextAtMs > nowMs || (it.enabled && draft.enabled &&
-                    it.executionWindowZone == execution?.first && it.executionWindows == execution?.second.orEmpty() &&
-                    (execution != null || (it.idleOnly && draft.whenIdle)))
-            }?.nextAtMs
-            nextAt = originalStart ?: nextCalendarAt(clocks, zone.id, days, nowMs)
+            // 日历计划认领时才推进排期:规则没变就不碰下次时间,还在等执行时段或等空闲的这一次照旧记账、照旧执行。
+            sameRule = preserveFutureCalendarStart && original?.matchesCalendarRule(clocks, zone.id, days) == true
+            // 执行时段也是时间安排:已到点、还在等旧时段的这一次,时段改了就按新安排从现在重排。
+            val sameWindow = original?.executionWindowZone == execution?.first &&
+                original?.executionWindows == execution?.second.orEmpty()
+            startAt = if (sameRule && (sameWindow || original!!.nextAtMs > nowMs)) null
+                else nextCalendarAt(clocks, zone.id, days, nowMs)
             calendarTime = clocks.first()
             calendarTimes = clocks.takeIf { it.size > 1 }.orEmpty()
             calendarZone = zone.id
@@ -275,29 +313,25 @@ fun editedTrigger(
         if (minutes == null || minutes !in 1..525_600) invalid(PlanValidation.InvalidCooldown)
         minutes * 60_000
     } else null
-    val reminderText = content.takeIf { draft.reminder }
     val preauthorizedCallNumber = if (draft.reminder) null else draft.preauthorizedCallNumber.trim().ifEmpty { null }
         ?.let { normalizedCallNumber(it) ?: invalid(PlanValidation.InvalidCallNumber) }
-    val base = original ?: TriggerDefinition(newId, newThreadId, content, nextAt, source = source)
-    val updated = base.copy(
+    val spec = TriggerSpec(
         goal = content,
-        nextAtMs = nextAt,
-        intervalMs = intervalMs,
         conditionGoal = condition,
-        enabled = draft.enabled,
+        reminderText = content.takeIf { draft.reminder },
         idleOnly = draft.whenIdle,
-        reminderText = reminderText,
+        intervalMs = intervalMs,
         calendarTime = calendarTime,
+        calendarTimes = calendarTimes,
         calendarZone = calendarZone,
         calendarDays = calendarDays,
-        calendarTimes = calendarTimes,
         notifyWhen = draft.notifyWhen,
         cooldownMs = cooldownMs,
         executionWindowZone = execution?.first,
         executionWindows = execution?.second.orEmpty(),
         preauthorizedCallNumber = preauthorizedCallNumber,
-    )
-    return if (original == null) updated else updated.withConditionHistoryFrom(original)
+    ).withZoneFollowing(original?.spec)
+    return TriggerEdit(spec, startAt, keepsSchedule = sameRule)
 }
 
 private fun invalid(reason: PlanValidation): Nothing = throw PlanValidationException(reason)

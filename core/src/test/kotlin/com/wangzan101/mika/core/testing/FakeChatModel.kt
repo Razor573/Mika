@@ -14,8 +14,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** 假模型收到的一次请求(消息列表是当时的副本)。 */
@@ -89,14 +87,6 @@ class FakeScript internal constructor(private val prefix: String) {
     fun rateLimited(retryAfterMs: Long? = 0) = error(ModelError.RateLimited(retryAfterMs))
     fun networkError() = error(ModelError.Network())
     fun contextOverflow() = error(ModelError.ContextTooLong())
-
-    /** 辅助角色:核查结论;[met] 是逐条标准与屏上的引文。 */
-    fun verdict(verdict: String, reason: String, vararg met: Pair<String, String?>) = text(buildJsonObject {
-        put("checks", buildJsonArray {
-            met.forEach { (c, q) -> add(buildJsonObject { put("criterion", c); put("status", if (verdict == "fail") "unmet" else "met"); put("quote", q) }) }
-        })
-        put("verdict", verdict); put("reason", reason)
-    }.toString())
 
     fun repeat(times: Int, block: FakeScript.() -> Unit) { kotlin.repeat(times) { block() } }
 }

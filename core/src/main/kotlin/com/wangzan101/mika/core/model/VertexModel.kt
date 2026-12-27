@@ -17,7 +17,7 @@ class VertexModel(
     private val reasoningEffort: String? = null,
     baseUrl: String? = null,
     private val googleSearch: Boolean = false,
-) : StreamingChatModel {
+) : ChatAdapter() {
     private val cleanProjectId = VertexEndpoints.validateProjectId(projectId)
     private val cleanLocation = VertexEndpoints.normalizeLocation(location)
     private val cleanModel = VertexEndpoints.validateModelId(model)
@@ -41,7 +41,7 @@ class VertexModel(
         }
     }
 
-    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+    override suspend fun send(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
         val payload = GeminiCodec.buildPayload(
             system = system,
             messages = messages,
@@ -65,7 +65,7 @@ class VertexModel(
         }
     }
 
-    override suspend fun completeStreaming(
+    override suspend fun sendStreaming(
         system: String,
         messages: List<Message>,
         tools: List<ToolSpec>,
@@ -100,12 +100,14 @@ class VertexModel(
     private suspend fun request(accessToken: String, payload: JsonObject, stream: Boolean): Request =
         Request.Builder()
             .url(if (stream) streamEndpoint else endpoint)
-            .withHeaders(headers)
+            .apply { if (stream) header("Accept", "text/event-stream") }
+            .postInference(InferenceProtocol.Gemini, payload)
+            .build()
+            .withHeaders(headers, accessToken, "Authorization")
+            .newBuilder()
             .removeHeader("x-goog-api-key")
             .headerOrReject("Authorization", "Bearer $accessToken")
             .headerOrReject("x-goog-user-project", cleanProjectId)
-            .apply { if (stream) header("Accept", "text/event-stream") }
-            .postInference(InferenceProtocol.Gemini, payload)
             .build()
 
     private fun mapError(status: Int, retryAfter: String?, body: String): ModelError =

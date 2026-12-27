@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.wangzan101.mika.core.cap.sandbox.FolderFiles
 import com.wangzan101.mika.core.workspace.SandboxError
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import java.util.WeakHashMap
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
@@ -72,7 +73,7 @@ class DeviceDirectoryStore(private val prefs: SharedPreferences) {
 
     private fun save(editor: SharedPreferences.Editor) {
         // A failed commit may already have enabled access in memory.
-        if (prefs in failed || !runCatching { editor.commit() }.getOrDefault(false)) {
+        if (prefs in failed || !runCatchingLogged("device directory prefs write") { editor.commit() }.getOrDefault(false)) {
             failed.add(prefs)
             error("Could not save folder settings")
         }

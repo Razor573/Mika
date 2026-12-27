@@ -44,12 +44,6 @@ class LoopPoliciesTest {
         assertEquals(FailKind.Model, StopRules.noAnswer().kind)
     }
 
-    @Test fun unconfirmedNudgeListsTheItems() {
-        val n = TurnPolicy.unconfirmed(listOf("¥89", "「已发送」"))
-        assertEquals(Feedback["unconfirmed_source"], n.source)
-        assertTrue(n.text, "- ¥89\n- 「已发送」" in n.text)
-    }
-
     @Test fun languageNudgeNamesBothSidesAndTheRules() {
         val n = TurnPolicy.language(ReplyLanguage.Mismatch(ReplyLanguage.CHINESE, ReplyLanguage.Family("Latin script")))
         assertEquals(Feedback["language_source"], n.source)

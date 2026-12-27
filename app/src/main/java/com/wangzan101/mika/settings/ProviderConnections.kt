@@ -2,8 +2,6 @@ package com.wangzan101.mika.settings
 
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 // 服务商存储:连接、记住模型、验证状态与移除服务商
@@ -206,7 +204,7 @@ fun ProviderStore.markTyped(providerId: String, model: String) {
 fun ProviderStore.removeProvider(providerId: String) {
     synchronized(this) {
         if (provider(providerId)?.kind == ProviderConfig.Kind.ChatGpt) {
-            writeAtomically(chatGptHostFile, buildJsonObject { put("hostId", chatGptRegistration().first) }.toString())
+            forgetChatGptClient()
         }
         _providers.value = _providers.value.filterNot { it.id == providerId }
         val gone = _configs.value.filter { it.providerId == providerId }.map { it.id }.toSet()
@@ -219,6 +217,7 @@ fun ProviderStore.removeProvider(providerId: String) {
         _roles.value = _roles.value.keepOnly(_configs.value.map { it.id }.toSet(), usableGroupIds())
         prune()
         if (providerId in keys) setKey(providerId, "")
+        clearProviderHeaders(providerId)
         _providerKeyRevisions.value -= providerId
         writeConfig()
     }

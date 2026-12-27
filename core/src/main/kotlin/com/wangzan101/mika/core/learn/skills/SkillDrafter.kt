@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.learn.skills
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.net.jsonObjectOrNull
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.learn.knowledge.FrontMatter
@@ -15,7 +16,6 @@ import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.screen.observation.PlaceKind
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.safety.verify.AnswerSource
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -192,14 +192,8 @@ class SkillDrafter(private val model: ChatModel) {
         val keepDigits = catalogDigits(catalog)
         // 已有技能的名字照原样给(换了数字就对不上了);它们是用户自己的技能,不是这一次的值
         val request = SkillRedactor.scrubNumbers(SkillRedactor.redact(request(input), literals), keepDigits) + "\n" + existingSkills(existing)
-        val reply = try {
-            model.complete(PROMPT, listOf(Message(Role.User, listOf(Part.Text(request)), Author.Mika)), emptyList())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return DraftResult.Dropped("model_error")
-        }
-        val redacted = SkillRedactor.redact(stripFence(reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }), literals)
+        val reply = RoleCall(model).ask("skill_draft", PROMPT, request, Author.Mika) { it } ?: return DraftResult.Dropped("model_error")
+        val redacted = SkillRedactor.redact(stripFence(reply), literals)
         // 先按原样查一遍:草稿里写了密码、卡号这类东西,说明起草走偏了,数字换掉也不收
         if (SensitiveFilter.hit(redacted) != null) return DraftResult.Dropped("sensitive")
         // 要更新哪份在换数字之前取:技能名里的数字是名字的一部分

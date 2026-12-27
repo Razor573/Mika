@@ -1,5 +1,8 @@
 package com.wangzan101.mika.core.cap.web
 
+import com.wangzan101.mika.core.screen.words.UiText
+import com.wangzan101.mika.core.screen.words.UiWord
+import com.wangzan101.mika.core.screen.words.UiWords
 import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.model.wholeEnd
 import com.wangzan101.mika.core.screen.uistate.ScreenCheck
@@ -101,6 +104,8 @@ object PageDigest {
 
     /** 登录框、标题、对话框里出现这些字,且有密码框,就是要先登录。比对时去掉空白、不分大小写。 */
     private val SIGN_IN_WORDS = listOf("登录", "登入", "登陆", "signin", "login", "logon", "账号", "帐号", "密码", "password")
+    /** 其余语言里「登录」「密码」的说法(词库 [UiWords]),按整词认。 */
+    private val SIGN_IN_BEYOND = UiWords.beyond(UiWord.SIGN_IN) + UiWords.beyond(UiWord.PASSWORD)
 
     /** 页面脚本 digest 的参数(候选块门槛)。 */
     val scriptOptions: String get() = """{"minLinks":$CANDIDATE_MIN_LINKS,"linkShare":$CANDIDATE_LINK_SHARE}"""
@@ -295,8 +300,9 @@ object PageDigest {
     }
 
     private fun signInCue(texts: List<String>): String? {
-        val text = texts.joinToString("\n").lowercase().filterNot(Char::isWhitespace)
-        return SIGN_IN_WORDS.firstOrNull { it in text }
+        val folded = texts.joinToString("\n") { UiText.fold(it) }
+        val text = folded.filterNot(Char::isWhitespace)
+        return SIGN_IN_WORDS.firstOrNull { it in text } ?: UiWords.mentioned(folded, SIGN_IN_BEYOND)
     }
 
     /**

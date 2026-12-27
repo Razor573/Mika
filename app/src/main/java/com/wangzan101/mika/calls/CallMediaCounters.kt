@@ -117,17 +117,17 @@ internal class CallMediaCounters(private val measureInputSignal: Boolean = true)
     @Synchronized fun heardOther(): Boolean = userTranscriptFinalEvents > 0
 
     @Synchronized
-    fun eventReceived(event: VolcRealtimeEvent) {
+    fun eventReceived(event: RealtimeEvent) {
         when (event) {
-            VolcRealtimeEvent.UserSpeaking -> {
+            RealtimeEvent.UserSpeaking -> {
                 userSpeakingEvents++
                 lastObservedTurn = CallAudioReport.Turn.SPEECH_DETECTED
             }
-            VolcRealtimeEvent.UserSpeechEnded -> userSpeechEndedEvents++
-            VolcRealtimeEvent.UserTranscriptionFailed, VolcRealtimeEvent.PriorUserTranscriptionFailed -> recognitionFailures++
-            VolcRealtimeEvent.UserTranscriptionEmpty -> emptyRecognitions++
-            VolcRealtimeEvent.InputAudioCommitted -> providerInputCommits++
-            is VolcRealtimeEvent.UserTranscript -> {
+            RealtimeEvent.UserSpeechEnded -> userSpeechEndedEvents++
+            RealtimeEvent.UserTranscriptionFailed, RealtimeEvent.PriorUserTranscriptionFailed -> recognitionFailures++
+            RealtimeEvent.UserTranscriptionEmpty -> emptyRecognitions++
+            RealtimeEvent.InputAudioCommitted -> providerInputCommits++
+            is RealtimeEvent.UserTranscript -> {
                 if (event.isFinal) {
                     userTranscriptFinalEvents++
                     if (event.isCompleteFinal) {
@@ -139,25 +139,25 @@ internal class CallMediaCounters(private val measureInputSignal: Boolean = true)
                     if (event.isCurrentTurn) lastObservedTurn = CallAudioReport.Turn.SPEECH_DETECTED
                 }
             }
-            VolcRealtimeEvent.AssistantAudioStarted -> assistantAudioStartedEvents++
-            VolcRealtimeEvent.AssistantAudioEnded -> {
+            RealtimeEvent.AssistantAudioStarted -> assistantAudioStartedEvents++
+            RealtimeEvent.AssistantAudioEnded -> {
                 assistantAudioEndedEvents++
                 if (measureInputSignal) {
                     framesWhenLastAudioEnded = inputFramesAccepted
                     signalFramesWhenLastAudioEnded = inputRmsOver200Frames
                 }
             }
-            VolcRealtimeEvent.AssistantInterrupted -> assistantInterruptedEvents++
-            VolcRealtimeEvent.AssistantTextEnded -> assistantTextEndedEvents++
-            is VolcRealtimeEvent.Audio -> {
+            RealtimeEvent.AssistantInterrupted -> assistantInterruptedEvents++
+            RealtimeEvent.AssistantTextEnded -> assistantTextEndedEvents++
+            is RealtimeEvent.Audio -> {
                 assistantAudioEvents++
                 assistantAudioBytes += event.pcm.size
                 if (event.pcm.isNotEmpty() && lastObservedTurn == CallAudioReport.Turn.TRANSCRIPT_RECEIVED) {
                     lastObservedTurn = CallAudioReport.Turn.REPLY_AUDIO_RECEIVED
                 }
             }
-            is VolcRealtimeEvent.Failed -> providerFailedEvents++
-            VolcRealtimeEvent.Closed -> providerClosedEvents++
+            is RealtimeEvent.Failed -> providerFailedEvents++
+            RealtimeEvent.Closed -> providerClosedEvents++
             else -> Unit
         }
     }

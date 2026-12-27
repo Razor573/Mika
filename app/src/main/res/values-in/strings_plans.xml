@@ -139,4 +139,6 @@
     <plurals name="perm_screen_off_hint">
         <item quantity="other">Bisa berhenti saat layar mati: %1$d izin belum aktif</item>
     </plurals>
+    <string name="reminder_notifications_off">Notifikasi pengingat nonaktif. Tanpa saluran pesan yang terhubung, pengingat hanya muncul di obrolan. Ketuk untuk membuka setelan notifikasi.</string>
+    <string name="reminder_not_delivered">Pengingat tidak terkirim. Periksa notifikasi dan saluran pesan.</string>
 </resources>

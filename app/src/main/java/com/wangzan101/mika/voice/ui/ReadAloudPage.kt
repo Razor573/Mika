@@ -53,7 +53,6 @@ import com.wangzan101.mika.voice.model.VoiceModel
 import com.wangzan101.mika.voice.model.VoiceModelEnvironment
 import com.wangzan101.mika.voice.model.VoiceModelError
 import com.wangzan101.mika.voice.model.VoiceVoices
-import com.wangzan101.mika.voice.model.settingsProtocol
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -111,7 +110,7 @@ internal fun ReadAloudPage(
     fun audition(voice: String, locale: Locale? = null) {
         if (auditioningVoice == voice) return stopAudition()
         val ref = selection ?: return
-        val protocol = selectedModel?.tts?.protocol?.settingsProtocol() ?: return
+        val protocol = selectedModel?.tts?.protocol ?: return
         val model = try {
             voiceModels.tts.createTts(context, ref, settings.capabilities(protocol))
         } catch (_: VoiceModelError) {

@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.model.oauth
 
 import com.wangzan101.mika.core.model.HttpSupport
 import com.wangzan101.mika.core.model.ModelError
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -61,7 +62,7 @@ class OpenRouterAuth(
         val state = params["state"]
         if (state != null && state != attempt.state) throw AccountSignInException(AccountSignInFailure.Rejected, "state")
         val code = params["code"]?.takeIf { it.isNotEmpty() }
-            ?: throw AccountSignInException(AccountSignInFailure.Denied, params["error"]?.take(40) ?: "no_code")
+            ?: throw AccountSignInException(AccountSignInFailure.Denied, params["error"]?.takeWhole(40) ?: "no_code")
         if (state == null) throw AccountSignInException(AccountSignInFailure.Rejected, "state")
         return code
     }

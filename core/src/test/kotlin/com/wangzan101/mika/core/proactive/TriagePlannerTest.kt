@@ -490,8 +490,6 @@ class TriagePlannerTest {
         assertTrue(p.budgetLatched(later))
         assertFalse(p.budgetLatched(t0 + day))
         assertEquals(TriagePlan.Send("com.a"), p.plan(true, false, true, t0 + day))
-        p.clearBudgetLatch()
-        assertEquals(TriagePlan.Send("com.a"), p.plan(true, false, true, later))
     }
 
     @Test fun lockedWithPendingIsLocked() {

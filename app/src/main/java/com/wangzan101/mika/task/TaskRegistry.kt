@@ -218,6 +218,3 @@ class TaskCenter<R : Any>(
     @Synchronized fun cancelFollowUp(id: String): Boolean = followUps.cancel(id) != null
 
 }
-
-/** 迁移期旧名称，现有调用方和测试仍可逐步转到 TaskCenter。 */
-typealias TaskRegistry<R> = TaskCenter<R>

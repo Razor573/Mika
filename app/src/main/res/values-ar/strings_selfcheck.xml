@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">الصف %1$d</string>
 
     <string name="selfcheck_screen_off_start">فحص الشاشة المطفأة</string>
-    <string name="selfcheck_screen_off_wait">اضغط زر التشغيل لإطفاء الشاشة وقفل الهاتف خلال 45 ثانية. عد إلى هنا بعد الاختبار لرؤية النتيجة.</string>
+    <string name="selfcheck_screen_off_wait">أطفئ الشاشة خلال 45 ثانية. إذا أعددت قفلًا آمنًا، فانتظر حتى يُقفل الهاتف. عُد بعد الاختبار لرؤية النتيجة.</string>
     <string name="selfcheck_screen_off_interrupted">أُضيئت الشاشة أو فُتح قفل الهاتف أو بدأت مهمة أخرى أثناء الاختبار.</string>
+    <string name="selfcheck_screen_off_no_lock">الشاشة مطفأة (لم يتم إعداد قفل آمن)</string>
     <string name="selfcheck_screen_off_lock">الشاشة مطفأة والهاتف مقفل</string>
     <string name="selfcheck_screen_off_capture">لقطة الشاشة الافتراضية</string>
     <string name="selfcheck_screen_off_no_app_window">لم تُبلغ خدمة تسهيل الاستخدام عن أي نافذة تطبيق على الشاشة الافتراضية</string>

@@ -294,7 +294,6 @@ enum class CallMsg(val zh: String, @StringRes val res: Int) {
     NEED_CALL_NOTIFICATIONS("需要打开 AI 电话通知，才能随时取消或接管", R.string.calls_msg_need_call_notifications),
     HELPER_NOT_CONNECTED("Mika 内置助手未连接", R.string.calls_msg_helper_not_connected),
     VOICE_CONFIG_UNAVAILABLE_MODEL("实时语音配置不可用，请检查语音模型", R.string.calls_msg_voice_config_unavailable_model),
-    VOICE_CONFIG_UNAVAILABLE_RESELECT("实时语音配置不可用，请重新选择", R.string.calls_msg_voice_config_unavailable_reselect),
     VOICE_CREDENTIALS_UNAVAILABLE("实时语音凭据不可用，请重新保存", R.string.calls_msg_voice_credentials_unavailable),
     TWO_WAY_AUDIO_UNAVAILABLE("此设备的双向通话音频不可用", R.string.calls_msg_two_way_audio_unavailable),
     AUDIO_SETUP_CHANGED_RETRY("通话音频设置已变化，请重试", R.string.calls_msg_audio_setup_changed_retry),

@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">فعّل إشعارات مكالمات الذكاء الاصطناعي لتتمكن من الإلغاء أو التولّي في أي وقت</string>
     <string name="calls_msg_helper_not_connected">مساعد Mika المدمج غير متصل</string>
     <string name="calls_msg_voice_config_unavailable_model">إعداد الصوت في الوقت الفعلي غير متاح؛ تحقق من نموذج الصوت</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">إعداد الصوت في الوقت الفعلي غير متاح؛ اختر من جديد</string>
     <string name="calls_msg_voice_credentials_unavailable">بيانات اعتماد الصوت في الوقت الفعلي غير متاحة؛ احفظها من جديد</string>
     <string name="calls_msg_two_way_audio_unavailable">صوت المكالمة في الاتجاهين غير متاح على هذا الجهاز</string>
     <string name="calls_msg_audio_setup_changed_retry">تغيّرت إعدادات صوت المكالمة؛ حاول مرة أخرى</string>

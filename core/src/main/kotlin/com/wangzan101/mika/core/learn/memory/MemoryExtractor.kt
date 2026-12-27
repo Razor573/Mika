@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.learn.memory
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.general.MemoryRequests
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
@@ -9,7 +10,6 @@ import com.wangzan101.mika.core.model.ModelJson.field
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.prompt.Prompts
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -49,13 +49,9 @@ class MemoryExtractor(private val model: ChatModel) {
     suspend fun extract(utterances: List<String>, related: List<MemoryItem>, store: MemoryStore, source: (String) -> MemorySource): List<Change> {
         if (utterances.none { it.isNotBlank() }) return emptyList()
         val labels = related.take(MAX_RELATED).mapIndexed { i, m -> "#${i + 1}" to m }.toMap()
-        val ops = try {
-            ModelJson.completeParsed(model, PROMPT, listOf(Message(Role.User, listOf(Part.Text(request(utterances, labels))), Author.Mika)), ::parse)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null
-        } ?: return emptyList()
+        val messages = listOf(Message(Role.User, listOf(Part.Text(request(utterances, labels))), Author.Mika))
+        val ops = (RoleCall(model).call("memory_extract", PROMPT, messages, reaskJson = true, parse = ::parse) as? RoleCall.Reply.Ok)?.value
+            ?: return emptyList()
         val said = UserUtterances().apply { utterances.forEach(::add) }
         return ops.take(MAX_OPS).mapNotNull { apply(it, labels, said, store, source) }
     }

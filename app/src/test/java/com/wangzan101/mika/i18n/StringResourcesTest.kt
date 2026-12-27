@@ -108,7 +108,11 @@ class StringResourcesTest {
         )
         for (o in others.filter { it.folder != "values-ja" }) {
             val allowed = if ("ug" in o.folder) uyghurLiterals else emptySet()
-            val left = o.texts.strings.filter { (k, v) -> k !in allowed && cjk.containsMatchIn(v) }.keys +
+            val left = o.texts.strings.filter { (k, v) ->
+                // 国内维吾尔语 Skydive 示例需保留应用在屏幕上的真实名称；仅豁免这一字面名称。
+                val checked = if ("ug" in o.folder && k == "skydive_signin_say_eg") v.replace("小红书", "") else v
+                k !in allowed && cjk.containsMatchIn(checked)
+            }.keys +
                 o.texts.plurals.filter { (_, forms) -> forms.values.any(cjk::containsMatchIn) }.keys
             assertEquals(o.folder, emptySet<String>(), left)
         }

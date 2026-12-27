@@ -124,7 +124,7 @@ class PhoneHistoryTest {
             try {
                 val screen = LazyPhoneScreen(100, 100, { emptyList() }) { error("This read-only fixture must not open a phone app") }
                 val result = AgentLoop(model, toolDispatcher(screen), "Base", maxSteps = 3,
-                    reviewFinalAnswer = false, trace = trace, sink = record).run("Read the saved source")
+                    trace = trace, sink = record).run("Read the saved source")
                 assertTrue(result is TaskState.Succeeded)
             } finally { store.finish(trace); record.close() }
             conversations().append("phone", Turn("Read the saved source", "Recorded answer", "unverified", runId = record.runId))

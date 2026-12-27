@@ -2,6 +2,7 @@ package com.wangzan101.mika.voicecall
 
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.frontdesk.DeskReport
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.frontdesk.DeskNotifier
 import com.wangzan101.mika.i18n.tr
 import kotlinx.serialization.json.JsonObject
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.JsonPrimitive
 fun voiceCallErrorText(error: VoiceCallError): String = tr(
     when (error) {
         VoiceCallError.Auth -> R.string.voicecall_error_auth
+        VoiceCallError.ModelUnavailable -> R.string.voicecall_error_model_unavailable
         VoiceCallError.ConnectTimeout -> R.string.voicecall_error_timeout
         VoiceCallError.Disconnected -> R.string.voicecall_error_disconnected
         VoiceCallError.RateLimited -> R.string.voicecall_error_rate_limited
@@ -58,7 +60,7 @@ private const val VOICE_REPORT_MAX_CHARS = 1_800
 
 /** 前台汇报在通话里说的那句:「某某那件,办好了:……」;正文最多 [VOICE_REPORT_MAX_CHARS] 字。 */
 fun deskReportSpeech(report: DeskReport): String =
-    tr(R.string.voicecall_desk_report, report.title, DeskNotifier.line(report.event).take(VOICE_REPORT_MAX_CHARS))
+    tr(R.string.voicecall_desk_report, report.title, DeskNotifier.line(report.event).takeWhole(VOICE_REPORT_MAX_CHARS))
 
 /** 打字直接派单的结果回到本地:派出去了说「正在处理」(之后的进展照常由前台汇报),没派成说「没办成」。 */
 fun typedDeskResult(result: JsonObject): String =

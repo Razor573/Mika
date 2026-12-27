@@ -103,12 +103,14 @@ class SettingsSearchIndexTest {
         assertTrue(sandbox.path.startsWith(ResFileTexts.chinese.strings.getValue("settings_advanced")))
     }
 
-    /** 操作节奏搜到后打开手机操作并定位;自主模式、口袋模式不再是设置,搜不到。 */
+    /** 自主模式、操作节奏搜到后打开手机操作并定位;口袋模式不再是设置,搜不到。 */
     @Test
     fun workItemsLiveInPhoneOpsAndModels() {
-        val e = entries.single { it.id == SettingsFocusKey.OPERATING_PACE }
-        assertEquals(SettingsDestination.Page(SettingsPage.PhoneOps, SettingsFocusKey.OPERATING_PACE), e.destination)
-        assertTrue(entries.none { it.id == "autonomous" || it.id == "pocket_guard" })
+        for (key in listOf(SettingsFocusKey.AUTONOMOUS, SettingsFocusKey.OPERATING_PACE)) {
+            val e = entries.single { it.id == key }
+            assertEquals(key, SettingsDestination.Page(SettingsPage.PhoneOps, key), e.destination)
+        }
+        assertTrue(entries.none { it.id == "pocket_guard" })
     }
 
     /** 系统权限搜到后都落到权限页那一行,不再落到手机操作、各功能页。 */

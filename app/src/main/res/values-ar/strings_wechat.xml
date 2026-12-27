@@ -46,5 +46,5 @@
     <string name="wechat_phone_only">الهاتف</string>
     <string name="wechat_later">لاحقًا</string>
     <string name="wechat_footer">لا تستخدم Mika خادم ترحيل، لكنها تحتاج إلى اتصال بالإنترنت. تمر الرسائل عبر WeChat؛ وتستخدم النماذج السحابية إعدادات الشبكة الحالية. تُشفَّر بيانات اعتماد البوت باستخدام Android Keystore وتُحفظ على هذا الهاتف فقط.</string>
-    <string name="wechat_image_receive_failed">تعذر على Mika استقبال الصور، لذا لم تُمرر هذه الرسالة إلى مهمة. تحقق من الاتصال وأعد إرسال 8 صور كحد أقصى، بحجم لا يتجاوز 10 MiB لكل صورة.</string>
+    <string name="wechat_image_receive_failed">تعذر على Mika استقبال الصور، لذا لم تُمرر هذه الرسالة إلى مهمة. تحقق من الاتصال وأعد إرسال 10 صور كحد أقصى، بحجم لا يتجاوز 10 MiB لكل صورة.</string>
 </resources>

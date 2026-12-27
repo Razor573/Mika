@@ -14,6 +14,7 @@ import com.wangzan101.mika.task.TaskGate
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.agent.DeskTurn
+import com.wangzan101.mika.task.REMINDER_RUN_PREFIX
 import com.wangzan101.mika.task.SteerNote
 import com.wangzan101.mika.task.SteerState
 import kotlinx.coroutines.flow.map
@@ -163,7 +164,12 @@ internal object ChatReduce {
         }
         val status = when (t.status) {
             "succeeded" -> answerParts(t.outcome).let { (a, e) -> ExchangeStatus.Done(a, e) }
-            "unverified" -> answerParts(t.outcome).let { (a, e) -> ExchangeStatus.Done(a, e, verified = false, note = t.note, unconfirmed = t.unconfirmed) }
+            // 固定提醒的回执还未确认,正文已有待确认提示。它没有经过回答核查,不加「办完了」。
+            "unverified" -> if (t.runId?.startsWith(REMINDER_RUN_PREFIX) == true) {
+                ExchangeStatus.Done(t.outcome, null, verified = false, reviewed = false)
+            } else answerParts(t.outcome).let { (a, e) ->
+                ExchangeStatus.Done(a, e, verified = false, note = t.note, unconfirmed = t.unconfirmed)
+            }
             "cancelled" -> {
                 val rawSummary = Conversation.stopSummary(t)
                 val summary = rawSummary?.let {

@@ -1,6 +1,7 @@
 package com.wangzan101.mika.cap.phone.shell
 
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import java.io.File
 
 /**
@@ -37,7 +38,7 @@ class AudioMuteLedger(private val file: File?) {
 
     private fun save() {
         val f = file ?: return
-        runCatching {
+        runCatchingLogged("audio mute ledger write") {
             if (modes.isEmpty()) {
                 f.delete()
             } else {

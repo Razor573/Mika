@@ -20,7 +20,6 @@
     <string name="usage_others">Diğer</string>
     <string name="usage_deleted">" (silindi)"</string>
     <string name="usage_change_dates">Tarihleri değiştir</string>
-    <string name="usage_last_7d">7 günde %1$s</string>
     <plurals name="usage_missing">
         <item quantity="one">%1$d çağrı için sağlayıcı kullanım bildirmedi ve sayılmadı.</item>
         <item quantity="other">%1$d çağrı için sağlayıcı kullanım bildirmedi ve sayılmadı.</item>

@@ -349,6 +349,7 @@ fun ModelSetupScreen(
                     rename = { vm.renameProvider(p.id, it) },
                     updateBaseUrl = { vm.updateBaseUrl(p.id, it) },
                     updateVertexSettings = { projectId, location -> vm.updateVertexSettings(p.id, projectId, location) },
+                    saveHeaders = { headers, done -> vm.saveProviderHeaders(p.id, headers, done) },
                 )
                 if (page is ModelSubPage.AllModels) {
                     BackHandler { allModels = false }

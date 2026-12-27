@@ -10,14 +10,17 @@ import android.telecom.TelecomManager
 import com.wangzan101.mika.R
 import com.wangzan101.mika.calls.CallPlaybackTruncation
 import com.wangzan101.mika.calls.CallTaskBrief
-import com.wangzan101.mika.calls.VolcRealtimeClient
-import com.wangzan101.mika.calls.VolcRealtimeConfig
-import com.wangzan101.mika.calls.VolcRealtimeCredentials
-import com.wangzan101.mika.calls.VolcRealtimeEvent
-import com.wangzan101.mika.calls.VolcRealtimeSession
-import com.wangzan101.mika.calls.VolcRealtimeProtocol
+import com.wangzan101.mika.calls.CallRealtimeSession
+import com.wangzan101.mika.calls.CallVoiceProfile
+import com.wangzan101.mika.calls.RealtimeSessionConfig
+import com.wangzan101.mika.calls.RealtimeCredentials
+import com.wangzan101.mika.calls.RealtimeEvent
 import com.wangzan101.mika.i18n.AppLanguage
 import com.wangzan101.mika.i18n.tr
+import com.wangzan101.mika.voice.model.VoiceAdapterRegistry
+import com.wangzan101.mika.voice.model.VoiceCapability
+import com.wangzan101.mika.voice.model.VoiceModelEnvironment
+import com.wangzan101.mika.voice.model.VoiceModelError
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -54,7 +57,7 @@ data class VoiceBriefingState(
 
 internal interface VoiceBriefingConnection {
     val playbackTruncation: CallPlaybackTruncation? get() = null
-    val events: Flow<VolcRealtimeEvent>
+    val events: Flow<RealtimeEvent>
     fun send(bytes: ByteArray): Boolean
     fun greet(text: String): Boolean
     suspend fun closeAndAwait()
@@ -79,7 +82,7 @@ internal interface VoiceBriefingAudio {
  */
 class VoiceBriefingController internal constructor(
     private val scope: CoroutineScope,
-    private val connect: suspend (VolcRealtimeCredentials, VolcRealtimeConfig) -> VoiceBriefingConnection,
+    private val connect: suspend (RealtimeCredentials, RealtimeSessionConfig) -> VoiceBriefingConnection,
     private val newAudio: () -> VoiceBriefingAudio,
     private val localGate: () -> Boolean,
     private val maxSessionMillis: Long = 180_000,
@@ -88,9 +91,9 @@ class VoiceBriefingController internal constructor(
     /** 应用播的开场白,跟界面语言走。 */
     private val greetingText: () -> String = { VoiceBriefingConversation.GREETING },
 ) : AutoCloseable {
-    constructor(context: Context, scope: CoroutineScope, endpoint: String = VolcRealtimeProtocol.ENDPOINT) : this(
+    constructor(context: Context, scope: CoroutineScope, endpoint: String) : this(
         scope,
-        { credentials, config -> ProviderConnection(VolcRealtimeClient(endpoint).connect(credentials, config)) },
+        { credentials, config -> ProviderConnection(briefingSession(VoiceModelEnvironment.get(context).registry, endpoint, credentials, config)) },
         { AndroidVoiceBriefingAudio(context.applicationContext) },
         {
             context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
@@ -110,8 +113,8 @@ class VoiceBriefingController internal constructor(
 
     fun start(
         targetKey: String,
-        credentials: VolcRealtimeCredentials,
-        config: VolcRealtimeConfig,
+        credentials: RealtimeCredentials,
+        config: RealtimeSessionConfig,
         initialBrief: CallTaskBrief? = null,
         canContinue: () -> Boolean,
         onAuthorized: (CallTaskBrief) -> Unit,
@@ -167,36 +170,36 @@ class VoiceBriefingController internal constructor(
                             provider!!.events.firstOrNull { event ->
                                 if (!valid()) throw VoiceBriefingFailure(CallMsg.BRIEF_STOPPED())
                                 when (event) {
-                                    VolcRealtimeEvent.UserSpeaking, VolcRealtimeEvent.AssistantInterrupted -> {
+                                    RealtimeEvent.UserSpeaking, RealtimeEvent.AssistantInterrupted -> {
                                         val heardFrames = localAudio!!.interrupt()
                                         if (provider!!.playbackTruncation?.interrupt(heardFrames) == false) {
                                             throw VoiceBriefingFailure(CallMsg.BRIEF_SYNC_FAILED())
                                         }
                                     }
-                                    is VolcRealtimeEvent.Audio -> localAudio!!.enqueue(event.pcm)
-                                    is VolcRealtimeEvent.UserTranscript -> {
+                                    is RealtimeEvent.Audio -> localAudio!!.enqueue(event.pcm)
+                                    is RealtimeEvent.UserTranscript -> {
                                         authorized = conversation.accept(event)
                                         mutable.value = mutable.value.copy(
                                             ownerTranscript = conversation.ownerTranscript,
                                             ownerPartial = if (event.isFinal) "" else event.text,
                                         )
                                     }
-                                    is VolcRealtimeEvent.AssistantTranscript -> {
+                                    is RealtimeEvent.AssistantTranscript -> {
                                         val full = mutable.value.assistantTranscript + event.delta
                                         if (full.length > 16_384) throw VoiceBriefingFailure(CallMsg.BRIEF_TOO_LONG_CONVERSATION())
                                         mutable.value = mutable.value.copy(assistantTranscript = full)
                                     }
-                                    is VolcRealtimeEvent.Failed, VolcRealtimeEvent.Closed ->
+                                    is RealtimeEvent.Failed, RealtimeEvent.Closed ->
                                         throw VoiceBriefingFailure(CallMsg.BRIEF_CONNECTION_ENDED_RESTART())
                                     // Blank recognition without prior text can be ordinary silence.
                                     // An unfinished partial may contain a constraint: never drop it
                                     // and then authorize from a later, unrelated complete final.
-                                    VolcRealtimeEvent.UserTranscriptionEmpty -> {
+                                    RealtimeEvent.UserTranscriptionEmpty -> {
                                         if (mutable.value.ownerPartial.isNotBlank()) {
                                             throw VoiceBriefingFailure(CallMsg.BRIEF_INCOMPLETE_UTTERANCE())
                                         }
                                     }
-                                    VolcRealtimeEvent.UserTranscriptionFailed, VolcRealtimeEvent.PriorUserTranscriptionFailed ->
+                                    RealtimeEvent.UserTranscriptionFailed, RealtimeEvent.PriorUserTranscriptionFailed ->
                                         throw VoiceBriefingFailure(CallMsg.BRIEF_SENTENCE_INCOMPLETE())
                                     else -> Unit
                                 }
@@ -276,7 +279,23 @@ class VoiceBriefingController internal constructor(
     private fun safeGate(caller: () -> Boolean): Boolean = runCatching { localGate() && caller() }.getOrDefault(false)
 }
 
-private class ProviderConnection(private val session: VolcRealtimeSession) : VoiceBriefingConnection {
+/**
+ * 交代任务用的会话:连接实现按协议向登记处要。开场白是应用写好、要原样念出来的,所以只接声明了能照念的协议;
+ * 别的协议不连,按连不上处理。
+ */
+private suspend fun briefingSession(
+    registry: VoiceAdapterRegistry,
+    endpoint: String,
+    credentials: RealtimeCredentials,
+    config: RealtimeSessionConfig,
+): CallRealtimeSession {
+    val profile = CallVoiceProfile(protocol = config.protocol, endpoint = endpoint, model = config.model, speaker = config.speaker)
+    val provider = registry.realtimeProvider(config.protocol)
+    if (!provider.capabilities(profile).verbatimSpeech) throw VoiceModelError.Unsupported(VoiceCapability.REALTIME, config.protocol.name)
+    return provider.connect(profile, credentials, config.systemPrompt, config.enablePhoneDtmf, config.languageTag)
+}
+
+private class ProviderConnection(private val session: CallRealtimeSession) : VoiceBriefingConnection {
     override val playbackTruncation get() = session.playbackTruncation
     override val events get() = session.events
     override fun send(bytes: ByteArray) = session.sendPcm16(bytes)

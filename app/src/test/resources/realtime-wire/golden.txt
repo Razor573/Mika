@@ -1,0 +1,956 @@
+## volc / whole call
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+> {"type":"input_audio_buffer.append","event_id":"mika_3","audio":"AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeQ=="}
+sendPcm16(640) = true
+sendPcm16(641) = false
+> {"type":"input_audio_mute.commit","event_id":"mika_4"}
+setMuted(true) = true
+sendPcm16(640) = false
+> {"type":"input_audio_unmute.commit","event_id":"mika_5"}
+setMuted(false) = true
+> {"type":"speech_text_buffer.commit","event_id":"mika_6","text":"你好，我是助理。"}
+sendGreeting = true
+> {"type":"speech_text_buffer.commit","event_id":"mika_notice_#","text":"任务完成了。"}
+sendNotice = true
+sendCue = false
+sendContext = false
+sendUserText = false
+< AssistantAudioStarted
+recv audio.started r1 bound to the notice
+recv {"type":"response.output_audio.delta","response_id":"r1","delta":"AAECAwQFBgc="}
+< Audio(8 bytes, item=null, index=0)
+recv {"type":"response.output_text.delta","response_id":"r1","delta":"好"}
+< AssistantTranscript(delta=好)
+recv {"type":"response.output_text.done","response_id":"r1"}
+< AssistantTextEnded
+recv {"type":"response.output_audio.done","response_id":"r1"}
+notice ended spoken=true
+< AssistantAudioEnded
+recv {"type":"response.function_call_arguments.done","response_id":"r2","items":[{"call_id":"c1","name":"send_dtmf","arguments":"{\"digits\":\"1#\"}"},{"call_id":"c2","name":"nope","arguments":"{}"}]}
+< FunctionCall(callId=c1, name=send_dtmf, arguments={"digits":"1#"})
+> {"type":"conversation.item.create","event_id":"mika_7","items":[{"call_id":"c1","role":"tool","content":[{"type":"input_text","text":"{\"ok\":true}"}]},{"call_id":"c2","role":"tool","content":[{"type":"input_text","text":"{\"ok\":false,\"error\":\"unsupported_tool\"}"}]}]}
+sendToolResult(c1) = true
+sendToolResult(c1) again = false
+recv {"type":"conversation.item.input_audio_transcription.started","item_id":"u1"}
+< UserSpeaking
+recv {"type":"conversation.item.input_audio_transcription.delta","item_id":"u1","text":"转人工"}
+< UserTranscript(text=转人工, isFinal=false, isCompleteFinal=false, isCurrentTurn=true, hasUnresolvedPriorTurn=false)
+recv {"type":"conversation.item.input_audio_transcription.completed","item_id":"u1","text":"转人工。"}
+< UserTranscript(text=转人工。, isFinal=true, isCompleteFinal=true, isCurrentTurn=true, hasUnresolvedPriorTurn=false)
+< UserSpeechEnded
+recv {"type":"response.output_audio.started","response_id":"r3"}
+< AssistantAudioStarted
+recv {"type":"response.output_audio.delta","response_id":"r3","delta":"AAECAwQFBgc="}
+< Audio(8 bytes, item=null, index=0)
+recv {"type":"conversation.item.input_audio_transcription.started"}
+< UserSpeaking
+recv {"type":"response.output_audio.delta","response_id":"r3","delta":"AAECAwQFBgc="}
+recv {"type":"response.output_audio.delta","response_id":"r4","delta":"AAECAwQFBgc="}
+recv {"type":"response.canceled","response_id":"r3"}
+recv {"type":"input_audio_buffer.committed","item_id":"u2"}
+< InputAudioCommitted
+recv {"type":"conversation.item.input_audio_transcription.delta","text":"喂"}
+< UserTranscript(text=喂, isFinal=false, isCompleteFinal=false, isCurrentTurn=true, hasUnresolvedPriorTurn=false)
+recv {"type":"conversation.item.input_audio_transcription.failed"}
+< UserSpeechEnded
+< UserTranscriptionFailed
+recv {"type":"response.created","response":{"id":"r9"}}
+recv {"type":"response.done","response":{"id":"r9","status":"failed"}}
+close()
+> {"type":"session.close","event_id":"mika_8"}
+sendPcm16(640) = false
+recv {"type":"session.closed"}
+socket.close(1000) = true
+peer closed 1000
+< Closed
+< (events complete)
+
+## openai / whole call
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+> {"type":"input_audio_buffer.append","event_id":"mika_1","audio":"VQIAB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0zCiAh9+QPpqco/usWra4vxfJdtLU2zPlku7w904BWAoME2ocySUoL4Y45UFES6JUAV5gZ75wyCR8g9uMOpaYn/eoVrK0uxPFcs7Q1y/hjurs80v9VAYID2YYxSEkK4I04T1AR55Q/VlcY7psGXZ4fyzeNpKUm/OkUq6wtw/BbsrM0yvdiubo70f5UAIEC2IUwR0gJ34w3Tk8Q5pM+VVYX7ZoFXJ0eyjaMo6Ql++gTqqsswu9asbIzyfZhuLk60P1TP4AB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0zCiAh9+QPpqco/usWra4vxfJdtLU2zPlku7w904BWAoME2ocySUoL4Y45UFES6JUAV5gZ75wyCR8g9uMOpaYn/eoVrK0uxPFcs7Q1y/hjurs80v9VAYID2YYxSEkK4I04T1AR55Q/VlcY7psGXZ4fyzeNpKUm/OkUq6wtw/BbsrM0yvdiubo70f5UAIEC2IUwR0gJ34w3Tk8Q5pM+VVYX7ZoFXJ0eyjaMo6Ql++gTqqsswu9asbIzyfZhuLk60P1TP4AB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0"}
+sendPcm16(640) = true
+sendPcm16(641) = false
+setMuted(true) = true
+sendPcm16(640) = false
+setMuted(false) = true
+sendPcm16(2) = true
+> {"type":"response.create","response":{"instructions":"Speak this greeting verbatim: 你好，我是助理。","tool_choice":"none"}}
+sendGreeting = true
+> {"type":"response.create","response":{"instructions":"Speak this greeting verbatim: 任务完成了。","tool_choice":"none","metadata":{"mika_notice_id":"mika_notice_#"}}}
+sendNotice = true
+recv response.created r1 bound to the notice
+recv {"type":"response.output_audio.delta","response_id":"r1","item_id":"i1","content_index":0,"delta":"AAECAwQFBgc="}
+< AssistantAudioStarted
+< Audio(8 bytes, item=i1, index=0)
+recv {"type":"response.output_audio_transcript.delta","response_id":"r1","delta":"好"}
+< AssistantTranscript(delta=好)
+recv {"type":"response.output_audio_transcript.done","response_id":"r1"}
+< AssistantTextEnded
+recv {"type":"response.output_audio.done","response_id":"r1"}
+< AssistantAudioEnded
+recv {"type":"response.done","response":{"id":"r1","status":"completed","output":[{"type":"message"},{"type":"function_call","call_id":"c1","name":"send_dtmf","arguments":"{\"digits\":\"1#\"}"}]}}
+notice ended spoken=true
+< FunctionCall(callId=c1, name=send_dtmf, arguments={"digits":"1#"})
+> {"type":"conversation.item.create","item":{"type":"function_call_output","call_id":"c1","output":"{\"ok\":true}"}}
+> {"type":"response.create"}
+sendToolResult(c1) = true
+> {"type":"conversation.item.create","item":{"type":"message","role":"system","content":[{"type":"input_text","text":"提示"}]}}
+> {"type":"response.create","response":{"metadata":{"mika_notice_id":"mika_notice_#"}}}
+sendCue = true
+> {"type":"conversation.item.create","item":{"type":"message","role":"system","content":[{"type":"input_text","text":"背景"}]}}
+sendContext = true
+sendUserText = false
+recv {"type":"response.function_call_arguments.done","response_id":"r1","items":[{"call_id":"c7","name":"send_dtmf","arguments":"{\"digits\":\"1\"}"}]}
+recv {"type":"input_audio_buffer.speech_started"}
+cue ended spoken=false
+< UserSpeaking
+recv {"type":"input_audio_buffer.committed","item_id":"u1"}
+< InputAudioCommitted
+recv {"type":"conversation.item.input_audio_transcription.delta","item_id":"u1","delta":"转"}
+recv {"type":"conversation.item.input_audio_transcription.completed","item_id":"u1","transcript":"转人工。"}
+< UserTranscript(text=转人工。, isFinal=true, isCompleteFinal=true, isCurrentTurn=true, hasUnresolvedPriorTurn=false)
+< UserSpeechEnded
+recv {"type":"response.created","response":{"id":"r2"}}
+recv {"type":"response.output_audio.delta","response_id":"r2","item_id":"i2","content_index":0,"delta":"AAECAwQFBgc="}
+< AssistantAudioStarted
+< Audio(8 bytes, item=i2, index=0)
+recv {"type":"response.output_audio.started","response_id":"r2"}
+recv {"type":"input_audio_buffer.speech_started","item_id":"u2"}
+< UserSpeaking
+> {"type":"conversation.item.truncate","item_id":"i1","content_index":0,"audio_end_ms":0}
+> {"type":"conversation.item.truncate","item_id":"i2","content_index":0,"audio_end_ms":0}
+playbackTruncation.interrupt(2) = true
+recv {"type":"response.output_audio.delta","response_id":"r2","item_id":"i2","content_index":0,"delta":"AAECAwQFBgc="}
+recv {"type":"error","error":{"code":"invalid_item_id"}}
+recv {"type":"response.done","response":{"id":"r2","status":"cancelled"}}
+recv {"type":"conversation.item.input_audio_transcription.started","item_id":"u2"}
+recv {"type":"conversation.item.input_audio_transcription.failed","item_id":"u2"}
+< UserSpeechEnded
+< UserTranscriptionFailed
+recv {"type":"response.created","response":{"id":"r3"}}
+recv {"type":"response.output_audio.delta","response_id":"r3","item_id":"","content_index":0,"delta":"AAECAwQFBgc="}
+< AssistantAudioStarted
+socket.cancel()
+< Failed(PROTOCOL, code=null)
+< (events complete)
+
+## gemini / whole call
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+> {"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeQ=="}}}
+sendPcm16(640) = true
+sendPcm16(641) = false
+setMuted(true) = true
+sendPcm16(640) = true
+setMuted(false) = true
+> {"realtimeInput":{"text":"你好，我是助理。"}}
+sendGreeting = true
+> {"realtimeInput":{"text":"打字"}}
+sendUserText = true
+sendNotice = false
+> {"realtimeInput":{"text":"提示"}}
+sendCue = true
+sendContext = false
+recv {"serverContent":{"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"AAECAwQFBgc="}}]},"outputTranscription":{"text":"好"}}}
+< AssistantAudioStarted
+< Audio(8 bytes, item=null, index=0)
+< AssistantTranscript(delta=好)
+recv {"serverContent":{"turnComplete":true}}
+< AssistantTextEnded
+< AssistantAudioEnded
+recv binary {"serverContent":{"interimInputTranscription":{"text":"帮"}}}
+< UserSpeaking
+< UserTranscript(text=帮, isFinal=false, isCompleteFinal=false, isCurrentTurn=true, hasUnresolvedPriorTurn=false)
+recv {"serverContent":{"inputTranscription":{"text":"帮我订位"}}}
+< UserTranscript(text=帮我订位, isFinal=false, isCompleteFinal=false, isCurrentTurn=true, hasUnresolvedPriorTurn=false)
+recv {"toolCall":{"functionCalls":[{"id":"g1","name":"send_dtmf","args":{"digits":"1"}},{"id":"g2","name":"ask_owner","args":{}}]}}
+< UserSpeechEnded
+< UserTranscript(text=帮我订位, isFinal=true, isCompleteFinal=true, isCurrentTurn=true, hasUnresolvedPriorTurn=false)
+< FunctionCall(callId=g1, name=send_dtmf, arguments={"digits":"1"})
+< FunctionCall(callId=g2, name=ask_owner, arguments={})
+> {"toolResponse":{"functionResponses":[{"id":"g1","name":"send_dtmf","response":{"ok":true}}]}}
+sendToolResult(g1) = true
+recv {"toolCallCancellation":{"ids":["g2"]}}
+< ToolCallCancellation(callIds=[g2])
+isToolCallCancelled(g2) = true
+sendToolResult(g2) = false
+recv {"serverContent":{"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm","data":"AAECAwQFBgc="}},{"functionCall":{"id":"g3","name":"send_dtmf","args":{}}}]}}}
+< AssistantAudioStarted
+< Audio(8 bytes, item=null, index=0)
+< FunctionCall(callId=g3, name=send_dtmf, arguments={})
+recv {"serverContent":{"interrupted":true}}
+< AssistantInterrupted
+< UserSpeaking
+recv not json
+recv {"serverContent":{"turnComplete":true}}
+< AssistantTextEnded
+close()
+socket.cancel()
+< Closed
+< (events complete)
+sendPcm16(640) = false
+peer closed 1000
+
+## volc / close before the socket opens
+close()
+socket.cancel()
+< Closed
+< (events complete)
+socket.cancel()
+
+## openai / close before the socket opens
+close()
+socket.close(1000) = true
+socket.cancel()
+
+## gemini / close before the socket opens
+close()
+socket.cancel()
+< Closed
+< (events complete)
+socket.cancel()
+
+## volc / close during the handshake
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+close()
+> {"type":"session.close","event_id":"mika_2"}
+socket.cancel()
+< Closed
+< (events complete)
+(waited)
+
+## openai / close during the handshake
+close()
+socket.close(1000) = true
+socket.cancel()
+< Closed
+< (events complete)
+(waited)
+
+## gemini / close during the handshake
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+close()
+socket.cancel()
+< Closed
+< (events complete)
+(waited)
+
+## volc / close twice, peer never answers
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+close()
+> {"type":"session.close","event_id":"mika_3"}
+close()
+sendPcm16(640) = false
+socket.cancel()
+< Closed
+< (events complete)
+(waited)
+
+## openai / close twice, peer never answers
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+close()
+socket.close(1000) = true
+close()
+socket.close(1000) = true
+sendPcm16(640) = false
+socket.cancel()
+< Closed
+< (events complete)
+(waited)
+
+## gemini / close twice, peer never answers
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+close()
+socket.cancel()
+< Closed
+< (events complete)
+close()
+sendPcm16(640) = false
+(waited)
+
+## volc / close when the socket refuses to close
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+close()
+> {"type":"session.close","event_id":"mika_3"}
+
+## openai / close when the socket refuses to close
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+close()
+socket.close(1000) = false
+socket.cancel()
+< Closed
+< (events complete)
+
+## gemini / close when the socket refuses to close
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+close()
+socket.cancel()
+< Closed
+< (events complete)
+
+## volc / peer closes 1000 during the handshake
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+peer closing 1000
+socket.cancel()
+< Failed(NETWORK, code=1000)
+< (events complete)
+peer closed 1000
+
+## openai / peer closes 1000 during the handshake
+peer closing 1000
+socket.cancel()
+< Failed(NETWORK, code=1000)
+< (events complete)
+peer closed 1000
+
+## gemini / peer closes 1000 during the handshake
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+peer closing 1000
+socket.close(1000) = true
+peer closed 1000
+< Closed
+< (events complete)
+
+## volc / peer closes 1000 while active, then goes silent
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+peer closing 1000
+socket.close(1000) = true
+sendPcm16(640) = false
+socket.cancel()
+< Closed
+< (events complete)
+(waited)
+
+## openai / peer closes 1000 while active, then goes silent
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+peer closing 1000
+socket.close(1000) = true
+sendPcm16(640) = false
+socket.cancel()
+< Closed
+< (events complete)
+(waited)
+
+## gemini / peer closes 1000 while active, then goes silent
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+peer closing 1000
+socket.close(1000) = true
+> {"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeQ=="}}}
+sendPcm16(640) = true
+(waited)
+
+## volc / peer closes 1000 while active
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+peer closing 1000
+socket.close(1000) = true
+peer closed 1000
+< Closed
+< (events complete)
+
+## openai / peer closes 1000 while active
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+peer closing 1000
+socket.close(1000) = true
+peer closed 1000
+< Closed
+< (events complete)
+
+## gemini / peer closes 1000 while active
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+peer closing 1000
+socket.close(1000) = true
+peer closed 1000
+< Closed
+< (events complete)
+
+## volc / peer closes 1001 while active
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+peer closing 1001
+socket.cancel()
+< Failed(NETWORK, code=1001)
+< (events complete)
+peer closed 1001
+
+## openai / peer closes 1001 while active
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+peer closing 1001
+socket.cancel()
+< Failed(NETWORK, code=1001)
+< (events complete)
+peer closed 1001
+
+## gemini / peer closes 1001 while active
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+peer closing 1001
+socket.cancel()
+< Failed(NETWORK, code=1001)
+< (events complete)
+peer closed 1001
+
+## volc / socket closed 1000 while active
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+peer closed 1000
+< Closed
+< (events complete)
+
+## openai / socket closed 1000 while active
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+peer closed 1000
+< Closed
+< (events complete)
+
+## gemini / socket closed 1000 while active
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+peer closed 1000
+< Closed
+< (events complete)
+
+## volc / socket closed 1006 while active
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+peer closed 1006
+< Failed(NETWORK, code=1006)
+< (events complete)
+
+## openai / socket closed 1006 while active
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+peer closed 1006
+< Failed(NETWORK, code=1006)
+< (events complete)
+
+## gemini / socket closed 1006 while active
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+peer closed 1006
+< Failed(NETWORK, code=1006)
+< (events complete)
+
+## volc / socket closed 1000 during the handshake
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+peer closed 1000
+< Failed(NETWORK, code=1000)
+< (events complete)
+
+## openai / socket closed 1000 during the handshake
+peer closed 1000
+< Failed(NETWORK, code=1000)
+< (events complete)
+
+## gemini / socket closed 1000 during the handshake
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+peer closed 1000
+< Closed
+< (events complete)
+
+## volc / peer closes 1001 after close()
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+close()
+> {"type":"session.close","event_id":"mika_3"}
+peer closing 1001
+socket.close(1000) = true
+peer closed 1001
+< Closed
+< (events complete)
+
+## openai / peer closes 1001 after close()
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+close()
+socket.close(1000) = true
+peer closing 1001
+socket.close(1000) = true
+peer closed 1001
+< Closed
+< (events complete)
+
+## gemini / peer closes 1001 after close()
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+close()
+socket.cancel()
+< Closed
+< (events complete)
+peer closing 1001
+peer closed 1001
+
+## volc / upgrade refused 401
+socket failure 401
+socket.cancel()
+< Failed(AUTH, code=401)
+< (events complete)
+
+## openai / upgrade refused 401
+socket failure 401
+socket.cancel()
+< Failed(AUTH, code=401)
+< (events complete)
+
+## gemini / upgrade refused 401
+socket failure 401
+socket.cancel()
+< Failed(AUTH, code=401)
+< (events complete)
+
+## volc / upgrade refused 429
+socket failure 429
+socket.cancel()
+< Failed(RATE_LIMITED, code=429)
+< (events complete)
+
+## openai / upgrade refused 429
+socket failure 429
+socket.cancel()
+< Failed(RATE_LIMITED, code=429)
+< (events complete)
+
+## gemini / upgrade refused 429
+socket failure 429
+socket.cancel()
+< Failed(RATE_LIMITED, code=429)
+< (events complete)
+
+## volc / upgrade refused 500
+socket failure 500
+socket.cancel()
+< Failed(PROVIDER, code=500)
+< (events complete)
+
+## openai / upgrade refused 500
+socket failure 500
+socket.cancel()
+< Failed(PROVIDER, code=500)
+< (events complete)
+
+## gemini / upgrade refused 500
+socket failure 500
+socket.cancel()
+< Failed(PROVIDER, code=500)
+< (events complete)
+
+## volc / network failure while active
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+socket failure null
+socket.cancel()
+< Failed(NETWORK, code=null)
+< (events complete)
+
+## openai / network failure while active
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+socket failure null
+socket.cancel()
+< Failed(NETWORK, code=null)
+< (events complete)
+
+## gemini / network failure while active
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+socket failure null
+socket.cancel()
+< Failed(NETWORK, code=null)
+< (events complete)
+
+## volc / network failure after close()
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+close()
+> {"type":"session.close","event_id":"mika_3"}
+socket failure null
+socket.cancel()
+< Closed
+< (events complete)
+
+## openai / network failure after close()
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+close()
+socket.close(1000) = true
+socket failure null
+socket.cancel()
+< Closed
+< (events complete)
+
+## gemini / network failure after close()
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+close()
+socket.cancel()
+< Closed
+< (events complete)
+socket failure null
+
+## volc / send refused
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+> {"type":"input_audio_buffer.append","event_id":"mika_3","audio":"AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeQ=="}  [send refused]
+socket.cancel()
+< Failed(NETWORK, code=null)
+< (events complete)
+sendPcm16(640) = false
+sendPcm16(640) = false
+
+## openai / send refused
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+> {"type":"input_audio_buffer.append","event_id":"mika_1","audio":"VQIAB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0zCiAh9+QPpqco/usWra4vxfJdtLU2zPlku7w904BWAoME2ocySUoL4Y45UFES6JUAV5gZ75wyCR8g9uMOpaYn/eoVrK0uxPFcs7Q1y/hjurs80v9VAYID2YYxSEkK4I04T1AR55Q/VlcY7psGXZ4fyzeNpKUm/OkUq6wtw/BbsrM0yvdiubo70f5UAIEC2IUwR0gJ34w3Tk8Q5pM+VVYX7ZoFXJ0eyjaMo6Ql++gTqqsswu9asbIzyfZhuLk60P1TP4AB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0zCiAh9+QPpqco/usWra4vxfJdtLU2zPlku7w904BWAoME2ocySUoL4Y45UFES6JUAV5gZ75wyCR8g9uMOpaYn/eoVrK0uxPFcs7Q1y/hjurs80v9VAYID2YYxSEkK4I04T1AR55Q/VlcY7psGXZ4fyzeNpKUm/OkUq6wtw/BbsrM0yvdiubo70f5UAIEC2IUwR0gJ34w3Tk8Q5pM+VVYX7ZoFXJ0eyjaMo6Ql++gTqqsswu9asbIzyfZhuLk60P1TP4AB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0"}  [send refused]
+socket.cancel()
+< Failed(NETWORK, code=null)
+< (events complete)
+sendPcm16(640) = false
+sendPcm16(640) = false
+
+## gemini / send refused
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+> {"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeQ=="}}}  [send refused]
+socket.cancel()
+< Failed(NETWORK, code=null)
+< (events complete)
+sendPcm16(640) = false
+sendPcm16(640) = false
+
+## volc / send queue full
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+socket.cancel()
+< Failed(BACKPRESSURE, code=null)
+< (events complete)
+sendPcm16(640) = false
+
+## openai / send queue full
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+socket.cancel()
+< Failed(BACKPRESSURE, code=null)
+< (events complete)
+sendPcm16(640) = false
+
+## gemini / send queue full
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+socket.cancel()
+< Failed(BACKPRESSURE, code=null)
+< (events complete)
+sendPcm16(640) = false
+
+## volc / binary frame while active
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+socket.cancel()
+< Failed(PROTOCOL, code=null)
+< (events complete)
+recv binary 010203
+
+## openai / binary frame while active
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+socket.cancel()
+< Failed(PROTOCOL, code=null)
+< (events complete)
+recv binary 010203
+
+## gemini / binary frame while active
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+recv binary 010203
+
+## volc / unparsable text while active
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+recv not json
+socket.cancel()
+< Failed(PROTOCOL, code=null)
+< (events complete)
+
+## openai / unparsable text while active
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+recv not json
+socket.cancel()
+< Failed(PROTOCOL, code=null)
+< (events complete)
+
+## gemini / unparsable text while active
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+recv not json
+
+## volc / unparsable text during the handshake
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv not json
+socket.cancel()
+< Failed(PROTOCOL, code=null)
+< (events complete)
+
+## openai / unparsable text during the handshake
+recv not json
+socket.cancel()
+< Failed(PROTOCOL, code=null)
+< (events complete)
+
+## gemini / unparsable text during the handshake
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv not json
+
+## volc / error frame during the handshake
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"error","error":{"code":401}}
+socket.cancel()
+< Failed(AUTH, code=401)
+< (events complete)
+
+## openai / error frame during the handshake
+recv {"type":"error","error":{"code":401}}
+socket.cancel()
+< Failed(PROVIDER, code=401)
+< (events complete)
+
+## gemini / error frame during the handshake
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv {"type":"error","error":{"code":401}}
+socket.cancel()
+< Failed(AUTH, code=401)
+< (events complete)
+
+## volc / error frame while active
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+recv {"type":"error","error":{"code":"429"}}
+socket.cancel()
+< Failed(RATE_LIMITED, code=429)
+< (events complete)
+
+## openai / error frame while active
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+recv {"type":"error","error":{"code":"429"}}
+socket.cancel()
+< Failed(PROVIDER, code=429)
+< (events complete)
+
+## gemini / error frame while active
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+recv {"type":"error","error":{"code":"429"}}
+socket.cancel()
+< Failed(RATE_LIMITED, code=429)
+< (events complete)
+
+## volc / second open
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+socket.cancel()
+> {"type":"input_audio_buffer.append","event_id":"mika_3","audio":"AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeQ=="}
+sendPcm16(640) = true
+
+## openai / second open
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+socket.cancel()
+> {"type":"input_audio_buffer.append","event_id":"mika_1","audio":"VQIAB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0zCiAh9+QPpqco/usWra4vxfJdtLU2zPlku7w904BWAoME2ocySUoL4Y45UFES6JUAV5gZ75wyCR8g9uMOpaYn/eoVrK0uxPFcs7Q1y/hjurs80v9VAYID2YYxSEkK4I04T1AR55Q/VlcY7psGXZ4fyzeNpKUm/OkUq6wtw/BbsrM0yvdiubo70f5UAIEC2IUwR0gJ34w3Tk8Q5pM+VVYX7ZoFXJ0eyjaMo6Ql++gTqqsswu9asbIzyfZhuLk60P1TP4AB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0zCiAh9+QPpqco/usWra4vxfJdtLU2zPlku7w904BWAoME2ocySUoL4Y45UFES6JUAV5gZ75wyCR8g9uMOpaYn/eoVrK0uxPFcs7Q1y/hjurs80v9VAYID2YYxSEkK4I04T1AR55Q/VlcY7psGXZ4fyzeNpKUm/OkUq6wtw/BbsrM0yvdiubo70f5UAIEC2IUwR0gJ34w3Tk8Q5pM+VVYX7ZoFXJ0eyjaMo6Ql++gTqqsswu9asbIzyfZhuLk60P1TP4AB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0"}
+sendPcm16(640) = true
+
+## gemini / second open
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+socket.cancel()
+> {"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeQ=="}}}
+sendPcm16(640) = true
+
+## volc / muted before ready
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+setMuted(true) = false
+sendPcm16(640) = false
+
+## openai / muted before ready
+setMuted(true) = false
+sendPcm16(640) = false
+
+## gemini / muted before ready
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+setMuted(true) = false
+sendPcm16(640) = false
+
+## volc / collector falls behind
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+socket.cancel()
+recv 40 audio frames with nobody collecting
+< Failed(BACKPRESSURE, code=null)
+< (events complete)
+
+## openai / collector falls behind
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+socket.cancel()
+recv 40 audio frames with nobody collecting
+< Failed(BACKPRESSURE, code=null)
+< (events complete)
+
+## gemini / collector falls behind
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+socket.cancel()
+recv 40 audio frames with nobody collecting
+< AssistantAudioStarted
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Audio(8 bytes, item=null, index=0)
+< Failed(BACKPRESSURE, code=null)
+< (events complete)
+
+## volc / second collector
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","instructions":"通话规则","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"session.update","event_id":"mika_2","session":{"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+< events threw IllegalStateException
+< (events complete)
+close()
+> {"type":"session.close","event_id":"mika_3"}
+
+## openai / second collector
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"通话规则","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}},"tools":"<send_dtmf,ask_owner>"}}
+recv {"type":"session.updated"}
+< events threw IllegalStateException
+< (events complete)
+close()
+socket.close(1000) = true
+
+## gemini / second collector
+> {"setup":{"model":"models/gemini-live","generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},"tools":"<functionDeclarations:send_dtmf,ask_owner>","inputAudioTranscription":{},"outputAudioTranscription":{},"systemInstruction":{"parts":[{"text":"通话规则"}]}}}
+recv binary {"setupComplete":{}}
+close()
+socket.cancel()
+< Closed
+< (events complete)
+< Closed
+< (events complete)
+
+## volc / no tools
+> {"type":"session.create","event_id":"mika_1","session":{"model":"1.2.6.1","audio":{"input":{"format":{"type":"pcm","rate":16000}},"output":{"format":{"type":"pcm_s16le","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+recv {"type":"session.created"}
+> {"type":"input_audio_buffer.append","event_id":"mika_2","audio":"AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeQ=="}
+sendPcm16(640) = true
+recv {"type":"session.updated"}
+> {"type":"input_audio_buffer.append","event_id":"mika_3","audio":"AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGIj5adpKuyucDHztXc4+rx+P8GDRQbIikwNz5FTFNaYWhvdn2Ei5KZoKeutbzDytHY3+bt9PsCCRAXHiUsMzpBSE9WXWRrcnmAh46VnKOqsbi/xs3U2+Lp8Pf+BQwTGiEoLzY9REtSWWBnbnV8g4qRmJ+mrbS7wsnQ197l7PP6AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09rh6O/2/QQLEhkgJy41PENKUVhfZm10e4KJkJeepayzusHIz9bd5Ovy+QAHDhUcIyoxOD9GTVRbYmlwd36FjJOaoaivtr3Ey9LZ4Ofu9fwDChEYHyYtNDtCSVBXXmVsc3qBiI+WnaSrsrnAx87V3OPq8fj/Bg0UGyIpMDc+RUxTWmFob3Z9hIuSmaCnrrW8w8rR2N/m7fT7AgkQFx4lLDM6QUhPVl1ka3J5gIeOlZyjqrG4v8bN1Nvi6fD3/gUMExohKC82PURLUllgZ251fIOKkZifpq20u8LJ0Nfe5ezz+gEIDxYdJCsyOUBHTlVcY2pxeH+GjZSboqmwt77FzNPa4ejv9v0ECxIZICcuNTxDSlFYX2ZtdHuCiZCXnqWss7rByM/W3eTr8vkABw4VHCMqMTg/Rk1UW2JpcHd+hYyTmqGor7a9xMvS2eDn7vX8AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dzj6vH4/wYNFBsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0djf5u30+wIJEBceJSwzOkFIT1ZdZGtyeQ=="}
+sendPcm16(640) = true
+recv {"type":"response.function_call_arguments.done","items":[{"call_id":"c1","name":"send_dtmf","arguments":"{}"}]}
+socket.cancel()
+< Failed(PROTOCOL, code=null)
+< (events complete)
+
+## openai / no tools
+recv {"type":"session.created"}
+> {"type":"session.update","session":{"type":"realtime","instructions":"","audio":{"input":{"format":{"type":"audio/pcm","rate":24000},"transcription":{"model":"gpt-transcribe"},"turn_detection":{"type":"server_vad"}},"output":{"format":{"type":"audio/pcm","rate":24000},"voice":"zh_female_vv_jupiter_bigtts"}}}}
+sendPcm16(640) = false
+recv {"type":"session.updated"}
+> {"type":"input_audio_buffer.append","event_id":"mika_1","audio":"VQIAB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0zCiAh9+QPpqco/usWra4vxfJdtLU2zPlku7w904BWAoME2ocySUoL4Y45UFES6JUAV5gZ75wyCR8g9uMOpaYn/eoVrK0uxPFcs7Q1y/hjurs80v9VAYID2YYxSEkK4I04T1AR55Q/VlcY7psGXZ4fyzeNpKUm/OkUq6wtw/BbsrM0yvdiubo70f5UAIEC2IUwR0gJ34w3Tk8Q5pM+VVYX7ZoFXJ0eyjaMo6Ql++gTqqsswu9asbIzyfZhuLk60P1TP4AB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0zCiAh9+QPpqco/usWra4vxfJdtLU2zPlku7w904BWAoME2ocySUoL4Y45UFES6JUAV5gZ75wyCR8g9uMOpaYn/eoVrK0uxPFcs7Q1y/hjurs80v9VAYID2YYxSEkK4I04T1AR55Q/VlcY7psGXZ4fyzeNpKUm/OkUq6wtw/BbsrM0yvdiubo70f5UAIEC2IUwR0gJ34w3Tk8Q5pM+VVYX7ZoFXJ0eyjaMo6Ql++gTqqsswu9asbIzyfZhuLk60P1TP4AB14QvRkcI3os2TU4P5ZI9VFUW7JkEW5wdyTWLoqMk+ucSqaorwe5ZsLEyyPVgt7g5z/xnvr8A7AMuRUYH3Yo1TE0O5JE8U1QV65gDWpscyDSKoaIj+eYRqKkqwO1Yr7Axx/Rftrc4zvtmvb4/6wItREUG3Ik0S0wN45A7UlMU6pcCWZob8Z40CyEi+OUQp6gp/+wXrq8wxvNetbY3zfplvL0+6gEsQ0QF24gzSksM4o86UVIT6ZYBWJka8J0"}
+sendPcm16(640) = true
+recv {"type":"response.function_call_arguments.done","items":[{"call_id":"c1","name":"send_dtmf","arguments":"{}"}]}

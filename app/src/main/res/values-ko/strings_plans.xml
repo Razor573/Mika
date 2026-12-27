@@ -139,4 +139,6 @@
     <plurals name="perm_screen_off_hint">
         <item quantity="other">화면이 꺼지면 멈출 수 있음: 권한 %1$d개 꺼짐</item>
     </plurals>
+    <string name="reminder_notifications_off">미리 알림의 알림 권한이 꺼져 있습니다. 연결된 메시지 채널이 없으면 채팅에만 표시됩니다. 눌러서 알림 설정을 여세요.</string>
+    <string name="reminder_not_delivered">미리 알림이 전달되지 않았습니다. 알림 설정과 메시지 채널을 확인하세요.</string>
 </resources>

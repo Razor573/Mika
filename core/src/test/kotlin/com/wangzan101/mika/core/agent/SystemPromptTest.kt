@@ -203,7 +203,7 @@ class SystemPromptAssemblyTest {
 
     private val combos: Map<String, () -> Pair<ToolDispatcher, SpeedFlags>> = linkedMapOf(
         "phone" to { toolDispatcher(FakeScreen()) to SpeedFlags.OFF },
-        "phone-inline-batch" to { toolDispatcher(FakeScreen(), inlineScreen = true) to SpeedFlags(inlineScreen = true, batchSteps = true) },
+        "phone-inline-batch" to { toolDispatcher(FakeScreen(), inlineScreen = true) to SpeedFlags.OFF },
         "phone-web" to { toolDispatcher(FakeScreen(), web = FakeWebPort()) to SpeedFlags.OFF },
         "phone-sandbox-offline" to { toolDispatcher(FakeScreen(), sandbox = FakeSandbox(), workspace = { "w" }) to SpeedFlags.OFF },
         "phone-web-sandbox-online" to {

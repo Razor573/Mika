@@ -1,5 +1,6 @@
 package com.wangzan101.mika.about
 
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -25,10 +26,7 @@ data class ReleaseInfo(
     val apkDigest: String? = null,
     /** 已读到附件列表，空的 apkUrl 表示列表里没有兼容包。 */
     val apkListKnown: Boolean = false,
-) {
-    /** 「从 GitHub 下载」打开的地址:有 APK 直链就下 APK,没有就打开发布页。 */
-    val downloadUrl: String get() = apkUrl ?: pageUrl
-}
+)
 
 /**
  * 读 GitHub 发布页接口(releases/latest)的版本信息:tag_name、name、body、published_at、html_url,
@@ -58,7 +56,7 @@ object Releases {
             version = version,
             name = o.str("name")?.takeIf { it.isNotBlank() } ?: version,
             notes = body.trim(),
-            date = o.str("published_at")?.take(10)?.takeIf { it.length == 10 },
+            date = o.str("published_at")?.takeWhole(10)?.takeIf { it.length == 10 },
             pageUrl = o.str("html_url") ?: "${MikaLinks.RELEASES}/tag/$tag",
             apkUrl = apk?.url,
             apkSize = apk?.size,

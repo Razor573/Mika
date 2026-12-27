@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap
  *   ([staleThinking])。
  * - 相邻同角色消息合并(Anthropic 要求 user/assistant 交替)。
  * - 调用方每轮只执行一个工具调用时([SingleToolCall]),带工具的请求发 `tool_choice: {type: auto, disable_parallel_tool_use: true}`;
- *   兼容服务回 400 点了它的名时去掉再发一次,这个模型之后都不带([parallelRejected])。
+ *   兼容服务点了它的名时去掉再发,这个模型之后都不带(见 [OptionalFields])。
  */
 class AnthropicModel(
     baseUrl: String = "https://api.anthropic.com",
@@ -56,7 +56,7 @@ class AnthropicModel(
     private val keySupplier: (() -> String?)? = null,
     /** 每把密钥的结果交给密钥池记账:被拒(429/401/403)带上 HTTP 状态码,用成功了报一声(见 [KeyLedger])。 */
     private val keyLedger: KeyLedger? = null,
-) : StreamingChatModel {
+) : ChatAdapter() {
     override val name: String get() = model
     // 地址末尾带了 /v1 的(不少兼容服务的文档这样写)去掉,免得拼成 /v1/v1/messages
     private val endpoint = baseUrl.trim().trimEnd('/').removeSuffix("/v1") + "/v1/messages"
@@ -67,17 +67,15 @@ class AnthropicModel(
         else -> "adaptive"
     }?.takeIf { thinkingTypes == null || it in thinkingTypes }
     private val maxTokens = maxTokens ?: OutputLimit.of(capabilities)
-    private val json = Json { ignoreUnknownKeys = true }
     private val ephemeral = buildJsonObject { put("type", "ephemeral") }
     /**
      * 被拒的那次请求带的思考块([Part.Thinking.opaque]);历史里还留着,之后的请求都不带。
      * 每个任务建一个模型,子任务和它共用,所以可能有几个协程同时用。
      */
     private val staleThinking: MutableSet<String> = ConcurrentHashMap.newKeySet()
-    /** 服务端拒过 `tool_choice.disable_parallel_tool_use`(不认的兼容服务):之后不再发。 */
-    @Volatile private var parallelRejected = false
+    private val optional = OptionalFields()
 
-    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+    override suspend fun send(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
         val single = SingleToolCall.active() && tools.isNotEmpty()
         val (status, retryAfter, text) = requestWithKeyRotation(::resolveKey, keyLedger, ::mapError) { key ->
             withoutRejectedParallel(single) { serial ->
@@ -88,7 +86,7 @@ class AnthropicModel(
         return parse(text)
     }
 
-    override suspend fun completeStreaming(
+    override suspend fun sendStreaming(
         system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit,
     ): ModelReply {
         var stream = AnthropicStream(endpoint, onText, ::parseUsage)
@@ -103,9 +101,7 @@ class AnthropicModel(
             }
         }
         if (status !in 200..299) throw mapError(status, retryAfter, text)
-        if (text.isNotEmpty()) return parse(text).also { reply ->
-            reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.takeIf(String::isNotEmpty)?.let(onText)
-        }
+        if (text.isNotEmpty()) return whole(parse(text), onText)
         return stream.finish()
     }
 
@@ -125,16 +121,11 @@ class AnthropicModel(
     }
 
     /**
-     * 发一次;这次带了 `disable_parallel_tool_use` 而服务端回 400 点了它(或 `tool_choice`)的名时,去掉再发一次,之后都不带。
+     * 发一次;这次带了 `disable_parallel_tool_use` 而服务端点了它(或 `tool_choice`)的名时,去掉再发,之后都不带(见 [OptionalFields])。
      * [send] 收到的是这次发不发它。
      */
-    private suspend fun withoutRejectedParallel(single: Boolean, send: suspend (serial: Boolean) -> RawResponse): RawResponse {
-        val serial = single && !parallelRejected
-        val first = send(serial)
-        if (!serial || first.status != 400 || !(first.body.contains(DISABLE_PARALLEL) || first.body.contains("tool_choice"))) return first
-        parallelRejected = true
-        return send(false)
-    }
+    private suspend fun withoutRejectedParallel(single: Boolean, send: suspend (serial: Boolean) -> RawResponse): RawResponse =
+        optional.send(if (single) listOf(PARALLEL) else emptyList()) { omit -> send(single && DISABLE_PARALLEL !in omit) }
 
     /** 这一块回不回传:关掉思考时不带;别的地址收到的不带(签名只有发它的服务认);被拒的那次请求带过的不带([staleThinking])。 */
     private fun replays(p: Part.Thinking): Boolean {
@@ -145,9 +136,7 @@ class AnthropicModel(
     private suspend fun request(
         system: String, messages: List<Message>, tools: List<ToolSpec>, stream: Boolean, serial: Boolean = false, key: String = resolveKey(),
     ): Request {
-        val systemText = (listOf(system) + messages.filter { it.role == Role.System }
-            .map { m -> m.parts.filterIsInstance<Part.Text>().joinToString("\n") { it.text } })
-            .filter { it.isNotEmpty() }.joinToString("\n\n")
+        val systemText = systemText(system, messages)
         val payload = buildJsonObject {
             put("model", model)
             put("max_tokens", maxTokens)
@@ -176,29 +165,17 @@ class AnthropicModel(
             }
         }
         return Request.Builder().url(endpoint)
-            .withHeaders(headers)
-            .headerOrReject("x-api-key", key)
             .header("anthropic-version", "2023-06-01")
             .postInference(InferenceProtocol.Anthropic, payload)
-            .build()
+            .build().withHeaders(headers, key, "x-api-key")
     }
 
-    private fun mapError(status: Int, retryAfter: String?, body: String): ModelError = ModelAccessErrors.of(status, body, model) ?: when {
-        status == 401 || status == 403 -> ModelError.Auth()
-        status == 402 || body.contains("credit balance is too low") -> ModelError.QuotaExceeded()
-        status == 429 -> ModelError.RateLimited(HttpSupport.retryAfterMs(retryAfter))
-        status == 413 || body.contains("prompt is too long") || ModelHttp.contextTooLong(status, body) -> ModelError.ContextTooLong()
-        status == 404 -> ModelError.ModelNotFound(model, ModelAccessErrors.jsonDetail(body))
-        status == 529 || body.contains("overloaded_error") -> ModelError.Server(529)
-        else -> ModelHttp.fallback(status, body)
-    }
+    private fun mapError(status: Int, retryAfter: String?, body: String): ModelError = ModelHttp.chatError(status, retryAfter, body, model)
 
     private fun toolJson(t: ToolSpec, last: Boolean): JsonObject = buildJsonObject {
         put("name", t.name)
         put("description", t.description)
-        put("input_schema", try { json.parseToJsonElement(t.parametersJsonSchema) } catch (e: Exception) {
-            throw IllegalArgumentException("工具 ${t.name} 的参数 schema 不是合法 JSON", e)
-        })
+        put("input_schema", schemaOf(t))
         if (last) put("cache_control", ephemeral)
     }
 
@@ -245,7 +222,7 @@ class AnthropicModel(
                     }
                 }
                 p is Part.Image -> buildJsonObject {
-                    put("type", "text"); put("text", "[screenshot omitted: the current model cannot see images]")
+                    put("type", "text"); put("text", IMAGE_OMITTED)
                 }
                 else -> null
             }
@@ -293,17 +270,11 @@ class AnthropicModel(
             }
             val reason = (root["stop_reason"] as? JsonPrimitive)?.contentOrNull
             Refusal.check(reason == Refusal.ANTHROPIC_STOP)
-            val stop = when (reason) {
-                "end_turn", "stop_sequence" -> StopReason.EndTurn
-                "tool_use" -> StopReason.ToolUse
-                "max_tokens" -> StopReason.MaxTokens
-                else -> StopReason.Other
-            }
-            return ModelReply(parts, stop, parseUsage(root["usage"]))
+            return ModelReply(parts, anthropicStop(reason), parseUsage(root["usage"]))
         } catch (e: ModelError) {
             throw e
         } catch (e: Exception) {
-            throw ModelError.BadResponse(e.message.orEmpty().take(200), e)
+            throw ModelError.BadResponse(e.message.orEmpty().takeWhole(200), e)
         }
     }
 
@@ -377,7 +348,7 @@ private class AnthropicStream(
                 }
             }
             "message_stop" -> stopped = true
-            "error" -> throw ModelHttp.streamError(root) ?: ModelError.BadResponse(root["error"].toString().take(200))
+            "error" -> throw ModelHttp.streamError(root) ?: ModelError.BadResponse(root["error"].toString().takeWhole(200))
         }
         return stopped
     }
@@ -402,13 +373,7 @@ private class AnthropicStream(
                 else -> null
             }
         }
-        val stop = when (reason) {
-            "end_turn", "stop_sequence" -> StopReason.EndTurn
-            "tool_use" -> StopReason.ToolUse
-            "max_tokens" -> StopReason.MaxTokens
-            else -> StopReason.Other
-        }
-        return ModelReply(parts, stop, usageOf(usage))
+        return ModelReply(parts, anthropicStop(reason), usageOf(usage))
     }
 }
 
@@ -419,6 +384,17 @@ private class AnthropicStream(
 private const val STALE_THINKING = "bound to a different conversation"
 
 private const val DISABLE_PARALLEL = "disable_parallel_tool_use"
+
+/** 关并行工具调用这个可选字段:报错点 `tool_choice` 的名也算点了它。 */
+private val PARALLEL = OptionalFields.Field(DISABLE_PARALLEL, listOf(DISABLE_PARALLEL, "tool_choice"))
+
+/** `stop_reason`,整份回复和流式收尾同一个认法。 */
+private fun anthropicStop(reason: String?): StopReason = when (reason) {
+    "end_turn", "stop_sequence" -> StopReason.EndTurn
+    "tool_use" -> StopReason.ToolUse
+    "max_tokens" -> StopReason.MaxTokens
+    else -> StopReason.Other
+}
 
 /**
  * 记在 [Part.Thinking.opaque] 里的 Anthropic 思考块:带签名的 thinking 是 `{"endpoint":…,"signature":…}`,

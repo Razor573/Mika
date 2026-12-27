@@ -9,8 +9,6 @@
     <string name="model_context_range">%1$d–%2$d token toldurghili bolidu</string>
     <string name="model_context_effective">Küchke ige köznek %1$d · qozghitish nuqtisi %2$d token</string>
     <string name="model_context_save_failed">Tengshekni saqlighili bolmidi, modëlni qayta ëchip yene sinang.</string>
-    <string name="models_lead">Her bir ishqa qaysi modëlni ishlitishni «ishlitilish» tin tallang; modëllar töwende ulan\'ghan mulazimet teminligüchilerdin këlidu.</string>
-    <string name="models_roles">Ishlitilish</string>
     <string name="models_providers">Mulazimet teminligüchi</string>
     <plurals name="models_providers_count">
         <item quantity="one">%1$d teminligüchi</item>
@@ -39,7 +37,6 @@
     <string name="models_list_failed">Modëllarni tizish meghlup boldi</string>
     <string name="models_url">Adrës</string>
     <string name="models_key_saved">Saqlandi</string>
-    <string name="models_change">Almashturush</string>
     <string name="models_change_key">API Key ni almashturush</string>
     <string name="save">Saqlash</string>
     <string name="models_models">Modël</string>
@@ -99,7 +96,7 @@
     </plurals>
     <string name="models_used_by">%1$s ishlitiwatidu</string>
     <string name="chatgpt_use_plan_title">ChatGPT yürüshlük mulazimitingizni ishlitish</string>
-    <string name="chatgpt_use_plan_body">ChatGPT Plus / Pro yürüshlük mulazimitingizdiki ishlitish miqdari ishlitilidu, Muka ayrim heq almaydu.</string>
+    <string name="chatgpt_use_plan_body">ChatGPT Go / Plus / Pro / Business yürüshlük mulazimitingizdiki ishlitish miqdari ishlitilidu, Muka ayrim heq almaydu.</string>
     <string name="chatgpt_continue">ChatGPT bilen dawamlashturush</string>
     <string name="chatgpt_waiting">Torkörgüde kirishni tamamlap, andin Mukagha qayting.</string>
     <string name="chatgpt_welcome_title">ChatGPT yürüshlük mulazimitingiz ishlitiliwatidu</string>
@@ -111,7 +108,7 @@
     <string name="chatgpt_manage_usage">Ishlitish miqdarini bashqurush</string>
     <string name="chatgpt_plan_note">Plus ning her 5 sa\'etlik ishlitish miqdari yürüshlük mulazimetni ishlitidighan bashqa epliringiz bilen ortaq.</string>
     <string name="chatgpt_revoke_unconfirmed">Bu tëlëfonda chëkinildi, lëkin ChatGPT terep jezmlimidi. ChatGPT tengshikidin Mukani üzüwetsingizmu bolidu.</string>
-    <string name="chatgpt_fail_denied">Kirish bikar qilindi. Eger hoquq bërish bëtide «lazimliq ijazetni ishletkili bolmaydu» dep eskertilse: yürüshlük mulazimet ishlitish chëkini ishlitish üchün ChatGPT Plus yaki Pro kërek, heqsiz hësabat bashqa mulazimet teminligüchining API Key ni ishletse bolidu.</string>
+    <string name="chatgpt_fail_denied">Kirish bikar qilindi. Eger ijazet bërish bëtide «lazimliq ijazetni ishletkili bolmaydu» dep eskertilse: yürüshlük mulazimet ishlitish chëkini ishlitish üchün ChatGPT Go / Plus / Pro / Business kërek, heqsiz hësabat bashqa mulazimet teminligüchining API Key ni ishletse bolidu. ChatGPT Business da xizmet boshluqi bashqurghuchisi bashqa eplerde pilanni ishlitishke yene ruxset qilishi kërek (bashqurush supisi › External access).</string>
     <string name="chatgpt_fail_mismatch">Kirishtin qaytqan uchur bu qëtimqisi bilen mas kelmidi, yene bir qëtim sinang.</string>
     <string name="chatgpt_fail_no_client">ChatGPT Mukani tizimlashni tamamlimidi, yene bir qëtim sinang.</string>
     <string name="chatgpt_fail_timed_out">Kirish waqti ötüp ketti, yene bir qëtim sinang.</string>
@@ -120,7 +117,7 @@
     <string name="chatgpt_fail_region">Nöwettiki tor turushluq rayonni OpenAI qollimaydu, bashqa torgha almashturup qayta sinang.</string>
     <string name="chatgpt_fail_blocked">Telepni OpenAI ning mudapi\'esi tosuwaldi, bashqa torgha almashturung yaki sel turup qayta sinang.</string>
     <string name="chatgpt_fail_id_token">ChatGPT hësabatingizni sëlishturup tekshürgili bolmidi, yene bir qëtim sinang.</string>
-    <string name="chatgpt_fail_no_plan">Mukaning ChatGPT yürüshlük mulazimitingizni ishlitishige yol qoyulmidi. Qayta kirip yürüshlük mulazimet ishlitish chëkini ishlitishke yol qoyung (Plus yaki Pro kërek).</string>
+    <string name="chatgpt_fail_no_plan">Mukaning ChatGPT yürüshlük mulazimitingizni ishlitishige yol qoyulmidi. Qayta kirip yürüshlük mulazimet ishlitish chëkini ishlitishke yol qoyung (Go / Plus / Pro / Business kërek). ChatGPT Business da xizmet boshluqi bashqurghuchisi bashqa eplerde pilanni ishlitishke yene ruxset qilishi kërek (bashqurush supisi › External access).</string>
     <string name="chatgpt_fail_network">ChatGPT gha ulan\'ghili bolmidi, torni tekshürüp qayta sinang.</string>
     <string name="chatgpt_page_title">Muka</string>
     <string name="chatgpt_page_done">Kirish muweppeqiyetlik boldi, Mukagha qayting.</string>
@@ -147,7 +144,7 @@
     <string name="account_signed_in_note_xai">Ishlitish miqdari bu hësabatning bashqa xëridar uchliri bilen ortaq.</string>
     <string name="account_signed_out_note">xAI tereptiki ijazetnimu bille bikar qilmaqchi bolsingiz, xAI hësabat tengshikidin ulinishni üzüng.</string>
     <string name="account_manage_xai">xAI hësabatini ëchish</string>
-    <string name="signin_row_chatgpt">Plus / Pro yürüshlük mulazimitining ishlitish chëkini ishlitish</string>
+    <string name="signin_row_chatgpt">Go / Plus / Pro / Business yürüshlük mulazimitining ishlitish chëkini ishlitish</string>
     <string name="signin_row_xai">SuperGrok yaki X Premium+ mushterilikini ishlitish</string>
     <string name="signin_row_openrouter">Bir hësabat bilen nechche yüz modëlgha ulinish, özingizning qalduqini ishlitish</string>
     <string name="signin_running">Kiriliwatidu…</string>

@@ -6,7 +6,6 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.channel.ChannelConnectionState
 import com.wangzan101.mika.channel.ChannelLinkRuntime
 import com.wangzan101.mika.core.cap.slack.SlackApi
-import com.wangzan101.mika.core.cap.slack.SlackAuthException
 import com.wangzan101.mika.core.cap.slack.SlackBotIdentity
 import com.wangzan101.mika.core.cap.slack.SlackMessage
 import com.wangzan101.mika.core.cap.slack.SlackSocket
@@ -80,13 +79,12 @@ class SlackRuntime(
     override fun saveEnabled(enabled: Boolean) = store.setEnabled(enabled)
     override fun ownerPeer() = store.current()?.let { ChannelPeer(SlackChannel.ID, it.ownerUserId, it.dmChannelId) }
     override fun clearBinding() = store.clear()
-    override fun isRevoked(e: Exception) = e is SlackAuthException
     override fun failureMessage(e: Exception) =
         if (e is SlackSocketDisabledException) SOCKET_DISABLED else super.failureMessage(e)
 
     override suspend fun runSession(connected: () -> Unit) {
         val account = store.current()?.takeIf { it.enabled } ?: return
-        val catchUpFrom = store.catchUpCursor()
+        val catchUpFrom = store.catchUpState(account)
         coroutineScope {
             val wakeInbox = Channel<Unit>(Channel.CONFLATED)
             val inbox = launch {
@@ -165,6 +163,7 @@ class SlackRuntime(
         store.saveAccount(account)
         store.acknowledge(message.eventId)
         runCatching { api.postMessage(botToken, message.channelId, confirmationText, message.threadTs) }
+            .onFailure { MikaLog.w(TAG, "pairing confirmation not sent", it) }
         ensureRunning()
         account
     }

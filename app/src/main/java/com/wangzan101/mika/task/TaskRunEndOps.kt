@@ -1,5 +1,6 @@
 package com.wangzan101.mika.task
 
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 import com.wangzan101.mika.diag.MikaLog
 import android.app.Service.STOP_FOREGROUND_REMOVE
 
@@ -41,7 +42,7 @@ import com.wangzan101.mika.task.TaskService.Companion.answer
 internal fun TaskService.summarizeStop(run: TaskRun, runId: String, draft: String?, store: ConversationStore) {
     MemoryRuntime.of(this).scope.launch(store.meter(run.conversationId)) {
         try {
-            val text = runCatching { run.stopSummary(draft) }.onFailure { MikaLog.w(TAG, "stop summary failed", it) }.getOrNull()
+            val text = runSuspendCatching { run.stopSummary(draft) }.onFailure { MikaLog.w(TAG, "stop summary failed", it) }.getOrNull()
             if (text != null) withContext(Dispatchers.IO) {
                 runCatching { store.updateTurn(run.conversationId, runId) { it.copy(outcome = text, outcomeSystemType = null) } }
                     .onFailure { MikaLog.w(TAG, "could not save stop summary", it) }

@@ -53,6 +53,8 @@ import kotlin.concurrent.thread
 private const val EXIT_TIMEOUT = 124
 private const val EXIT_LAUNCHER_ERROR = 125
 private const val EXIT_SIGKILL = 128 + 9
+/** PRoot 没能把命令跑起来(加载器/exec 失败)时留给启动器的退出码:命令自己的 255 与它区分不开,只能结合「无输出」判断。 */
+private const val EXIT_START_FAILED = 255
 /** 启动器自己有时限;Kotlin 侧多等这么久仍没结束就强杀。 */
 private const val FALLBACK_GRACE_MS = 10_000L
 private const val DESTROY_GRACE_MS = 3_000L
@@ -222,6 +224,10 @@ class AndroidSandbox internal constructor(
                 throw SandboxError("sandbox_network_isolation_unavailable",
                     "The sandbox cannot cut off the network on this device, so commands are refused while network access is off. ($reason)")
             }
+        }
+        if (launcherFailedToStart(o.exitCode, text)) {
+            throw SandboxError("sandbox_launcher_failed",
+                "The Linux environment cannot start commands on this device (the launcher exited with code 255 and no output, so the command never ran). File tools still work. Do the task without run_command, and tell the user this device cannot run sandbox commands.")
         }
         val timedOut = o.timedOut || launcherTimedOut(o.exitCode, o.durationMs, timeoutSec)
         return CommandResult(
@@ -512,6 +518,14 @@ class AndroidSandbox internal constructor(
      */
     internal fun launcherTimedOut(exitCode: Int, durationMs: Long, timeoutSec: Int): Boolean =
         exitCode == EXIT_TIMEOUT && durationMs >= timeoutSec * 1000L - TIMEOUT_SLACK_MS
+
+    /**
+     * 启动器原样转达 PRoot 的 255 且一行输出都没有:PRoot 没能把命令跑起来(加载器/exec 失败)就退了,
+     * 不是命令自己 exit 255(那种会有输出、或至少能跑出 `echo` 之类的简单命令)。命令真的 exit 255 且无输出时
+     * 也会被当成启动失败,但那比把启动失败报成「命令退出码 255」更接近真相,也更好补救。
+     */
+    internal fun launcherFailedToStart(exitCode: Int, output: String): Boolean =
+        exitCode == EXIT_START_FAILED && output.isBlank()
 
     private fun standIns(): List<String> = dirs.procStandIns.list()?.sorted().orEmpty()
 

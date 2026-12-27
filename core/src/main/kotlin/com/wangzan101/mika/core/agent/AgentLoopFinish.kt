@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.agent
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.observation.Place
 import com.wangzan101.mika.core.prompt.Feedback
 import com.wangzan101.mika.core.action.ActionRecorder
@@ -19,8 +20,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
-import com.wangzan101.mika.core.agent.AgentLoop.Companion.VERIFYING_NOTE
-import com.wangzan101.mika.core.agent.AgentLoop.Companion.UNCONFIRMED_NOTE
+import com.wangzan101.mika.core.safety.verify.AnswerSources
 
 // Agent 循环:结束、中断、改道与收尾轮
 /**
@@ -85,45 +85,27 @@ internal fun AgentLoop.owedFollowUp(answered: String?): String? {
         val what = listOfNotNull(r.action.name, r.target.takeIf(String::isNotBlank), r.content.takeIf(String::isNotBlank)?.let { "「$it」" }).joinToString(" ")
         return Feedback.format("followup_approved", "action" to what)
     }
-    return answered?.let { Feedback.format("followup_answered", "prompt" to it.take(200)) }
+    return answered?.let { Feedback.format("followup_answered", "prompt" to it.takeWhole(200)) }
 }
 
 /**
- * 第 [step] 步的回复没调工具,文字 [reply] 就是最终回答:按风险核对([AnswerReview]),来源由代码找。
- * 核对没对上:能退回([history] 不为 null,而且本任务还没退回过)就提醒模型一次、返回 null 接着做;
- * 否则照样交出,没对上的几处标成未确认。[facts] 是核对要看的任务情况(见 [ReviewFacts])。
+ * 回复没调工具,文字 [reply] 就是最终回答:原样交出,不另作核对;来源由代码从证据账本里找([AnswerSources])。
  */
-internal suspend fun AgentLoop.conclude(task: String, reply: String, step: Int, facts: ReviewFacts, history: MutableList<Message>?): TaskState? {
+internal suspend fun AgentLoop.conclude(task: String, reply: String): TaskState {
     // 正文写在了上一次调用旁边、回答里只剩一句「如上」:接回来一起交出(见 [AnswerCarry])
     val answer = AnswerCarry.merge(carriedBody, reply)
-    if (!reviewFinalAnswer) {
-        val sources = review.sourcesOnly(task, answer, media)
-        if (sources.isNotEmpty()) emit(RunEvent.Sources(now(), sources))
-        return TaskState.Succeeded(answer, verified = false, sources = sources, reviewed = false)
-    }
-    val r = review.review(task, answer, step, facts, earlierGoals, media) {
-        _state.value = TaskState.Running(step, VERIFYING_NOTE, reason = VERIFYING_NOTE,
-            preview = (_state.value as? TaskState.Running)?.preview)
-    }
-    val missing = r.unconfirmed
-    if (missing.isNotEmpty() && history != null && !gapsNudged) {
-        gapsNudged = true
-        TurnPolicy.unconfirmed(r.gaps, r.objections).let { history += ctx.notice(it.source, it.text) }
-        return null
-    }
-    if (missing.isNotEmpty()) emit(RunEvent.Unconfirmed(now(), step, missing.map(::detail)))
-    if (r.sources.isNotEmpty()) emit(RunEvent.Sources(now(), r.sources))
-    return if (missing.isEmpty()) TaskState.Succeeded(answer, r.verified, r.note, r.sources, reviewed = r.reviewed)
-    else TaskState.Succeeded(answer, verified = false, note = UNCONFIRMED_NOTE + missing.joinToString("、"), sources = r.sources, unconfirmed = missing)
+    val sources = AnswerSources.of(tools.evidence(fresh = false).ledger, task, answer, media)
+    if (sources.isNotEmpty()) emit(RunEvent.Sources(now(), sources))
+    return TaskState.Succeeded(answer, verified = false, sources = sources, reviewed = false)
 }
 
 /**
- * 步数用完后最后给一轮,工具只剩 end_not_done:做完了就用文字回答(照样核对,但不再退回,没对上的标成未确认),
+ * 步数用完后最后给一轮,工具只剩 end_not_done:做完了就用文字回答,
  * 做不成就如实说查过什么。这一轮什么也没给(或被截断)仍算步数用完。
  */
 internal suspend fun AgentLoop.finalTurn(
     task: String, history: MutableList<Message>, specs: List<ToolSpec>, step: Int, labels: Map<String, String>, place: Place?, recorder: ActionRecorder,
-    facts: ReviewFacts, inbox: RunInbox?, progress: TaskProgressTracker, closeout: Closeout = Closeout.StepLimit,
+    inbox: RunInbox?, progress: TaskProgressTracker, closeout: Closeout = Closeout.StepLimit,
 ): TaskState {
     fun acceptProgress(parsed: CompletionPlanBlock.Extracted) = progress.acceptParsed(parsed, step)
     TurnPolicy.closeout(closeout, progress.state(step)).let { history += ctx.notice(it.source, it.text) }
@@ -168,7 +150,7 @@ internal suspend fun AgentLoop.finalTurn(
                 return@repeat
             }
             if (calls.action != null || text.isEmpty() || reply.stopReason == StopReason.MaxTokens) return StopRules.closeoutFailed(closeout, maxSteps)
-            return conclude(task, text, step, facts, history = null)!!
+            return conclude(task, text)
         }
         val started = now()
         // 只剩放弃,不改变手机

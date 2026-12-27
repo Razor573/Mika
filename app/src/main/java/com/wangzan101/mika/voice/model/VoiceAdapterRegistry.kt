@@ -1,5 +1,6 @@
 package com.wangzan101.mika.voice.model
 
+import com.wangzan101.mika.calls.CallRealtimeProvider
 import com.wangzan101.mika.voice.model.adapters.AndroidSystemSttAdapter
 import com.wangzan101.mika.voice.model.adapters.AndroidSystemTtsAdapter
 import com.wangzan101.mika.voice.model.adapters.BailianSttAdapter
@@ -16,6 +17,7 @@ import com.wangzan101.mika.voice.model.adapters.TtsAdapter
 import com.wangzan101.mika.voice.model.adapters.VendorSttAdapter
 import com.wangzan101.mika.voice.model.adapters.VendorTtsAdapter
 import com.wangzan101.mika.voice.model.adapters.VolcDuplexRealtimeAdapter
+import com.wangzan101.mika.voice.vendors.GeminiLiveRealtimeAdapter
 
 class VoiceAdapterRegistry(
     sttAdapters: List<SttAdapter> = defaultSttAdapters(),
@@ -28,6 +30,7 @@ class VoiceAdapterRegistry(
     realtimeAdapters: List<RealtimeAdapter> = listOf(
         VolcDuplexRealtimeAdapter(),
         OpenAiRealtimeAdapter(),
+        GeminiLiveRealtimeAdapter(),
     ),
 ) {
     private val stt = sttAdapters.associateBy { it.protocol }
@@ -59,6 +62,14 @@ class VoiceAdapterRegistry(
             BailianSttAdapter(),
         ) + VendorSttAdapter.PROTOCOLS.map(::VendorSttAdapter)
     }
+
+    /**
+     * 一种实时协议的连接实现,不经目录里的模型:旧档案库那条路、以及要自己处理原始连接错误的调用方
+     * (应用内语音通话、语音交代任务)按档案上的协议从这里取,不自己挑哪一家的客户端。
+     */
+    fun realtimeProvider(protocol: RealtimeProtocol): CallRealtimeProvider =
+        realtime[protocol]?.provider
+            ?: throw VoiceModelError.Unsupported(VoiceCapability.REALTIME, protocol.name)
 
     fun realtime(model: ResolvedVoiceModel): RealtimeAdapter {
         val binding = model.model.realtime ?: throw VoiceModelError.Unsupported(VoiceCapability.REALTIME)

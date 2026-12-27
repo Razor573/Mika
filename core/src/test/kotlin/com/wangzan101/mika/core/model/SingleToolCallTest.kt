@@ -28,6 +28,7 @@ class SingleToolCallTest {
     private val caps = Capabilities(true, false, 128000, false)
     private val user = listOf(Message(Role.User, listOf(Part.Text("hi")), Author.User))
     private val tools = listOf(ToolSpec("phone_tap", "d", """{"type":"object"}"""))
+    private val parallelReadTools = listOf(ToolSpec("web_search", "read-only", """{"type":"object"}"""))
     private fun base() = server.url("/v1").toString().trimEnd('/')
     private fun sent(): JsonObject = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
     private fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
@@ -35,6 +36,19 @@ class SingleToolCallTest {
         MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unrecognized request argument: $field","param":"$field"}}""")
 
     private suspend fun <T> single(block: suspend () -> T): T = withContext(SingleToolCall()) { block() }
+
+    @Test fun parallelReadOfferKeepsProviderDefaultAndSingleContextStillDisablesIt() = runTest {
+        val m = OpenAiCompatModel(base(), "sk", "m", caps, OkHttpClient())
+        val okBody = """{"choices":[{"message":{"content":"a"}}]}"""
+
+        server.enqueue(json(okBody))
+        m.complete("s", user, parallelReadTools)
+        assertFalse(sent().containsKey("parallel_tool_calls"))
+
+        server.enqueue(json(okBody))
+        single { m.complete("s", user, parallelReadTools) }
+        assertEquals("false", sent()["parallel_tool_calls"]!!.jsonPrimitive.content)
+    }
 
     @Test fun openAiCompatSendsParallelFalseAndDropsItWhenRejected() = runTest {
         val m = OpenAiCompatModel(base(), "sk", "m", caps, OkHttpClient())

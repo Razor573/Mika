@@ -5,6 +5,7 @@
     <string name="tag_declined">Você recusou</string>
     <string name="tag_needs_ok">Precisou da sua aprovação</string>
     <string name="tag_takeover">Pediu para você assumir</string>
+    <string name="tag_takeover_unavailable">Não conseguiu pedir para você assumir</string>
     <string name="tag_barrier">Encontrou um obstáculo</string>
     <string name="timing_unrecorded">Tempo não registrado</string>
     <string name="timing_total">cerca de %1$s</string>

@@ -3,6 +3,7 @@ package com.wangzan101.mika.calls
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.KeystoreKeyCipher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,13 +112,13 @@ class CallSettings(
     }
 
     @Synchronized
-    internal fun readLegacyCredentials(): VolcRealtimeCredentials? {
+    internal fun readLegacyCredentials(): RealtimeCredentials? {
         val stored = prefs.getString(CREDENTIALS, null) ?: return null
         val bytes = cipher.decrypt(Base64.decode(stored, Base64.NO_WRAP))
         return try {
             val fields = bytes.toString(Charsets.UTF_8).split('\n')
             if (fields.size != 3) return null
-            VolcRealtimeCredentials(apiKey = fields[0], appId = fields[1], accessKey = fields[2]).takeIf { it.valid }
+            RealtimeCredentials(apiKey = fields[0], appId = fields[1], accessKey = fields[2]).takeIf { it.valid }
         } finally {
             bytes.fill(0)
         }
@@ -166,9 +167,9 @@ class CallSettings(
             recordAudio = prefs.getBoolean("record_audio", false),
             audioCheckFailed = prefs.getBoolean("audio_check_failed", false),
             greeting = CallPolicy.migrateDefaultGreeting(prefs.getString("greeting", defaults.greeting).orEmpty())
-                .take(CallPolicy.MAX_GREETING_CHARS),
-            systemPrompt = prefs.getString("prompt", "").orEmpty().take(CallPolicy.MAX_PROMPT_CHARS),
-            speaker = prefs.getString("speaker", defaults.speaker).orEmpty().take(CallPolicy.MAX_SPEAKER_CHARS),
+                .takeWhole(CallPolicy.MAX_GREETING_CHARS),
+            systemPrompt = prefs.getString("prompt", "").orEmpty().takeWhole(CallPolicy.MAX_PROMPT_CHARS),
+            speaker = prefs.getString("speaker", defaults.speaker).orEmpty().takeWhole(CallPolicy.MAX_SPEAKER_CHARS),
             activeVoiceProfileId = prefs.getString("active_voice_profile_id", defaults.activeVoiceProfileId)
                 .takeIf { it?.matches(Regex("[A-Za-z0-9_-]{1,100}")) == true } ?: defaults.activeVoiceProfileId,
         )

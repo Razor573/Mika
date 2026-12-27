@@ -11,7 +11,9 @@ import com.wangzan101.mika.core.screen.uistate.VisibleTextLine
 import com.wangzan101.mika.core.tool.FakeScreen
 import com.wangzan101.mika.core.tool.execute
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,7 +79,8 @@ class SplashAdTest {
         override suspend fun tapSkip(x: Int, y: Int): Boolean { tapXY(x, y); return true }
     }
 
-    private suspend fun launch(s: ScreenPort) = toolDispatcher(s).execute(Part.ToolCall("l", "phone_launch_app", """{"package":"com.shop"}"""))
+    /** 计时走测试的虚拟时间:没广告时要等满的那几秒不真的等。 */
+    private suspend fun TestScope.launch(s: ScreenPort) = toolDispatcher(s, splashClock = testTimeSource).execute(Part.ToolCall("l", "phone_launch_app", """{"package":"com.shop"}"""))
 
     @Test fun launchSkipsTheSplashAdWithAnAccessibilityClick() = runTest {
         val s = SplashScreen(mutableListOf(frame(), frame(), frame(node("跳过 5"))))
@@ -116,9 +119,26 @@ class SplashAdTest {
     @Test fun backgroundWatchTapsAnAdThatShowsUpAfterHandover() = runTest {
         val s = SplashScreen(mutableListOf(frame(content = 40), frame(content = 40), frame(node("3 跳过"), content = 40)))
         val seen = mutableListOf<SplashAd.Target>()
-        SplashAdSkipper.watch(this, s, "com.shop") { seen += it }.join()
+        SplashAdSkipper.watch(this, s, "com.shop", testTimeSource) { seen += it }.join()
         assertEquals(listOf(7), s.clicks)
         assertEquals(1, seen.size)
+    }
+
+    @Test fun backgroundWatchRetriesWhenCoordinateTapIsNotSent() = runTest {
+        val frames = ArrayDeque(listOf(scan(node("跳过 1")), scan(node("跳过 2"))))
+        var tapAttempts = 0
+        var settles = 0
+        val screen = object : ScreenPort by FakeScreen() {
+            override suspend fun skipScan(thorough: Boolean, ids: List<String>) = frames.removeFirstOrNull()
+            override suspend fun clickSkip(key: Int) = false
+            override suspend fun tapSkip(x: Int, y: Int) = ++tapAttempts > 1
+            override suspend fun awaitChange(timeoutMs: Long): Boolean { settles++; return true }
+        }
+        val seen = mutableListOf<SplashAd.Target>()
+        SplashAdSkipper.watch(this, screen, "com.shop", testTimeSource) { seen += it }.join()
+        assertEquals(2, tapAttempts)
+        assertEquals(1, settles)
+        assertEquals(listOf("跳过 2"), seen.map { it.label })
     }
 
     @Test fun backgroundWatchEndsQuietlyWhenABlockedAppComesToTheFront() = runTest {
@@ -136,7 +156,7 @@ class SplashAdTest {
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.test.StandardTestDispatcher(testScheduler) +
                 kotlinx.coroutines.CoroutineExceptionHandler { _, e -> uncaught = e },
         )
-        SplashAdSkipper.watch(scope, port, "com.shop").join()
+        SplashAdSkipper.watch(scope, port, "com.shop", testTimeSource).join()
         assertTrue(probes > 2)
         assertNull(uncaught)
     }
@@ -164,9 +184,18 @@ class SplashAdTest {
         assertTrue(memory.saved.isEmpty())
     }
 
+    /** 没广告的开屏等满 [SplashAdSkipper.APPEAR_MS] 才放行;这段时间按注入的时钟算,测试里是虚拟时间,不占真实时间。 */
+    @Test fun waitingForAnAdThatNeverComesRunsOnTheInjectedClock() = runTest {
+        val real = kotlin.time.TimeSource.Monotonic.markNow()
+        val s = SplashScreen(mutableListOf(frame()))
+        assertTrue(SplashAdSkipper.run(s, "com.shop", testTimeSource).tapped.isEmpty())
+        assertTrue(testScheduler.currentTime >= SplashAdSkipper.APPEAR_MS)
+        assertTrue(real.elapsedNow().inWholeMilliseconds < SplashAdSkipper.APPEAR_MS)
+    }
+
     @Test fun aUiChangeWakesTheNextLookupEarly() = runTest {
         val changes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
-        val wake = SplashAdSkipper.Waker(backgroundScope, changes)
+        val wake = SplashAdSkipper.Waker(backgroundScope, changes, testTimeSource)
         val start = testScheduler.currentTime
         backgroundScope.launch { kotlinx.coroutines.delay(60); changes.emit(Unit) }
         wake.next(1_000)

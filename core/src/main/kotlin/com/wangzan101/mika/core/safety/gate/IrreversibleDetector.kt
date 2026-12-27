@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.safety.gate
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.net.str
 import com.wangzan101.mika.core.screen.uistate.CdpKeys
 import com.wangzan101.mika.core.screen.uistate.KeyCombo
@@ -9,6 +10,9 @@ import com.wangzan101.mika.core.screen.uistate.ElementContext
 import com.wangzan101.mika.core.screen.uistate.Hant
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
 import com.wangzan101.mika.core.screen.uistate.UiElement
+import com.wangzan101.mika.core.screen.words.UiText
+import com.wangzan101.mika.core.screen.words.UiWord
+import com.wangzan101.mika.core.screen.words.UiWords
 import com.wangzan101.mika.core.safety.gate.GateTarget
 import com.wangzan101.mika.core.safety.gate.IrrevAction
 import com.wangzan101.mika.core.screen.uistate.PressKeys
@@ -105,25 +109,47 @@ object IrreversibleDetector {
         "place order" to IrrevAction.order, "buy now" to IrrevAction.order, "checkout" to IrrevAction.order,
     )
 
-    /** 弹窗、底部面板上的通用确认:同一屏上有强词或金额时才算。 */
-    val GENERIC = listOf("确认", "确定", "ok", "完成", "confirm")
-    private val AMOUNT = Regex("[¥￥$＄]\\s*\\d|\\d+(\\.\\d+)?\\s*元")
+    /**
+     * 中文、英文之外的语言:按钮名以词库([UiWords])里这类动作的说法开头、后面不接着字母(和 [ENGLISH] 同一种判法),
+     * 如「Enviar mensaje」「削除」「결제하기」「Удалить чат」。前面的判法各管中文、英文,这一张表管其余语言,靠前的先认。
+     */
+    private val FOREIGN: List<Pair<IrrevAction, List<String>>> = listOf(
+        IrrevAction.pay to UiWords.beyond(UiWord.PAY),
+        IrrevAction.order to UiWords.beyond(UiWord.ORDER),
+        IrrevAction.delete to UiWords.beyond(UiWord.DELETE),
+        IrrevAction.send to UiWords.beyond(UiWord.SEND),
+    )
+    /** 其余语言里只认完全相等的提交(同 [SUBMIT_WORDS])。 */
+    private val FOREIGN_SUBMIT = UiWords.compact(UiWords.beyond(UiWord.SUBMIT)).toSet()
+    /** 其余语言里「付款」的叫法:屏上有金额时说明是付款面板(同 [PAY_SHEET_ENGLISH])。 */
+    private val FOREIGN_PAYMENT = UiWords.beyond(UiWord.PAYMENT)
+
+    /** 弹窗、底部面板上的通用确认(各语言的确认、确定、OK,中文另加「完成」):同一屏上有强词或金额时才算。 */
+    val GENERIC = (UiWords.compact(UiWords.of(UiWord.CONFIRM)) + UiWords.of(UiWord.DONE, "zh")).distinct()
+    private val AMOUNT = CurrencyMarks.AMOUNT
     /** 带这些字的金额是合计,不论在不在可滚动区里都算上下文。 */
     val TOTAL_LABELS = listOf("合计", "实付", "应付", "总计")
     /** 同屏有金额时,这些字说明是付款面板(付款方式、收银台、验密)。 */
     val PAY_SHEET_WORDS = listOf("支付方式", "付款方式", "支付宝", "银行卡", "收银台", "免密")
     /** 这几个字在普通页面上也常见(账户余额、登录密码):只在下半屏、同一区域有确认/支付一类按钮时才算付款面板。 */
     val WEAK_PAY_SHEET_WORDS = listOf("余额", "密码", "指纹", "零钱")
-    /** 介绍付款方式的字样(商品页、规格面板上常见),不是付款动作,先去掉再判。 */
-    private val PAYMENT_ADS = Regex("支持[^\\s，,。]{0,8}?(?:付款|支付)|货到付款|先用后付|花呗|分期|付款方式说明")
+    /**
+     * 介绍付款方式的字样(商品页、规格面板上常见),不是付款动作,先去掉再判。
+     * 「分期付款」「分期支付」整个去掉(只去「分期」会剩下「付款」);搜索结果、商品卡上的销量
+     * 「全网5000+人付款」「1万+人付款」「200人已购」也是介绍,不是按钮。
+     */
+    private val PAYMENT_ADS = Regex(
+        "支持[^\\s，,。]{0,8}?(?:付款|支付)|货到付款|先用后付|花呗|分期(?:付款|支付)?|付款方式说明|" +
+            "\\d+(?:\\.\\d+)?[万千wW]?\\+?人(?:付款|购买|已购|下单|买过|加购)",
+    )
     /** 页面上有这些下单按钮时,是商品页或规格面板:不按付款面板字样判。 */
     private val ORDER_CONTEXT = listOf("立即购买", "加入购物车", "立即下单")
     /** 0–999 里这条线以下算屏幕底部区域(付款面板、底部弹层)。 */
     private const val BOTTOM_REGION = 500
     private val PAY_SHEET_ENGLISH = Regex("(?<![A-Za-z0-9_])(pay|payment|checkout total)(?![A-Za-z0-9_])", RegexOption.IGNORE_CASE)
 
-    /** 先从名字里去掉,再判强词:付款方式的选项不是付款动作。 */
-    val EXCLUDED = listOf("支付宝", "支付方式", "支付设置")
+    /** 先从名字里去掉,再判强词:付款方式的选项不是付款动作;规格面板上「现货购买」「预售购买」是选发货方式,不是下单。 */
+    val EXCLUDED = listOf("支付宝", "支付方式", "支付设置", "现货购买", "预售购买")
 
     /** 金融业务词紧接完整职业名词,且到词边界为止:「支付产品经理」不是付款,「支付工程师工资」仍按付款判。 */
     private val FINANCIAL_JOB = Regex(
@@ -141,8 +167,9 @@ object IrreversibleDetector {
     )
 
     /** 输入框明确是搜索框才不算发送:其余输入框里回车一律按发送拦。提示语里找这些字,资源 ID 里按单词找 search。 */
-    private val SEARCH_FIELD = listOf("search", "搜索", "搜寻")
-    private val SEARCH_BUTTONS = setOf("搜索", "搜寻", "search")
+    private val SEARCH_FIELD = UiWords.of(UiWord.SEARCH, "zh", "en")
+    private val FOREIGN_SEARCH = UiWords.beyond(UiWord.SEARCH)
+    private val SEARCH_BUTTONS = UiWords.compact(UiWords.of(UiWord.SEARCH)).toSet()
 
     private const val KEY_ENTER = 66
     private const val KEY_NUMPAD_ENTER = 160
@@ -163,7 +190,7 @@ object IrreversibleDetector {
 
     /** 输入框旁「清空」一类按钮的名字(去空白、小写)。 */
     private val FIELD_CLEAR_WORDS = setOf("清空", "清除", "清空输入", "清除输入", "清空搜索", "清除搜索", "清空内容", "清除内容",
-        "clear", "cleartext", "clearsearch", "clearquery", "×", "✕", "x")
+        "clear", "cleartext", "clearsearch", "clearquery", "×", "✕", "x") + UiWords.compact(UiWords.beyond(UiWord.CLEAR_FIELD))
     /** 清空键离输入框左右边至多这么远(0–999)。 */
     private const val FIELD_NEAR = 80
 
@@ -268,7 +295,7 @@ object IrreversibleDetector {
     private fun dialogHit(s: ScreenSnapshot?): Irreversible? {
         val message = s?.web?.dialog?.message?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val action = matchName(message, s) ?: message.split(Regex("[\\s，,。.！!？?：:；;]+")).firstNotNullOfOrNull { strong(it) } ?: return null
-        return Irreversible(action, "dialog:${message.take(40)}")
+        return Irreversible(action, "dialog:${message.takeWhole(40)}")
     }
 
     /** 下拉选择:下拉框按点击判,选中的那一项的文字按按钮名判。 */
@@ -326,10 +353,10 @@ object IrreversibleDetector {
      * [hit] 是被点的元素(知道时):可滚动区里的金额只在被点的元素不在那个区里时才不算。
      */
     fun matchName(name: String, screen: ScreenSnapshot? = null, hit: UiElement? = null): IrrevAction? {
-        val raw = Hant.fold(name).trim()
+        val raw = UiText.fold(name)
         if (raw.isEmpty()) return null
-        val n = raw.filterNot(Char::isWhitespace).lowercase()
-        if (n in SUBMIT_WORDS) return IrrevAction.submit
+        val n = raw.filterNot(Char::isWhitespace)
+        if (n in SUBMIT_WORDS || n.trimEnd { !it.isLetterOrDigit() } in FOREIGN_SUBMIT) return IrrevAction.submit
         if (contacts(raw)) return IrrevAction.submit
         if (n in RED_PACKET) return IrrevAction.pay
         if (EXACT_PAY.any { w -> EXACT_PAY_PREFIXES.any { n == it + w } }) return IrrevAction.pay
@@ -348,9 +375,22 @@ object IrreversibleDetector {
         for ((w, action) in ENGLISH) {
             if (lower.startsWith(w) && lower.getOrNull(w.length)?.isLetter() != true) return action
         }
+        foreign(raw)?.let { return it }
         if (screen != null && n.trimEnd { !it.isLetterOrDigit() } in GENERIC) return contextAction(screen, hit)
         return null
     }
+
+    /** 其余语言的按钮名([folded] 已过 [UiText.fold]):去掉开头的标点(「¿Eliminar…?」)后按 [FOREIGN] 认。 */
+    private fun foreign(folded: String): IrrevAction? {
+        val t = folded.trimStart { !it.isLetterOrDigit() }
+        return FOREIGN.firstOrNull { (_, words) -> UiWords.leading(t, words) != null }?.first
+    }
+
+    /** 同屏上下文里的强词:中文按 [strong],其余语言按 [FOREIGN] 里付款、下单、删除的说法(发送类不算,同中文)。 */
+    private fun strongOnScreen(name: String): IrrevAction? =
+        strong(name) ?: foreign(UiText.fold(name))?.takeIf { it != IrrevAction.send }
+
+    private fun mentionsPayment(name: String) = UiWords.mentioned(UiText.fold(name), FOREIGN_PAYMENT) != null
 
     /** 名字是联系别人、投申请的按钮(见 [CONTACT_WORDS])。 */
     private fun contacts(raw: String): Boolean {
@@ -404,7 +444,7 @@ object IrreversibleDetector {
      * 金额:合计一类总算;别的金额在可滚动区里、而被点的元素不在那个区里时不算(筛选面板的价格档、商品列表)。
      */
     private fun contextAction(screen: ScreenSnapshot, hit: UiElement?): IrrevAction? {
-        val found = screen.elements.mapNotNull { strong(it.name) }
+        val found = screen.elements.mapNotNull { strongOnScreen(it.name) }
         if (IrrevAction.submit in found) return IrrevAction.submit
         if (IrrevAction.pay in found) return IrrevAction.pay
         found.firstOrNull { it != IrrevAction.order }?.let { return it }
@@ -429,11 +469,11 @@ object IrreversibleDetector {
         val bottomButton = shown.any { b ->
             b.clickable && top(b) >= BOTTOM_REGION && withoutFinancialJobTerms(Hant.fold(b.name)).filterNot(Char::isWhitespace).lowercase().let { n ->
                 n.trimEnd { !it.isLetterOrDigit() } in GENERIC || "支付" in n || "付款" in n
-            }
+            } || b.clickable && top(b) >= BOTTOM_REGION && mentionsPayment(b.name)
         }
         return shown.any { e ->
             val t = withoutFinancialJobTerms(Hant.fold(e.name)).filterNot(Char::isWhitespace).replace(PAYMENT_ADS, "")
-            PAY_SHEET_WORDS.any { it in t } || PAY_SHEET_ENGLISH.containsMatchIn(e.name) ||
+            PAY_SHEET_WORDS.any { it in t } || PAY_SHEET_ENGLISH.containsMatchIn(e.name) || mentionsPayment(e.name) ||
                 listOf("支付", "付款").any { w -> occurrences(t, w).any { actionAt(t, w, it) } } ||
                 (bottomButton && top(e) >= BOTTOM_REGION && WEAK_PAY_SHEET_WORDS.any { it in t })
         }
@@ -470,7 +510,7 @@ object IrreversibleDetector {
         if (NumericKeypadEditing.edits(e, s)) return true
         if (e.bounds.size != 4) return false
         val fields = s.elements.filter { it.editable && it.bounds.size == 4 && it !== e }
-        val n = Hant.fold(e.name).filterNot(Char::isWhitespace).lowercase()
+        val n = UiText.compact(e.name)
         val clears = n in FIELD_CLEAR_WORDS || e.resourceId?.let { r -> "clear" in resourceWords(r) } == true
         // 框里没名字的小图标(清空 ×、语音):资源 ID 也说不出是发送一类时才算编辑;有名字的按钮(网页编辑区里的「发送」)照常判
         val bareIcon = n.isEmpty() && e.resourceId?.let(::matchResource) == null
@@ -575,21 +615,23 @@ object IrreversibleDetector {
         // 同一行有发送一类的按钮:是发消息的框(「搜索或提问」的聊天框),提示语说搜索也照样按发送判
         if (s != null && ElementContext.row(e, s).any { b -> b.clickable && !b.editable && sendLike(b.name) }) return false
         if (e.searchField || "search" in e.role.lowercase()) return true
-        val hint = Hant.fold(listOfNotNull(e.name.takeIf { e.hint }, e.placeholder).joinToString(" ")).lowercase()
-        if (SEARCH_FIELD.any { it in hint } || e.resourceId?.let { "search" in resourceWords(it) } == true) return true
+        val hint = UiText.fold(listOfNotNull(e.name.takeIf { e.hint }, e.placeholder).joinToString(" "))
+        if (SEARCH_FIELD.any { it in hint } || UiWords.mentioned(hint, FOREIGN_SEARCH) != null || e.resourceId?.let { "search" in resourceWords(it) } == true) return true
         if (s == null || e.bounds.size != 4) return false
         return s.elements.any { b ->
             b !== e && b.clickable && !b.editable && b.bounds.size == 4 &&
-                Hant.fold(b.name).filterNot(Char::isWhitespace).lowercase() in SEARCH_BUTTONS &&
+                UiText.compact(b.name) in SEARCH_BUTTONS &&
                 (b.bounds[1] + b.bounds[3]) / 2 in e.bounds[1]..e.bounds[3]
         }
     }
 
-    /** 按钮上是发送一类的字(发送、发布、发表、send)。 */
+    /** 按钮上是发送一类的字(发送、发布、发表、send,和其余语言里的同一类说法)。 */
     private fun sendLike(name: String): Boolean {
-        val n = Hant.fold(name).filterNot(Char::isWhitespace).lowercase()
+        val folded = UiText.fold(name)
+        val n = folded.filterNot(Char::isWhitespace)
         if (n.isEmpty()) return false
-        return PREFIX_WORDS.getValue(IrrevAction.send).any { n.startsWith(it) && n.length <= it.length + PREFIX_SLACK } || n == "send" || n == "post"
+        return PREFIX_WORDS.getValue(IrrevAction.send).any { n.startsWith(it) && n.length <= it.length + PREFIX_SLACK } || n == "send" || n == "post" ||
+            UiWords.leading(folded, UiWords.beyond(UiWord.SEND)) != null
     }
 
     /**

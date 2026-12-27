@@ -46,5 +46,5 @@
     <string name="wechat_phone_only">手機</string>
     <string name="wechat_later">後續</string>
     <string name="wechat_footer">Mika 不架設中繼伺服器，但需要連網；訊息仍經過微信後端，雲端模型按現有設定連網。Bot 憑證使用 Android 金鑰庫加密，只儲存在本機。</string>
-    <string name="wechat_image_receive_failed">Mika 未能接收圖片，這則訊息未交給任務處理。請檢查網路後重新傳送，每則訊息最多 8 張圖片，每張不超過 10 MiB。</string>
+    <string name="wechat_image_receive_failed">Mika 未能接收圖片，這則訊息未交給任務處理。請檢查網路後重新傳送，每則訊息最多 10 張圖片，每張不超過 10 MiB。</string>
 </resources>

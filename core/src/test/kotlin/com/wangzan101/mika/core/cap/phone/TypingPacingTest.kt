@@ -113,6 +113,17 @@ class TypingPacingTest {
         assertEquals(plan.map { it.delayMs }, slept)
     }
 
+    /** 把写进去的半角字母数字显示成全角的框(日文 App 的表单):第一段的读回和写进去的算同一段,节奏照常用。 */
+    @Test fun leadInKeepsPacingWhenTheFieldShowsFullWidth() = runTest {
+        val widening = object : TextField {
+            val writes = mutableListOf<String>()
+            override fun read(): String = writes.last().map { c -> if (c in ' '..'~') (c.code + 0xFEE0).toChar() else c }.joinToString("")
+            override fun write(text: String): Boolean { writes += text; return true }
+        }
+        assertTrue(TypingPacing.human(Random(1)).leadIn(widening, "hello") {})
+        assertEquals(listOf("h", "he", "hel", "hell"), widening.writes)
+    }
+
     @Test fun leadInStopsWhenTheFieldRejectsPartialText() = runTest {
         val rejecting = Field(accepts = false)
         assertFalse(TypingPacing.human(Random(1)).leadIn(rejecting, "hello") {})

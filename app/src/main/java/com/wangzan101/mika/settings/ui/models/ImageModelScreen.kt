@@ -1,10 +1,9 @@
 package com.wangzan101.mika.settings.ui.models
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -12,43 +11,33 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.model.ImageAspect
 import com.wangzan101.mika.core.model.ImageRequest
 import com.wangzan101.mika.i18n.tr
+import com.wangzan101.mika.settings.Ability
 import com.wangzan101.mika.settings.ImageChoice
 import com.wangzan101.mika.settings.ImageModelSettings
 import com.wangzan101.mika.settings.ImageProtocol
+import com.wangzan101.mika.settings.MediaKind
+import com.wangzan101.mika.settings.MediaModelOptions
 import com.wangzan101.mika.settings.Provider
+import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderStore
-import com.wangzan101.mika.settings.canGenerateImages
-import com.wangzan101.mika.settings.Ability
 import com.wangzan101.mika.settings.Vendors
-import com.wangzan101.mika.ui.components.SelectChip
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import com.wangzan101.mika.settings.canGenerateImages
 import com.wangzan101.mika.settings.imageModel
 import com.wangzan101.mika.settings.imageProtocol
-import com.wangzan101.mika.ui.components.FooterNote
 import com.wangzan101.mika.ui.components.GroupCard
-import com.wangzan101.mika.ui.components.GroupLabel
-import com.wangzan101.mika.ui.components.InputRow
-import com.wangzan101.mika.ui.components.ListRow
-import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.RadioRow
-import com.wangzan101.mika.ui.components.RowChevron
-import com.wangzan101.mika.ui.components.TileTone
-import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import kotlinx.coroutines.CancellationException
 
 /**
- * 设置 › 模型 › 图片模型:已接服务商里能出图的,一家一组,模型直接单选;选中的那一行右边「试画」。
- * 以前在这页单独加的图片服务照旧列成一组,能选、能删,不再能新加(中转站在目录的「自定义接口」里接)。
+ * 设置 › 模型 › 图片模型:已接服务商里能出图的,一家一组,合并内置推荐与服务商已拉取/可刷新的模型目录直接单选;
+ * 选中的那一行右边「试画」。以前在这页单独加的图片服务照旧列成一组,能刷新模型、能选、能删,不再能新加(中转站在目录的「自定义接口」里接)。
  * 一家能出图的都没接时列「能做、还没接」的几家;最下面总是「添加服务商」。
  * 不在 [com.wangzan101.mika.core.model.ModelRole] 里:图片模型不参与对话、工具调用和上下文。
  */
@@ -62,15 +51,52 @@ fun ImageModelScreen(store: ProviderStore, onBack: () -> Unit, onAsk: (VendorDir
     val c = MikaTheme.colors
     val trials = remember(scope) { MediaTrials<ImageChoice>(scope) }
     val tests by trials.states.collectAsState()
+    val loader = remember(store, scope) { MediaCatalogLoader(store, scope) }
+    val listing by loader.listing.collectAsState()
+    val serviceModels by loader.serviceModels.collectAsState()
     val eligible = providers.filter(Provider::canGenerateImages)
+    LaunchedEffect(eligible) { loader.ensureListed(eligible) }
     val choice = state.choice?.takeIf { selected ->
         eligible.any { it.id == selected.providerId } || state.services.any { it.id == selected.providerId }
     }
     val groups = eligible.map { p ->
         val offered = Vendors.of(p)?.imageFor(p)?.models.orEmpty()
-        MediaGroup(p.id, ModelsCopy.providerName(p), offered, offered.firstOrNull() ?: "gpt-image-1")
+        val selected = choice?.model?.takeIf { choice.providerId == p.id }
+        val candidates = MediaModelOptions.resolve(MediaKind.Image, offered, p.models.orEmpty(), selected)
+        val example = candidates.primary.firstOrNull()
+            ?: if (p.kind == ProviderConfig.Kind.Gemini) "gemini-2.5-flash-image" else "gpt-image-1"
+        val emptyHint = when {
+            p.savedUntested && p.models.isNullOrEmpty() -> ModelsCopy.UNTESTED_NOTE
+            p.models?.isEmpty() == true -> ModelsCopy.NO_LIST_NOTE
+            else -> null
+        }
+        MediaGroup(
+            id = p.id,
+            name = ModelsCopy.providerName(p),
+            candidates = candidates,
+            example = example,
+            onRefresh = if (loader.canList(p)) ({ loader.refreshProvider(p) }) else null,
+            listState = listing[p.id],
+            emptyHint = emptyHint,
+        )
     } + state.services.map { s ->
-        MediaGroup(s.id, s.name, emptyList(), "gpt-image-1", onDelete = { settings.removeService(s.id) })
+        val preset = MediaModelOptions.presetImageModels(s.protocol, s.baseUrl)
+        val listed = serviceModels[s.id].orEmpty()
+        val selected = choice?.model?.takeIf { choice.providerId == s.id }
+        val candidates = MediaModelOptions.resolve(MediaKind.Image, preset, listed, selected)
+        val example = candidates.primary.firstOrNull()
+            ?: if (s.protocol == ImageProtocol.GeminiImage) "gemini-2.5-flash-image" else "gpt-image-1"
+        val listKind = if (s.protocol == ImageProtocol.GeminiImage) ProviderConfig.Kind.Gemini else ProviderConfig.Kind.OpenAiCompat
+        MediaGroup(
+            id = s.id,
+            name = s.name,
+            candidates = candidates,
+            example = example,
+            onRefresh = { loader.refreshService(s.id, listKind, s.baseUrl, settings.serviceKey(s.id)) },
+            listState = listing[s.id],
+            emptyHint = if (serviceModels[s.id]?.isEmpty() == true) ModelsCopy.NO_LIST_NOTE else null,
+            onDelete = { settings.removeService(s.id) },
+        )
     }
 
     Page(tr(R.string.role_image), onBack) {

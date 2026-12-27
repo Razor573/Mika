@@ -43,8 +43,8 @@
     <string name="task_fail_bad_response_stream">%1$s。モデルのストリーミング応答の途中で起きたエラーで、再試行しても同じでした。中継サービスやプロバイダーの一時的な不具合の可能性が高いです。しばらくしてから再試行するか、別のモデルを使ってください。</string>
     <string name="task_fail_bad_response_config">%1$s。Base URL と API の種類が合っているか確認してください。</string>
     <string name="task_fail_chatgpt_limit">ChatGPT の利用枠を使い切りました。しばらくしてから再試行してください。使用量は ChatGPT の設定 / 使用量（chatgpt.com/settings/usage）で確認できます。Plus の 5 時間ごとの枠は ChatGPT でログインした他のアプリと共有です。先に別のモデルに切り替えることもできます。</string>
-    <string name="task_fail_chatgpt_not_eligible">このアカウントは他のアプリで ChatGPT の利用枠を使えません（Plus または Pro が必要で、地域とアカウント設定が許可している必要があります）。別のモデルを使えます。</string>
-    <string name="task_fail_chatgpt_not_eligible_detail">このアカウントは他のアプリで ChatGPT の利用枠を使えません（Plus または Pro が必要で、地域とアカウント設定が許可している必要があります）。サーバーの説明：%1$s。別のモデルを使えます。</string>
+    <string name="task_fail_chatgpt_not_eligible">このアカウントは他のアプリで ChatGPT の利用枠を使えません（Go / Plus / Pro / Business が必要で、地域とアカウント設定が許可している必要があります）。別のモデルを使えます。ChatGPT Business の場合は、ワークスペース管理者が他のアプリでのプラン利用を許可している必要もあります(管理コンソール › External access)。</string>
+    <string name="task_fail_chatgpt_not_eligible_detail">このアカウントは他のアプリで ChatGPT の利用枠を使えません（Go / Plus / Pro / Business が必要で、地域とアカウント設定が許可している必要があります）。サーバーの説明：%1$s。別のモデルを使えます。ChatGPT Business の場合は、ワークスペース管理者が他のアプリでのプラン利用を許可している必要もあります(管理コンソール › External access)。</string>
     <string name="task_fail_sign_in_expired">%1$s のログインが無効になりました。設定 › モデルで %1$s に再ログインしてください。</string>
     <string name="task_fail_plan_not_allowed">%1$s のサブスクリプションプランではこの API を使えません（HTTP 403）。%1$s の API キーを使うか、設定 › モデルで別のモデルにしてください。</string>
     <string name="task_fail_plan_not_allowed_detail">%1$s のサブスクリプションプランではこの API を使えません（HTTP 403）。サーバーの説明：%2$s。%1$s の API キーを使うか、設定 › モデルで別のモデルにしてください。</string>

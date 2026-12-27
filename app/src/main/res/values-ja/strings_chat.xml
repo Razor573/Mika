@@ -80,6 +80,7 @@
     <string name="drawer_recent">最近</string>
     <string name="drawer_delete_title">このチャットを削除しますか？</string>
     <string name="drawer_delete_body">「%1$s」とその中のファイルが削除されます。</string>
+    <string name="drawer_delete_body_project">「%1$s」が削除されます。プロジェクト内のファイルは残ります。</string>
     <string name="drawer_delete_running">実行中のタスクは停止します。</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="other">このチャットのスケジュールされたタスク %1$d 件は保持されます。</item>
@@ -95,6 +96,7 @@
     <plurals name="drawer_delete_many_body">
         <item quantity="other">選択した %1$d 件のチャットと、その中のファイルが削除されます。</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">プロジェクト内のチャットはチャットだけが削除され、プロジェクト内のファイルは残ります。</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="other">実行中のタスク %1$d 件が停止します。</item>
     </plurals>
@@ -279,6 +281,11 @@
     <string name="chat_audio">音声</string>
     <string name="chat_audio_play">再生</string>
     <string name="chat_audio_stop">停止</string>
+    <string name="chat_auto_read">この会話の自動読み上げ</string>
+    <string name="chat_auto_read_default">既定の設定に従う</string>
+    <string name="chat_auto_read_on">オン</string>
+    <string name="chat_auto_read_off">オフ</string>
+    <string name="chat_stop_reading">読み上げを停止</string>
     <string name="plus_clipboard">クリップボード</string>
     <string name="plus_sub_teach">一度見せれば Mika が覚えます</string>
     <string name="plus_skills_empty">個人スキルはまだありません。やり遂げたタスクから Mika が覚えたスキルがここに表示されます。</string>

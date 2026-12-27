@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
 import androidx.compose.foundation.text.KeyboardOptions
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.ui.components.MikaTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
@@ -304,7 +305,7 @@ private fun CustomIdleDialog(initial: Int, onDismiss: () -> Unit, onSave: (Int) 
         title = { Text(stringResource(R.string.call_mode_idle_dialog_title)) },
         text = {
             MikaTextField(
-                text, { text = it.filter(Char::isDigit).take(3) },
+                text, { text = it.filter(Char::isDigit).takeWhole(3) },
                 modifier = Modifier.fillMaxWidth().testTag("call-idle-custom-input"),
                 singleLine = true,
                 supportingText = { Text(stringResource(R.string.call_mode_idle_dialog_hint)) },

@@ -62,7 +62,7 @@
 
 `ModelCaller` 已经按模型分别保存压缩状态和用量锚点；组只是让它在一次调用里按成员选。选定成员后，压缩窗口、压缩触发点、图片上限都用这个成员自己的能力。主模型组的 `vision` 能力取排在最前的成员：主成员看不了图就不开截图，避免第一张图进入历史后把主成员永久排除；真正带图的请求仍只发给能看图的成员。
 
-不同服务商的思考内容和工具调用私有字段不能发给别家。`ModelCaller` 记下每条 assistant 消息是谁给的，换成员时去掉别家的 `Part.Thinking` 和 `Part.ToolCall.opaque`。不经过 `ModelCaller` 的一次性调用（起标题、分类、核查、看图）走 `GroupPool.complete`，只在发生转移时统一剥掉这些字段。
+不同服务商的思考内容和工具调用私有字段不能发给别家。`ModelCaller` 记下每条 assistant 消息是谁给的，换成员时去掉别家的 `Part.Thinking` 和 `Part.ToolCall.opaque`。不经过 `ModelCaller` 的一次性调用（起标题、分类、看图）走 `GroupPool.complete`，只在发生转移时统一剥掉这些字段。
 
 ## 健康与冷却
 

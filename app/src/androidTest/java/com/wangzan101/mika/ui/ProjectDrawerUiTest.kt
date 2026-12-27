@@ -24,7 +24,10 @@ import com.wangzan101.mika.ChineseUi
 import com.wangzan101.mika.chat.ConversationStore
 import com.wangzan101.mika.chat.DeleteImpact
 import com.wangzan101.mika.chat.ProjectDeleteImpact
+import com.wangzan101.mika.chat.ProjectEnvStore
 import com.wangzan101.mika.chat.ProjectStore
+import com.wangzan101.mika.chat.ui.ProjectEnvDialog
+import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.settings.Prerequisites
@@ -120,6 +123,45 @@ class ProjectDrawerUiTest {
     // 下面会展开「更多」,这个状态存在本机;前后都清掉,不影响别的侧栏测试
     @Before @After fun resetDrawerNav() {
         context.getSharedPreferences("drawer_nav", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    @Test fun projectEnvClearCanRetryAfterDirectoryBecomesWritable() {
+        val dir = File(context.cacheDir, "project-env-" + UUID.randomUUID())
+        val project = projects.create("Demo").getOrThrow()
+        val cipher = object : KeyCipher {
+            override fun encrypt(plain: ByteArray) = plain
+            override fun decrypt(data: ByteArray) = data
+        }
+        val env = ProjectEnvStore(dir, cipher)
+        val original = mapOf("REGION" to "north")
+        var dismissed = false
+        try {
+            env.set(project.id, original).getOrThrow()
+            compose.setContent { ProjectEnvDialog(project, env) { dismissed = true } }
+            val field = compose.onNodeWithTag("project-env-field")
+            val save = compose.onNodeWithTag("confirm-project-env")
+            field.performTextReplacement("invalid")
+            save.performClick()
+            compose.onNodeWithText(context.getString(R.string.drawer_project_env_invalid, "1")).assertExists()
+
+            field.performTextReplacement("")
+            assertTrue(dir.setWritable(false, false))
+            save.performClick()
+            compose.onNodeWithText(context.getString(R.string.device_access_save_failed)).assertExists()
+            assertTrue(!dismissed)
+            assertEquals(original, env.get(project.id))
+            assertEquals(original, ProjectEnvStore(dir, cipher).get(project.id))
+
+            assertTrue(dir.setWritable(true))
+            save.performClick()
+            compose.waitForIdle()
+            assertTrue(dismissed)
+            assertTrue(env.get(project.id).isEmpty())
+            assertTrue(ProjectEnvStore(dir, cipher).get(project.id).isEmpty())
+        } finally {
+            dir.setWritable(true)
+            dir.deleteRecursively()
+        }
     }
 
     @Test fun createProjectShowsPillAndSupportsQuickNewChatFromHeader() {

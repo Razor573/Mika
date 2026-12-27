@@ -5,6 +5,7 @@
     <string name="tag_declined">Вы отклонили</string>
     <string name="tag_needs_ok">Нужно было ваше согласие</string>
     <string name="tag_takeover">Попросила вас взять управление</string>
+    <string name="tag_takeover_unavailable">Не удалось попросить вас взять управление</string>
     <string name="tag_barrier">Встретилось препятствие</string>
     <string name="timing_unrecorded">Время не записано</string>
     <string name="timing_total">около %1$s</string>

@@ -15,8 +15,6 @@ internal fun LearnRunner.loadedPool(): TopicPool? {
         TopicPool(store.load()).also {
             pool = it
             savedTopics = it.all().mapTo(HashSet()) { t -> t.id }
-            topicsFlow.value = it.all()
-            topicsBlockedFlow.value = it.blockedCount
             purgeTopics(it, purges.topicPurges)
         }
     } catch (e: CancellationException) {
@@ -33,7 +31,7 @@ internal fun LearnRunner.loadedContacts(): ContactPool? {
     return try {
         ContactPool(contactStore.load()).also {
             contactPool = it
-            contactsFlow.value = ContactsView(it.all(), it.blockedCount)
+            contactsFlow.value = it.all()
             purgeContacts(it, purges.contactPurges)
             // 以前按通知键存下来的:同名的并成一条(要在上面补做完记着的删除之后,那些记的是以前的 id)
             if (it.adoptIdentities()) saveContacts(it)
@@ -48,7 +46,7 @@ internal fun LearnRunner.loadedContacts(): ContactPool? {
 
 /** 存上了返回 true。 */
 internal fun LearnRunner.saveContacts(c: ContactPool): Boolean {
-    contactsFlow.value = ContactsView(c.all(), c.blockedCount)
+    contactsFlow.value = c.all()
     return try {
         contactStore.save(c.data())
         // 做过的补删这下落盘了
@@ -67,8 +65,6 @@ internal fun LearnRunner.saveContacts(c: ContactPool): Boolean {
 
 /** 存上了返回 true。 */
 internal fun LearnRunner.save(p: TopicPool): Boolean {
-    topicsFlow.value = p.all()
-    topicsBlockedFlow.value = p.blockedCount
     return try {
         store.save(p.data())
         savedTopics = p.all().mapTo(HashSet()) { it.id }
@@ -119,5 +115,5 @@ internal fun LearnRunner.bump(pkg: String, f: (LearnFeed) -> LearnFeed) {
 internal fun LearnRunner.publish(s: LearnStatus) {
     status = s
     val summary = buffer.state.value
-    mutable.value = LearnState(s, summary.total, summary.pending, lastDistilledAtMs, HashMap(feed), journal?.size ?: 0, journal?.packages().orEmpty())
+    mutable.value = LearnState(s, summary.total, summary.pending, lastDistilledAtMs, HashMap(feed), journal?.size ?: 0)
 }

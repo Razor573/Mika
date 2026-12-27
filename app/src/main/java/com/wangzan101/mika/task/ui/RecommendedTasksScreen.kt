@@ -3,6 +3,7 @@ package com.wangzan101.mika.task.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.theme.MikaType
 import androidx.compose.foundation.clickable
@@ -216,7 +217,7 @@ fun RecommendedTasksScreen(store: RecommendedTaskStore, onBack: () -> Unit, onUs
 
 @Composable
 internal fun RecommendedTaskDialog(store: RecommendedTaskStore, initial: RecommendedTask?, onDismiss: () -> Unit, seedPrompt: String = "") {
-    var title by rememberSaveable { mutableStateOf(initial?.title ?: seedPrompt.lineSequence().firstOrNull().orEmpty().take(60)) }
+    var title by rememberSaveable { mutableStateOf(initial?.title ?: seedPrompt.lineSequence().firstOrNull().orEmpty().takeWhole(60)) }
     var prompt by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         val text = initial?.prompt ?: seedPrompt
         mutableStateOf(TextFieldValue(text, TextRange(text.length)))

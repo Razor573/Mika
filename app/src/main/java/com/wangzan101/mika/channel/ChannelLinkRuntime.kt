@@ -4,6 +4,8 @@ import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.content.Intent
 import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.core.run.ChannelFailure
+import com.wangzan101.mika.core.run.channelFailureOf
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.Delivery
 import com.wangzan101.mika.core.run.MemoryOwnerIdentity
@@ -39,7 +41,7 @@ class ChannelBackoff(private val initialMs: Long = 1_000L, private val maxMs: Lo
  * 出错退避、凭证作废转「需要重新绑定」、连接状态都在这里,四个渠道只交出各自的「跑一轮会话」。
  *
  * - [runSession]:跑一轮。长轮询是取一次更新;WebSocket 是一整个会话,服务端要求重连时正常返回。
- *   连上(或这一轮取成功)时调 `connected()`。抛异常按失败退避重连;[isRevoked] 为真时停下等重新绑定。
+ *   连上(或这一轮取成功)时调 `connected()`。抛异常按失败退避重连;凭证被拒([isRevoked])时停下等重新绑定。
  * - [sessionRestartMs]:会话正常结束后隔多久再连(WebSocket 用,长轮询为 0)。
  */
 abstract class ChannelLinkRuntime(protected val context: Context) : ChannelRuntime {
@@ -99,7 +101,8 @@ abstract class ChannelLinkRuntime(protected val context: Context) : ChannelRunti
     /** 清掉绑定(解绑时调)。 */
     protected abstract fun clearBinding()
     protected abstract suspend fun runSession(connected: () -> Unit)
-    protected abstract fun isRevoked(e: Exception): Boolean
+    /** 凭证被拒(撤销、作废):按各渠道接口异常自报的分类([ChannelFailure.CredentialRejected])判断,四个渠道同一个口径。 */
+    protected open fun isRevoked(e: Exception): Boolean = channelFailureOf(e) == ChannelFailure.CredentialRejected
     protected open suspend fun onSessionFailure(e: Exception) {}
     protected open fun failureMessage(e: Exception): String = e.message ?: e::class.simpleName.orEmpty()
     /** 每次(重新)开始监听前调,渠道在这里清掉上一轮的续接状态。 */

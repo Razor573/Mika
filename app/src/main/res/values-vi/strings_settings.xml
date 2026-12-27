@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">Ngôn ngữ</string>
-    <string name="language_prompt_title">Ngôn ngữ</string>
-    <string name="language_prompt_hint">Chọn ngôn ngữ Mika dùng để suy nghĩ, tường thuật bước và trả lời.</string>
-    <string name="language_search_hint">Tìm kiếm ngôn ngữ</string>
-    <string name="language_prompt_confirm">Xác nhận</string>
-    <string name="language_prompt_dismiss">Để sau</string>
     <string name="language_system">Theo hệ thống</string>
     <string name="settings_language_appearance">Ngôn ngữ &amp; giao diện</string>
     <string name="settings_model">Mô hình</string>
@@ -209,4 +204,13 @@
     <string name="mcp_catalog_added">Đã thêm</string>
     <string name="settings_sandbox_sub">Nơi Mika xử lý tệp và chạy script</string>
     <string name="settings_sandbox_aliases">sandbox môi trường tính toán</string>
+    <string name="provider_custom_headers">Tiêu đề yêu cầu tùy chỉnh</string>
+    <string name="provider_custom_headers_hint">Dùng {{apiKey}} trong giá trị để chèn khóa API của từng yêu cầu.</string>
+    <string name="provider_custom_header_delete">Xóa tiêu đề</string>
+    <string name="provider_custom_header_enabled">Bật tiêu đề</string>
+    <string name="provider_header_invalid_name">Nhập tên tiêu đề hợp lệ và không dành riêng cho hệ thống.</string>
+    <string name="provider_header_duplicate">Tên tiêu đề không được trùng nhau, kể cả khi khác chữ hoa và chữ thường.</string>
+    <string name="provider_header_invalid_value">Nhập giá trị ASCII không trống và không xuống dòng.</string>
+    <string name="provider_custom_headers_saved">Đã lưu tiêu đề</string>
+    <string name="provider_custom_headers_failed">Không thể lưu tiêu đề. Hãy thử lại.</string>
 </resources>

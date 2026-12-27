@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">İstediğiniz an iptal edebilmek veya devralabilmek için yapay zeka arama bildirimlerini açın</string>
     <string name="calls_msg_helper_not_connected">Mika\'nın yerleşik yardımcısı bağlı değil</string>
     <string name="calls_msg_voice_config_unavailable_model">Gerçek zamanlı ses yapılandırması kullanılamıyor; ses modelini kontrol edin</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">Gerçek zamanlı ses yapılandırması kullanılamıyor; yeniden seçin</string>
     <string name="calls_msg_voice_credentials_unavailable">Gerçek zamanlı ses kimlik bilgileri kullanılamıyor; yeniden kaydedin</string>
     <string name="calls_msg_two_way_audio_unavailable">Bu cihazda çift yönlü arama sesi kullanılamıyor</string>
     <string name="calls_msg_audio_setup_changed_retry">Arama ses ayarları değişti; tekrar deneyin</string>

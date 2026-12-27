@@ -1,6 +1,5 @@
 package com.wangzan101.mika.core.search
 
-import com.wangzan101.mika.core.net.NetProxy
 import com.wangzan101.mika.core.net.awaitBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -13,7 +12,7 @@ import java.io.IOException
  * 不跑脚本:非 2xx、不是网页的内容、要跑脚本才出内容(或被拦了)都算没取到,由 web_fetch 让模型改用浏览器。
  * 正文短本身不算:本来就短的静态页照常给,见 [needsScripts]。
  */
-class DirectFetch(private val client: OkHttpClient = NetProxy.shared.client()) : WebFetch {
+class DirectFetch(private val client: OkHttpClient = SearchHttp.shared) : WebFetch {
     override suspend fun fetch(url: String): WebFetchResult {
         val target = WebFetch.parseUrl(url)
             ?: return WebFetchResult.Failure("invalid_url", "Enter an HTTP or HTTPS address.")

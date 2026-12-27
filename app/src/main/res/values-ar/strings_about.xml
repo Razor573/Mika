@@ -110,6 +110,7 @@
     <string name="licenses_note_kotlin">%1$s وغيرها، إضافة إلى %2$s. %3$s</string>
     <string name="licenses_note_otel">تعريفات رسائل OTLP للتتبع المفصل. %1$s</string>
     <string name="licenses_note_protobuf">ترميز Protobuf للتتبع المفصل. %1$s</string>
+    <string name="licenses_note_webrtc">الإصدار %1$s؛ تستخدمه ميزة التحكم المباشر عبر Skydive من ChatGPT لبث الشاشة وتبادل الأوامر. نص الترخيص في assets/licenses/WebRTC.txt. %2$s</string>
     <string name="licenses_note_okhttp">الإصدار %1$s؛ يُستخدم للوصول إلى واجهات النماذج. %2$s</string>
     <string name="licenses_note_okio">الإصدار %1$s؛ اعتمادية لـ OkHttp. %2$s</string>
     <string name="licenses_note_androidx">%1$s وغيرها من مكتبات الواجهة ومكونات النظام. %2$s</string>

@@ -5,6 +5,9 @@ import com.wangzan101.mika.core.trigger.PlanDraft
 import com.wangzan101.mika.core.trigger.PlanExecutionWindow
 import com.wangzan101.mika.core.trigger.PlanRepeat
 import com.wangzan101.mika.core.trigger.TriggerDefinition
+import com.wangzan101.mika.core.trigger.TriggerEdit
+import com.wangzan101.mika.core.trigger.planEdit
+import com.wangzan101.mika.core.trigger.spec
 import com.wangzan101.mika.core.trigger.TriggerEngine
 import com.wangzan101.mika.core.trigger.TriggerSnapshot
 import com.wangzan101.mika.core.trigger.TriggerSource
@@ -20,11 +23,22 @@ import java.io.IOException
 import java.nio.file.Files
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FileTriggerStoreTest {
+    /** 计划页保存编辑:表单变成一次编辑(只有配置和时间动没动),交给存储套到最新的计划上。 */
+    private fun FileTriggerStore.saveForm(draft: PlanDraft, opened: TriggerDefinition, nowMs: Long) {
+        assertNotNull(edit(opened.id, planEdit(draft, opened, nowMs)))
+    }
+
+    /** 把配置和下次时间直接换成 [to] 的。 */
+    private fun FileTriggerStore.replace(to: TriggerDefinition) {
+        assertNotNull(edit(to.id, TriggerEdit(to.spec, startAtMs = to.nextAtMs)))
+    }
+
     @Test fun savingTextKeepsTheDelayedStartOfDailyAndWeeklyReminders() {
         val now = Instant.parse("2026-12-14T08:00:00Z").toEpochMilli()
         val early = Instant.parse("2026-12-14T09:00:00Z").toEpochMilli()
@@ -45,8 +59,7 @@ class FileTriggerStoreTest {
             assertEquals(listOf(first, second), upcoming(preview, now, 2))
 
             val savedAt = now + 60_000
-            val edited = editedTrigger(draft, opened, "unused", "unused", savedAt)
-            assertTrue(store.edit(edited, original = opened))
+            store.saveForm(draft, opened, savedAt)
             val reopened = FileTriggerStore(file)
             val saved = reopened.get(opened.id)!!
             assertEquals(first, saved.nextAtMs)
@@ -81,7 +94,7 @@ class FileTriggerStoreTest {
             val file = Files.createTempDirectory("trigger-window-edit").resolve("triggers.json").toFile()
             val store = FileTriggerStore(file)
             store.upsert(original)
-            assertTrue(store.edit(editedTrigger(edit, original, "unused", "unused", now), original))
+            store.saveForm(edit, original, now)
 
             val reopened = FileTriggerStore(file)
             var armed: Long? = null
@@ -124,7 +137,7 @@ class FileTriggerStoreTest {
 
             val original = store.get("task")!!
             val draft = original.toPlanDraft().copy(content = "new goal")
-            assertTrue(store.edit(editedTrigger(draft, original, "unused", "unused", savedAt), original))
+            store.saveForm(draft, original, savedAt)
             val reopened = engine(FileTriggerStore(file))
             idle = true
             reopened.rearm(idleAt)
@@ -154,7 +167,7 @@ class FileTriggerStoreTest {
         assertEquals(due, original.nextAtMs)
 
         val draft = original.toPlanDraft().copy(content = "new goal")
-        assertTrue(store.edit(editedTrigger(draft, original, "unused", "unused", savedAt), original))
+        store.saveForm(draft, original, savedAt)
         val reopened = FileTriggerStore(file)
         assertEquals(due, reopened.get("task")!!.nextAtMs)
         idle = true
@@ -187,8 +200,7 @@ class FileTriggerStoreTest {
             chatStore.upsert(current.rescheduledTo(movedTo, chatStore.windows()))
 
             val savedAt = openedAt + 60_000
-            val edited = editedTrigger(draft, opened, "unused", "unused", savedAt)
-            assertTrue(FileTriggerStore(file).edit(edited, original = opened))
+            FileTriggerStore(file).saveForm(draft, opened, savedAt)
             val reopened = FileTriggerStore(file)
             val saved = reopened.get(opened.id)!!
             assertEquals(expected, saved.nextAtMs)
@@ -251,9 +263,8 @@ class FileTriggerStoreTest {
         val draft = opened.toPlanDraft().copy(content = "new text")
         if (saveAfterDelivery && !openAfterDelivery) initialEngine.fire(first + 1_000)
         val savedAt = first + if (saveAfterDelivery) 2_000 else -100
-        val edited = editedTrigger(draft, opened, "unused", "unused", savedAt)
         val savingStore = FileTriggerStore(file)
-        assertTrue(savingStore.edit(edited, original = opened))
+        savingStore.saveForm(draft, opened, savedAt)
         val saved = FileTriggerStore(file).get(original.id)!!
         assertTrue(saved.enabled)
         assertEquals("new text", saved.reminderText)
@@ -281,8 +292,7 @@ class FileTriggerStoreTest {
         val newTime = first + 180_000
         val draft = opened.toPlanDraft().copy(firstAt = Instant.ofEpochMilli(newTime).toString())
         for (minutes in listOf("2", "4")) {
-            val edited = editedTrigger(draft.copy(intervalMinutes = minutes), opened, "unused", "unused", first + 2_000)
-            assertTrue(store.edit(edited, original = opened))
+            store.saveForm(draft.copy(intervalMinutes = minutes), opened, first + 2_000)
             var armed: Long? = null
             val reopened = FileTriggerStore(file)
             TriggerEngine(reopened, { armed = it }) { _, _ -> }.rearm(first + 2_000)
@@ -310,12 +320,12 @@ class FileTriggerStoreTest {
         val blocker = File(dir, blockedWrite)
         assertTrue(blocker.mkdir())
 
-        assertThrows(IOException::class.java) { store.edit(edited) }
+        assertThrows(IOException::class.java) { store.replace(edited) }
         assertEquals(original, FileTriggerStore(file).get(original.id))
         assertEquals(original, store.get(original.id))
 
         assertTrue(blocker.delete())
-        assertTrue(store.edit(edited))
+        store.replace(edited)
         assertEquals(edited, FileTriggerStore(file).get(original.id))
     }
 
@@ -328,7 +338,7 @@ class FileTriggerStoreTest {
         val primary = file.readText()
         val edited = original.copy(calendarTimes = listOf("08:00", "20:00"))
 
-        assertTrue(store.edit(edited))
+        store.replace(edited)
         assertEquals(primary, file.readText())
         assertEquals(edited, FileTriggerStore(file).get(original.id))
     }
@@ -460,7 +470,7 @@ class FileTriggerStoreTest {
             executionWindows = listOf(com.wangzan101.mika.core.trigger.ExecutionWindow(22 * 60, 2 * 60)),
         )
 
-        assertTrue(store.edit(edited))
+        store.replace(edited)
         assertEquals(primary, file.readText())
         assertEquals(edited, FileTriggerStore(file).get(original.id))
         assertEquals(false, file.readText().contains("executionWindow"))
@@ -534,7 +544,30 @@ class FileTriggerStoreTest {
         val store = FileTriggerStore(file)
         store.upsert(plan)
         assertEquals(peer.withoutReplyReference(), store.get("ch-2")!!.channelPeer)
-        assertTrue(store.edit(plan.copy(goal = "每天早上报天气和空气")))
+        store.replace(plan.copy(goal = "每天早上报天气和空气"))
         assertEquals(peer.withoutReplyReference(), FileTriggerStore(file).get("ch-2")!!.channelPeer)
+    }
+
+    @Test fun followsDeviceLivesInTheSidecarAndOldFilesReadAsNotYetDecided() {
+        val file = Files.createTempDirectory("trigger-follows").resolve("triggers.json").toFile()
+        val sidecar = File(file.parentFile, file.name + ".conditions")
+        // 旧版写下的文件:主文件是旧 schema,sidecar 里没有 followsDevice 这两个键
+        val old = TriggerDefinition("daily", "thread", "do", 1_000, calendarTime = "09:00", calendarZone = "Asia/Shanghai")
+        file.writeText(Json.encodeToString(TriggerSnapshot.serializer(), TriggerSnapshot(listOf(old), emptyList())))
+        sidecar.writeText("""{"states":{"daily":{"source":"User"}}}""")
+        val store = FileTriggerStore(file)
+        assertEquals(old.copy(source = TriggerSource.User), store.get("daily"))
+
+        // 第一次时区变化按旧猜法定下并存进 sidecar;主文件仍是旧版严格解码读得回的 schema
+        TriggerEngine(store, {}) { _, _ -> }.rezone(2_000, "Asia/Shanghai", java.time.ZoneId.of("Asia/Tokyo"))
+        val reopened = FileTriggerStore(file).get("daily")!!
+        assertEquals("Asia/Tokyo" to true, reopened.calendarZone to reopened.followsDevice)
+        assertEquals(false, file.readText().contains("ollowsDevice"))
+        assertEquals(null, Json.decodeFromString<TriggerSnapshot>(file.readText()).triggers.single().followsDevice)
+
+        store.replace(reopened.copy(followsDevice = false, executionWindowZone = "Asia/Tokyo", executionWindowFollowsDevice = true,
+            executionWindows = listOf(com.wangzan101.mika.core.trigger.ExecutionWindow(22 * 60, 2 * 60))))
+        val pinned = FileTriggerStore(file).get("daily")!!
+        assertEquals(false to true, pinned.followsDevice to pinned.executionWindowFollowsDevice)
     }
 }

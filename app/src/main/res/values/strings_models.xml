@@ -9,8 +9,6 @@
     <string name="model_context_range">Allowed range (tokens) · %1$d–%2$d</string>
     <string name="model_context_effective">Effective budget (tokens) · Window %1$d · Trigger %2$d</string>
     <string name="model_context_save_failed">Could not save these settings. Reopen the model and try again.</string>
-    <string name="models_lead">Pick which model does each job under “Roles”; models come from the providers connected below.</string>
-    <string name="models_roles">Roles</string>
     <string name="models_providers">Providers</string>
     <plurals name="models_providers_count">
         <item quantity="one">%1$d provider</item>
@@ -39,7 +37,6 @@
     <string name="models_list_failed">Couldn’t list models</string>
     <string name="models_url">URL</string>
     <string name="models_key_saved">Saved</string>
-    <string name="models_change">Change</string>
     <string name="models_change_key">Change API key</string>
     <string name="save">Save</string>
     <string name="models_models">Models</string>
@@ -101,7 +98,7 @@
 
     <!-- 用 ChatGPT 登录 -->
     <string name="chatgpt_use_plan_title">Use your ChatGPT plan</string>
-    <string name="chatgpt_use_plan_body">Uses the usage in your ChatGPT Plus / Pro plan. Mika doesn’t charge anything extra.</string>
+    <string name="chatgpt_use_plan_body">Uses the usage in your ChatGPT Go / Plus / Pro / Business plan. Mika doesn’t charge anything extra.</string>
     <string name="chatgpt_continue">Continue with ChatGPT</string>
     <string name="chatgpt_waiting">Finish signing in in your browser, then come back to Mika.</string>
     <string name="chatgpt_welcome_title">You’re using your ChatGPT plan</string>
@@ -113,7 +110,7 @@
     <string name="chatgpt_manage_usage">Manage usage</string>
     <string name="chatgpt_plan_note">On Plus, the 5-hour limit is shared with your other apps that use the plan.</string>
     <string name="chatgpt_revoke_unconfirmed">Signed out on this phone, but ChatGPT didn’t confirm it. You can also disconnect Mika in your ChatGPT settings.</string>
-    <string name="chatgpt_fail_denied">Sign-in was cancelled. If the page said the required permission isn’t available: using your plan needs ChatGPT Plus or Pro. With a free account, add another provider’s API key instead.</string>
+    <string name="chatgpt_fail_denied">Sign-in was cancelled. If the page said the required permission isn’t available: using your plan needs ChatGPT Go / Plus / Pro / Business. With a free account, add another provider’s API key instead. On ChatGPT Business, a workspace admin must also allow using the plan in other apps (admin console › External access).</string>
     <string name="chatgpt_fail_mismatch">The sign-in reply didn’t match this attempt. Please try again.</string>
     <string name="chatgpt_fail_no_client">ChatGPT didn’t finish registering Mika. Please try again.</string>
     <string name="chatgpt_fail_timed_out">Sign-in timed out. Please try again.</string>
@@ -122,7 +119,7 @@
     <string name="chatgpt_fail_region">OpenAI doesn’t support the region your network is in. Try another network.</string>
     <string name="chatgpt_fail_blocked">OpenAI’s protection blocked the request. Try another network or try again later.</string>
     <string name="chatgpt_fail_id_token">Couldn’t verify your ChatGPT account. Please try again.</string>
-    <string name="chatgpt_fail_no_plan">Mika wasn’t allowed to use your ChatGPT plan. Sign in again and allow plan usage (needs Plus or Pro).</string>
+    <string name="chatgpt_fail_no_plan">Mika wasn’t allowed to use your ChatGPT plan. Sign in again and allow plan usage (needs Go / Plus / Pro / Business). On ChatGPT Business, a workspace admin must also allow using the plan in other apps (admin console › External access).</string>
     <string name="chatgpt_fail_network">Couldn’t reach ChatGPT. Check your network and try again.</string>
     <string name="chatgpt_page_title">Mika</string>
     <string name="chatgpt_page_done">Signed in. Return to Mika.</string>
@@ -150,7 +147,7 @@
     <string name="account_signed_in_note_xai">Usage is shared with other clients on this account.</string>
     <string name="account_signed_out_note">To revoke the grant on xAI too, disconnect it in your xAI account settings.</string>
     <string name="account_manage_xai">Open xAI account</string>
-    <string name="signin_row_chatgpt">Uses your Plus / Pro plan</string>
+    <string name="signin_row_chatgpt">Uses your Go / Plus / Pro / Business plan</string>
     <string name="signin_row_xai">Uses your SuperGrok or X Premium+ subscription</string>
     <string name="signin_row_openrouter">One account for hundreds of models, paid from your own balance</string>
     <string name="signin_running">Signing in…</string>

@@ -233,7 +233,7 @@ class ModelCallerGroupTest {
             group(GroupMember("a")), listOf(poolMember("a", a)),
             ModelHealthRegistry(), StickyTable(), null,
         )
-        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, RetryPolicy.NONE, {}, { 0 })
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, RetryPolicy.NONE, {}, { 0 })
         caller.reset("system")
         assertEquals("主力兜底", caller.groupOf(pool.members.single().model))
     }
@@ -247,7 +247,7 @@ class ModelCallerGroupTest {
             listOf(poolMember("a", a, 0), poolMember("b", b, 1)),
             ModelHealthRegistry(), StickyTable(), "g/s",
         )
-        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, RetryPolicy.NONE, {}, { 0 })
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, RetryPolicy.NONE, {}, { 0 })
         caller.reset("system")
         val answer = caller.ask(emptyList(), emptyList(), 1)
         assertEquals(listOf(Part.Text("from b")), answer.parts)
@@ -265,7 +265,7 @@ class ModelCallerGroupTest {
             listOf(poolMember("a", a, 0), poolMember("b", b, 1)),
             health, StickyTable(), "g/s",
         )
-        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, RetryPolicy.NONE, {}, { 0 })
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, RetryPolicy.NONE, {}, { 0 })
         caller.reset("system")
         caller.ask(emptyList(), emptyList(), 1)
         caller.ask(emptyList(), emptyList(), 2)
@@ -292,7 +292,7 @@ class ModelCallerGroupTest {
             ModelHealthRegistry(), StickyTable(), "g/s",
         )
         // 策略允许重试 3 次;组里还有下一个成员时,限流和别的一时故障一样只在同一成员上重试一次
-        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF,
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null,
             RetryPolicy(maxRetries = 3, jitter = { 0.0 }), {}, { 0 })
         caller.reset("system")
         try {
@@ -329,7 +329,7 @@ class ModelCallerGroupTest {
             listOf(poolMember("a", a, 0), poolMember("b", b, 1)),
             ModelHealthRegistry(), StickyTable(), "g/s",
         )
-        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF,
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null,
             RetryPolicy(maxRetries = 3, jitter = { 0.0 }), {}, { 0 })
         caller.reset("system")
         var thrown: Throwable? = null
@@ -358,7 +358,7 @@ class ModelCallerGroupTest {
             listOf(poolMember("a", a, 0), poolMember("b", b, 1)),
             ModelHealthRegistry(), StickyTable(), "g/s",
         )
-        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF,
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null,
             RetryPolicy(maxRetries = 3, jitter = { 0.0 }), {}, { 0 }, fallbacks = listOf(backup))
         caller.reset("system")
         try {
@@ -383,7 +383,7 @@ class ModelCallerGroupTest {
             group(GroupMember("a")), listOf(poolMember("a", a)),
             ModelHealthRegistry(), StickyTable(), "g/s",
         )
-        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF,
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null,
             RetryPolicy(maxRetries = 3, jitter = { 0.0 }), {}, { 0 }, fallbacks = listOf(backup))
         caller.reset("system")
         try {
@@ -414,7 +414,7 @@ class ModelCallerGroupTest {
             listOf(poolMember("a", a, 0), poolMember("b", bModel, 1)),
             ModelHealthRegistry(), StickyTable(), null,
         )
-        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, SpeedFlags.OFF, RetryPolicy.NONE, {}, { 0 })
+        val caller = ModelCaller(pool, toolDispatcher(FakeScreen()), null, RetryPolicy.NONE, {}, { 0 })
         caller.reset("system")
         val first = caller.ask(emptyList(), emptyList(), 1).parts
         val firstMessage = Message(Role.Assistant, first, com.wangzan101.mika.core.model.Author.Mika)

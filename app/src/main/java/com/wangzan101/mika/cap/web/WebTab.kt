@@ -1,5 +1,6 @@
 package com.wangzan101.mika.cap.web
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
 import android.annotation.SuppressLint
 import android.content.Context
@@ -106,7 +107,7 @@ class WebTab(
     var ownerTaskId: String = ownerTaskId
         internal set
 
-    val view: WebView = WebView(context)
+    val view: TabWebView = TabWebView(context).also { it.finger = FingerMouse(this, context) }
 
     /** 这个标签上等回话的页面弹框。 */
     val dialogs = PageDialogs()
@@ -361,7 +362,7 @@ class WebTab(
         // 下载交给标签池(落到工作区);文件不打开、不安装
         view.setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
             val l = listener
-            if (l == null) Log.i(TAG, "download ignored on tab $id: ${url.take(80)}")
+            if (l == null) Log.i(TAG, "download ignored on tab $id: ${url.takeWhole(80)}")
             else l.onDownload(this, url, userAgent.orEmpty(), contentDisposition, mimetype)
             // 正在等加载的那次导航变成了下载:页面不会再加载,不用等到超时
             if (pending != null) {
@@ -374,8 +375,8 @@ class WebTab(
 
     /** 记下页面弹框;回话在主线程交给浏览器(JsResult 只能回一次)。 */
     private fun held(kind: String, message: String?, defaultText: String?, result: JsResult): Boolean {
-        val text = message.orEmpty().take(PageDialog.MAX_MESSAGE)
-        dialogs.open(PageDialog(kind, text, defaultText?.take(PageDialog.MAX_MESSAGE)), object : DialogReply {
+        val text = message.orEmpty().takeWhole(PageDialog.MAX_MESSAGE)
+        dialogs.open(PageDialog(kind, text, defaultText?.takeWhole(PageDialog.MAX_MESSAGE)), object : DialogReply {
             override fun accept(text: String?) {
                 view.post { if (result is JsPromptResult && text != null) result.confirm(text) else result.confirm() }
             }

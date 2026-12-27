@@ -252,12 +252,12 @@ class PaymentOnlyAskTest {
     @Test fun batchStepsSendButStopAtPayment() = runTest {
         val s = Chat()
         val send = tools(call("do_steps", """{"steps":[{"tool":"phone_tap","args":{"ref":"@e3","snapshotId":"s1"}}]}"""))
-        loop(FakeModel(OBSERVE, send, FINISH), s, flags = SpeedFlags(batchSteps = true)).run("t")
+        loop(FakeModel(OBSERVE, send, FINISH), s).run("t")
         assertEquals(listOf("@e3"), s.taps)
         val shop = Chat(page = checkoutPage)
         val order = tools(call("do_steps", """{"steps":[{"tool":"phone_tap","args":{"ref":"@e3","snapshotId":"s1"}}]}"""))
         val m = FakeModel(OBSERVE, order, GIVE_UP)
-        loop(m, shop, flags = SpeedFlags(batchSteps = true)).run("t")
+        loop(m, shop).run("t")
         assertTrue(shop.taps.isEmpty())
         assertEquals("confirmation_required", m.result(2).s("error"))
     }

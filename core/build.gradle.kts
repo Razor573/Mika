@@ -12,6 +12,11 @@ kotlin {
     jvmToolchain(17)
 }
 
+// 测试大量用协程测试库的实验 API(advanceUntilIdle、runCurrent……):整个测试源码集一次 opt-in,不让同一条警告淹掉别的
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name.endsWith("TestKotlin")) compilerOptions.optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
+}
+
 val traceSchemas by configurations.creating { isTransitive = false }
 val extractTraceSchemas by tasks.registering(Sync::class) {
     from({ zipTree(traceSchemas.singleFile) }) {

@@ -3,6 +3,7 @@ package com.wangzan101.mika.mcp
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
 import com.wangzan101.mika.cap.sandbox.WorkspaceKey
 import com.wangzan101.mika.core.cap.mcp.McpResultStore
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.SandboxPaths
 import java.util.UUID
 
@@ -25,8 +26,8 @@ class ConversationMcpResultStore(
     private fun write(serverId: String, toolName: String, ext: String, bytes: ByteArray): String {
         val ws = dirs.workspace(workspace)
         dirs.ensureBindSources(ws)
-        val server = serverId.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40)
-        val tool = toolName.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40)
+        val server = serverId.replace(Regex("[^A-Za-z0-9_-]"), "_").takeWhole(40)
+        val tool = toolName.replace(Regex("[^A-Za-z0-9_-]"), "_").takeWhole(40)
         val rel = "mcp-results/$server-$tool-${UUID.randomUUID()}.$ext"
         dirs.gate.createNew(ws, rel).use { it.write(bytes) }
         return "${SandboxPaths.WORKSPACE}/$rel"

@@ -9,9 +9,9 @@ internal object ScreenElementTable {
 
     fun hasRows(screen: JsonObject) = screen["elements"] is JsonArray || screen[KEY] is JsonArray
 
-    fun text(result: JsonObject, enabled: Boolean): String {
+    fun text(result: JsonObject): String {
         val raw = result.toString()
-        if (!enabled || raw.length !in 180..2_000_000 || result["ok"] == JsonPrimitive(false)) return raw
+        if (raw.length !in 180..2_000_000 || result["ok"] == JsonPrimitive(false)) return raw
         val nested = result["screen"] as? JsonObject
         val screen = nested ?: result
         if (KEY in screen || "base" in screen || screen["full"] == JsonPrimitive(false) ||

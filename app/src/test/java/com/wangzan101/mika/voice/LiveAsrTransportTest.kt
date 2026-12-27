@@ -1,6 +1,7 @@
 package com.wangzan101.mika.voice
 
 import com.wangzan101.mika.core.model.ModelError
+import com.wangzan101.mika.core.net.NetProxy
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
@@ -14,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 /** WebSocket 连接:请求头只带给它的那些,文字和二进制回应都按文字读,握手被拒不带出服务端原话。只连本机的 MockWebServer。 */
@@ -23,6 +25,10 @@ class LiveAsrTransportTest {
         try { block(server, client) } finally {
             client.dispatcher.executorService.shutdownNow(); client.connectionPool.evictAll(); server.shutdown()
         }
+    }
+
+    @Test fun theSharedClientGoesThroughTheAppProxySettings() {
+        assertSame(NetProxy.shared, NetProxy.of(streamingAsrHttp))
     }
 
     @Test fun sendsHeadersTextAndAudioAndReadsBothFrameKinds() = withServer { server, client ->

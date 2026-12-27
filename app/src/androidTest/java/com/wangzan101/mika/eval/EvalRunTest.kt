@@ -78,7 +78,7 @@ import org.junit.runner.RunWith
  * 汇总加「总墙钟时间」。同组题共用一份自动回答(按提问里的关键字找各题的 answers)和步数上限(取组内最大)。
  * 题因同组另一题占着 App 而没办成时,失败原因记为 [Scoring.INTERFERENCE_PREFIX](单列一类,不算评测器问题)。
  *
- * 评测的每道题用新对话,在询问模式下(开发者选项里自主模式关着)确认关卡生效,要确认时由 [testTasks.evalHooks.autoDecideConfirmation] 自动回答
+ * 评测的每道题用新对话,在询问模式下(给了自动回答确认就按询问跑,不管「自主模式」开没开)确认关卡生效,要确认时由 [testTasks.evalHooks.autoDecideConfirmation] 自动回答
  * (没接上时等到超时按不同意)。写类、不可逆类题只在接上自动拒绝、并且 requires 都满足时才跑;不可逆类题还要显式传
  * `-e evalAllowIrreversible true`,默认不跑。
  */

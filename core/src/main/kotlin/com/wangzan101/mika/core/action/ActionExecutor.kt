@@ -27,6 +27,9 @@ import com.wangzan101.mika.core.tool.ToolExecution
 import com.wangzan101.mika.core.tool.Verb
 import com.wangzan101.mika.core.tool.parseArgs
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -233,7 +236,6 @@ class ActionExecutor(
 
     private suspend fun ran(s: Step): ActionOutcome {
         val call = s.call
-        val policy = s.origin.policy
         val n = s.origin.step
         // 页面脚本里的每个动作经这里回来,同样走完整个入口;脚本里的读只在这一次调用里计数
         val subVerdicts = mutableListOf<GuardVerdict>()
@@ -262,6 +264,74 @@ class ActionExecutor(
         if (changes && s.preset == null && !failed) recorder.noteChange(mark)
         val durationMs = recorder.now() - started
         val resolved = s.followUp.resolve(raw) ?: return ActionOutcome.Cancelled(s.before)
+        return finish(s, resolved, timer, durationMs, subVerdicts)
+    }
+
+    /** 整轮都能独立读取才一起做。准入和收尾仍在循环协程里,守卫、证据和记录按调用顺序更新。 */
+    internal suspend fun parallelReads(
+        calls: List<Part.ToolCall>, origin: Origin.Model, followUp: FollowUp, onStart: () -> Unit,
+    ): List<ActionOutcome.Ran>? {
+        if (calls.size < 2 || guards.stop != null || offScreenStop != null) return null
+        val steps = calls.map { call ->
+            val args = parseArgs(call.argsJson)
+            if (!tools.parallelSafe(call.name, args)) return null
+            Step(call, args, origin, emptyList(), false, tools.offScreen(call.name), tools.verb(call.name), null, followUp, null)
+        }
+        for (s in steps) if (decision.judge(s.call.name, s.args, origin) != Decision.Clear) return null
+        val reads = steps.map { s ->
+            val call = if (s.offScreen && offScreen != null) offScreen.capTimeout(s.call, s.args) else s.call
+            tools.prepareRead(call, pass, origin.step)
+        }
+        data class ReadResult(val raw: ToolExecution?, val timer: StepTimer, val durationMs: Long, val denied: com.wangzan101.mika.core.device.access.AppAccessDenied?)
+        suspend fun runReads() = coroutineScope {
+            steps.mapIndexed { i, s ->
+                val exhausted = offScreen?.exhausted(s.call.name)
+                val timer = StepTimer()
+                async(timer) {
+                    val started = recorder.now()
+                    try {
+                        tools.interfaces.checkAppAccess(tools.declared(s.call.name))
+                        val raw = exhausted?.let { ToolExecution(it) } ?: timed(s) { reads[i].execute() }
+                        ReadResult(raw, timer, recorder.now() - started, null)
+                    } catch (e: com.wangzan101.mika.core.device.access.AppAccessDenied) {
+                        ReadResult(null, timer, recorder.now() - started, e)
+                    }
+                }
+            }.awaitAll()
+        }
+        onStart()
+        val results = tools.manualControl?.plan(tools) { runReads() } ?: runReads()
+        val finished = ArrayList<ActionOutcome.Ran>(results.size)
+        for (i in results.indices) {
+            val result = results[i]
+            finished += if (result.denied != null) appAccessDenied(steps[i].call, origin.step, result.denied, result.durationMs)
+            else try {
+                finish(steps[i], reads[i].finish(result.raw!!), result.timer, result.durationMs)
+            } catch (e: com.wangzan101.mika.core.device.access.AppAccessDenied) {
+                appAccessDenied(steps[i].call, origin.step, e, result.durationMs)
+            }
+        }
+        return finished
+    }
+
+    private fun appAccessDenied(
+        call: Part.ToolCall, step: Int, error: com.wangzan101.mika.core.device.access.AppAccessDenied, durationMs: Long,
+    ): ActionOutcome.Ran {
+        val content = buildJsonObject {
+            put("ok", false); put("error", error.code); put("message", error.message); put("retryable", false)
+            error.packageName?.let { put("package", it) }
+        }
+        recorder.result(step, call.name, tools.verb(call.name), content, content, null, null, durationMs, "model", call.id)
+        val execution = ToolExecution(content)
+        return ActionOutcome.Ran(execution, emptyList(), emptyList(), content, durationMs)
+    }
+
+    private suspend fun finish(
+        s: Step, resolved: ToolExecution, timer: StepTimer, durationMs: Long, subVerdicts: List<GuardVerdict> = emptyList(),
+    ): ActionOutcome.Ran {
+        val call = s.call
+        val policy = s.origin.policy
+        val n = s.origin.step
         tools.interfaces.checkAppAccess(tools.declared(call.name), after = true)
 
         val after = subVerdicts.toMutableList()
@@ -319,10 +389,14 @@ class ActionExecutor(
 
     private suspend fun execute(s: Step, sub: SubActions?): ToolExecution {
         val call = if (s.offScreen && offScreen != null) offScreen.capTimeout(s.call, s.args) else s.call
+        return timed(s) { tools.execute(call, pass, s.origin.step, sub) }
+    }
+
+    private suspend fun timed(s: Step, execute: suspend () -> ToolExecution): ToolExecution {
         val cap = s.origin.policy.actionCapMs
         // 每个单步动作都有总时限(见 [OriginPolicy.actionCapMs]);容器里的动作各自有时限,外层不再套(见 [AgentTool.boundedInside])
-        if (tools.boundedInside(call.name)) return tools.execute(call, pass, s.origin.step, sub)
-        return withTimeoutOrNull(cap) { tools.execute(call, pass, s.origin.step, sub) } ?: ToolExecution(buildJsonObject {
+        if (tools.boundedInside(s.call.name)) return execute()
+        return withTimeoutOrNull(cap) { execute() } ?: ToolExecution(buildJsonObject {
             put("ok", false); put("error", "action_timeout"); put("message", "the action did not finish within ${cap / 1000} s; read the screen before going on")
         })
     }

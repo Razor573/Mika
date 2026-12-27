@@ -10,6 +10,19 @@ class ClickFallbackTest {
     private val w = 1080
     private val h = 2400
 
+    @Test fun touchesStayOnThePartTheKeyboardLeavesUncovered() {
+        val ime = listOf(0, 1500, 1080, 2400)
+        assertTrue(ClickFallback.underKeyboard(ime, 540, 1800))
+        assertFalse(ClickFallback.underKeyboard(ime, 540, 1499))
+        assertFalse(ClickFallback.underKeyboard(null, 540, 1800))
+        val row = listOf(0, 1300, 1080, 1600)
+        assertEquals("clipped to the visible strip", listOf(0, 1300, 1080, 1500), ClickFallback.clearOfKeyboard(ime, row))
+        assertNull("fully covered", ClickFallback.clearOfKeyboard(ime, listOf(100, 1600, 300, 1700)))
+        assertEquals("no keyboard", row, ClickFallback.clearOfKeyboard(null, row))
+        assertEquals("beside a floating keyboard", listOf(0, 1000, 400, 1200),
+            ClickFallback.clearOfKeyboard(listOf(400, 900, 1000, 1300), listOf(0, 1000, 700, 1200)))
+    }
+
     @Test fun picksSmallestClickableTargetContainingPoint() {
         val card = ClickFallback.Candidate("card", 0, 200, 1080, 600, label = "Repository card")
         val star = ClickFallback.Candidate("star", 900, 240, 1040, 360, label = "Star")
@@ -61,5 +74,13 @@ class ClickFallbackTest {
 
         assertFalse(ClickFallback.mayBeOutward("刷新", "com.app:id/refresh"))
         assertFalse(ClickFallback.mayBeOutward("Repositories", null))
+    }
+
+    /** 文字这一道走词库:别的语言的对外动作、确认、开关按钮同样不补点第二条通道。 */
+    @Test fun outwardLabelsInOtherLanguagesAreNotRetried() {
+        for (label in listOf("送信", "Enviar", "결제하기", "Удалить", "Onayla", "확인", "Permitir", "フォロー中", "좋아요 12", "Me gusta", "關注")) {
+            assertTrue(label, ClickFallback.mayBeOutward(label, null))
+        }
+        for (label in listOf("Ajustes", "設定", "Подробнее", "Ara")) assertFalse(label, ClickFallback.mayBeOutward(label, null))
     }
 }

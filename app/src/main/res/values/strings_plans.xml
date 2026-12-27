@@ -143,4 +143,6 @@
         <item quantity="one">%1$d permission is off, so tasks may stop with the screen off</item>
         <item quantity="other">%1$d permissions are off, so tasks may stop with the screen off</item>
     </plurals>
+    <string name="reminder_notifications_off">Reminder notifications are off. Without a connected messaging channel, reminders will only appear in chat. Tap to open notification settings.</string>
+    <string name="reminder_not_delivered">Reminder not delivered. Check notifications and messaging channels.</string>
 </resources>

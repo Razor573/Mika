@@ -3,20 +3,17 @@ package com.wangzan101.mika.proactive
 import android.service.notification.NotificationListenerService
 import com.wangzan101.mika.core.proactive.ContactPool
 import com.wangzan101.mika.core.proactive.ContactPoolData
-import com.wangzan101.mika.core.proactive.DayDigest
 import com.wangzan101.mika.core.proactive.DigestData
-import com.wangzan101.mika.core.proactive.DigestNote
 import com.wangzan101.mika.core.proactive.DigestPool
 import com.wangzan101.mika.core.proactive.LearnBuffer
 import com.wangzan101.mika.core.proactive.LearnOutcome
 import com.wangzan101.mika.core.proactive.LearnTuning
 import com.wangzan101.mika.core.proactive.NoticeJournal
 import com.wangzan101.mika.core.proactive.NoticeJournalData
-import com.wangzan101.mika.core.proactive.SpanDigest
 import com.wangzan101.mika.core.proactive.SpanKind
 import com.wangzan101.mika.core.proactive.NoticeMessage
 import com.wangzan101.mika.core.proactive.NoticeRecord
-import com.wangzan101.mika.core.proactive.ObservedTopic
+import com.wangzan101.mika.core.proactive.ObservedContact
 import com.wangzan101.mika.core.proactive.TopicPool
 import com.wangzan101.mika.core.proactive.TriageConsent
 import java.time.ZoneId
@@ -44,9 +41,9 @@ import kotlinx.coroutines.launch
  * 联系人与关系搭同一个请求(联系人读得出来时,请求里说可以给),不另发请求。用上结果时按这批事件(标题还在)
  * 算身份,再连上话题;这之后标题、正文照旧清掉。
  *
- * 开关和存着的东西:[on] 是总开关,[digest] 是「当日消息归纳」。关掉哪一个,都只是不再收、不再发,并把通知原文删掉;
- * 已经归纳出的(话题、联系人、分段归纳的句子、各级归纳)留着,由用户自己删、或到期删。所以清除、删除、到期这几条路
- * 在开关关着时也照做,不能假定「关着就什么都没存」。
+ * 开关和存着的东西:[on] 是总开关;开着就把通知原文记进日志(任务里可以问通知,见 [notices])、做各级归纳。
+ * 关掉只是不再收、不再发,并把通知原文删掉;已经归纳出的(话题、联系人、分段归纳的句子、各级归纳)由 [clearAll] 一起清,
+ * 或到期删。所以清除、到期这几条路在开关关着时也照做,不能假定「关着就什么都没存」。
  */
 internal class LearnRunner(
     internal val hooks: TriageHooks,
@@ -61,13 +58,9 @@ internal class LearnRunner(
     internal val eligible: (String) -> Boolean,
     /** 和判定共用的请求位(一次只发一个后台请求);不给就是自己一个。 */
     internal val slot: RequestSlot = RequestSlot(),
-    /** 「敏感类推断」开着没有(默认关)。 */
-    internal val sensitive: () -> Boolean,
     internal val store: TopicPoolStore,
     internal val contactStore: ContactPoolStore = NoContacts,
     internal val purges: LearnPurges = MemoryPurges(),
-    /** 「当日消息归纳」(页面上叫「任务里可以问通知」)开着没有(默认开):开着才把通知原文记进日志、存盘。 */
-    internal val digest: () -> Boolean = { false },
     internal val journalStore: NoticeJournalStore = NoJournal,
     internal val digestStore: DigestStore = NoDigest,
     /** App 的名字(按包名从系统读):当日归纳的输入里用,好让模型说「在微信里」。 */
@@ -106,52 +99,24 @@ internal class LearnRunner(
     internal var notesApp: String? = null
     /** 正在做的那一份当日归纳是哪一天的(没有在做为 null);同样占着 [inFlight]。 */
     internal var dayInFlight: Long? = null
-    /** 用户点了「归纳今天到现在的」,还没做。 */
-    internal var todayWanted = false
     /** 各天的当日归纳在这个进程里已经试过几次(回复总读不懂时不一直试)。 */
     internal val dayTries = HashMap<Long, Int>()
     /**
-     * 「到现在为止」的那一份(自动做的、用户点的)在这个进程里失败过几次,另记:不能算进 [dayTries]——
+     * 「到现在为止」的那一份(自动做的)在这个进程里失败过几次,另记:不能算进 [dayTries]——
      * 不然今天自动做的几次都读不懂,明天该做今天完整的那一份时就不试了,后面的日子也跟着等在它后面。
      */
     internal val partialTries = HashMap<Long, Int>()
-    internal val daysFlow = MutableStateFlow<List<DayDigest>>(emptyList())
-    /** 各天的当日归纳,新的在前。 */
-    val digestDays: StateFlow<List<DayDigest>> = daysFlow.asStateFlow()
     /** 正在做的那一份周(月)归纳是哪一周(哪个月)的(没有在做为 null);同样占着 [inFlight]。 */
     internal var spanInFlight: Pair<SpanKind, Long>? = null
-    /** 用户点了「归纳本周(本月)到现在的」,还没做。 */
-    internal var weekWanted = false
-    internal var monthWanted = false
     /** 各周、各月的归纳在这个进程里已经试过几次。 */
     internal val spanTries = HashMap<Pair<SpanKind, Long>, Int>()
-    internal val weeksFlow = MutableStateFlow<List<SpanDigest>>(emptyList())
-    internal val monthsFlow = MutableStateFlow<List<SpanDigest>>(emptyList())
-    /** 各周的周归纳、各月的月归纳,新的在前。 */
-    val digestWeeks: StateFlow<List<SpanDigest>> = weeksFlow.asStateFlow()
-    val digestMonths: StateFlow<List<SpanDigest>> = monthsFlow.asStateFlow()
-    internal val removedFlow = MutableStateFlow<Set<Pair<SpanKind, Long>>>(emptySet())
-    /** 被用户删掉了、不再自动做的周(月)归纳。 */
-    val digestRemoved: StateFlow<Set<Pair<SpanKind, Long>>> = removedFlow.asStateFlow()
-    internal val removedDaysFlow = MutableStateFlow<Set<Long>>(emptySet())
-    /** 被用户删掉了当日归纳的那几天(纪元日):不会再自动做,页面上要这么说。 */
-    val digestRemovedDays: StateFlow<Set<Long>> = removedDaysFlow.asStateFlow()
-    internal val topicsBlockedFlow = MutableStateFlow(0)
-    /** 用户删掉后不再记录的话题有几个。 */
-    val topicsBlocked: StateFlow<Int> = topicsBlockedFlow.asStateFlow()
-    internal val notesFlow = MutableStateFlow<List<DigestNote>>(emptyList())
-    /** 攒下的分段归纳(「当日消息归纳」关着、还没读出来时是空的)。 */
-    val digestNotes: StateFlow<List<DigestNote>> = notesFlow.asStateFlow()
     internal var status = LearnStatus.Off
 
     internal val mutable = MutableStateFlow(LearnState())
     val state: StateFlow<LearnState> = mutable.asStateFlow()
-    internal val topicsFlow = MutableStateFlow<List<ObservedTopic>>(emptyList())
-    /** 话题池现在的样子;打开页面([open])之前、或读不出来时是空的。 */
-    val topics: StateFlow<List<ObservedTopic>> = topicsFlow.asStateFlow()
-    internal val contactsFlow = MutableStateFlow(ContactsView())
-    /** 联系人现在的样子;打开页面之前、或读不出来时是空的。 */
-    val contactsView: StateFlow<ContactsView> = contactsFlow.asStateFlow()
+    internal val contactsFlow = MutableStateFlow<List<ObservedContact>>(emptyList())
+    /** 联系人现在的样子(诊断页用);还没读出来、或读不出来时是空的。 */
+    val contacts: StateFlow<List<ObservedContact>> = contactsFlow.asStateFlow()
 
     internal var host: CoroutineScope? = null
     internal var readLocked: () -> Boolean = { true }
@@ -190,7 +155,7 @@ internal class LearnRunner(
                 dayInFlight = null
                 spanInFlight = null
                 // 不再看守(关闭 Mika):日志里没存的存上
-                if (on() && digest()) saveJournal()
+                if (on()) saveJournal()
                 buffer.abort()
                 publish(if (on()) LearnStatus.Paused else LearnStatus.Off)
                 slot.unlisten(this)
@@ -207,8 +172,8 @@ internal class LearnRunner(
      */
     fun capture(record: NoticeRecord, newMessages: List<NoticeMessage> = emptyList()) {
         if (!on() || consent() == null || !eligible(record.packageName)) return
-        // 通知日志只收归纳收的那些,而且「当日消息归纳」得开着
-        if (digest()) record(record)
+        // 通知日志只收归纳收的那些
+        record(record)
         if (buffer.capture(record, newMessages)) bump(record.packageName) { it.copy(captured = it.captured + 1) }
     }
 
@@ -223,7 +188,7 @@ internal class LearnRunner(
         val stopped = notesApp == packageName || buffer.sending().any { it.key == key && it.postedAtMs >= sinceMs }
         if (stopped) stopRequest()
         buffer.forgetKey(key, sinceMs)
-        if (on() && digest()) {
+        if (on()) {
             // 通知原文里的:和按 App 删一样先记下来(见 [LearnPurges.journalPurges])。这会儿读不出来的、去掉了没存上的,
             // 读得出来时补做——不然它们还算没归纳过,下一次分段归纳又发给模型
             val keyId = com.wangzan101.mika.core.proactive.NoticeDedup.idOf(key)
@@ -263,53 +228,45 @@ internal class LearnRunner(
         val late = buffer.outcome(key, outcome)
         if (late.isEmpty()) return
         val p = loadedPool() ?: return
-        if (p.addOutcome(late, outcome, allowSensitive = sensitive())) save(p)
+        if (p.addOutcome(late, outcome)) save(p)
     }
 
     /**
      * 这几个 App 不再归纳了(用户取消勾选,或在「应用访问」里禁用):它们存着的通知原文、分段归纳的句子,
-     * 和各级归纳里依据过它们的句子去掉;话题和联系人不动(要删用「清空来自它的」)。总开关关着时也照做。
+     * 和各级归纳里依据过它们的句子去掉;话题和联系人不动。总开关关着时也照做。
      * 点名删,不按「现在不够格的都删」:读哪些 App 的名单读不出来时,没有一个 App 够格,那样会把攒下的全删光。
      * 归纳那份这时读不出来的,记下来,读得出来时补做。要在串行协程上调。
      */
     fun forgetApps(packages: Set<String>) {
         if (packages.isNotEmpty()) {
-            if (on() && digest()) journalRemove(packages)
+            if (on()) journalRemove(packages)
             // 正在做的当日(周、月)归纳里可能就有刚去掉的那个 App 的句子:取消,之后按剩下的重做
             digestRemove(packages, stopRequests = true)
         }
         poke()
     }
 
-    /** 开关、同意、预算、不归纳的 App 变了:不再收的 App 的事件去掉,在发的请求该停的停,重新看一遍。要在串行协程上调。 */
+    /** 开关、同意、不归纳的 App 变了:不再收的 App 的事件去掉,在发的请求该停的停,重新看一遍。要在串行协程上调。 */
     fun poke() {
         val sending = buffer.sending().firstOrNull()?.packageName
         if (sending != null && (!on() || !eligible(sending))) stopRequest()
-        notesApp?.let { if (!on() || !digest() || !eligible(it)) stopRequest() }
-        if ((dayInFlight != null || spanInFlight != null) && (!on() || !digest())) stopRequest()
+        notesApp?.let { if (!on() || !eligible(it)) stopRequest() }
+        if ((dayInFlight != null || spanInFlight != null) && !on()) stopRequest()
         buffer.purge(eligible)
-        // 通知原文:总开关或「当日消息归纳」关了就整份删掉。已经归纳出的句子和各级归纳不跟着开关删;
+        // 通知原文:总开关关了就整份删掉。已经归纳出的句子和各级归纳不在这里删;
         // 某个 App 不再归纳时它存着的东西由 forgetApps 点名去掉,这里不按够不够格去删
-        if (!on() || !digest()) dropJournal()
+        if (!on()) dropJournal()
         if (host != null) evaluate() else publish(if (on()) LearnStatus.Paused else LearnStatus.Off)
     }
 
-    fun budgetChanged() {
-        budgetOutDay = null
-        poke()
-    }
-
     /**
-     * 关掉主动能力:请求取消,没处理完的事件、通知原文和计数清掉。已经归纳出的(话题、联系人、句子、各级归纳)不动,
-     * 由用户自己删。
+     * 关掉主动能力:请求取消,没处理完的事件、通知原文和计数清掉。已经归纳出的(话题、联系人、句子、各级归纳)
+     * 由 [clearAll] 清。
      */
     fun clear() {
         stopRequest()
         buffer.clear()
         dropJournal()
-        todayWanted = false
-        weekWanted = false
-        monthWanted = false
         feed.clear()
         lastDistilledAtMs = null
         failures = 0
@@ -317,39 +274,15 @@ internal class LearnRunner(
         publish(if (on()) LearnStatus.Paused else LearnStatus.Off)
     }
 
-    // ---- 页面上的操作(在串行协程上调) ----
-
-    /**
-     * 打开页面时:读出话题池和联系人并整理一遍(丢掉淡忘的、去掉指着没了的话题的连接);有改动就存。
-     * 失败后停着的也不再停(用户在看这一页,多半是刚改了设置想看结果):有到期的就再试一次,再失败照样接着拉长。
-     */
-    fun open() {
-        holdUntilMs = 0L
-        val p = loadedPool()
-        if (p != null) {
-            val dropped = p.maintain(clock())
-            if (dropped.isNotEmpty()) {
-                buffer.forgetTopics(dropped)
-                save(p)
-            } else {
-                topicsFlow.value = p.all()
-        topicsBlockedFlow.value = p.blockedCount
-            }
-        }
-        loadedContacts()?.let { c -> if (c.maintain(clock(), p?.all()?.map { it.id }?.toSet())) saveContacts(c) }
-        // 到期的归纳不管开关开没开都删(关着时东西还留着,期限照算)
-        freshDigest()
-        // 通知原文也读出来:页面上「清空来自它的」要列出只有原文、还没归纳出东西的 App(没在看守时它还没读过)
-        if (on() && digest()) loadedJournal()
-        if (p == null) publish(LearnStatus.StoreUnavailable) else if (host != null) evaluate()
-    }
-
     companion object {
-        /** 记着的删除里表示「敏感类」的那一项;不以冒号开头的都是包名(包名里不会有冒号)。 */
-        const val PURGE_SENSITIVE = ":sensitive"
-        /** 记着的单删:后面跟着编号(话题、联系人、一句分段归纳)或纪元日(某天、某周、某个月的归纳的起头那天)。 */
         /** 记着的「全清」:整份没删掉(存不上、文件也删不掉),读得出来时把里面的全清掉。 */
         internal const val MARK_ALL = ":all"
+        // [PURGE_SENSITIVE]、[MARK_TOPIC]、[MARK_CONTACT]、[MARK_MERGE]、[MARK_NOTE]、[MARK_DAY]、[MARK_WEEK]、[MARK_MONTH]
+        // 现在没有哪条路会再记:是以前「Mika 知道了什么」页上的删除、合并留下的,只在读出旧版本记着、还没落盘的那些时
+        // 照着补做(见 purgeTopics、purgeContacts、applyDigestPurges)。不以冒号开头的都是包名(包名里不会有冒号)。
+        /** 「删掉敏感类」。 */
+        internal const val PURGE_SENSITIVE = ":sensitive"
+        /** 单删:后面跟着编号(话题、联系人、一句分段归纳)或纪元日(某天、某周、某个月的归纳的起头那天)。 */
         internal const val MARK_TOPIC = ":topic:"
         internal const val MARK_CONTACT = ":contact:"
         /** 通知原文上:某个通知键某一阵的那几段。后面是键的哈希、[KEY_SINCE]、从什么时候起(毫秒)。 */
@@ -373,7 +306,6 @@ internal class LearnRunner(
             override fun wipe() {}
         }
 
-        /** 带进任务的那一段里最多放几个话题、几个联系人(按强弱取;整段另有 token 上限)。 */
         /** 一次最多连着直接记下几份「没有可归纳的」周(月)归纳(防着写错了转不出来)。 */
         internal const val AUTO_SPANS_MAX = 64
 

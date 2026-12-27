@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fingerdrag</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { padding: 20px; }
+  #track { position: relative; width: 600px; height: 120px; background: #ddd; }
+  #knob { position: absolute; left: 0; top: 0; width: 120px; height: 120px; background: #36c; }
+  #tall { height: 4000px; }
+</style>
+</head>
+<body>
+<div id="track"><div id="knob"></div></div>
+<script>
+  // 和常见的滑块验证一样:看页面有没有触摸能力,有就只绑触摸事件,没有就只绑鼠标事件
+  window.touchCapable = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  window.slideX = 0; window.slideDone = false; window.mouseDowns = 0;
+  if (location.search.indexOf('tall') >= 0) document.body.insertAdjacentHTML('beforeend', '<div id="tall"></div>');
+  var knob = document.getElementById('knob'), start = null;
+  function move(x) {
+    if (start === null) return;
+    window.slideX = Math.max(0, Math.min(480, x - start));
+    knob.style.left = window.slideX + 'px';
+  }
+  document.addEventListener('mousedown', function () { window.mouseDowns++; }, true);
+  if (window.touchCapable) {
+    knob.addEventListener('touchstart', function (e) { start = e.touches[0].clientX - knob.offsetLeft; e.preventDefault(); }, { passive: false });
+    document.addEventListener('touchmove', function (e) { move(e.touches[0].clientX); });
+    document.addEventListener('touchend', function (e) { if (start !== null && e.isTrusted) window.slideDone = true; start = null; });
+  } else {
+    knob.addEventListener('mousedown', function (e) { start = e.clientX - knob.offsetLeft; e.preventDefault(); });
+    document.addEventListener('mousemove', function (e) { if (e.buttons === 1) move(e.clientX); });
+    document.addEventListener('mouseup', function (e) { if (start !== null && e.isTrusted) window.slideDone = true; start = null; });
+  }
+</script>
+</body>
+</html>

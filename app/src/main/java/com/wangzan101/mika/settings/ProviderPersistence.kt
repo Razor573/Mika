@@ -33,7 +33,6 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.File
 import java.util.Base64
-import com.wangzan101.mika.settings.ProviderStore.Companion.LEGACY_DEFAULT_CONTEXT_TOKENS
 import com.wangzan101.mika.settings.ProviderStore.Companion.USE_MODEL
 import com.wangzan101.mika.settings.ProviderStore.Companion.USE_GROUP
 import com.wangzan101.mika.settings.ProviderStore.Companion.USE_MAIN
@@ -54,7 +53,7 @@ internal fun ProviderStore.load() {
         _configs.value = root["providers"]?.jsonArray?.mapNotNull { runCatching { configOf(it.jsonObject) }.getOrNull() }.orEmpty()
         _groups.value = root["groups"]?.jsonArray?.mapNotNull { runCatching { groupOf(it.jsonObject) }.getOrNull() }.orEmpty()
         val uses = root["uses"]?.jsonObject
-        _roles.value = if (uses != null) choicesOf(uses) else migrateRoles(root["roles"]?.jsonObject)
+        if (uses != null) _roles.value = choicesOf(uses)
     }
     if (keyFile.isFile) runCatching {
         keys = json.parseToJsonElement(keyFile.readText()).jsonObject.mapValues { it.value.jsonPrimitive.content }
@@ -63,7 +62,6 @@ internal fun ProviderStore.load() {
         }
     }
     migrate()
-    repairStaleContextDefaults()
     // 组成员指向的配置不在了(旧文件、服务商被删):从组里去掉;成员全没了的组删掉
     val validConfigIds = _configs.value.map { it.id }.toSet()
     _groups.value = _groups.value
@@ -79,22 +77,6 @@ internal fun ProviderStore.load() {
         val text = configJson()
         if (runCatching { configFile.readText() }.getOrNull() != text) writeAtomically(configFile, text)
     }
-}
-
-/**
- * 旧版本的 `roles` 只记显式指定的配置 id,没指定的按默认规则分配:主模型取第一个配置,看图在主模型能看图时由它兼任,
- * 轻量跟随主模型。这里把那时实际生效的分配写明成 [RoleChoices],之后不再有隐含的规则。
- */
-internal fun ProviderStore.migrateRoles(old: JsonObject?): RoleChoices {
-    val ids = _configs.value.map { it.id }.toSet()
-    fun explicit(role: ModelRole) = old?.get(role.name)?.jsonPrimitive?.content?.takeIf { it in ids }
-    val main = explicit(ModelRole.Main) ?: _configs.value.firstOrNull()?.id
-    val mainSees = _configs.value.firstOrNull { it.id == main }?.capabilities?.vision == true
-    return RoleChoices(
-        main = main,
-        vision = explicit(ModelRole.Vision)?.let(RoleChoice::Model) ?: if (mainSees) RoleChoice.SameAsMain else RoleChoice.Off,
-        light = explicit(ModelRole.Light)?.let(RoleChoice::Model) ?: RoleChoice.SameAsMain,
-    )
 }
 
 /**
@@ -144,25 +126,6 @@ internal fun ProviderStore.repairUnavailableReasoningEfforts() {
         if (supported) role to effort else null
     }.toMap()
     _roles.value = _roles.value.copy(reasoningEfforts = repaired)
-}
-
-/**
- * 预设的默认上下文更新后,把当年按旧默认存下的配置跟上去:仅当存着的正是旧默认、这家预设现在的默认已经不同、
- * 用户没给这个模型单独写过窗口时才改;用户改过的任何值一律不动。只在 [load] 读入后跑一次,
- * 改动随读入后的统一写回落盘。窗口按旧值 64k 时,压缩会频繁改写请求前缀,服务商的前缀缓存整段失效(见 [ProviderPresets])。
- */
-internal fun ProviderStore.repairStaleContextDefaults() {
-    val fixed = _configs.value.mapNotNull { c ->
-        val now = ProviderPresets.forBaseUrl(c.baseUrl)?.capabilities?.contextTokens
-            ?.takeIf { it != LEGACY_DEFAULT_CONTEXT_TOKENS }
-        if (now != null && c.capabilities.contextTokens == LEGACY_DEFAULT_CONTEXT_TOKENS &&
-            provider(c.providerId)?.contextSettings?.get(c.model)?.windowTokens == null
-        ) c.id to now else null
-    }.toMap()
-    if (fixed.isEmpty()) return
-    _configs.value = _configs.value.map { c ->
-        fixed[c.id]?.let { window -> c.copy(capabilities = c.capabilities.copy(contextTokens = window)) } ?: c
-    }
 }
 
 internal fun ProviderStore.providerOf(o: JsonObject) = Provider(
@@ -216,6 +179,8 @@ internal fun ProviderStore.providerOf(o: JsonObject) = Provider(
             },
             unsupportedApis = m["unsupportedApis"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(),
             protocols = m["protocols"]?.jsonArray?.mapNotNull { ModelProtocol.of(it.jsonPrimitive.content) }?.takeIf { it.isNotEmpty() },
+            imageOutput = m["imageOutput"]?.jsonPrimitive?.booleanOrNull,
+            videoOutput = m["videoOutput"]?.jsonPrimitive?.booleanOrNull,
         )
     },
 )
@@ -356,6 +321,8 @@ internal fun ProviderStore.configJson(
                                     }
                                     if (m.unsupportedApis.isNotEmpty()) putJsonArray("unsupportedApis") { m.unsupportedApis.forEach { add(it) } }
                                     m.protocols?.takeIf { it.isNotEmpty() }?.let { ps -> putJsonArray("protocols") { ps.forEach { add(it.wire) } } }
+                                    m.imageOutput?.let { put("imageOutput", it) }
+                                    m.videoOutput?.let { put("videoOutput", it) }
                                 }
                             }
                         }

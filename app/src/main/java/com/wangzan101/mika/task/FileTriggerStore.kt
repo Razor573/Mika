@@ -5,6 +5,7 @@ import com.wangzan101.mika.core.trigger.ExecutionWindow
 import com.wangzan101.mika.core.trigger.MemoryTriggerStore
 import com.wangzan101.mika.core.trigger.normalizedCallNumber
 import com.wangzan101.mika.core.trigger.TriggerDefinition
+import com.wangzan101.mika.core.trigger.TriggerEdit
 import com.wangzan101.mika.core.trigger.TriggerSnapshot
 import com.wangzan101.mika.core.trigger.TriggerSource
 import com.wangzan101.mika.core.trigger.TriggerStore
@@ -39,6 +40,9 @@ private data class ConditionPlanState(
     val miniappFeed: String? = null,
     /** 建计划的渠道;旧版不认识,只能放在这里。 */
     val channelPeer: com.wangzan101.mika.core.run.ChannelPeer? = null,
+    /** 当地钟点、自定义执行时段的时区跟不跟设备;旧文件没有这两个键,读成 null,第一次时区变化时定下。 */
+    val followsDevice: Boolean? = null,
+    val executionWindowFollowsDevice: Boolean? = null,
 )
 
 @Serializable
@@ -65,6 +69,7 @@ private fun ByteArray.sha256(): String =
 private fun TriggerDefinition.conditionState() = ConditionPlanState(
     notifyWhen, cooldownMs, lastValue, baselineValue, baselineAtMs, lastFiredAtMs, calendarTimes, source,
     executionWindowZone, executionWindows, preauthorizedCallNumber, miniappId, miniappFeed, channelPeer,
+    followsDevice, executionWindowFollowsDevice,
 )
 
 private fun TriggerSnapshot.conditionStates(): Map<String, ConditionPlanState> =
@@ -86,6 +91,8 @@ private fun TriggerDefinition.legacy() = copy(
     miniappId = null,
     miniappFeed = null,
     channelPeer = null,
+    followsDevice = null,
+    executionWindowFollowsDevice = null,
 )
 
 private fun TriggerDefinition.withConditionState(state: ConditionPlanState?): TriggerDefinition {
@@ -108,6 +115,8 @@ private fun TriggerDefinition.withConditionState(state: ConditionPlanState?): Tr
         miniappId = state.miniappId?.takeIf { state.miniappFeed != null },
         miniappFeed = state.miniappFeed?.takeIf { state.miniappId != null },
         channelPeer = state.channelPeer,
+        followsDevice = state.followsDevice,
+        executionWindowFollowsDevice = state.executionWindowFollowsDevice,
     )
     if (conditionGoal == null) return plan
     return plan.copy(
@@ -134,8 +143,8 @@ class FileTriggerStore(
     private var memory = MemoryTriggerStore(committed.snapshot)
 
     @Synchronized override fun upsert(trigger: TriggerDefinition) { memory.upsert(trigger); save() }
-    @Synchronized fun edit(trigger: TriggerDefinition, original: TriggerDefinition? = null): Boolean =
-        memory.edit(trigger, original).also { if (it) save() }
+    @Synchronized fun edit(id: String, edit: TriggerEdit): TriggerDefinition? =
+        memory.edit(id, edit)?.also { save() }
     @Synchronized override fun remove(id: String) { memory.remove(id); save() }
     @Synchronized override fun get(id: String) = memory.get(id)
     @Synchronized override fun all() = memory.all()

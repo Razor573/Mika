@@ -80,6 +80,9 @@ class KeyguardFieldsTest {
         assertEquals('1', KeyguardFields.digitKey("1", null))
         assertEquals('2', KeyguardFields.digitKey(null, "2 ABC"))
         assertEquals('0', KeyguardFields.digitKey(" 0 ", "0 +"))
+        // 键上的数字按本地写法写(阿拉伯-印度数字、波斯数字)一样认,给回 ASCII 数字
+        assertEquals('2', KeyguardFields.digitKey("٢", null))
+        assertEquals('7', KeyguardFields.digitKey(null, "۷ PQRS"))
         assertNull(KeyguardFields.digitKey("12:30", null))
         assertNull(KeyguardFields.digitKey("5G", null))
         assertNull(KeyguardFields.digitKey("", "Enter"))

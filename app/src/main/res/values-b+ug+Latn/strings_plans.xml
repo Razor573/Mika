@@ -143,4 +143,6 @@
         <item quantity="one">Ëkran öchük waqitta toxtap qëlishi mumkin: %1$d ijazet ëchilmighan</item>
         <item quantity="other">Ëkran öchük waqitta toxtap qëlishi mumkin: %1$d ijazet ëchilmighan</item>
     </plurals>
+    <string name="reminder_notifications_off">Eskertish uqturushi ëtik. Ishletkili bolidighan uchur qanili bolmisa, eskertish peqet söhbette qalidu. Uqturush tengshikini ëchish üchün bu yerni chëking.</string>
+    <string name="reminder_not_delivered">Eskertish yetküzülmidi. Uqturush we uchur qanallirini tekshürüng.</string>
 </resources>

@@ -1,6 +1,6 @@
 package com.wangzan101.mika.voice.model
 
-import com.wangzan101.mika.calls.VolcRealtimeConfig
+import com.wangzan101.mika.calls.VolcRealtimeProtocol
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.voice.BailianRegion
 import com.wangzan101.mika.voice.DoubaoProtocol
@@ -34,7 +34,7 @@ class VoicePresetsTest {
         val stt = plan.models.single { it.stt != null }
         assertEquals(DoubaoProtocol.CONCURRENT, stt.stt?.resourceId)
         val realtime = plan.models.single { it.realtime != null }
-        assertEquals(VolcRealtimeConfig.MODEL, realtime.id)
+        assertEquals(VolcRealtimeProtocol.MODEL, realtime.id)
         assertEquals(RealtimeProtocol.VolcDuplex, realtime.realtime?.protocol)
     }
 

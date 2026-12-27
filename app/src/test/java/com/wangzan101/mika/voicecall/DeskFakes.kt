@@ -1,7 +1,7 @@
 package com.wangzan101.mika.voicecall
 
 import com.wangzan101.mika.calls.CallRealtimeSession
-import com.wangzan101.mika.calls.VolcRealtimeEvent
+import com.wangzan101.mika.calls.RealtimeEvent
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.frontdesk.DeskReport
 import com.wangzan101.mika.core.frontdesk.DeskSink
@@ -44,14 +44,14 @@ internal class FakeDeskSink : DeskSink {
 
 /** 假通话会话:事件由测试喂;记下工具结果和要说的通知。 */
 internal class FakeDeskRealtime : CallRealtimeSession {
-    private val incoming = Channel<VolcRealtimeEvent>(Channel.UNLIMITED)
-    override val events: Flow<VolcRealtimeEvent> = flow { for (event in incoming) emit(event) }
+    private val incoming = Channel<RealtimeEvent>(Channel.UNLIMITED)
+    override val events: Flow<RealtimeEvent> = flow { for (event in incoming) emit(event) }
     val toolResults = mutableListOf<Pair<String, JsonObject>>()
     val notices = mutableListOf<String>()
     val typed = mutableListOf<String>()
     var acceptsTyped = false
 
-    fun emit(event: VolcRealtimeEvent) { check(incoming.trySend(event).isSuccess) }
+    fun emit(event: RealtimeEvent) { check(incoming.trySend(event).isSuccess) }
     override fun sendPcm16(bytes: ByteArray, byteCount: Int) = true
     override fun sendGreeting(text: String) = true
     override fun setMuted(muted: Boolean) = true

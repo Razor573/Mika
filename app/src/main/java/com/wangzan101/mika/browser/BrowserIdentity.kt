@@ -1,6 +1,7 @@
 package com.wangzan101.mika.browser
 
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -63,7 +64,7 @@ class UserSiteModes(dir: File) {
     }
 
     private fun save() {
-        runCatching {
+        runCatchingLogged("browser identity write") {
             file.parentFile?.mkdirs()
             AtomicFiles.write(file, JsonArray(desktop.map(::JsonPrimitive)).toString(), durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
         }

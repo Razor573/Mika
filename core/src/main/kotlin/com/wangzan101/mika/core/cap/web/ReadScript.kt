@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import java.net.URI
 
 const val READ_SCRIPT_DEFAULT_TIMEOUT_MS = 10_000
 const val READ_SCRIPT_MAX_TIMEOUT_MS = 30_000
@@ -468,16 +467,7 @@ ${SelectorPolicy.JS}  const DENIED = new Set(${js(DENIED_PROPS)});
         val request = params["request"] as? JsonObject
         val url = (request?.get("url") as? JsonPrimitive)?.contentOrNull.orEmpty()
         val method = (request?.get("method") as? JsonPrimitive)?.contentOrNull ?: "GET"
-        return "the script sent a $method request (${url.take(200)}); $NETWORK_MESSAGE"
-    }
-
-    /** `scheme://host[:port]`,默认端口不写;读不懂为 null。 */
-    fun originOf(url: String): String? {
-        val u = runCatching { URI(url) }.getOrNull() ?: return null
-        val scheme = u.scheme?.lowercase() ?: return null
-        val host = u.host?.lowercase() ?: return null
-        val port = u.port.takeIf { it >= 0 && !(scheme == "https" && it == 443) && !(scheme == "http" && it == 80) }
-        return "$scheme://$host" + (port?.let { ":$it" } ?: "")
+        return "the script sent a $method request (${url.takeWhole(200)}); $NETWORK_MESSAGE"
     }
 
     /**

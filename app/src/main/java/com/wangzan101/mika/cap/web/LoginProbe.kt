@@ -1,5 +1,8 @@
 package com.wangzan101.mika.cap.web
 
+import com.wangzan101.mika.core.screen.words.UiText
+import com.wangzan101.mika.core.screen.words.UiWord
+import com.wangzan101.mika.core.screen.words.UiWords
 import android.util.Log
 import com.wangzan101.mika.core.cap.web.WebUrlPolicy
 import kotlinx.serialization.json.Json
@@ -44,7 +47,11 @@ object LoginProbe {
     /** 带这些字的不是退出链接(注销账号的说明、帮助页)。 */
     private val NOT_LOGOUT = listOf("说明", "帮助", "须知", "协议", "账号注销", "注销账号", "注销账户", "help", "how to", "delete account")
     private val SIGN_IN = listOf("登录", "登入", "请登录", "立即登录", "登录/注册", "注册/登录", "登录 / 注册", "注册 / 登录", "log in", "login", "sign in", "signin", "sign in / register", "sign up / log in")
-    private val ACCOUNT = listOf("个人中心", "我的账号", "我的账户", "账号设置", "账户设置", "my account", "your account", "account settings")
+    private val ACCOUNT = listOf("个人中心", "我的账号", "我的账户", "账号设置", "账户设置", "my account", "your account", "account settings") +
+        UiWords.beyond(UiWord.MY_ACCOUNT)
+    /** 其余语言的「退出登录」「登录」(词库 [UiWords]):整条文字就是它才算。 */
+    private val LOGOUT_BEYOND = UiWords.beyond(UiWord.SIGN_OUT).toSet()
+    private val SIGN_IN_BEYOND = UiWords.beyond(UiWord.SIGN_IN).toSet()
     /** 「退出」类词后面最多再跟几个字还算(如「退出登录 >」「Log out of Example」不算,太长的是句子)。 */
     private const val LOGOUT_SLACK = 4
 
@@ -52,7 +59,7 @@ object LoginProbe {
         val texts = s.account.map(::norm)
         val logout = texts.any(::isLogout)
         val account = texts.any { t -> ACCOUNT.any { t == it || t.startsWith(it) } }
-        val signIn = texts.any { it in SIGN_IN }
+        val signIn = texts.any { it in SIGN_IN || it in SIGN_IN_BEYOND }
         // 登录、单点登录、授权页多是跳转途中:不下结论,登记表不动
         if (loginUrl(s.url)) return LoginState.Unknown
         if (s.passwordVisible && !logout) return LoginState.SignedOut
@@ -63,7 +70,7 @@ object LoginProbe {
 
     private fun isLogout(t: String) =
         NOT_LOGOUT.none { t.contains(it) } &&
-            (t in LOGOUT_EXACT || LOGOUT.any { w -> t == w || (t.startsWith(w) && t.length <= w.length + LOGOUT_SLACK) })
+            (t in LOGOUT_EXACT || t in LOGOUT_BEYOND || LOGOUT.any { w -> t == w || (t.startsWith(w) && t.length <= w.length + LOGOUT_SLACK) })
 
     /** 地址是登录、单点登录或授权页:按路径认(查询串里提到 login 不算)。 */
     fun loginUrl(url: String?): Boolean {
@@ -71,7 +78,7 @@ object LoginProbe {
         return LOGIN_PATH.containsMatchIn(path)
     }
 
-    private fun norm(t: String) = t.trim().lowercase().replace(Regex("\\s+"), " ")
+    private fun norm(t: String) = UiText.fold(t)
 
     /** 解析 [SCRIPT] 经 evaluateJavascript 回来的结果(一个 JSON 字符串字面量);读不出为 null。 */
     fun parse(raw: String?): LoginSignals? {

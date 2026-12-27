@@ -32,11 +32,12 @@ class RunTraceTest {
     @Test fun realLoopPreservesWireRequestsAndRecordsRetriesToolsAndPortableUsage() = runBlocking {
         MockWebServer().use { server ->
             server.start()
-            val model = ResponsesModel(server.url("/v1").toString(), BearerToken.fixed("dummy-auth-for-test"),
-                "trace-test", Capabilities(true, false, 4096, false), OkHttpClient())
             val store = TraceStore(temp.newFolder())
             val goal = "列出应用 PRIVATE_GOAL"
             suspend fun replay(trace: RunTrace?): Pair<List<String>, List<String>> {
+                // 每次重放建一个新模型:被拒过的可选字段(这里是 include)模型会记住、之后不再发,两次重放要从同一个起点开始
+                val model = ResponsesModel(server.url("/v1").toString(), BearerToken.fixed("dummy-auth-for-test"),
+                    "trace-test", Capabilities(true, false, 4096, false), OkHttpClient())
                 fun json(s: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(s)
                 server.enqueue(json("""{"status":"completed","output":[{"type":"function_call","call_id":"call_apps","name":"phone_list_apps","arguments":"{}"}],"usage":{"input_tokens":3800,"output_tokens":4}}"""))
                 server.enqueue(json("""{"error":{"param":"include","message":"unsupported"}}""").setResponseCode(400))

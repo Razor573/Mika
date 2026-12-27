@@ -7,7 +7,7 @@ import org.junit.Test
 import java.time.LocalDate
 
 /**
- * 兜底误拒对的回答的三类(真机记录里的原话和读到的网页文字),以及各自的反例:证据只证它证得了的,错的回答一律拦下。
+ * 字面核对误拒对的回答的三类(真机记录里的原话和读到的网页文字),以及各自的反例:证据只证它证得了的,错的回答一律拦下。
  * - 运行时钟:题目或证据里写了「明天」「周二」,按时钟换算出的那一天;
  * - 简单运算:回答写明的算式(a 运算符 b = c),a、b 都在证据里对上;明说约数(约、≈)的取整;
  * - 截断:回答自己用 … 省略引文,屏上那一行是完整的,不算截断。
@@ -134,30 +134,6 @@ class GroundingRecordedRunsTest {
     // 题目里的数按值认:题目写 1000.0,回答写 1000,不当成要在屏上找的值
     @Test fun goalNumbersAreKnownByValue() {
         assertEquals(true, Grounding.check("用计算器算 1000.0 除以 8", "1000 除以 8 等于 125.0\n依据:计算器屏上「125」", listOf("125")).found)
-    }
-
-    private val trainRows = listOf(
-        "预订G7541次车05:52从上海虹桥出发，06:51到杭州东,当日到达历时00:59的车票",
-        "预订G1321次车06:07从上海虹桥出发，06:56到杭州东,当日到达历时00:49的车票",
-        "预订G7331次车06:13从上海虹桥出发，07:07到杭州东,当日到达历时00:54的车票",
-    ).joinToString("\n")
-    private val trainAnswer = "明天(2026-10-25)上海到杭州的高铁车次:\n\n| G7541 | 上海虹桥 05:52 | 杭州东 06:51 |\n| G1321 | 上海虹桥 06:07 | 杭州东 06:56 |\n\n" +
-        "依据:12306 官网余票页查询结果列表,页面元素逐条显示\"预订G7541次车05:52从上海虹桥出发,06:51到杭州东…\"\"预订G1321次车06:07从上海虹桥出发,06:56到杭州东…\"等车次信息。"
-
-    // 实测 web-12306-trains:回答自己用 … 省略了引文后半句,屏上那几行是完整的,被判成依据截断
-    @Test fun agentEllipsisOnCompleteLineIsNotTruncation() {
-        assertFalse(Grounding.builtOnTruncated(trainAnswer, listOf(trainRows)))
-        val pass = Verification(Verdict.Pass, listOf(CriterionCheck("列出至少三个车次号", "met", "预订G7541次车05:52从上海虹桥出发")), "屏上有")
-        assertEquals(Verdict.Pass, Verifier.backstop(pass, "在 12306 上查明天上海到杭州的高铁", trainAnswer, listOf(trainRows), imageSent = false, today).verdict)
-    }
-
-    @Test fun truncatedScreenLineIsStillTruncation() {
-        // 屏上那一行本身被截断(以 … 结尾),回答的引文一直连到截断处:只看到了一部分
-        val cut = "预订G7541次车05:52从上海虹桥出发，06:51到杭州东…\n预订G1321次车06:07从上海虹桥出发，06:56到杭州东…"
-        assertTrue(Grounding.builtOnTruncated(trainAnswer, listOf(cut)))
-        // 引文以 … 开头、屏上那一行前半截被截掉
-        assertTrue(Grounding.builtOnTruncated("标题是「…到杭州东,当日到达」", listOf("…到杭州东,当日到达")))
-        assertFalse(Grounding.builtOnTruncated("标题是「…到杭州东,当日到达」", listOf(trainRows)))
     }
 
     // ---------- 只核字面:对的回答不因写法被拦(真机记录 emu-web-smoke-2),错的照样拦 ----------

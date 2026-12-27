@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.settings.McpServerConfig
 import com.wangzan101.mika.settings.McpServerStore
 import com.wangzan101.mika.ui.components.ButtonKind
@@ -130,7 +131,7 @@ fun McpCustomServerScreen(
         )
     }
 
-    fun save(): McpServerConfig? {
+    fun persist(): McpServerConfig? {
         val cfg = config()
         val result = if (savedId == null) {
             val initialToken = token.takeIf { it.isNotBlank() && cfg.transport != "stdio" && cfg.auth != "oauth" }
@@ -160,11 +161,20 @@ fun McpCustomServerScreen(
             }
         }
         result.exceptionOrNull()?.let { err ->
-            feedback = (err.message ?: err.javaClass.simpleName) to true
+            val message = if (err is java.io.IOException) context.getString(R.string.device_access_save_failed)
+                else err.message ?: err.javaClass.simpleName
+            feedback = message to true
             return null
         }
         feedback = null
         return cfg
+    }
+
+    fun save(): McpServerConfig? = try {
+        persist()
+    } catch (_: java.io.IOException) {
+        feedback = context.getString(R.string.device_access_save_failed) to true
+        null
     }
 
     KeyboardDismissArea {
@@ -380,7 +390,7 @@ fun McpCustomServerScreen(
                                 McpFieldBox(
                                     label = stringResource(R.string.mcp_custom_timeout),
                                     value = timeout,
-                                    onValueChange = { timeout = it.filter(Char::isDigit).take(4); feedback = null },
+                                    onValueChange = { timeout = it.filter(Char::isDigit).takeWhole(4); feedback = null },
                                     containerModifier = Modifier.fillMaxWidth(),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     enabled = !busy,
@@ -388,7 +398,7 @@ fun McpCustomServerScreen(
                                 McpFieldBox(
                                     label = stringResource(R.string.mcp_custom_preview),
                                     value = preview,
-                                    onValueChange = { preview = it.filter(Char::isDigit).take(6); feedback = null },
+                                    onValueChange = { preview = it.filter(Char::isDigit).takeWhole(6); feedback = null },
                                     containerModifier = Modifier.fillMaxWidth(),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     enabled = !busy,
@@ -396,7 +406,7 @@ fun McpCustomServerScreen(
                                 McpFieldBox(
                                     label = stringResource(R.string.mcp_custom_budget),
                                     value = budget,
-                                    onValueChange = { budget = it.filter(Char::isDigit).take(9); feedback = null },
+                                    onValueChange = { budget = it.filter(Char::isDigit).takeWhole(9); feedback = null },
                                     containerModifier = Modifier.fillMaxWidth(),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     enabled = !busy,
@@ -486,9 +496,13 @@ fun McpCustomServerScreen(
         McpDeleteDialog(
             serverName = name.ifBlank { initial.name },
             onConfirm = {
-                store.remove(initial.id)
                 confirmingDelete = false
-                onDeleted()
+                try {
+                    store.remove(initial.id)
+                    onDeleted()
+                } catch (_: java.io.IOException) {
+                    feedback = context.getString(R.string.device_access_save_failed) to true
+                }
             },
             onDismiss = { confirmingDelete = false },
         )

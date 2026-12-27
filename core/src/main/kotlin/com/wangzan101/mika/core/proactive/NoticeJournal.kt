@@ -125,15 +125,6 @@ class NoticeJournal(
     /** [fromMs](含)到 [toMs](不含)之间的,由旧到新。 */
     fun between(fromMs: Long, toMs: Long): List<NoticeEntry> = entries.filter { it.atMs in fromMs until toMs }.sortedBy { it.atMs }
 
-    /**
-     * 一句分段归纳([DigestNote])是照着哪些通知写的:它只记了 App、会话名和起止时间,没有记是哪几段——所以给的是
-     * 这个 App 在 [fromMs] 到 [toMs](都含)之间的通知;[title] 不为 null 时只要这个会话的(按存句子时同样的办法从标题算出
-     * 会话名来比,见 [ContactIdentity.displayName])。可能比当时依据的多几段(同一段时间里没被引用的)。由旧到新。
-     */
-    fun around(packageName: String, title: String?, fromMs: Long, toMs: Long): List<NoticeEntry> = entries
-        .filter { it.packageName == packageName && it.atMs in fromMs..toMs && (title == null || ContactIdentity.displayName(it.title) == title) }
-        .sortedBy { it.atMs }
-
     // ---- 分段归纳(第 1 级)要用的:哪些还没归纳过 ----
 
     /** 还没归纳过的有几段。 */
@@ -190,9 +181,6 @@ class NoticeJournal(
      */
     fun removeKey(keyId: String, sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Boolean =
         entries.removeAll { it.keyId == keyId && !it.noted && it.atMs in sinceMs..untilMs }
-
-    /** 现在留着哪些 App 的通知原文(只有包名,不带内容)。 */
-    fun packages(): Set<String> = entries.mapTo(LinkedHashSet()) { it.packageName }
 
     /** 全部清掉,从现在重新开始记。 */
     fun clear() {

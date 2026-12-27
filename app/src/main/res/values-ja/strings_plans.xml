@@ -139,4 +139,6 @@
     <plurals name="perm_screen_off_hint">
         <item quantity="other">画面オフ時に止まるかも：権限 %1$d 件がオフ</item>
     </plurals>
+    <string name="reminder_notifications_off">リマインダーの通知がオフです。連携したメッセージサービスがない場合はチャットにのみ表示されます。タップして通知設定を開きます。</string>
+    <string name="reminder_not_delivered">リマインダーが届きませんでした。通知設定と連携サービスを確認してください。</string>
 </resources>

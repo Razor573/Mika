@@ -29,7 +29,6 @@ import com.wangzan101.mika.web.WebTakeoverActivity
 /**
  * 网页接管界面:主屏全屏,顶部一条「Mika 在等你:<原因>」和按钮,下面是**同一个** WebView(从后台宿主挪过来)。
  * 任务接管:「处理好了」「我自己做完了」「取消任务」;系统返回键 = 先放着(任务仍在等待接管,通知还在)。
- * 设置页登录:只有「完成」,返回键直接关掉。
  * 接管结束([WebHandover.end])时界面自己关掉,视图放回后台宿主。
  */
 open class WebTakeoverPage : Activity() {
@@ -86,7 +85,7 @@ open class WebTakeoverPage : Activity() {
             setBackgroundColor(Color.rgb(242, 242, 247))
         }
         bar.addView(TextView(this).apply {
-            text = if (s.loginMode) tr(R.string.web_takeover_login) else tr(R.string.web_takeover_waiting, reasonLabel(s.reason))
+            text = tr(R.string.web_takeover_waiting, reasonLabel(s.reason))
             textSize = 15f
             setTextColor(Color.BLACK)
         })
@@ -106,13 +105,9 @@ open class WebTakeoverPage : Activity() {
             isAllCaps = false
             setOnClickListener { act(action) }
         })
-        if (s.loginMode) {
-            add(tr(R.string.done), WebHandover.Action.Done)
-        } else {
-            add(tr(R.string.action_hand_back), WebHandover.Action.HandBack)
-            add(tr(R.string.action_finished_myself), WebHandover.Action.FinishedMyself)
-            add(tr(R.string.action_cancel_task), WebHandover.Action.Cancel)
-        }
+        add(tr(R.string.action_hand_back), WebHandover.Action.HandBack)
+        add(tr(R.string.action_finished_myself), WebHandover.Action.FinishedMyself)
+        add(tr(R.string.action_cancel_task), WebHandover.Action.Cancel)
         bar.addView(buttons)
         return bar
     }
@@ -139,12 +134,12 @@ open class WebTakeoverPage : Activity() {
         return super.dispatchKeyEvent(event)
     }
 
-    /** 系统返回键:任务接管 = 先放着;设置页登录 = 关掉。 */
+    /** 系统返回键 = 先放着。 */
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         val s = session ?: return super.onBackPressed()
         record()
-        if (s.loginMode) s.onAction(WebHandover.Action.Cancel) else s.onAction(WebHandover.Action.PutAside)
+        s.onAction(WebHandover.Action.PutAside)
     }
 
     private fun record() {
@@ -164,10 +159,10 @@ open class WebTakeoverPage : Activity() {
         scope.cancel()
         // 视图不能随本界面一起销毁:先摘下,由 WebHandover 放回后台宿主
         if (::container.isInitialized) container.removeAllViews()
-        // 界面被划掉、而接管还没结束:任务接管按「先放着」处理,设置页登录直接结束
+        // 界面被划掉、而接管还没结束:按「先放着」处理
         session?.let { s ->
             if (WebHandover.session.value === s && isFinishing && !isChangingConfigurations) {
-                if (s.loginMode) WebHandover.end() else s.onAction(WebHandover.Action.PutAside)
+                s.onAction(WebHandover.Action.PutAside)
             }
         }
         super.onDestroy()
@@ -181,7 +176,7 @@ open class WebTakeoverPage : Activity() {
         fun intent(context: Context): Intent =
             Intent(context, WebTakeoverActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
-        private fun reasonLabel(reason: String?) = when (reason) {
+        private fun reasonLabel(reason: String) = when (reason) {
             "login" -> tr(R.string.takeover_reason_login)
             "captcha" -> tr(R.string.takeover_reason_captcha)
             "access_blocked" -> tr(R.string.web_reason_security)

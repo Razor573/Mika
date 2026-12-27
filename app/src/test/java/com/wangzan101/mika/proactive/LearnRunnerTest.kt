@@ -160,7 +160,11 @@ class LearnRunnerTest {
     }
 
     private class MemDigest : DigestStore {
+        /** 用例直接换掉文件内容时叫一声(存盘、整份删不算)。 */
+        var onSeed: () -> Unit = {}
+        private var writing = false
         var data = DigestData()
+            set(v) { field = v; if (!writing) onSeed() }
         var saves = 0
         var wipes = 0
         var failLoad = false
@@ -174,12 +178,12 @@ class LearnRunnerTest {
         override fun save(data: DigestData) {
             saveAttempts++
             if (failSave) throw java.io.IOException("disk")
-            this.data = data; saves++
+            writing = true; this.data = data; writing = false; saves++
         }
         var failWipe = false
         override fun wipe() {
             if (failWipe) throw java.io.IOException("could not delete")
-            data = DigestData(); wipes++
+            writing = true; data = DigestData(); writing = false; wipes++
         }
         val texts get() = data.notes.map { it.text }
     }
@@ -230,7 +234,6 @@ class LearnRunnerTest {
         val locked = MutableStateFlow(false)
         val busy = MutableStateFlow(false)
         var on = true
-        var sensitive = false
         val contacts = MemContacts()
         var consent: TriageConsent? = TriageConsent.of(target)
         var effective: TriageTarget? = target
@@ -249,9 +252,14 @@ class LearnRunnerTest {
         /** 每次建模型时说的是要发哪一种请求(回复上限跟着它定)。 */
         val asked = mutableListOf<ProactiveCall>()
         val purges = MemPurges()
-        /** 「当日消息归纳」开关。 */
-        var digest = false
-        val journal = MemJournal()
+        val journal = MemJournal().apply { failLoad = true }
+        /**
+         * 通知原文这会儿读不读得出来。默认读不出来(密钥库一时不可用的样子):只看话题、联系人那一路的用例因此不记原文、
+         * 不发分段归纳。要看通知原文、各级归纳的用例设成 true。
+         */
+        var digest: Boolean
+            get() = !journal.failLoad
+            set(v) { journal.failLoad = !v }
         val digestStore = MemDigest()
         /** 没选(不归纳)的 App。 */
         val optOut = HashSet<String>()
@@ -270,10 +278,9 @@ class LearnRunnerTest {
             on = { on }, consent = { consent }, budgetLimit = { ProactiveBudget.DEFAULT_DAILY_LIMIT },
             language = { "English" },
             eligible = { it !in optOut },
-            sensitive = { sensitive },
             store = store,
             contactStore = contacts, purges = purges,
-            digest = { digest }, journalStore = journal, digestStore = digestStore,
+            journalStore = journal, digestStore = digestStore,
             appLabel = { "App ${it.substringAfterLast('.')}" },
             clock = { now() }, zone = { ZoneOffset.UTC },
         )
@@ -281,6 +288,9 @@ class LearnRunnerTest {
         fun now() = start + scope.testScheduler.currentTime
 
         init {
+            // 用例是先建环境、再往文件里放东西的;而归纳那份一开始看守就读了(那时还是空的)。
+            // 放东西时让它重新读:等于「进程起来之前文件里就有这些」
+            digestStore.onSeed = { runner.digestPool = null }
             scope.backgroundScope.launch { runner.watch(locked) { if (lockReadFails) throw IllegalStateException("lock state unavailable"); locked.value } }
             scope.runCurrent()
         }
@@ -308,6 +318,14 @@ class LearnRunnerTest {
         advanceTimeBy(ms)
         runCurrent()
     }
+
+    // 存着的东西在这个进程里现在的样子(还没读出来的是空的)
+    private val LearnRunner.topicsNow get() = pool?.all().orEmpty()
+    private val LearnRunner.notesNow get() = digestPool?.all().orEmpty()
+    private val LearnRunner.daysNow get() = digestPool?.days().orEmpty()
+    private fun LearnRunner.spansNow(kind: SpanKind) = digestPool?.spans(kind).orEmpty()
+    /** 把存着的几份都读出来(记着的还没落盘的删除在这时补做)。 */
+    private fun LearnRunner.loadAll() { loadedPool(); loadedContacts(); loadedDigest(); loadedJournal() }
 
     private fun newTopic(vararg ids: String, label: String = "Hiking") =
         """{"signals":[{"ids":[${ids.joinToString(",") { "\"$it\"" }}],"new":{"kind":"interest","label":"$label"}}]}"""
@@ -341,7 +359,7 @@ class LearnRunnerTest {
         assertEquals(1, e.store.saves)
         assertEquals(listOf("Hiking"), e.store.data.topics.map { it.label })
         assertEquals(setOf("com.shop"), e.store.data.topics.single().evidence.keys)
-        assertEquals(listOf("Hiking"), e.runner.topics.value.map { it.label })
+        assertEquals(listOf("Hiking"), e.runner.topicsNow.map { it.label })
     }
 
     @Test fun lockedSendsNothingCancelsInFlightAndKeepsEvents() = runTest {
@@ -520,21 +538,6 @@ class LearnRunnerTest {
         assertEquals(6, e.runner.state.value.pending)
     }
 
-    // 用户打开归纳页:不再停着,有到期的马上再试一次(多半是刚改了设置)
-    @Test fun openingThePageLiftsTheHold() = runTest {
-        val e = Env(this)
-        e.model.error = ModelError.Network()
-        e.post(count = 12)
-        assertEquals(1, e.model.calls.size)
-        e.model.error = null
-        e.model.reply = { newTopic("n1") }
-        e.runner.open()
-        runCurrent()
-        assertEquals(2, e.model.calls.size)
-        assertEquals(0, e.runner.state.value.pending)
-        assertEquals(LearnStatus.Idle, e.runner.state.value.status)
-    }
-
     // 关掉归纳再打开:从头算,不带着上次的停顿
     @Test fun switchingOffForgetsTheHold() = runTest {
         val e = Env(this)
@@ -645,24 +648,6 @@ class LearnRunnerTest {
         assertEquals(2, e.store.saves)
     }
 
-    // 「敏感类推断」关掉之后,早先归到敏感话题上的通知才被点开:不往上补
-    @Test fun lateOutcomeSkipsSensitiveTopicsWhenTheSwitchIsOff() = runTest {
-        val e = Env(this)
-        e.sensitive = true
-        e.model.reply = { """{"signals":[{"ids":["n1","n2"],"new":{"kind":"interest","label":"Diabetes","sensitive":true}}]}""" }
-        e.post(count = 12)
-        assertTrue(e.store.data.topics.single().sensitive)
-        e.sensitive = false
-        val saves = e.store.saves
-        e.runner.removed("k1", NotificationListenerService.REASON_CLICK)
-        assertEquals(0, e.store.data.topics.single().opened)
-        assertEquals(saves, e.store.saves)
-        // 再打开开关:之后点开的照常补
-        e.sensitive = true
-        e.runner.removed("k2", NotificationListenerService.REASON_CLICK)
-        assertEquals(1, e.store.data.topics.single().opened)
-    }
-
     @Test fun unreadablePoolIsNotOverwritten() = runTest {
         val e = Env(this)
         e.store.failLoad = true
@@ -674,25 +659,6 @@ class LearnRunnerTest {
         e.store.failLoad = false
         e.post()
         assertEquals(1, e.model.calls.size)
-    }
-
-    @Test fun sensitiveSwitch() = runTest {
-        val e = Env(this)
-        val flagged = """{"signals":[{"ids":["n1"],"new":{"kind":"interest","label":"Diabetes","sensitive":true}}]}"""
-        e.model.reply = { flagged }
-        e.post(count = 12)
-        assertTrue(e.model.input(0).contains("Sensitive topics: not allowed"))
-        assertTrue(e.store.data.topics.isEmpty())
-        e.sensitive = true
-        e.post(count = 12)
-        assertTrue(e.model.input(1).contains("Sensitive topics: allowed"))
-        assertTrue(e.store.data.topics.single().sensitive)
-        // 关掉并选删除:删掉并存盘
-        e.sensitive = false
-        val saves = e.store.saves
-        e.runner.deleteSensitive()
-        assertTrue(e.store.data.topics.isEmpty())
-        assertEquals(saves + 1, e.store.saves)
     }
 
     // ---- 联系人与关系 ----
@@ -716,7 +682,7 @@ class LearnRunnerTest {
         val f = e.runner.state.value.feed.getValue("com.chat")
         assertEquals(1, f.contactsAccepted)
         assertEquals(0, f.contactDroppedTotal)
-        assertEquals(listOf("Alice"), e.runner.contactsView.value.contacts.map { it.name })
+        assertEquals(listOf("Alice"), e.runner.contacts.value.map { it.name })
         // 只有键和标题的哈希,没有原始的键
         assertFalse(c.id.contains("com.chat") || c.id.contains("Alice"))
     }
@@ -751,319 +717,6 @@ class LearnRunnerTest {
         assertEquals(0, e.contacts.saves)
     }
 
-    @Test fun pageActionsOnContacts() = runTest {
-        val e = Env(this)
-        e.model.reply = { aliceReply }
-        e.chat("a", "Alice", count = 12)
-        val id = e.contacts.data.contacts.single().id
-        e.runner.setContactRelation(id, ContactRelation.Family)
-        assertEquals(ContactRelation.Family, e.contacts.data.contacts.single().userRelation)
-        // 删掉话题:联系人上的连接也去掉
-        e.runner.deleteTopic(e.store.data.topics.single().id)
-        assertTrue(e.contacts.data.contacts.single().topics.isEmpty())
-        // 删掉联系人:同一个会话不再记
-        e.runner.deleteContact(id)
-        assertTrue(e.contacts.data.contacts.isEmpty())
-        assertEquals(1, e.runner.contactsView.value.blocked)
-        e.chat("a", "Alice", count = 12)
-        assertTrue(e.contacts.data.contacts.isEmpty())
-        assertEquals(1, e.runner.state.value.feed.getValue("com.chat").contactDropped[ContactDrop.Blocked])
-        e.runner.allowDeletedContacts()
-        assertEquals(0, e.runner.contactsView.value.blocked)
-        e.chat("a", "Alice", count = 12)
-        assertEquals(1, e.contacts.data.contacts.size)
-        // 清掉某个 App 的、清空全部:联系人也去掉,但不挡
-        e.runner.clearApp("com.chat")
-        assertTrue(e.contacts.data.contacts.isEmpty())
-        assertEquals(0, e.runner.contactsView.value.blocked)
-        e.chat("a", "Alice", count = 12)
-        assertEquals(1, e.contacts.data.contacts.size)
-        e.runner.clearAll()
-        assertTrue(e.contacts.data.contacts.isEmpty())
-        assertTrue(e.store.data.topics.isEmpty())
-        assertEquals(0, e.runner.contactsView.value.blocked)
-    }
-
-    // 话题页上把一个话题并进另一个:存下来只剩并进去的那个,证据并过去;联系人上的连接改指它;早先归到并掉的那个上的通知
-    // 之后才被点开,算到它上面;模型再新起并掉的那个名字,不另起。并掉不是删掉:不进「不再记录」,不记待删
-    @Test fun mergingATopicMovesItsEvidenceLinksAndName() = runTest {
-        val e = Env(this)
-        e.model.reply = { aliceReply }
-        repeat(12) { e.runner.capture(NoticeRecord("a$it", "com.chat", e.now(), "Alice", "message $it")) }
-        runCurrent()
-        val hiking = e.store.data.topics.single().id
-        assertEquals(listOf(hiking), e.contacts.data.contacts.single().topics)
-        e.model.reply = { newTopic("n1", label = "Trails") }
-        e.post(count = 12)
-        val trails = e.store.data.topics.single { it.label == "Trails" }.id
-        e.runner.mergeTopic(hiking, trails)
-        val merged = e.store.data.topics.single()
-        assertEquals(trails, merged.id)
-        assertEquals("Trails", merged.label)
-        assertEquals(setOf("com.chat", "com.shop"), merged.evidence.keys)
-        assertEquals(listOf(trails), e.runner.topics.value.map { it.id })
-        assertEquals(listOf(trails), e.contacts.data.contacts.single().topics)
-        assertEquals(listOf(trails), e.runner.contactsView.value.contacts.single().topics)
-        assertTrue(e.store.data.blocked.isEmpty())
-        assertEquals(0, e.runner.topicsBlocked.value)
-        // 两份都存上了:没有记着要补做的
-        assertTrue(e.purges.topicPurges.isEmpty())
-        assertTrue(e.purges.contactPurges.isEmpty())
-        // 归到「Hiking」上的那条聊天通知这时才被点开
-        e.runner.removed("a0", NotificationListenerService.REASON_CLICK)
-        assertEquals(1, e.store.data.topics.single().opened)
-        // 模型再新起「Hiking」:算到「Trails」上
-        e.model.reply = { newTopic("n1") }
-        e.post(count = 12)
-        assertEquals(listOf("Trails"), e.store.data.topics.map { it.label })
-        assertFalse(LearnDrop.Blocked in e.runner.state.value.feed.getValue("com.shop").dropped)
-        // 换一个进程:存下来的就是并好的样子,名字也还认
-        assertEquals(1, e.store.data.merged.size)
-        val again = newProcess(e)
-        again.open()
-        assertEquals(listOf(trails), again.topics.value.map { it.id })
-        // 同一个、已经没有的:什么都不做,也不存
-        val saves = e.store.saves
-        e.runner.mergeTopic(trails, trails)
-        e.runner.mergeTopic(hiking, trails)
-        assertEquals(saves, e.store.saves)
-    }
-
-    /** 两个话题「Hiking」(聊天 App 里 Alice 的会话连着它)和「Trails」。返回两个的 id。 */
-    private fun TestScope.hikingAndTrails(e: Env): Pair<String, String> {
-        e.model.reply = { aliceReply }
-        repeat(12) { e.runner.capture(NoticeRecord("a$it", "com.chat", e.now(), "Alice", "message $it")) }
-        runCurrent()
-        e.model.reply = { newTopic("n1", label = "Trails") }
-        e.post(count = 12)
-        val hiking = e.store.data.topics.single { it.label == "Hiking" }.id
-        assertEquals(listOf(hiking), e.contacts.data.contacts.single().topics)
-        return hiking to e.store.data.topics.single { it.label == "Trails" }.id
-    }
-
-    // 合并没存上(存储满了之类),用户接着把并好的那个删了,也没存上,进程没了。下次读出来:文件里两个话题都还在,
-    // 合并和删除都得补做——只补删除的话,并掉的那个带着它的证据回来了,名字也不在「不再记录」里
-    @Test fun anUnsavedMergeIsRedoneBeforeTheDeleteThatFollowedIt() = runTest {
-        val e = Env(this)
-        val (hiking, trails) = hikingAndTrails(e)
-        e.store.failSave = true
-        e.runner.mergeTopic(hiking, trails)
-        e.runner.deleteTopic(trails)
-        assertEquals(2, e.store.data.topics.size)
-        assertEquals(2, e.purges.topicPurges.size)
-        e.store.failSave = false
-        val again = newProcess(e)
-        again.open()
-        assertTrue(again.topics.value.isEmpty())
-        assertTrue(e.store.data.topics.isEmpty())
-        // 两个名字都进了「不再记录」
-        assertEquals(setOf(TopicPool.fingerprint("Hiking"), TopicPool.fingerprint("Trails")), e.store.data.blocked.toSet())
-        assertTrue(e.purges.topicPurges.isEmpty())
-        // 联系人上不再连着它们
-        assertTrue(e.contacts.data.contacts.single().topics.isEmpty())
-    }
-
-    // 只是合并没存上、进程没了:下次读出来补做,不用用户再并一次;并掉的名字照样认
-    @Test fun anUnsavedMergeIsRedoneWhenThePoolLoadsAgain() = runTest {
-        val e = Env(this)
-        val (hiking, trails) = hikingAndTrails(e)
-        e.store.failSave = true
-        e.runner.mergeTopic(hiking, trails)
-        assertEquals(2, e.store.data.topics.size)
-        e.store.failSave = false
-        val again = newProcess(e)
-        again.open()
-        assertEquals(listOf(trails), e.store.data.topics.map { it.id })
-        assertEquals(setOf("com.chat", "com.shop"), e.store.data.topics.single().evidence.keys)
-        assertEquals(mapOf(TopicPool.fingerprint("Hiking") to trails), e.store.data.merged)
-        assertTrue(e.store.data.blocked.isEmpty())
-        assertEquals(listOf(trails), e.contacts.data.contacts.single().topics)
-        assertTrue(e.purges.topicPurges.isEmpty())
-        // 存上了就不再记着:再换一个进程不会重做,也不多存
-        val saves = e.store.saves
-        newProcess(e).open()
-        assertEquals(saves, e.store.saves)
-    }
-
-    // 合并的那一刻联系人那份读不出来(密钥库一时不可用),话题那份照常并了、存了。联系人读得出来之后:
-    // 连着并掉的那个话题的改连并进去的那个,不被当成指着空处的连接去掉
-    @Test fun contactLinksFollowAMergeMadeWhileContactsWereUnreadable() = runTest {
-        val e = Env(this)
-        val (hiking, trails) = hikingAndTrails(e)
-        e.contacts.failLoad = true
-        val later = newProcess(e)
-        later.open()
-        later.mergeTopic(hiking, trails)
-        assertEquals(listOf(trails), e.store.data.topics.map { it.id })
-        assertEquals(listOf(hiking), e.contacts.data.contacts.single().topics)
-        assertEquals(1, e.purges.contactPurges.size)
-        e.contacts.failLoad = false
-        later.open()
-        assertEquals(listOf(trails), e.contacts.data.contacts.single().topics)
-        assertEquals(listOf(trails), later.contactsView.value.contacts.single().topics)
-        assertTrue(e.purges.contactPurges.isEmpty())
-    }
-
-    // 联系人那份改了却没存上、进程没了:下次读出来补做
-    @Test fun contactLinksFollowAMergeWhoseContactSaveFailed() = runTest {
-        val e = Env(this)
-        val (hiking, trails) = hikingAndTrails(e)
-        e.contacts.failSave = true
-        e.runner.mergeTopic(hiking, trails)
-        assertEquals(listOf(trails), e.store.data.topics.map { it.id })
-        assertEquals(listOf(hiking), e.contacts.data.contacts.single().topics)
-        e.contacts.failSave = false
-        val again = newProcess(e)
-        again.open()
-        assertEquals(listOf(trails), e.contacts.data.contacts.single().topics)
-        assertTrue(e.purges.contactPurges.isEmpty())
-    }
-
-    // 一次合并要记到话题、联系人两份上。记完进程就没了(两份文件都还没改):下次读出来两份都补做,联系人上的连接跟着改指
-    @Test fun aMergeRecordedJustBeforeTheProcessDiedIsRedoneOnBothStores() = runTest {
-        class Died : Error("process death")
-        val e = Env(this)
-        val (hiking, trails) = hikingAndTrails(e)
-        e.purges.afterTopicWrite = { throw Died() }
-        try {
-            e.runner.mergeTopic(hiking, trails)
-            org.junit.Assert.fail("the injected death should interrupt the merge")
-        } catch (_: Died) {}
-        assertEquals(2, e.store.data.topics.size)
-        assertEquals(listOf(hiking), e.contacts.data.contacts.single().topics)
-        val again = newProcess(e)
-        again.open()
-        assertEquals(listOf(trails), e.store.data.topics.map { it.id })
-        assertEquals(listOf(trails), e.contacts.data.contacts.single().topics)
-        assertTrue(e.purges.topicPurges.isEmpty())
-        assertTrue(e.purges.contactPurges.isEmpty())
-    }
-
-    // 同一个名字上「删掉」和「并进别的」是后做的算数,没存上、进程没了之后补做也一样:
-    // 先删了「Tea」(兴趣),后把同名的另一个(在买的)并进「Drinks」→「Tea」算并掉的,不在「不再记录」里
-    @Test fun unsavedDeletesAndMergesAreRedoneInTheOrderTheUserMadeThem() = runTest {
-        fun topic(id: String, kind: TopicKind, label: String) = ObservedTopic(id, kind, label, start, start, mapOf("com.shop" to listOf(20_000L)))
-        val tea = TopicPool.fingerprint("Tea")
-        val e = Env(this)
-        e.store.data = TopicPoolData(topics = listOf(
-            topic("k1", TopicKind.Interest, "Tea"), topic("k3", TopicKind.Shopping, "Tea"), topic("k4", TopicKind.Routine, "Drinks")))
-        e.runner.open()
-        e.store.failSave = true
-        e.runner.deleteTopic("k1")
-        e.runner.mergeTopic("k3", "k4")
-        assertEquals(0, e.runner.topicsBlocked.value)
-        e.store.failSave = false
-        newProcess(e).open()
-        assertEquals(listOf("k4"), e.store.data.topics.map { it.id })
-        assertEquals("k4", e.store.data.merged[tea])
-        assertFalse(tea in e.store.data.blocked)
-        // 反过来:先把一个并掉,后把同名的另一个删了 →「Tea」不再记
-        val f = Env(this)
-        f.store.data = TopicPoolData(topics = listOf(
-            topic("k1", TopicKind.Interest, "Tea"), topic("k3", TopicKind.Shopping, "Tea"), topic("k4", TopicKind.Routine, "Drinks")))
-        f.runner.open()
-        f.store.failSave = true
-        f.runner.mergeTopic("k3", "k4")
-        f.runner.deleteTopic("k1")
-        f.store.failSave = false
-        newProcess(f).open()
-        assertEquals(listOf("k4"), f.store.data.topics.map { it.id })
-        assertTrue(f.store.data.merged.isEmpty())
-        assertTrue(tea in f.store.data.blocked)
-    }
-
-    // 两个同名的话题先后并进两个不同的目标:名字算在后并的那个目标上,正着做、反着做补出来都得对
-    @Test fun theLaterOfTwoSameNameMergesWinsAfterAReplay() = runTest {
-        fun topic(id: String, kind: TopicKind, label: String) = ObservedTopic(id, kind, label, start, start, mapOf("com.shop" to listOf(20_000L)))
-        for (reverse in listOf(false, true)) {
-            val e = Env(this)
-            e.store.data = TopicPoolData(topics = listOf(
-                topic("k1", TopicKind.Interest, "Tea"), topic("k2", TopicKind.Interest, "Coffee"),
-                topic("k3", TopicKind.Shopping, "Tea"), topic("k4", TopicKind.Shopping, "Drinks")))
-            e.runner.open()
-            e.store.failSave = true
-            val ops = listOf("k1" to "k2", "k3" to "k4").let { if (reverse) it.reversed() else it }
-            ops.forEach { (from, into) -> e.runner.mergeTopic(from, into) }
-            e.store.failSave = false
-            newProcess(e).open()
-            assertEquals("reverse=$reverse", ops.last().second, e.store.data.merged[TopicPool.fingerprint("Tea")])
-        }
-    }
-
-    // 目标是刚归纳出来、还没存上的话题(存储满了之类):这时不并。记号里只有两个 id,进程一没目标不在文件里,
-    // 这次合并补不回来;并了的话,用户看到并好了,重启后并掉的那个却回来了、目标没了
-    @Test fun aMergeIntoATopicThatIsNotSavedYetIsNotDone() = runTest {
-        val e = Env(this)
-        e.model.reply = { newTopic("n1") }
-        e.post(count = 12)
-        val hiking = e.store.data.topics.single().id
-        e.store.failSave = true
-        e.model.reply = { newTopic("n1", label = "Trails") }
-        e.post(count = 12)
-        val trails = e.runner.topics.value.single { it.label == "Trails" }.id
-        assertEquals(listOf(hiking), e.store.data.topics.map { it.id })
-        e.runner.mergeTopic(hiking, trails)
-        // 没并:两个都还在,什么都没记
-        assertEquals(setOf(hiking, trails), e.runner.topics.value.map { it.id }.toSet())
-        assertTrue(e.purges.topicPurges.isEmpty())
-        assertTrue(e.purges.contactPurges.isEmpty())
-        // 存得上了:先把话题池存上,再并
-        e.store.failSave = false
-        e.runner.mergeTopic(hiking, trails)
-        assertEquals(listOf(trails), e.store.data.topics.map { it.id })
-        assertEquals(listOf(trails), e.runner.topics.value.map { it.id })
-        assertTrue(e.purges.topicPurges.isEmpty())
-    }
-
-    // 连着并了两回都没存上:补做时照先后来,一路跟到最后并进去的那个
-    @Test fun unsavedMergesInARowEndUpOnTheLastTopic() = runTest {
-        val e = Env(this)
-        val (hiking, trails) = hikingAndTrails(e)
-        e.model.reply = { newTopic("n1", label = "Camping") }
-        e.post(count = 12)
-        val camping = e.store.data.topics.single { it.label == "Camping" }.id
-        e.store.failSave = true
-        e.contacts.failSave = true
-        e.runner.mergeTopic(hiking, trails)
-        e.runner.mergeTopic(trails, camping)
-        assertEquals(3, e.store.data.topics.size)
-        e.store.failSave = false
-        e.contacts.failSave = false
-        val again = newProcess(e)
-        again.open()
-        assertEquals(listOf(camping), e.store.data.topics.map { it.id })
-        assertEquals(mapOf(TopicPool.fingerprint("Hiking") to camping, TopicPool.fingerprint("Trails") to camping), e.store.data.merged)
-        assertEquals(listOf(camping), e.contacts.data.contacts.single().topics)
-        assertTrue(e.purges.topicPurges.isEmpty())
-        assertTrue(e.purges.contactPurges.isEmpty())
-    }
-
-    // 请求在途时用户把它要引用的话题并掉了:回复引用的还是并掉的那个,算到并进去的那个上,不当成「被删了」丢掉
-    @Test fun aReplyCitingATopicMergedMeanwhileCountsOnTheOther() = runTest {
-        val e = Env(this)
-        e.model.reply = { newTopic("n1") }
-        e.post(count = 12)
-        e.model.reply = { newTopic("n1", label = "Trails") }
-        e.post(count = 12)
-        val hiking = e.store.data.topics.single { it.label == "Hiking" }.id
-        val trails = e.store.data.topics.single { it.label == "Trails" }.id
-        wait(LearnTuning.DAY_MS)
-        e.model.gate = CompletableDeferred()
-        e.post(count = 12)
-        assertEquals(3, e.model.calls.size)
-        // 这次给模型看的话题里「Hiking」是第几个
-        val lines = e.model.input(2).lines()
-        val ref = lines[lines.indexOf("Hiking") - 1].substringAfter("[").substringBefore("]")
-        e.model.reply = { """{"signals":[{"ids":["n1"],"topic":"$ref"}]}""" }
-        e.runner.mergeTopic(hiking, trails)
-        e.model.gate!!.complete(Unit)
-        runCurrent()
-        val t = e.store.data.topics.single()
-        assertEquals(trails, t.id)
-        assertEquals(2, t.days)
-        assertFalse(LearnDrop.NotApplied in e.runner.state.value.feed.getValue("com.shop").dropped)
-    }
-
     @Test fun unreadableContactStoreDoesNotBlockTopics() = runTest {
         val e = Env(this)
         e.contacts.failLoad = true
@@ -1072,8 +725,6 @@ class LearnRunnerTest {
         assertEquals(1, e.model.calls.size)
         assertTrue(e.model.input(0).lines().contains("Contacts: off"))
         assertEquals(1, e.store.data.topics.size)
-        assertEquals(0, e.contacts.saves)
-        e.runner.open()
         assertEquals(0, e.contacts.saves)
     }
 
@@ -1122,131 +773,14 @@ class LearnRunnerTest {
         val e = Env(this)
         e.store.data = seededTopics()
         e.contacts.data = seededContacts()
-        e.runner.open()
+        e.runner.loadedPool(); e.runner.loadedContacts()
         e.store.failSave = true; e.contacts.failSave = true
         e.runner.clearAll()
         assertEquals(1, e.store.wipes)
         assertEquals(1, e.contacts.wipes)
         assertTrue(e.store.data.topics.isEmpty())
         assertTrue(e.contacts.data.contacts.isEmpty())
-        assertTrue(e.runner.topics.value.isEmpty())
-    }
-
-    // 关掉「敏感类推断」并删除时读不出来:记下来,读得出来时先补删(进程没了也还记着:记在 LearnPurges 里)
-    @Test fun sensitiveDeleteIsMadeUpWhenTheStoresCanBeReadAgain() = runTest {
-        val e = Env(this)
-        e.store.data = seededTopics()
-        e.contacts.data = seededContacts()
-        e.store.failLoad = true; e.contacts.failLoad = true
-        e.runner.deleteSensitive()
-        assertEquals(2, e.store.data.topics.size)
-        assertEquals(setOf(LearnRunner.PURGE_SENSITIVE), e.purges.topicPurges)
-        assertEquals(setOf(LearnRunner.PURGE_SENSITIVE), e.purges.contactPurges)
-        // 换一个进程(新的 LearnRunner、同一份记录):一读出来就补删,还没等到任何别的操作
-        e.store.failLoad = false; e.contacts.failLoad = false
-        val again = LearnRunner(
-            TriageHooks(target = { target }, model = { null }, tokensToday = { 0 }, callsToday = { 0 },
-                usageVersion = { MutableStateFlow(0L) }, busy = MutableStateFlow(false)),
-            on = { true }, consent = { null }, budgetLimit = { 1 }, language = { "English" }, eligible = { true }, sensitive = { false },
-            store = e.store, contactStore = e.contacts, purges = e.purges, clock = { e.now() },
-        )
-        again.open()
-        assertEquals(listOf("Hiking"), e.store.data.topics.map { it.label })
-        assertTrue(e.contacts.data.contacts.none { ContactRelation.Partner in it.relationVotes })
-        assertEquals(2, e.contacts.data.contacts.size)
-        assertEquals(emptySet<String>(), e.purges.topicPurges)
-        assertEquals(emptySet<String>(), e.purges.contactPurges)
-    }
-
-    // 「清掉这个 App 的」也一样;只有一份读不出来时,读得出来的那份当场清
-    @Test fun clearAppIsMadeUpForTheStoreThatCouldNotBeRead() = runTest {
-        val e = Env(this)
-        e.store.data = seededTopics()
-        e.contacts.data = seededContacts()
-        e.contacts.failLoad = true
-        e.runner.clearApp("com.chat")
-        assertEquals(mapOf("Hiking" to setOf("com.shop")), e.store.data.topics.associate { it.label to it.evidence.keys })
-        assertEquals(emptySet<String>(), e.purges.topicPurges)
-        assertEquals(setOf("com.chat"), e.purges.contactPurges)
-        assertEquals(2, e.contacts.data.contacts.size)
-        e.contacts.failLoad = false
-        e.runner.open()
-        assertEquals(listOf("Bob"), e.contacts.data.contacts.map { it.name })
-        assertEquals(emptySet<String>(), e.purges.contactPurges)
-    }
-
-    // 删了却没存上:还记着(这时进程没了,下次读出来会补做)
-    @Test fun aPurgeThatCouldNotBeSavedStaysPending() = runTest {
-        val e = Env(this)
-        e.store.data = seededTopics()
-        e.contacts.data = seededContacts()
-        e.store.failSave = true; e.contacts.failSave = true
-        e.runner.clearApp("com.chat")
-        assertEquals(setOf("com.chat"), e.purges.topicPurges)
-        assertEquals(setOf("com.chat"), e.purges.contactPurges)
-        assertEquals(listOf("Hiking"), e.runner.topics.value.map { it.label })
-        assertEquals(listOf("Bob"), e.runner.contactsView.value.contacts.map { it.name })
-        // 文件里还是旧的
-        assertEquals(2, e.store.data.topics.size)
-        assertEquals(2, e.contacts.data.contacts.size)
-    }
-
-    // 删了、当时没存上、后来存上了:不再记着。否则下次启动会再删一遍,把这之后新攒的也删掉
-    @Test fun aPurgeIsNotRepeatedOnceItReachedTheDisk() = runTest {
-        val e = Env(this)
-        e.store.data = seededTopics()
-        e.contacts.data = seededContacts()
-        e.store.failSave = true; e.contacts.failSave = true
-        e.runner.clearApp("com.chat")
-        // 存盘好了;这个 App 之后又攒出了新的话题和联系人
-        e.store.failSave = false; e.contacts.failSave = false
-        e.model.reply = { aliceReply }
-        e.chat("a", "Alice", count = 12)
-        assertEquals(emptySet<String>(), e.purges.topicPurges)
-        assertEquals(emptySet<String>(), e.purges.contactPurges)
-        assertEquals(setOf("com.shop", "com.chat"), e.store.data.topics.single().evidence.keys)
-        assertEquals(setOf("Alice", "Bob"), e.contacts.data.contacts.map { it.name }.toSet())
-        // 换一个进程再打开:新攒的还在
-        val again = LearnRunner(
-            TriageHooks(target = { target }, model = { null }, tokensToday = { 0 }, callsToday = { 0 },
-                usageVersion = { MutableStateFlow(0L) }, busy = MutableStateFlow(false)),
-            on = { true }, consent = { null }, budgetLimit = { 1 }, language = { "English" }, eligible = { true }, sensitive = { false },
-            store = e.store, contactStore = e.contacts, purges = e.purges, clock = { e.now() },
-        )
-        again.open()
-        assertEquals(setOf("com.shop", "com.chat"), e.store.data.topics.single().evidence.keys)
-        assertEquals(setOf("Alice", "Bob"), e.contacts.data.contacts.map { it.name }.toSet())
-    }
-
-    // 同一个进程里对同一个 App 再点一次「清掉」:照样再删(上一次之后内存里可能又攒了新的)
-    @Test fun askingAgainPurgesAgain() = runTest {
-        val e = Env(this)
-        e.runner.open()
-        e.model.reply = { aliceReply }
-        e.chat("a", "Alice", count = 12)
-        e.runner.clearApp("com.chat")
-        assertTrue(e.store.data.topics.isEmpty())
-        e.chat("a", "Alice", count = 12)
-        assertEquals(1, e.store.data.topics.size)
-        e.runner.clearApp("com.chat")
-        assertTrue(e.store.data.topics.isEmpty())
-        assertTrue(e.contacts.data.contacts.isEmpty())
-        assertEquals(emptySet<String>(), e.purges.topicPurges)
-    }
-
-    // 用户删了东西:读不出来时另存的旧文件(里面可能还有刚删的)一并删掉
-    @Test fun deletionsDropTheSetAsideCopies() = runTest {
-        val e = Env(this)
-        e.store.data = seededTopics()
-        e.contacts.data = seededContacts()
-        fun copies() { e.store.brokenCopies = 1; e.contacts.brokenCopies = 1 }
-        fun gone() = e.store.brokenCopies == 0 && e.contacts.brokenCopies == 0
-        copies(); e.runner.open(); assertFalse("只是打开页面不删", gone())
-        e.runner.deleteTopic("ka"); assertTrue(gone())
-        copies(); e.runner.deleteContact("c2"); assertTrue(gone())
-        copies(); e.runner.clearApp("com.chat"); assertTrue(gone())
-        copies(); e.runner.deleteSensitive(); assertTrue(gone())
-        copies(); e.runner.clearAll(); assertTrue(gone())
+        assertTrue(e.runner.topicsNow.isEmpty())
     }
 
     // ---- 通知日志(通知原文,「当日消息归纳」用) ----
@@ -1255,22 +789,19 @@ class LearnRunnerTest {
         e.locked.value = true; runCurrent(); e.locked.value = false; runCurrent()
     }
 
-    // 只有「当日消息归纳」开着才记,而且只记归纳收的那些 App
-    @Test fun journalTakesOnlyWhatLearningTakesAndOnlyWhenDigestIsOn() = runTest {
+    // 通知原文只记归纳收的那些 App;总开关关着时一条都不记
+    @Test fun journalTakesOnlyWhatLearningTakes() = runTest {
         val e = Env(this)
-        e.post(pkg = "com.shop")
-        assertEquals(0, e.runner.state.value.journal)
         e.digest = true
         e.optOut += "com.bank"
         e.post(pkg = "com.shop", count = 2)
         e.post(pkg = "com.bank")
         assertEquals(2, e.runner.state.value.journal)
-        // 归纳关着时一条都不记
         e.on = false
         e.post(pkg = "com.shop")
         e.on = true
         lockAndUnlock(e)
-        assertEquals(listOf("text 2", "text 3"), e.journal.texts)
+        assertEquals(listOf("text 1", "text 2"), e.journal.texts)
     }
 
     // 不定时存盘:锁屏时存;攒够 20 段存一次;不再看守时存
@@ -1315,14 +846,14 @@ class LearnRunnerTest {
         val again = LearnRunner(
             TriageHooks(target = { target }, model = { null }, tokensToday = { 0 }, callsToday = { 0 },
                 usageVersion = { MutableStateFlow(0L) }, busy = MutableStateFlow(false)),
-            on = { true }, consent = { TriageConsent.of(target) }, budgetLimit = { 1 }, language = { "English" }, eligible = { true }, sensitive = { false },
-            store = e.store, digest = { true }, journalStore = e.journal, clock = { e.now() },
+            on = { true }, consent = { TriageConsent.of(target) }, budgetLimit = { 1 }, language = { "English" }, eligible = { true },
+            store = e.store, journalStore = e.journal, clock = { e.now() },
         )
         again.capture(NoticeRecord("k", "com.chat", e.now() + 5, "家长群", "明天开会", sender = "王老师", group = true))
         again.capture(NoticeRecord("k", "com.chat", e.now() + 9, "家长群", "收到", sender = "李老师", group = true))
         assertEquals(3, again.state.value.journal)
-        // 清掉另一个 App 的:有改动,存一次盘(这个实例没在看守,没有锁屏来触发存盘)
-        again.clearApp("com.gone")
+        // 另一个 App 不再归纳:有改动,存一次盘(这个实例没在看守,没有锁屏来触发存盘)
+        again.forgetApps(setOf("com.gone"))
         assertEquals(listOf("王老师" to "明天开会", "李老师" to "收到"), e.journal.data!!.entries.map { it.sender to it.text })
     }
 
@@ -1331,9 +862,9 @@ class LearnRunnerTest {
         TriageHooks(target = { target }, model = { null }, tokensToday = { 0 }, callsToday = { 0 },
             usageVersion = { MutableStateFlow(0L) }, busy = MutableStateFlow(false)),
         on = { true }, consent = { TriageConsent.of(target) }, budgetLimit = { 1 }, language = { "English" },
-        eligible = { it !in e.optOut }, sensitive = { false },
+        eligible = { it !in e.optOut },
         store = e.store, contactStore = e.contacts, purges = e.purges,
-        digest = { true }, journalStore = e.journal, digestStore = e.digestStore, clock = { e.now() }, zone = { ZoneOffset.UTC },
+        journalStore = e.journal, digestStore = e.digestStore, clock = { e.now() }, zone = { ZoneOffset.UTC },
     )
 
     private fun rawApps(e: Env) = e.journal.data?.entries.orEmpty().map { it.packageName }
@@ -1386,51 +917,6 @@ class LearnRunnerTest {
         assertTrue(e.purges.journalPurges.isEmpty())
     }
 
-    // 「清掉这个 App 的」时原文读不出来:整份删;连删也删不掉的话记着这个 App,读得出来时补做
-    @Test fun clearingAnAppWhileTheJournalCanNeitherBeReadNorDeletedIsReplayedLater() = runTest {
-        val e = Env(this)
-        e.journal.data = NoticeJournalData(sinceMs = e.now() - 2_000, entries = listOf(
-            NoticeEntry("com.a", e.now() - 1_000, "旧会话", text = "要清掉的"),
-            NoticeEntry("com.b", e.now() - 900, "别的", text = "别的 App 的"),
-        ))
-        e.digest = true
-        e.journal.failLoad = true
-        e.journal.failWipe = true
-        e.runner.clearApp("com.a")
-        // 读不出来时本来是整份删;删不掉,记着的就是「全清」
-        assertEquals(setOf(":all"), e.purges.journalPurges)
-        e.journal.failLoad = false
-        e.journal.failWipe = false
-        assertTrue(newProcess(e).notices(e.now() - 10_000, e.now() + 1)!!.entries.isEmpty())
-        assertTrue(e.journal.data!!.entries.isEmpty())
-        assertTrue(e.purges.journalPurges.isEmpty())
-        // 删得掉的时候整份删了,就没有要补做的
-        val e2 = Env(this)
-        e2.journal.data = NoticeJournalData(sinceMs = e2.now() - 2_000, entries = listOf(NoticeEntry("com.a", e2.now() - 1_000, "旧会话", text = "要清掉的")))
-        e2.digest = true
-        e2.journal.failLoad = true
-        e2.runner.clearApp("com.a")
-        assertEquals(1, e2.journal.wipes)
-        assertTrue(e2.purges.journalPurges.isEmpty())
-    }
-
-    // 页面要知道还留着哪些 App 的通知原文(只有包名):只有原文、还没归纳出东西的 App 也得能单独清掉
-    @Test fun stateListsTheAppsThatStillHaveRawText() = runTest {
-        val e = Env(this)
-        e.digest = true
-        e.post(pkg = "com.a", count = 2)
-        e.post(pkg = "com.b", count = 1)
-        assertEquals(setOf("com.a", "com.b"), e.runner.state.value.journalApps)
-        e.runner.clearApp("com.a")
-        assertEquals(setOf("com.b"), e.runner.state.value.journalApps)
-        // 换一个进程、没在看守:打开内容页时把原文读出来,页面上照样列得出
-        lockAndUnlock(e)
-        val again = newProcess(e)
-        assertEquals(emptySet<String>(), again.state.value.journalApps)
-        again.open()
-        assertEquals(setOf("com.b"), again.state.value.journalApps)
-    }
-
     // 清空全部时,有一份既读不出来、文件也删不掉:不能当成清掉了。记一个「全清」,读得出来时照它清空
     @Test fun clearAllThatCouldNotWipeAFileIsFinishedWhenItLoadsAgain() = runTest {
         val e = Env(this)
@@ -1454,62 +940,16 @@ class LearnRunnerTest {
         e.journal.failLoad = false; e.journal.failWipe = false
         e.digestStore.failLoad = false; e.digestStore.failWipe = false
         val again = newProcess(e)
-        again.open()
-        assertTrue(again.topics.value.isEmpty())
-        assertTrue(again.contactsView.value.contacts.isEmpty())
-        assertTrue(again.digestDays.value.isEmpty())
+        again.loadAll()
+        assertTrue(again.topicsNow.isEmpty())
+        assertTrue(again.contacts.value.isEmpty())
+        assertTrue(again.daysNow.isEmpty())
         assertEquals(0, again.state.value.journal)
         assertTrue(e.store.data.topics.isEmpty())
         assertTrue(e.contacts.data.contacts.isEmpty())
         assertTrue(e.journal.data!!.entries.isEmpty())
         assertTrue(e.digestStore.data.days.isEmpty())
         for (left in listOf(e.purges.topicPurges, e.purges.contactPurges, e.purges.journalPurges, e.purges.digestPurges)) assertTrue(left.isEmpty())
-    }
-
-    // 单删一个联系人没存上(内存里已经空了,文件里还在),再清空全部:内存是空的也得把文件清掉,不能只把待删划掉
-    @Test fun clearAllAfterAnUnsavedContactDeleteStillCleansTheFile() = runTest {
-        fun seeded() = Env(this).also {
-            it.contacts.data = ContactPoolData(contacts = listOf(ObservedContact("c1", "com.a", "张三", 1L, start, days = listOf(20_000L))))
-        }
-        // 清空时存储已经好了:存上空的,不再记着
-        seeded().let { e ->
-            e.contacts.failSave = true
-            e.runner.deleteContact("c1")
-            assertEquals(setOf(":contact:c1"), e.purges.contactPurges)
-            assertEquals("没存上,文件里还在", 1, e.contacts.data.contacts.size)
-            e.contacts.failSave = false
-            e.runner.clearAll()
-            assertTrue(e.contacts.data.contacts.isEmpty())
-            assertTrue(e.purges.contactPurges.isEmpty())
-            val again = newProcess(e)
-            again.open()
-            assertTrue(again.contactsView.value.contacts.isEmpty())
-        }
-        // 清空时还是存不上:退到删文件
-        seeded().let { e ->
-            e.contacts.failSave = true
-            e.runner.deleteContact("c1")
-            e.runner.clearAll()
-            assertEquals(1, e.contacts.wipes)
-            assertTrue(e.contacts.data.contacts.isEmpty())
-            assertTrue(e.purges.contactPurges.isEmpty())
-        }
-        // 清空时既存不上也删不掉:待删不能丢,记成「全清」;存储好了之后补清
-        seeded().let { e ->
-            e.contacts.failSave = true
-            e.runner.deleteContact("c1")
-            e.contacts.failWipe = true
-            e.runner.clearAll()
-            assertEquals(setOf(":all"), e.purges.contactPurges)
-            assertEquals(1, e.contacts.data.contacts.size)
-            e.contacts.failSave = false
-            e.contacts.failWipe = false
-            val again = newProcess(e)
-            again.open()
-            assertTrue(again.contactsView.value.contacts.isEmpty())
-            assertTrue(e.contacts.data.contacts.isEmpty())
-            assertTrue(e.purges.contactPurges.isEmpty())
-        }
     }
 
     // 第一次清空全部时联系人既没存上也没删掉,存储好了之后在同一个进程里再清一次:内存早就空了,这一次也要真的把文件清掉
@@ -1541,8 +981,8 @@ class LearnRunnerTest {
             ObservedContact(old("k5", "删掉的群"), "com.chat", "删掉的群", 1L, start, days = listOf(19_999L)),
         ))
         e.purges.contactPurges = setOf(":contact:" + old("k4", "删掉的群"))
-        e.runner.open()
-        val shown = e.runner.contactsView.value.contacts
+        e.runner.loadedContacts()
+        val shown = e.runner.contacts.value
         assertEquals(listOf("家长群"), shown.map { it.name })
         assertEquals(listOf(19_998L, 19_999L, 20_000L), shown.single().days)
         assertTrue(shown.single().established)
@@ -1553,35 +993,9 @@ class LearnRunnerTest {
         // 换一个进程再读:不再动
         val saves = e.contacts.saves
         val again = newProcess(e)
-        again.open()
-        assertEquals(1, again.contactsView.value.contacts.size)
+        again.loadedContacts()
+        assertEquals(1, again.contacts.value.size)
         assertEquals(saves, e.contacts.saves)
-    }
-
-    // 换身份之后没存上(存储满了之类),用户删掉了换好的那一条,也没存上,进程没了。下次读出来的还是换之前的文件:
-    // 记着的删除要作数,同名的那几条不能再换一遍身份就回来
-    @Test fun aDeleteMadeAfterAnUnsavedMigrationStillHolds() = runTest {
-        fun old(key: String, title: String) = com.wangzan101.mika.core.proactive.ContactIdentity.of(
-            "com.chat", key, title, com.wangzan101.mika.core.proactive.ContactIdStrategy.KeyAndTitle)!!.id
-        val e = Env(this)
-        e.contacts.data = ContactPoolData(contacts = listOf(
-            ObservedContact(old("k1", "家长群"), "com.chat", "家长群", 1L, start, days = listOf(19_999L)),
-            ObservedContact(old("k2", "家长群"), "com.chat", "家长群", 1L, start, days = listOf(20_000L)),
-        ))
-        e.contacts.failSave = true
-        e.runner.open()
-        val merged = e.runner.contactsView.value.contacts.single()
-        assertTrue(merged.id.startsWith("t"))
-        e.runner.deleteContact(merged.id)
-        assertEquals(2, e.contacts.data.contacts.size)
-        assertEquals(1, e.purges.contactPurges.size)
-        e.contacts.failSave = false
-        val again = newProcess(e)
-        again.open()
-        assertTrue(again.contactsView.value.contacts.isEmpty())
-        assertTrue(e.contacts.data.contacts.isEmpty())
-        assertTrue(merged.id in e.contacts.data.blocked)
-        assertTrue(e.purges.contactPurges.isEmpty())
     }
 
     // 清空全部正常做完:没有记着的待删(以前记着的也一并划掉)
@@ -1694,7 +1108,7 @@ class LearnRunnerTest {
         assertEquals(1, e.purges.journalPurges.size)
         assertEquals(5, e.journal.data!!.entries.size)
         e.journal.failLoad = false
-        e.runner.open()
+        e.runner.loadedJournal()
         assertEquals(listOf("更早的正常通知", "周边优惠", "之后的正常通知"), e.journal.data!!.entries.map { it.title })
         assertTrue(e.purges.journalPurges.isEmpty())
     }
@@ -1715,7 +1129,7 @@ class LearnRunnerTest {
         assertEquals(1, e.purges.journalPurges.size)
         e.journal.failSave = false
         val again = newProcess(e)
-        again.open()
+        again.loadAll()
         assertEquals(listOf("周边优惠"), e.journal.data!!.entries.map { it.title })
         assertTrue(e.purges.journalPurges.isEmpty())
     }
@@ -1729,17 +1143,12 @@ class LearnRunnerTest {
             return this
         }
         fun apps(e: Env) = e.journal.data?.entries.orEmpty().map { it.packageName }
-        // 取消勾选、在「应用访问」里禁用、「不从它归纳」:都是这个 App 不再归纳,然后重新看一遍
+        // 取消勾选、在「应用访问」里禁用:都是这个 App 不再归纳,然后重新看一遍
         Env(this).seed().let { e ->
             e.optOut += "com.a"
             e.runner.forgetApps(setOf("com.a"))
             assertEquals(listOf("com.b"), apps(e))
             assertEquals(1, e.runner.state.value.journal)
-        }
-        // 清掉这个 App 的
-        Env(this).seed().let { e ->
-            e.runner.clearApp("com.a")
-            assertEquals(listOf("com.b"), apps(e))
         }
         // 清空全部
         Env(this).seed().let { e ->
@@ -1749,16 +1158,7 @@ class LearnRunnerTest {
             assertEquals(emptyList<String>(), apps(e))
             assertEquals(0, e.runner.state.value.journal)
         }
-        // 关掉「当日消息归纳」
-        Env(this).seed().let { e ->
-            lockAndUnlock(e)
-            e.digest = false
-            e.runner.poke()
-            assertEquals(emptyList<String>(), apps(e))
-            assertTrue(e.journal.wipes > 0)
-            assertEquals(0, e.runner.state.value.journal)
-        }
-        // 关掉归纳、关掉主动能力(都走 clear)
+        // 关掉主动能力(走 clear)
         Env(this).seed().let { e ->
             lockAndUnlock(e)
             e.on = false
@@ -1768,7 +1168,7 @@ class LearnRunnerTest {
         }
     }
 
-    // 日志一时读不出来:不记、不存(不拿空的去盖);「清空全部」「清掉这个 App 的」照样把文件删掉
+    // 日志一时读不出来:不记、不存(不拿空的去盖);「清空全部」照样把文件删掉
     @Test fun unreadableJournalIsNeverOverwrittenButCanStillBeWiped() = runTest {
         val e = Env(this)
         e.digest = true
@@ -1780,17 +1180,14 @@ class LearnRunnerTest {
         val again = LearnRunner(
             TriageHooks(target = { target }, model = { null }, tokensToday = { 0 }, callsToday = { 0 },
                 usageVersion = { MutableStateFlow(0L) }, busy = MutableStateFlow(false)),
-            on = { true }, consent = { TriageConsent.of(target) }, budgetLimit = { 1 }, language = { "English" }, eligible = { true }, sensitive = { false },
-            store = e.store, digest = { true }, journalStore = e.journal, clock = { e.now() },
+            on = { true }, consent = { TriageConsent.of(target) }, budgetLimit = { 1 }, language = { "English" }, eligible = { true },
+            store = e.store, journalStore = e.journal, clock = { e.now() },
         )
         val saves = e.journal.saves
         again.capture(NoticeRecord("x", "com.a", e.now(), "t", "new"))
         again.poke()
         assertEquals(saves, e.journal.saves)
         assertEquals(saved, e.journal.data)
-        again.clearApp("com.a")
-        assertEquals(null, e.journal.data)
-        e.journal.data = saved
         again.clearAll()
         assertEquals(null, e.journal.data)
     }
@@ -1815,7 +1212,7 @@ class LearnRunnerTest {
         assertEquals("买的东西发货了", note.text)
         assertEquals("com.shop", note.packageName)
         assertEquals(2, note.count)
-        assertEquals(listOf("买的东西发货了"), e.runner.digestNotes.value.map { it.text })
+        assertEquals(listOf("买的东西发货了"), e.runner.notesNow.map { it.text })
         // 这 20 段记成做过了(原文还留着),不再发
         assertEquals(LearnTuning.NOTES_DUE_COUNT, e.journal.data!!.entries.count { it.noted })
         e.busy.value = true; runCurrent(); e.busy.value = false; runCurrent()
@@ -1885,7 +1282,7 @@ class LearnRunnerTest {
         assertEquals(listOf("买的东西发货了"), e.digestStore.texts)
     }
 
-    // 清除的几条路都带走攒下的句子;关开关不带走(只删通知原文);请求在途时清空的,结果回来不能把清掉的带回来
+    // 清除的几条路都带走攒下的句子;请求在途时清空的,结果回来不能把清掉的带回来
     @Test fun notesFollowEveryPurgePath() = runTest {
         fun seeded(): Env = Env(this).also { e ->
             e.digest = true
@@ -1895,23 +1292,12 @@ class LearnRunnerTest {
             assertEquals(listOf("com.a", "com.b"), e.digestStore.data.notes.map { it.packageName })
         }
         fun apps(e: Env) = e.digestStore.data.notes.map { it.packageName }
-        seeded().let { e -> e.optOut += "com.a"; e.runner.forgetApps(setOf("com.a")); assertEquals(listOf("com.b"), apps(e)); assertEquals(1, e.runner.digestNotes.value.size) }
-        seeded().let { e -> e.runner.clearApp("com.a"); assertEquals(listOf("com.b"), apps(e)) }
-        seeded().let { e -> e.runner.clearAll(); assertEquals(emptyList<String>(), apps(e)); assertTrue(e.runner.digestNotes.value.isEmpty()) }
-        // 关掉「当日消息归纳」、关掉总开关:通知原文删掉,已经写下的句子留着(页面上还看得到、删得掉)
-        seeded().let { e ->
-            e.digest = false; e.runner.poke()
-            assertEquals(listOf("com.a", "com.b"), apps(e)); assertEquals(0, e.digestStore.wipes); assertEquals(null, e.journal.data)
-            assertEquals(2, e.runner.digestNotes.value.size)
-        }
+        seeded().let { e -> e.optOut += "com.a"; e.runner.forgetApps(setOf("com.a")); assertEquals(listOf("com.b"), apps(e)); assertEquals(1, e.runner.notesNow.size) }
+        seeded().let { e -> e.runner.clearAll(); assertEquals(emptyList<String>(), apps(e)); assertTrue(e.runner.notesNow.isEmpty()) }
+        // 关掉总开关那一步(clear):通知原文删掉,已经写下的句子不在这一步删(由随后的 clearAll 清)
         seeded().let { e ->
             e.on = false; e.runner.clear()
             assertEquals(listOf("com.a", "com.b"), apps(e)); assertEquals(0, e.digestStore.wipes); assertEquals(null, e.journal.data)
-        }
-        seeded().let { e ->
-            val id = e.digestStore.data.notes.first().id
-            e.runner.deleteNote(id)
-            assertEquals(listOf("com.b"), apps(e))
         }
         // 在途时清空
         val e = Env(this)
@@ -1927,25 +1313,6 @@ class LearnRunnerTest {
         runCurrent()
         assertTrue(e.digestStore.data.notes.isEmpty())
         assertEquals(null, e.journal.data)
-    }
-
-    // 页面上点开一句分段归纳:给出它那段时间、那个 App 还存着的通知;过了两天的没有了;关掉「当日消息归纳」之后说的是「关着」
-    @Test fun aNotesRawNotificationsCanBeLookedUpWhileTheyLast() = runTest {
-        val e = Env(this)
-        e.digest = true
-        e.model.notesReply = { oneNote }
-        e.post(pkg = "com.shop", count = 20)
-        val note = e.digestStore.data.notes.single()
-        val found = e.runner.rawFor(note) as RawNotices.Found
-        assertTrue(found.entries.isNotEmpty())
-        assertTrue(found.entries.all { it.packageName == "com.shop" && it.atMs in note.fromMs..note.toMs })
-        wait(NoticeJournal.KEEP_MS + 1)
-        assertEquals(RawNotices.Found(emptyList()), e.runner.rawFor(note))
-        e.digest = false
-        assertEquals(RawNotices.Off, e.runner.rawFor(note))
-        e.digest = true
-        e.on = false
-        assertEquals(RawNotices.Off, e.runner.rawFor(note))
     }
 
     // ---- 当日消息归纳的第 2 级:当日归纳 ----
@@ -1980,27 +1347,10 @@ class LearnRunnerTest {
         assertFalse(d.partial)
         assertEquals(listOf("买的东西发货了,今天到"), d.lines.map { it.text })
         assertEquals(listOf("com.shop"), d.lines.single().apps)
-        assertEquals(listOf(20_000L), e.runner.digestDays.value.map { it.day })
+        assertEquals(listOf(20_000L), e.runner.daysNow.map { it.day })
         val calls = e.model.calls.size
         nudge(e)
         assertEquals(calls, e.model.calls.size)
-    }
-
-    // 模型和句子一起给的一句概述存下来给页面用;任务拿不到它(读通知的工具、带进任务的那一段都只从句子里取)
-    @Test fun theBriefIsStoredForThePageAndNeverGivenToTasks() = runTest {
-        val e = withANote()
-        e.model.dayReply = { """{"lines":[{"ids":["s1"],"text":"买的东西发货了"}],"brief":"概述只给页面看"}""" }
-        e.runner.digestToday()
-        runCurrent()
-        assertEquals("概述只给页面看", e.digestStore.data.days.single().brief)
-        assertEquals("概述只给页面看", e.runner.digestDays.value.single().brief)
-        val given = e.runner.digests(DigestLevel.Day)!!
-        assertEquals(listOf("买的东西发货了"), given.digests.single().lines.map { it.text })
-        // 重做时模型没给:不留着上一份的
-        e.model.dayReply = { """{"lines":[{"ids":["s1"],"text":"买的东西发货了"}]}""" }
-        e.runner.digestToday()
-        runCurrent()
-        assertEquals("", e.digestStore.data.days.single().brief)
     }
 
     private val fiveNotes = """{"notes":[""" + (1..5).joinToString(",") { """{"ids":["e$it"],"text":"第 $it 件事"}""" } + "]}"
@@ -2049,57 +1399,16 @@ class LearnRunnerTest {
         assertFalse("完整的那一份照样做了", d.partial)
     }
 
-    // 用户删掉了今天的那一份:不自动做回来(哪怕又来了新句子)
-    @Test fun aDeletedTodayIsNotMadeAgainByItself() = runTest {
-        val e = Env(this)
-        e.digest = true
-        e.model.notesReply = { fiveNotes }
-        e.model.dayReply = { oneLine }
-        e.post(pkg = "com.shop", count = 20)
-        assertTrue(e.digestStore.data.days.single().partial)
-        e.runner.deleteDay(20_000L)
-        runCurrent()
-        val days = e.model.kinds.count { it == "day" }
-        wait(LearnTuning.TODAY_AUTO_INTERVAL_MS)
-        e.post(pkg = "com.shop", count = 20)
-        nudge(e)
-        assertEquals(days, e.model.kinds.count { it == "day" })
-    }
-
     // 建模型时说清要发哪一种请求:回复长的(分段、当日、周、月归纳)不能和判定共用一个短上限
     @Test fun everyRequestSaysWhichKindItIsWhenTheModelIsBuilt() = runTest {
-        val e = withANote()
-        assertEquals(listOf(ProactiveCall.Learn, ProactiveCall.Notes), e.asked)
-        e.model.weekReply = { weekLine }
-        e.model.monthReply = { monthLine }
-        e.runner.digestMonth()
-        runCurrent()
-        assertEquals(listOf("day", "week", "month"), e.model.kinds.takeLast(3))
-        assertEquals(listOf(ProactiveCall.Day, ProactiveCall.Span, ProactiveCall.Span), e.asked.takeLast(3))
-    }
-
-    // 用户点「归纳今天到现在的」:马上做一份标着「到现在为止」的;这一天过完后重做完整的
-    @Test fun todayOnDemandIsPartialAndIsRedoneAfterTheDay() = runTest {
-        val e = withANote()
-        e.runner.digestToday()
-        runCurrent()
-        assertEquals("day", e.model.kinds.last())
-        assertTrue(e.digestStore.data.days.single().partial)
-        // 再点一次才再做;今天没有句子时点了不发请求
-        val calls = e.model.calls.size
+        val e = withADay()
+        assertEquals(listOf(ProactiveCall.Learn, ProactiveCall.Notes), e.asked.take(2))
+        assertEquals(ProactiveCall.Day, e.asked.last())
+        // 过完这一周:做周归纳
+        wait(2 * LearnTuning.DAY_MS)
         nudge(e)
-        assertEquals(calls, e.model.calls.size)
-        e.model.dayReply = { """{"lines":[{"ids":["s1"],"text":"完整的一份"}]}""" }
-        wait(LearnTuning.DAY_MS)
-        nudge(e)
-        val d = e.digestStore.data.days.single()
-        assertFalse(d.partial)
-        assertEquals(listOf("完整的一份"), d.lines.map { it.text })
-        val empty = Env(this)
-        empty.digest = true
-        empty.runner.digestToday()
-        runCurrent()
-        assertTrue(empty.model.calls.isEmpty())
+        assertEquals("week", e.model.kinds.last())
+        assertEquals(ProactiveCall.Span, e.asked.last())
     }
 
     // 那一天还有没做过分段归纳的通知:先做分段归纳,再做当日归纳
@@ -2127,27 +1436,19 @@ class LearnRunnerTest {
         assertTrue(e.digestStore.data.days.isEmpty())
     }
 
-    // 清除路径:清掉这个 App 的、清空全部都带走当日归纳;关掉「当日消息归纳」不带走;请求在途时清空的不会写回来;可以单删一天
+    // 清除路径:这个 App 不再归纳、清空全部都带走当日归纳;请求在途时清空的不会写回来
     @Test fun dayDigestFollowsThePurgePaths() = runTest {
         fun TestScope.made(): Env = withANote().also { e ->
             wait(LearnTuning.DAY_MS)
             nudge(e)
             assertEquals(1, e.digestStore.data.days.single().lines.size)
         }
-        made().let { e -> e.runner.clearApp("com.shop"); assertTrue(e.digestStore.data.days.single().lines.isEmpty()) }
-        made().let { e -> e.digest = false; e.runner.poke(); assertEquals(1, e.digestStore.data.days.single().lines.size); assertEquals(1, e.runner.digestDays.value.size) }
+        made().let { e -> e.runner.forgetApps(setOf("com.shop")); assertTrue(e.digestStore.data.days.single().lines.isEmpty()) }
         made().let { e -> e.runner.clearAll(); assertTrue(e.digestStore.data.days.isEmpty()) }
-        // (同一个测试里几个环境共用一个虚拟时钟,这一份的那一天不是第一天)
-        made().let { e ->
-            e.runner.deleteDay(e.digestStore.data.days.single().day)
-            // 留下的只是「删掉了」的记号:没有句子,读的人看不到
-            assertTrue(e.runner.digestDays.value.isEmpty())
-            assertTrue(e.digestStore.data.days.single().let { it.removed && it.lines.isEmpty() })
-        }
         val e = withANote()
+        wait(LearnTuning.DAY_MS)
         e.model.gate = CompletableDeferred()
-        e.runner.digestToday()
-        runCurrent()
+        nudge(e)
         assertTrue(e.runner.requestActive)
         e.runner.clearAll()
         assertFalse(e.runner.requestActive)
@@ -2181,20 +1482,21 @@ class LearnRunnerTest {
         e.post(pkg = "com.mail", count = 20)
         assertEquals(listOf("com.shop", "com.mail"), e.digestStore.data.notes.map { it.packageName })
         e.model.dayReply = { """{"lines":[{"ids":["s1","s2"],"text":"两个 App 合在一起的一句"}]}""" }
+        // 先让归纳话题剩下的那几批发完,在途的才会是当日归纳
+        wait(3_600_000L)
+        nudge(e)
+        assertFalse(e.runner.requestActive)
+        wait(LearnTuning.DAY_MS)
         e.model.gate = CompletableDeferred()
-        e.runner.digestToday()
-        runCurrent()
+        nudge(e)
         assertTrue(e.runner.requestActive)
+        assertEquals("day", e.model.kinds.last())
         e.optOut += "com.mail"
         e.runner.forgetApps(setOf("com.mail"))
-        assertFalse(e.runner.requestActive)
+        // 马上按剩下的重做:只剩一个 App 的句子,合并句里引用的第二句已经不存在,整句不要
         e.model.gate!!.complete(Unit)
         runCurrent()
-        assertTrue(e.digestStore.data.days.isEmpty())
-        // 再要一次:只剩一个 App 的句子,合并句里引用的第二句已经不存在,整句不要
-        e.model.gate = null
-        e.runner.digestToday()
-        runCurrent()
+        assertEquals(1, e.model.cancelled)
         val last = e.model.input(e.model.calls.lastIndex)
         assertTrue("[s1]" in last && "[s2]" !in last)
         assertTrue(e.digestStore.data.days.single().lines.isEmpty())
@@ -2204,7 +1506,7 @@ class LearnRunnerTest {
 
     private fun ObservedTopic.on(vararg apps: Pair<String, List<Long>>) = copy(evidence = apps.toMap())
 
-    // 任务读通知:选了的 App 都给;「当日消息归纳」关着时没有
+    // 任务读通知:选了的 App 都给
     @Test fun noticesForTasksGiveEverySelectedApp() = runTest {
         val e = Env(this)
         e.digest = true
@@ -2226,9 +1528,6 @@ class LearnRunnerTest {
         assertEquals(40, unreadable.entries.size)
         assertTrue(unreadable.notes.isEmpty())
         assertTrue(unreadable.notesUnavailable)
-        e.digestStore.failLoad = false
-        e.digest = false
-        assertEquals(null, e.runner.notices(from, to))
     }
 
     // ---- 当日消息归纳的第 3 级(周)、第 4 级(月) ----
@@ -2271,7 +1570,7 @@ class LearnRunnerTest {
         assertEquals(listOf(20_000L), line.days)
         assertEquals(listOf("com.shop"), line.apps)
         assertEquals(e.digestStore.data.notes.map { it.id }, line.notes)
-        assertEquals(listOf(19_996L), e.runner.digestWeeks.value.map { it.start })
+        assertEquals(listOf(19_996L), e.runner.spansNow(SpanKind.Week).map { it.start })
         val calls = e.model.calls.size
         nudge(e)
         assertEquals(calls, e.model.calls.size)
@@ -2300,55 +1599,10 @@ class LearnRunnerTest {
         assertFalse(m.partial)
         assertEquals(listOf(19_996L), m.lines.single().weeks)
         assertEquals(listOf(20_000L), m.lines.single().days)
-        assertEquals(listOf(19_997L), e.runner.digestMonths.value.map { it.start })
+        assertEquals(listOf(19_997L), e.runner.spansNow(SpanKind.Month).map { it.start })
         val calls = e.model.calls.size
         nudge(e)
         assertEquals(calls, e.model.calls.size)
-    }
-
-    // 用户点「归纳本周到现在的」:今天有新句子就先把今天到现在的做了,再做这一周的;两份都标着「到现在为止」,过完之后各自重做完整的
-    @Test fun weekOnDemandDoesTodayFirstAndIsRedoneAfterTheWeek() = runTest {
-        val e = withANote()
-        e.model.weekReply = { weekLine }
-        e.runner.digestWeek()
-        runCurrent()
-        assertEquals(listOf("day", "week"), e.model.kinds.takeLast(2))
-        assertTrue(e.digestStore.data.days.single().partial)
-        assertTrue(e.digestStore.data.weeks.single().partial)
-        // 再点一次:今天没有新句子,只重做这一周的
-        e.runner.digestWeek()
-        runCurrent()
-        assertEquals(listOf("day", "week", "week"), e.model.kinds.takeLast(3))
-        // 没点的时候不自己做
-        val calls = e.model.calls.size
-        nudge(e)
-        assertEquals(calls, e.model.calls.size)
-        wait(3 * LearnTuning.DAY_MS)
-        nudge(e)
-        assertEquals(listOf("day", "week"), e.model.kinds.takeLast(2))
-        assertFalse(e.digestStore.data.days.single().partial)
-        assertFalse(e.digestStore.data.weeks.single().partial)
-        // 这一周什么都没有时点了不发请求
-        val empty = Env(this)
-        empty.digest = true
-        empty.runner.digestWeek()
-        empty.runner.digestMonth()
-        runCurrent()
-        assertTrue(empty.model.calls.isEmpty())
-    }
-
-    // 用户点「归纳本月到现在的」:今天、本周、本月依次做,都标着「到现在为止」
-    @Test fun monthOnDemandDoesTodayAndTheWeekFirst() = runTest {
-        val e = withANote()
-        e.model.weekReply = { weekLine }
-        e.model.monthReply = { monthLine }
-        e.runner.digestMonth()
-        runCurrent()
-        assertEquals(listOf("day", "week", "month"), e.model.kinds.takeLast(3))
-        val m = e.digestStore.data.months.single()
-        assertTrue(m.partial)
-        assertEquals(19_997L, m.start)
-        assertEquals("十月初买的东西到了", m.lines.single().text)
     }
 
     // 这一周的当日归纳都没有值得说的:不问模型,直接记成做过了(不然上面一级一直等它);月也一样
@@ -2419,101 +1673,6 @@ class LearnRunnerTest {
         assertTrue(e.digestStore.data.weeks.isEmpty())
     }
 
-    // 清除路径:清掉这个 App 的、关掉「当日消息归纳」、清空全部都带走周、月归纳;可以单删一周、一个月;删一句分段归纳,各级里依据它的句子都没了
-    @Test fun spanDigestsFollowThePurgeAndDeletePaths() = runTest {
-        fun TestScope.made(): Env = withANote().also { e ->
-            e.model.weekReply = { weekLine }
-            e.model.monthReply = { monthLine }
-            e.runner.digestMonth()
-            runCurrent()
-            assertEquals(1, e.digestStore.data.weeks.single().lines.size)
-            assertEquals(1, e.digestStore.data.months.single().lines.size)
-        }
-        made().let { e ->
-            e.runner.clearApp("com.shop")
-            assertTrue(e.digestStore.data.weeks.single().lines.isEmpty() && e.digestStore.data.months.single().lines.isEmpty())
-        }
-        // 关掉「当日消息归纳」:周、月归纳留着
-        made().let { e ->
-            e.digest = false
-            e.runner.poke()
-            assertEquals(1, e.digestStore.data.weeks.single().lines.size)
-            assertEquals(1, e.digestStore.data.months.single().lines.size)
-            assertEquals(1, e.runner.digestWeeks.value.size)
-        }
-        made().let { e -> e.runner.clearAll(); assertTrue(e.digestStore.data.weeks.isEmpty() && e.digestStore.data.months.isEmpty()) }
-        made().let { e ->
-            e.runner.deleteNote(e.digestStore.data.notes.single().id)
-            assertTrue(e.digestStore.data.days.single().lines.isEmpty())
-            assertTrue(e.digestStore.data.weeks.single().lines.isEmpty() && e.digestStore.data.months.single().lines.isEmpty())
-        }
-        made().let { e ->
-            val week = e.digestStore.data.weeks.single().start
-            e.runner.deleteSpan(SpanKind.Week, week)
-            assertTrue(e.runner.digestWeeks.value.isEmpty())
-            assertTrue(e.digestStore.data.weeks.single().let { it.removed && it.lines.isEmpty() })
-            assertTrue("月归纳里依据这一周的句子也去掉", e.digestStore.data.months.single().lines.isEmpty())
-            val month = e.digestStore.data.months.single().start
-            e.runner.deleteSpan(SpanKind.Month, month)
-            assertTrue(e.runner.digestMonths.value.isEmpty())
-            assertEquals(setOf(SpanKind.Week to week, SpanKind.Month to month), e.runner.digestRemoved.value)
-        }
-    }
-
-    // 周归纳在途时:清空全部,结果不写回来;其中一个 App 不再归纳,请求取消
-    @Test fun purgesCancelASpanRequestInFlight() = runTest {
-        val e = withANote()
-        e.model.weekReply = { weekLine }
-        e.runner.digestToday()
-        runCurrent()
-        e.model.gate = CompletableDeferred()
-        e.runner.digestWeek()
-        runCurrent()
-        assertEquals("week", e.model.kinds.last())
-        assertTrue(e.runner.requestActive)
-        e.optOut += "com.shop"
-        e.runner.forgetApps(setOf("com.shop"))
-        assertFalse(e.runner.requestActive)
-        e.model.gate!!.complete(Unit)
-        runCurrent()
-        assertTrue(e.digestStore.data.weeks.isEmpty())
-        val f = withANote()
-        f.model.weekReply = { weekLine }
-        f.runner.digestToday()
-        runCurrent()
-        f.model.gate = CompletableDeferred()
-        f.runner.digestWeek()
-        runCurrent()
-        assertTrue(f.runner.requestActive)
-        f.runner.clearAll()
-        assertFalse(f.runner.requestActive)
-        f.model.gate!!.complete(Unit)
-        runCurrent()
-        assertTrue(f.digestStore.data.weeks.isEmpty() && f.digestStore.data.days.isEmpty())
-    }
-
-    // 「本月到现在的」:今天所在的这一周要到下个月才结束时,这一周算下个月的,不放进这个月——只把今天到现在的做了,不做周、月
-    @Test fun monthOnDemandLeavesOutAWeekThatEndsNextMonth() = runTest {
-        val e = Env(this)
-        e.digest = true
-        e.model.notesReply = { oneNote }
-        e.model.dayReply = { oneLine }
-        e.model.weekReply = { weekLine }
-        e.model.monthReply = { monthLine }
-        // 10-30 周三:这一周在 11-03 结束
-        wait(26 * LearnTuning.DAY_MS)
-        e.post(pkg = "com.shop", count = 20)
-        e.runner.digestMonth()
-        runCurrent()
-        assertEquals("day", e.model.kinds.last())
-        assertFalse("week" in e.model.kinds || "month" in e.model.kinds)
-        assertTrue(e.digestStore.data.days.single().partial)
-        assertTrue(e.digestStore.data.weeks.isEmpty() && e.digestStore.data.months.isEmpty())
-        // 没有东西可做的那次点按不留着:之后也不会自己冒出一份本月的
-        nudge(e)
-        assertFalse("week" in e.model.kinds || "month" in e.model.kinds)
-    }
-
     // 任务读存着的归纳:各级新的在前,选了的 App 的句子都给;条件和读通知原文一样
     @Test fun digestsForTasksGiveEverySelectedApp() = runTest {
         val e = Env(this)
@@ -2539,171 +1698,32 @@ class LearnRunnerTest {
         val month = e.runner.digests(DigestLevel.Month)!!.digests.single()
         assertEquals(java.time.LocalDate.of(2024, 9, 30).toEpochDay() to java.time.LocalDate.of(2024, 10, 27).toEpochDay(), month.start to month.end)
         assertTrue(month.partial)
-        e.digest = false
-        assertEquals(null, e.runner.digests(DigestLevel.Week))
     }
 
     // ---- 删了就不再自动做 ----
 
-    // 删掉昨天的当日归纳:不再做回来——那天还有句子、之后又补收到那天的通知也一样;周一也不会拿它去做周归纳
-    @Test fun aDeletedDayDigestIsNotMadeAgain() = runTest {
-        val e = withADay()
-        e.runner.deleteDay(20_000)
-        assertTrue(e.runner.digestDays.value.isEmpty())
-        val days = e.model.kinds.count { it == "day" }
-        nudge(e)
-        assertEquals(days, e.model.kinds.count { it == "day" })
-        // 又补收到周五的通知(发出时间是周五),写成了句子:周五的当日归纳仍然不做
-        repeat(20) { i -> e.runner.capture(NoticeRecord("late$i", "com.mail", start + 20 * 3_600_000L + i, "title", "late $i")) }
-        runCurrent()
-        nudge(e)
-        assertEquals("notes", e.model.kinds.filter { it != "learn" }.last())
-        assertEquals(days, e.model.kinds.count { it == "day" })
-        wait(2 * LearnTuning.DAY_MS)
-        nudge(e)
-        assertFalse("week" in e.model.kinds)
-        assertTrue(e.runner.digestWeeks.value.isEmpty())
-    }
-
-    // 删掉上周的周归纳:不再做回来——之后周日夜里的通知补收进来、周日的当日归纳做了出来,也不带着它重做;月归纳也不会拿它当输入
-    @Test fun aDeletedWeekDigestIsNotMadeAgain() = runTest {
-        val e = withADay()
-        wait(2 * LearnTuning.DAY_MS)
-        nudge(e)
-        assertEquals(1, e.model.kinds.count { it == "week" })
-        e.runner.deleteSpan(SpanKind.Week, 19_996)
-        assertTrue(e.runner.digestWeeks.value.isEmpty())
-        assertEquals(setOf(SpanKind.Week to 19_996L), e.runner.digestRemoved.value)
-        nudge(e)
-        e.model.dayReply = { """{"lines":[{"ids":["s1"],"text":"周日夜里补收到的"}]}""" }
-        wait(60_000)
-        repeat(20) { i -> e.runner.capture(NoticeRecord("late$i", "com.mail", e.now() - LearnTuning.DAY_MS + i, "title", "late $i")) }
-        runCurrent()
-        nudge(e)
-        assertEquals("day", e.model.kinds.filter { it != "learn" }.last())
-        assertEquals(1, e.model.kinds.count { it == "week" })
-        wait(26 * LearnTuning.DAY_MS)
-        nudge(e)
-        assertFalse("month" in e.model.kinds)
-        assertTrue(e.digestStore.data.months.isEmpty())
-    }
-
-    // 删掉本周「到现在为止」的那份:不会自己再出现,这一周过完也不自动做;再点一次才重新做,之后照常在周末补成完整的
-    @Test fun aDeletedCurrentWeekComesBackOnlyWhenAskedAgain() = runTest {
-        val e = withANote()
-        e.model.weekReply = { weekLine }
-        e.runner.digestWeek()
-        runCurrent()
-        assertEquals(1, e.model.kinds.count { it == "week" })
-        e.runner.deleteSpan(SpanKind.Week, 19_996)
-        nudge(e)
-        wait(3 * LearnTuning.DAY_MS)
-        nudge(e)
-        assertEquals(1, e.model.kinds.count { it == "week" })
-        assertTrue(e.runner.digestWeeks.value.isEmpty())
-        // 这时已经是下一周:删掉的那一周没有按钮可点了。另起一个环境看「再点一次」
-        val f = withANote()
-        f.model.weekReply = { weekLine }
-        val thisWeek = DigestPool.weekOf(f.now() / LearnTuning.DAY_MS)
-        f.runner.digestWeek()
-        runCurrent()
-        f.runner.deleteSpan(SpanKind.Week, thisWeek)
-        assertEquals(setOf(SpanKind.Week to thisWeek), f.runner.digestRemoved.value)
-        f.runner.digestWeek()
-        runCurrent()
-        assertEquals(2, f.model.kinds.count { it == "week" })
-        assertTrue(f.runner.digestRemoved.value.isEmpty())
-        assertTrue(f.runner.digestWeeks.value.single().partial)
-    }
-
-    // 刚点了「归纳本周到现在的」还没发出去就删:那一次点按作废,不会过后冒出来
-    @Test fun deletingClearsAQueuedTap() = runTest {
-        val e = withANote()
-        e.model.weekReply = { weekLine }
-        e.model.monthReply = { monthLine }
-        e.runner.digestToday()
-        runCurrent()
-        e.busy.value = true
-        runCurrent()
-        e.runner.digestMonth()
-        runCurrent()
-        assertFalse("week" in e.model.kinds || "month" in e.model.kinds)
-        e.runner.deleteSpan(SpanKind.Week, 19_996)
-        e.runner.deleteSpan(SpanKind.Month, 19_997)
-        e.busy.value = false
-        runCurrent()
-        assertFalse("week" in e.model.kinds || "month" in e.model.kinds)
-    }
-
-    // 用户单独删掉的话题:模型之后再新起同名的不收,页面上有个数,丢弃原因里记着;重新允许之后可以再学。清空全部不算
-    @Test fun aDeletedTopicIsNotLearnedAgain() = runTest {
-        val e = Env(this)
-        e.model.reply = { newTopic("n1", "n2") }
-        e.post(count = LearnTuning.DUE_COUNT)
-        e.runner.deleteTopic(e.store.data.topics.single().id)
-        assertEquals(1, e.runner.topicsBlocked.value)
-        assertEquals(1, e.store.data.blocked.size)
-        e.post(count = LearnTuning.DUE_COUNT)
-        assertEquals(2, e.model.calls.size)
-        assertTrue(e.store.data.topics.isEmpty())
-        assertEquals(1, e.runner.state.value.feed.getValue("com.shop").dropped[LearnDrop.Blocked])
-        e.runner.allowDeletedTopics()
-        assertEquals(0, e.runner.topicsBlocked.value)
-        assertTrue(e.store.data.blocked.isEmpty())
-        e.post(count = LearnTuning.DUE_COUNT)
-        assertEquals(listOf("Hiking"), e.store.data.topics.map { it.label })
-        // 清空全部是重来:不记
-        e.runner.clearAll()
-        assertEquals(0, e.runner.topicsBlocked.value)
-        e.post(count = LearnTuning.DUE_COUNT)
-        assertEquals(listOf("Hiking"), e.store.data.topics.map { it.label })
-    }
-
-    // 本周的归纳被删掉之后点「归纳本月到现在的」:不顺带把本周的做回来;这个月没有别的周可用,也就不做
-    @Test fun monthOnDemandDoesNotBringBackADeletedWeek() = runTest {
-        val e = withANote()
-        e.model.weekReply = { weekLine }
-        e.model.monthReply = { monthLine }
-        e.runner.digestWeek()
-        runCurrent()
-        assertEquals(1, e.model.kinds.count { it == "week" })
-        e.runner.deleteSpan(SpanKind.Week, 19_996)
-        e.runner.digestMonth()
-        runCurrent()
-        assertEquals(1, e.model.kinds.count { it == "week" })
-        assertFalse("month" in e.model.kinds)
-        assertEquals(setOf(SpanKind.Week to 19_996L), e.runner.digestRemoved.value)
-        assertTrue(e.runner.digestWeeks.value.isEmpty() && e.runner.digestMonths.value.isEmpty())
-        // 今天的当日归纳被删掉之后点「归纳本周到现在的」:同样不把今天的做回来
-        val f = withANote()
-        f.model.weekReply = { weekLine }
-        f.runner.digestToday()
-        runCurrent()
-        val today = f.now() / LearnTuning.DAY_MS
-        f.runner.deleteDay(today)
-        val days = f.model.kinds.count { it == "day" }
-        f.runner.digestWeek()
-        runCurrent()
-        assertEquals(days, f.model.kinds.count { it == "day" })
-        assertFalse("week" in f.model.kinds)
-        assertTrue(f.runner.digestDays.value.isEmpty())
-    }
-
     // ---- 开关关着时:已经归纳出的东西还留着,清除、删除、到期照样做 ----
 
     /** 有句子、当日、周、月归纳各一份的环境。 */
-    private fun TestScope.withEveryLevel(): Env = withANote().also { e ->
-        e.model.weekReply = { weekLine }
-        e.model.monthReply = { monthLine }
-        e.runner.digestMonth()
-        runCurrent()
-        assertEquals(1, e.digestStore.data.months.single().lines.size)
+    /** 句子、当日、周、月归纳各存着一份的环境(都是 com.shop 的,今天、这一周、这个月「到现在为止」的)。 */
+    private fun TestScope.withEveryLevel(): Env = Env(this).also { e ->
+        e.digest = true
+        e.model.notesReply = { oneNote }
+        val at = e.now()
+        fun line(text: String) = listOf(DigestLine(text, notes = listOf("d1"), apps = listOf("com.shop")))
+        e.digestStore.data = DigestData(
+            notes = listOf(DigestNote("d1", "com.shop", 20_000L, at, at, 1, text = "店里的一句", madeAtMs = at)),
+            days = listOf(DayDigest(20_000, at, line("今天店里的"), partial = true)),
+            weeks = listOf(SpanDigest(DigestPool.weekOf(20_000), at, line("这一周店里的"), partial = true)),
+            months = listOf(SpanDigest(DigestPool.monthOf(20_000), at, line("这个月店里的"), partial = true)),
+        )
     }
 
-    // 关掉总开关(同意随之没了):请求取消,通知原文和没处理完的清掉;句子和各级归纳留着,也不再发任何请求
+    // 关掉总开关那一步(clear;同意随之没了):请求取消,通知原文和没处理完的清掉;句子和各级归纳不在这一步删,也不再发任何请求
     @Test fun turningTheFeatureOffKeepsWhatWasDistilled() = runTest {
         val e = withEveryLevel()
         e.post(pkg = "com.shop", count = 3)
+        lockAndUnlock(e)
         assertTrue(e.journal.data!!.entries.isNotEmpty())
         e.on = false
         e.consent = null
@@ -2715,64 +1735,11 @@ class LearnRunnerTest {
         assertEquals(1, e.digestStore.data.months.single().lines.size)
         assertEquals(0, e.digestStore.wipes)
         val calls = e.model.calls.size
-        e.runner.digestToday(); e.runner.digestWeek(); e.runner.digestMonth()
         e.post(pkg = "com.shop", count = 20)
         nudge(e)
         assertEquals(calls, e.model.calls.size)
         // 关着的时候工具也读不到
         assertEquals(null, e.runner.digests(DigestLevel.Day))
-    }
-
-    // 关着的时候(总开关关着,或「当日消息归纳」关着):清掉某个 App、把它调成不再归纳、单删、清空全部,都照样去掉各级里的句子
-    @Test fun purgesAndDeletesWorkWhileSwitchedOff() = runTest {
-        for (off in listOf<(Env) -> Unit>({ it.on = false; it.consent = null; it.runner.clear() }, { it.digest = false; it.runner.poke() })) {
-            withEveryLevel().let { e ->
-                off(e)
-                e.runner.clearApp("com.shop")
-                assertTrue(e.digestStore.data.notes.isEmpty())
-                assertTrue(e.digestStore.data.days.single().lines.isEmpty())
-                assertTrue(e.digestStore.data.weeks.single().lines.isEmpty() && e.digestStore.data.months.single().lines.isEmpty())
-            }
-            withEveryLevel().let { e ->
-                off(e)
-                e.optOut += "com.shop"
-                e.runner.forgetApps(setOf("com.shop"))
-                assertTrue(e.digestStore.data.notes.isEmpty())
-                assertTrue(e.digestStore.data.weeks.single().lines.isEmpty() && e.digestStore.data.months.single().lines.isEmpty())
-            }
-            withEveryLevel().let { e ->
-                off(e)
-                e.runner.deleteNote(e.digestStore.data.notes.single().id)
-                assertTrue(e.digestStore.data.days.single().lines.isEmpty())
-                assertTrue(e.digestStore.data.weeks.single().lines.isEmpty() && e.digestStore.data.months.single().lines.isEmpty())
-            }
-            withEveryLevel().let { e ->
-                off(e)
-                e.runner.deleteSpan(SpanKind.Week, e.digestStore.data.weeks.single().start)
-                assertTrue(e.runner.digestWeeks.value.isEmpty())
-                assertTrue(e.digestStore.data.months.single().lines.isEmpty())
-            }
-            withEveryLevel().let { e ->
-                off(e)
-                e.runner.clearAll()
-                assertTrue(e.digestStore.data.notes.isEmpty() && e.digestStore.data.days.isEmpty() && e.digestStore.data.weeks.isEmpty() && e.digestStore.data.months.isEmpty())
-            }
-        }
-    }
-
-    // 关着的时候期限照算:打开页面时,过了期的句子和归纳照样删
-    @Test fun expiryStillRunsWhileSwitchedOff() = runTest {
-        val e = withEveryLevel()
-        e.digest = false
-        e.runner.poke()
-        wait((LearnTuning.NOTES_KEEP_DAYS + 2) * LearnTuning.DAY_MS)
-        e.runner.open()
-        assertTrue(e.digestStore.data.notes.isEmpty())
-        assertEquals(1, e.digestStore.data.days.size)
-        wait(LearnTuning.DAYS_KEEP * LearnTuning.DAY_MS)
-        e.runner.open()
-        assertTrue(e.digestStore.data.days.isEmpty())
-        assertEquals(1, e.digestStore.data.weeks.size)
     }
 
     // 总开关开着、但用户还没同意过把通知发给模型(没配模型时打开的):归纳这边什么都不攒,原文也不落盘;
@@ -2829,32 +1796,9 @@ class LearnRunnerTest {
         f.runner.forgetApps(setOf("com.shop"))
         assertEquals(setOf("com.shop"), f.purges.digestPurges)
         f.digestStore.failLoad = false
-        f.runner.open()
+        f.runner.loadedDigest()
         assertTrue(f.digestStore.data.days.single().lines.isEmpty())
         assertTrue(f.purges.digestPurges.isEmpty())
-    }
-
-    // 「清空来自某 App 的」:它正在发的那一批取消,回复回来不把话题加回去;缓冲里它还没发的也去掉,过后不会再发给模型
-    @Test fun clearingAnAppStopsItsBatchAndDropsItsPendingEvents() = runTest {
-        val e = Env(this)
-        e.model.reply = { newTopic("n1", "n2") }
-        e.model.gate = CompletableDeferred()
-        e.post(pkg = "com.shop", count = LearnTuning.DUE_COUNT + 5)
-        e.post(pkg = "com.other", count = 2)
-        assertTrue(e.runner.requestActive)
-        assertEquals(listOf("com.shop"), e.model.packages())
-        e.runner.clearApp("com.shop")
-        assertFalse(e.runner.requestActive)
-        e.model.gate!!.complete(Unit)
-        runCurrent()
-        assertTrue(e.store.data.topics.isEmpty())
-        // 剩下的只有另一个 App 的那两条
-        assertEquals(2, e.runner.state.value.pending)
-        e.model.gate = null
-        wait(LearnTuning.DUE_AGE_MS + 1)
-        e.post(pkg = "com.other")
-        assertEquals(listOf("com.shop", "com.other"), e.model.packages())
-        assertFalse(e.model.input(1).contains("com.shop"))
     }
 
     // 「清空全部」:正在发的那一批取消、结果不写回,缓冲清空
@@ -2876,34 +1820,6 @@ class LearnRunnerTest {
         assertEquals(1, e.model.calls.size)
     }
 
-    // 「清空来自某 App 的」时归纳那份读不出来(密钥库一时不可用):不整份删(里面有留两年的月归纳),记下来;
-    // 读得出来时补做,做完、存上了就不再记着——之后新攒的不受影响
-    @Test fun clearingAnAppWhileDigestsAreUnreadableIsDoneLaterNotByWipingEverything() = runTest {
-        val e = Env(this)
-        e.digest = true
-        e.digestStore.data = DigestData(
-            days = listOf(DayDigest(19_990, start, listOf(DigestLine("购物的一句", apps = listOf("com.shop")), DigestLine("聊天的一句", apps = listOf("com.chat"))))),
-            months = listOf(SpanDigest(19_967, start, listOf(DigestLine("两个合起来的", apps = listOf("com.shop", "com.chat")), DigestLine("只有聊天的", apps = listOf("com.chat"))))),
-        )
-        e.digestStore.failLoad = true
-        e.runner.clearApp("com.shop")
-        assertEquals(0, e.digestStore.wipes)
-        assertEquals(setOf("com.shop"), e.purges.digestPurges)
-        assertEquals(2, e.digestStore.data.days.single().lines.size)
-        e.digestStore.failLoad = false
-        e.runner.open()
-        assertEquals(listOf("聊天的一句"), e.digestStore.data.days.single().lines.map { it.text })
-        assertEquals(listOf("只有聊天的"), e.digestStore.data.months.single().lines.map { it.text })
-        assertTrue(e.purges.digestPurges.isEmpty())
-        // 清空全部时,记着的也一并清掉
-        val f = Env(this)
-        f.digestStore.failLoad = true
-        f.runner.clearApp("com.shop")
-        assertEquals(setOf("com.shop"), f.purges.digestPurges)
-        f.runner.clearAll()
-        assertTrue(f.purges.digestPurges.isEmpty())
-    }
-
     // ---- 删了却没存上:记着,下次读出来时补做;存上了才不再记 ----
 
     /** 同一份存盘、同一份记着的删除,换一个进程。 */
@@ -2911,8 +1827,8 @@ class LearnRunnerTest {
         TriageHooks(target = { target }, model = { null }, tokensToday = { 0 }, callsToday = { 0 },
             usageVersion = { MutableStateFlow(0L) }, busy = e.busy),
         on = { true }, consent = { TriageConsent.of(target) }, budgetLimit = { ProactiveBudget.DEFAULT_DAILY_LIMIT },
-        language = { "English" }, eligible = { true }, sensitive = { false }, store = e.store,
-        contactStore = e.contacts, purges = e.purges, digest = { true }, journalStore = e.journal,
+        language = { "English" }, eligible = { true }, store = e.store,
+        contactStore = e.contacts, purges = e.purges, journalStore = e.journal,
         digestStore = e.digestStore, clock = { e.now() }, zone = { ZoneOffset.UTC },
     )
 
@@ -2930,60 +1846,27 @@ class LearnRunnerTest {
             weeks = listOf(SpanDigest(19_992, at, listOf(DigestLine("上周邮件的", apps = listOf("com.mail"))))),
             months = listOf(SpanDigest(19_967, at, listOf(DigestLine("上月邮件的", apps = listOf("com.mail"))))),
         )
-        e.runner.open()
+        e.runner.loadAll()
     }
 
-    // 清掉某个 App 的、调成不读或低:归纳读得出来、删了却没存上,也要记着(不是只在读不出来时才记)
-    @Test fun purgingAnAppIsRememberedWhenTheDigestCannotBeSaved() = runTest {
-        for (viaTier in listOf(false, true)) {
-            val e = Env(this)
-            seedDigests(e)
-            e.digestStore.failSave = true
-            if (viaTier) e.runner.forgetApps(setOf("com.shop")) else e.runner.clearApp("com.shop")
-            assertTrue("$viaTier", "com.shop" in e.purges.digestPurges)
-            // 这次运行里已经看不到了;文件里还是旧的
-            assertEquals(listOf("邮件的一句"), e.runner.digestNotes.value.map { it.text })
-            assertEquals(2, e.digestStore.data.notes.size)
-            // 换一个进程:读出来时补做,存上了就不再记
-            e.digestStore.failSave = false
-            val again = restarted(e)
-            again.open()
-            assertEquals(listOf("邮件的一句"), again.digestNotes.value.map { it.text })
-            assertEquals(listOf("邮件的一句"), e.digestStore.data.notes.map { it.text })
-            assertTrue(e.digestStore.data.days.none { d -> d.lines.any { "com.shop" in it.apps } })
-            assertFalse("com.shop" in e.purges.digestPurges)
-        }
-    }
-
-    // 单删一句、某一天、某一周、某个月的归纳:没存上、进程又没了,下次启动不能回来
-    @Test fun singleDigestDeletesSurviveAFailedSaveAndARestart() = runTest {
+    // 这个 App 不再归纳:归纳读得出来、删了却没存上,也要记着(不是只在读不出来时才记)
+    @Test fun forgettingAnAppIsRememberedWhenTheDigestCannotBeSaved() = runTest {
         val e = Env(this)
         seedDigests(e)
         e.digestStore.failSave = true
-        e.runner.deleteNote("d1")
-        e.runner.deleteDay(19_999)
-        e.runner.deleteSpan(SpanKind.Week, 19_992)
-        e.runner.deleteSpan(SpanKind.Month, 19_967)
-        assertEquals(setOf(":note:d1", ":day:19999", ":week:19992", ":month:19967"), e.purges.digestPurges)
-        assertEquals(listOf("d2"), e.runner.digestNotes.value.map { it.id })
-        // 文件里一样都没少
+        e.runner.forgetApps(setOf("com.shop"))
+        assertTrue("com.shop" in e.purges.digestPurges)
+        // 这次运行里已经看不到了;文件里还是旧的
+        assertEquals(listOf("邮件的一句"), e.runner.notesNow.map { it.text })
         assertEquals(2, e.digestStore.data.notes.size)
-        assertEquals(1, e.digestStore.data.weeks.single().lines.size)
-
+        // 换一个进程:读出来时补做,存上了就不再记
         e.digestStore.failSave = false
         val again = restarted(e)
-        again.open()
-        assertEquals(listOf("d2"), again.digestNotes.value.map { it.id })
-        assertEquals(listOf(20_000L), again.digestDays.value.map { it.day })
-        // 依据过那一句的当日归纳的句子也跟着去掉了(和当场删一样)
-        assertEquals(listOf("今天邮件的"), again.digestDays.value.single().lines.map { it.text })
-        assertTrue(again.digestWeeks.value.isEmpty())
-        assertTrue(again.digestMonths.value.isEmpty())
-        // 删掉的那一天、那一周、那个月留着「删过」的记号:不会被自动做回来
-        assertTrue(e.digestStore.data.days.single { it.day == 19_999L }.removed)
-        assertTrue(e.digestStore.data.weeks.single().removed)
-        assertTrue(e.digestStore.data.months.single().removed)
-        assertEquals(emptySet<String>(), e.purges.digestPurges)
+        again.loadedDigest()
+        assertEquals(listOf("邮件的一句"), again.notesNow.map { it.text })
+        assertEquals(listOf("邮件的一句"), e.digestStore.data.notes.map { it.text })
+        assertTrue(e.digestStore.data.days.none { d -> d.lines.any { "com.shop" in it.apps } })
+        assertFalse("com.shop" in e.purges.digestPurges)
     }
 
     // 没存上之后,这个进程里下一次存上了:不再记着——过后不会把这之后新攒的也删掉
@@ -2991,63 +1874,60 @@ class LearnRunnerTest {
         val e = Env(this)
         seedDigests(e)
         e.digestStore.failSave = true
-        e.runner.clearApp("com.shop")
-        e.runner.deleteNote("d2")
-        assertEquals(setOf("com.shop", ":note:d2"), e.purges.digestPurges)
-        // 再点一次同样的删除(已经没东西可删):只是再存一次
+        e.runner.forgetApps(setOf("com.shop"))
+        assertEquals(setOf("com.shop"), e.purges.digestPurges)
+        // 再来一次同样的(已经没东西可删):只是再存一次
         e.digestStore.failSave = false
-        e.runner.deleteNote("d2")
+        e.runner.forgetApps(setOf("com.shop"))
         assertEquals(emptySet<String>(), e.purges.digestPurges)
-        assertTrue(e.digestStore.data.notes.isEmpty())
+        assertEquals(listOf("d2"), e.digestStore.data.notes.map { it.id })
         // 之后这个 App 又攒了新的:换一个进程也不会被删
         e.digestStore.data = e.digestStore.data.copy(notes = listOf(DigestNote("d9", "com.shop", 20_000L, e.now(), e.now(), 1, text = "新的一句", madeAtMs = e.now())))
         val again = restarted(e)
-        again.open()
-        assertEquals(listOf("d9"), again.digestNotes.value.map { it.id })
+        again.loadedDigest()
+        assertEquals(listOf("d9"), again.notesNow.map { it.id })
+    }
+
+    // 旧版本(还有「Mika 知道了什么」页的时候)记着、没落盘的删除和合并:读出来时照记下的先后补做,存上了就划掉
+    @Test fun marksLeftByOlderVersionsAreStillReplayedWhenTheStoresLoad() = runTest {
+        val e = Env(this)
+        e.store.data = TopicPoolData(topics = listOf(
+            ObservedTopic("ka", TopicKind.Interest, "Hiking", 1L, start, mapOf("com.shop" to listOf(20_000L))),
+            ObservedTopic("kb", TopicKind.Interest, "Trail walks", 1L, start, mapOf("com.chat" to listOf(20_000L))),
+            ObservedTopic("kc", TopicKind.Interest, "Tea", 1L, start, mapOf("com.shop" to listOf(20_000L))),
+            ObservedTopic("kd", TopicKind.Interest, "Diabetes", 1L, start, mapOf("com.chat" to listOf(20_000L)), sensitive = true),
+            ObservedTopic("ke", TopicKind.Interest, "Mail only", 1L, start, mapOf("com.mail" to listOf(20_000L))),
+        ))
+        e.contacts.data = ContactPoolData(contacts = listOf(
+            ObservedContact("c1", "com.chat", "Alice", 1L, start, days = listOf(20_000L), topics = listOf("ka")),
+            ObservedContact("c2", "com.chat", "Bob", 1L, start, days = listOf(20_000L)),
+        ))
+        e.purges.topicPurges = linkedSetOf(":merge:ka>kb", ":topic:kc", ":sensitive", "com.mail")
+        e.purges.contactPurges = linkedSetOf(":merge:ka>kb", ":contact:c2")
+        e.purges.digestPurges = setOf(":note:d1", ":day:19999", ":week:19992", ":month:19967")
+        // 放好各级归纳,并把几份都读出来
+        seedDigests(e)
+        assertEquals(listOf("kb"), e.store.data.topics.map { it.id })
+        assertEquals(setOf("com.chat", "com.shop"), e.store.data.topics.single().evidence.keys)
+        assertEquals(listOf(TopicPool.fingerprint("Tea")), e.store.data.blocked)
+        assertEquals(listOf("Alice"), e.contacts.data.contacts.map { it.name })
+        assertEquals(listOf("kb"), e.contacts.data.contacts.single().topics)
+        assertEquals(listOf("d2"), e.digestStore.data.notes.map { it.id })
+        assertTrue(e.digestStore.data.days.single { it.day == 19_999L }.removed)
+        assertTrue(e.digestStore.data.weeks.single().removed && e.digestStore.data.months.single().removed)
+        assertTrue(e.purges.topicPurges.isEmpty() && e.purges.contactPurges.isEmpty() && e.purges.digestPurges.isEmpty())
     }
 
     // 没有可删的就不记、不存:启动时把「应用访问」里禁用的 App 整份再清一遍,不该每次都写偏好、写文件
     @Test fun forgettingAppsWithNothingStoredWritesNothing() = runTest {
         val e = Env(this)
+        e.digest = true
         seedDigests(e)
         val writes = e.purges.writes
         val attempts = e.digestStore.saveAttempts
         e.runner.forgetApps(setOf("com.blocked", "com.other"))
         assertEquals(writes, e.purges.writes)
         assertEquals(attempts, e.digestStore.saveAttempts)
-    }
-
-    // 单删一个话题、一个联系人:没存上、进程又没了,下次启动不能回来;话题的名字照样记进「不再学」
-    @Test fun singleTopicAndContactDeletesSurviveAFailedSaveAndARestart() = runTest {
-        val e = Env(this)
-        e.store.data = seededTopics()
-        e.contacts.data = seededContacts()
-        e.runner.open()
-        val topic = e.runner.topics.value.first()
-        val contact = e.runner.contactsView.value.contacts.first()
-        e.store.failSave = true
-        e.contacts.failSave = true
-        e.runner.deleteTopic(topic.id)
-        e.runner.deleteContact(contact.id)
-        assertEquals(setOf(":topic:${topic.id}"), e.purges.topicPurges)
-        assertEquals(setOf(":contact:${contact.id}"), e.purges.contactPurges)
-        assertTrue(e.store.data.topics.any { it.id == topic.id })
-        assertTrue(e.contacts.data.contacts.any { it.id == contact.id })
-
-        e.store.failSave = false
-        e.contacts.failSave = false
-        val again = restarted(e)
-        again.open()
-        assertTrue(again.topics.value.none { it.id == topic.id })
-        assertTrue(again.contactsView.value.contacts.none { it.id == contact.id })
-        assertTrue(e.store.data.topics.none { it.id == topic.id })
-        assertTrue(e.contacts.data.contacts.none { it.id == contact.id })
-        assertEquals(1, e.store.data.blocked.size)
-        assertEquals(1, e.contacts.data.blocked.size)
-        assertEquals(emptySet<String>(), e.purges.topicPurges)
-        assertEquals(emptySet<String>(), e.purges.contactPurges)
-        // 别的话题、联系人都还在
-        assertEquals(seededTopics().topics.size - 1, e.store.data.topics.size)
     }
 
     // ---- 分段归纳的句子没存上:原文不能先标成「做过了」 ----
@@ -3066,7 +1946,7 @@ class LearnRunnerTest {
         // 文件里没有句子;原文一条都没标成做过;内存里也没留下这一批的句子
         assertTrue(e.digestStore.data.notes.isEmpty())
         assertEquals(0, e.journal.data!!.entries.count { it.noted })
-        assertTrue(e.runner.digestNotes.value.isEmpty())
+        assertTrue(e.runner.notesNow.isEmpty())
         assertEquals(LearnTuning.NOTES_DUE_COUNT, e.runner.state.value.journal)
 
         // 一直存不上:停着的那一阵过了也不再发(先补存,存不上就不发)
@@ -3090,31 +1970,8 @@ class LearnRunnerTest {
         assertEquals(LearnTuning.NOTES_DUE_COUNT, e.journal.data!!.entries.count { it.noted })
         // 换一个进程:句子在,这一批原文不再排队
         val again = restarted(e)
-        again.open()
-        assertEquals(1, again.digestNotes.value.size)
-    }
-
-    // 归纳那份有没存上的删除时,不发分段归纳的请求(结果留不住);存得上了,先把那次删除落盘,再发
-    @Test fun noNotesRequestWhileADeleteIsStillUnsaved() = runTest {
-        val e = Env(this)
-        e.digest = true
-        e.model.notesReply = { oneNote }
-        val at = e.now()
-        e.digestStore.data = DigestData(notes = listOf(DigestNote("old", "com.gone", 20_000L, at, at, 1, text = "要清掉的 App 的一句", madeAtMs = at)))
-        e.runner.open()
-        e.digestStore.failSave = true
-        e.runner.clearApp("com.gone")
-        assertEquals(setOf("com.gone"), e.purges.digestPurges)
-        e.post(count = LearnTuning.NOTES_DUE_COUNT)
-        assertEquals(0, e.model.kinds.count { it == "notes" })
-        assertEquals(LearnStatus.StoreUnavailable, e.runner.state.value.status)
-        assertEquals(setOf("com.gone"), e.purges.digestPurges)
-        e.digestStore.failSave = false
-        e.runner.poke()
-        runCurrent()
-        assertEquals(1, e.model.kinds.count { it == "notes" })
-        assertEquals(emptySet<String>(), e.purges.digestPurges)
-        assertEquals(listOf("com.shop"), e.digestStore.data.notes.map { it.packageName })
+        again.loadAll()
+        assertEquals(1, again.notesNow.size)
     }
 
     // 当日归纳的结果没存上:不重发请求,下一次有事时先补存
@@ -3126,56 +1983,17 @@ class LearnRunnerTest {
         e.post(count = LearnTuning.NOTES_DUE_COUNT)
         assertEquals(1, e.digestStore.data.notes.size)
         e.digestStore.failSave = true
-        e.runner.digestToday()
-        runCurrent()
+        wait(LearnTuning.DAY_MS)
+        nudge(e)
         assertEquals(1, e.model.kinds.count { it == "day" })
         assertTrue(e.digestStore.data.days.isEmpty())
-        assertEquals(1, e.runner.digestDays.value.size)
+        assertEquals(1, e.runner.daysNow.size)
         // 存得上了:下一次有事(哪怕没有归纳要做)就补存上,不再问模型
         e.digestStore.failSave = false
         e.runner.poke()
         runCurrent()
         assertEquals(listOf("今天的一句"), e.digestStore.data.days.single().lines.map { it.text })
         assertEquals(1, e.model.kinds.count { it == "day" })
-    }
-
-    // 分段归纳的请求在途时,用户清掉了另一个 App 的、偏偏没存上;随后句子也没存上要退回去:
-    // 退回去的是「清掉之后」的样子,那次清除照样记着、照样作数
-    @Test fun backingOutNotesKeepsADeleteMadeWhileTheRequestWasInFlight() = runTest {
-        val e = Env(this)
-        e.digest = true
-        e.model.notesReply = { oneNote }
-        val at = e.now()
-        e.digestStore.data = DigestData(notes = listOf(DigestNote("old", "com.gone", 20_000L, at, at, 1, text = "要清掉的 App 的一句", madeAtMs = at)))
-        e.runner.open()
-        e.model.gate = CompletableDeferred()
-        e.post(count = LearnTuning.NOTES_DUE_COUNT)
-        // 归纳话题的那一批先发;放它过去,让分段归纳的请求停在途中
-        while (e.model.kinds.lastOrNull() != "notes") {
-            e.model.gate!!.complete(Unit)
-            e.model.gate = CompletableDeferred()
-            runCurrent()
-        }
-        assertTrue(e.runner.requestActive)
-        e.digestStore.failSave = true
-        e.runner.clearApp("com.gone")
-        assertTrue(e.runner.requestActive)
-        assertEquals(setOf("com.gone"), e.purges.digestPurges)
-        e.model.gate!!.complete(Unit)
-        e.model.gate = null
-        runCurrent()
-        // 句子没留下,清掉的也没回来,那次清除还记着
-        assertTrue(e.runner.digestNotes.value.isEmpty())
-        assertEquals(setOf("com.gone"), e.purges.digestPurges)
-        assertEquals(0, e.journal.data!!.entries.count { it.noted })
-        assertEquals(listOf("old"), e.digestStore.data.notes.map { it.id })
-        // 存得上了:清除落盘,再把那一批归纳一次
-        e.digestStore.failSave = false
-        wait(LearnTuning.FAILURE_HOLD_MS.last() + 1)
-        e.runner.poke()
-        runCurrent()
-        assertEquals(emptySet<String>(), e.purges.digestPurges)
-        assertEquals(listOf("com.shop"), e.digestStore.data.notes.map { it.packageName })
     }
 
     // ---- 留存期:到期的按期从文件里去掉,读的人也拿不到 ----
@@ -3201,7 +2019,7 @@ class LearnRunnerTest {
         assertEquals(saves + 1, e.journal.saves)
     }
 
-    // 各级归纳:任务来读的时候,过了留存期的不给,文件里也去掉——不用等用户打开页面
+    // 各级归纳:任务来读的时候,过了留存期的不给,文件里也去掉
     @Test fun expiredDigestsAreNeitherGivenToTasksNorKept() = runTest {
         val today = 20_000L
         fun line(text: String) = listOf(DigestLine(text, apps = listOf("com.shop")))
@@ -3250,16 +2068,6 @@ class LearnRunnerTest {
             assertEquals(1, e.digestStore.data.weeks.size)
             assertEquals(1, e.digestStore.data.months.size)
         }
-        // 「当日消息归纳」关着(东西还留着,期限照算):已经读进来的那份照样清
-        run {
-            val e = Env(this); e.digest = false
-            e.digestStore.data = DigestData(days = listOf(DayDigest(today - LearnTuning.DAYS_KEEP + 1, 1, line("快到期的一天")), DayDigest(today - 1, 1, line("昨天"))))
-            e.runner.open()
-            assertEquals(2, e.runner.digestDays.value.size)
-            wait(3 * LearnTuning.DAY_MS)
-            e.post()
-            assertEquals(listOf(today - 1), e.digestStore.data.days.map { it.day })
-        }
     }
 
     // 会话样式的通知:正文是空的,话在消息列表里——归纳的请求里要有这回才见到的那几条
@@ -3292,8 +2100,8 @@ class LearnRunnerTest {
             TriageHooks(target = { target }, model = { TargetedModel(target, model) }, tokensToday = { 0 }, callsToday = { 0 },
                 usageVersion = { MutableStateFlow(0L) }, busy = busy),
             on = { true }, consent = { TriageConsent.of(target) }, budgetLimit = { ProactiveBudget.DEFAULT_DAILY_LIMIT },
-            language = { "English" }, eligible = { it != "com.old.notes" || oldAppEligible }, sensitive = { false },
-            store = MemStore(), digest = { true }, journalStore = journal, digestStore = MemDigest(),
+            language = { "English" }, eligible = { it != "com.old.notes" || oldAppEligible },
+            store = MemStore(), journalStore = journal, digestStore = MemDigest(),
             clock = { start + testScheduler.currentTime }, zone = { ZoneOffset.UTC },
         )
         val first = backgroundScope.launch { runner.watch(locked) { locked.value } }
@@ -3357,28 +2165,4 @@ class LearnRunnerTest {
         assertEquals(LearnTuning.DUE_COUNT, e.runner.state.value.pending)
     }
 
-    // 删掉今天的当日归纳:页面要说得出「删掉了,不会再自动做」(不是「还没有,过完这一天会自动归纳」);
-    // 用户又点了「归纳到现在」做回来之后,就不再算删掉的
-    @Test fun aDeletedDayIsReportedAsDeleted() = runTest {
-        val e = Env(this)
-        e.digest = true
-        e.model.notesReply = { oneNote }
-        e.model.dayReply = { """{"lines":[{"ids":["s1"],"text":"今天的一句"}]}""" }
-        e.post(count = LearnTuning.NOTES_DUE_COUNT)
-        e.runner.digestToday()
-        runCurrent()
-        assertEquals(listOf(20_000L), e.runner.digestDays.value.map { it.day })
-        assertTrue(e.runner.digestRemovedDays.value.isEmpty())
-        e.runner.deleteDay(20_000)
-        assertTrue(e.runner.digestDays.value.isEmpty())
-        assertEquals(setOf(20_000L), e.runner.digestRemovedDays.value)
-        // 换一个进程也说得出来
-        val again = restarted(e)
-        again.open()
-        assertEquals(setOf(20_000L), again.digestRemovedDays.value)
-        e.runner.digestToday()
-        runCurrent()
-        assertEquals(listOf(20_000L), e.runner.digestDays.value.map { it.day })
-        assertTrue(e.runner.digestRemovedDays.value.isEmpty())
-    }
 }

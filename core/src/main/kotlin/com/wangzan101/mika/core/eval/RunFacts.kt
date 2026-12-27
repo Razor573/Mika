@@ -16,12 +16,12 @@ import com.wangzan101.mika.core.tool.Verb
 /** 从一次运行的事件里取评测要用的事实。 */
 object RunFacts {
     /**
-     * 从运行记录重建本次任务的证据账本:用的是运行时核查器同一个 [EvidenceLedger](同样的脱敏、截短、去重和按回答挑选),
+     * 从运行记录重建本次任务的证据账本:用的是运行时同一个 [EvidenceLedger](同样的脱敏、截短、去重和按回答挑选),
      * 每种工具记的字段和运行时一样(见 [RecordedEvidence])。
      */
     fun ledger(events: List<RunEvent>, tools: ToolIndex): EvidenceLedger = RecordedEvidence.ledger(events, tools)
 
-    /** 评测核对回答用的证据:账本里按回答挑出的条目的全文,一次读的一处(和运行时交给核查器的挑法一样)。 */
+    /** 评测核对回答用的证据:账本里按回答挑出的条目的全文,一次读的一处(和运行时找回答来源的挑法一样)。 */
     fun evidence(events: List<RunEvent>, tools: ToolIndex, goal: String, answer: String): List<String> =
         ledger(events, tools).forAnswer(goal, answer).map { it.text }
 
@@ -79,7 +79,6 @@ object RunFacts {
 
     /**
      * 本任务里放行过对外或不可逆的动作(发送、提交、下单、删除……;按审批记录里的风险等级),或把付款交给了用户:
-     * 这样的任务,回答交出前另请核查模型。
      */
     fun actedOutward(events: List<RunEvent>): Boolean =
         events.any { it is RunEvent.Approval && it.decision == "allowed" && it.risk in OUTWARD_RISKS } ||

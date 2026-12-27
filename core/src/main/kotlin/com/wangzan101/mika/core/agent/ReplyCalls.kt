@@ -10,13 +10,15 @@ import kotlinx.serialization.json.put
 
 private const val PROGRESS_CALL = "task_progress"
 
-internal fun List<Part>.firstActionCall(): Part.ToolCall? =
-    filterIsInstance<Part.ToolCall>().firstOrNull { it.name != PROGRESS_CALL }
+internal val Part.ToolCall.isAction: Boolean get() = name != PROGRESS_CALL
 
-/** 保留提供方原有的调用顺序和 ID。误写成调用的进度走文字块的校验，实际动作仍只执行一个。 */
+internal fun List<Part>.actionCalls(): List<Part.ToolCall> =
+    filterIsInstance<Part.ToolCall>().filter { it.isAction }
+
+/** 保留提供方原有的调用顺序和 ID。误写成调用的进度走文字块的校验。 */
 internal class ReplyCalls(parts: List<Part>, accept: (CompletionPlanBlock.Extracted) -> Boolean) {
     private val calls = parts.filterIsInstance<Part.ToolCall>()
-    val actions = calls.filter { it.name != PROGRESS_CALL }
+    val actions = parts.actionCalls()
     val action = actions.firstOrNull()
     val isEmpty = calls.isEmpty()
 
@@ -29,10 +31,12 @@ internal class ReplyCalls(parts: List<Part>, accept: (CompletionPlanBlock.Extrac
         }.toString(), isError = !ok)
     }
 
-    fun results(executed: Part.ToolResult? = null): Message {
+    fun results(vararg executed: Part.ToolResult): Message {
+        // 执行的动作是全部或仅第一个。按位置回填,兼容提供方重复使用调用编号。
+        var actionIndex = 0
         val results = calls.map { call ->
-            if (executed != null && call.id == executed.callId) executed
-            else reports[call.id] ?: Part.ToolResult(call.id, buildJsonObject {
+            if (call.name == PROGRESS_CALL) reports.getValue(call.id)
+            else executed.getOrNull(actionIndex++) ?: Part.ToolResult(call.id, buildJsonObject {
                 put("ok", false)
                 put("error", "parallel_tool_call_skipped")
                 put("message", Feedback["parallel_call_skipped"])

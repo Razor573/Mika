@@ -3,6 +3,7 @@ package com.wangzan101.mika.teach
 import android.view.accessibility.AccessibilityEvent
 import com.wangzan101.mika.core.learn.teach.TeachEventKind
 import com.wangzan101.mika.core.learn.teach.TeachObservation
+import com.wangzan101.mika.core.model.takeWhole
 
 /** 把一次无障碍事件抄成纯数据。不保留节点，也不在这里写日志。 */
 object TeachEvents {
@@ -22,7 +23,7 @@ object TeachEvents {
         }
         return try {
             val password = event.isPassword || source?.isPassword == true
-            val raw = if (password) null else event.text?.joinToString(" ")?.take(200)?.takeIf { it.isNotBlank() }
+            val raw = if (password) null else event.text?.joinToString(" ")?.takeWhole(200)?.takeIf { it.isNotBlank() }
             TeachObservation(
                 atMs = event.eventTime,
                 kind = kind,

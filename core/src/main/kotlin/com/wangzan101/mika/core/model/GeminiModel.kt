@@ -46,44 +46,49 @@ class GeminiModel(
     private val keySupplier: (() -> String?)? = null,
     /** 每把密钥的结果交给密钥池记账:被拒(429/401/403)带上 HTTP 状态码,用成功了报一声(见 [KeyLedger])。 */
     private val keyLedger: KeyLedger? = null,
-) : StreamingChatModel {
+) : ChatAdapter() {
     override val name: String get() = model
     // 地址末尾带了 /v1beta 的去掉,免得拼成 /v1beta/v1beta/models/…
     private val base = baseUrl.trim().trimEnd('/').removeSuffix("/v1beta")
     private val endpoint = "$base/v1beta/models/$model:generateContent"
     private val streamEndpoint = "$base/v1beta/models/$model:streamGenerateContent?alt=sse"
-    private val json = Json { ignoreUnknownKeys = true }
     private val maxOutputTokens = maxOutputTokens ?: OutputLimit.known(capabilities)
+    /** 回复上限可有可无:服务端点了它的名(数超过这个模型的上限)时去掉再发,之后按服务端默认(见 [OptionalFields])。 */
+    private val optional = OptionalFields()
 
     private fun resolveKey(): String = keySupplier?.invoke()?.takeIf { it.isNotBlank() } ?: apiKey
 
-    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+    override suspend fun send(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
         val (status, retryAfter, text) = requestWithKeyRotation(::resolveKey, keyLedger, ::mapError) { key ->
-            HttpSupport.execute(http, request(system, messages, tools, stream = false, key = key.orEmpty()))
+            withoutRejectedFields { omit -> HttpSupport.execute(http, request(system, messages, tools, stream = false, omit = omit, key = key.orEmpty())) }
         }
         if (status !in 200..299) throw mapError(status, retryAfter, text)
         return parse(text)
     }
 
-    override suspend fun completeStreaming(
+    override suspend fun sendStreaming(
         system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit,
     ): ModelReply {
         var stream = GeminiStream(onText, ::parse, ::parseUsage)
         val (status, retryAfter, text) = requestWithKeyRotation(::resolveKey, keyLedger, ::mapError) { key ->
-            stream = GeminiStream(onText, ::parse, ::parseUsage)
-            HttpSupport.stream(http, request(system, messages, tools, stream = true, key = key.orEmpty()), stream::accept)
+            withoutRejectedFields { omit ->
+                stream = GeminiStream(onText, ::parse, ::parseUsage)
+                HttpSupport.stream(http, request(system, messages, tools, stream = true, omit = omit, key = key.orEmpty()), stream::accept)
+            }
         }
         if (status !in 200..299) throw mapError(status, retryAfter, text)
-        if (text.isNotEmpty()) return parse(text).also { reply ->
-            reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.takeIf(String::isNotEmpty)?.let(onText)
-        }
+        if (text.isNotEmpty()) return whole(parse(text), onText)
         return stream.finish()
     }
 
-    private suspend fun request(system: String, messages: List<Message>, tools: List<ToolSpec>, stream: Boolean, key: String = resolveKey()): Request {
-        val systemText = (listOf(system) + messages.filter { it.role == Role.System }
-            .map { m -> m.parts.filterIsInstance<Part.Text>().joinToString("\n") { it.text } })
-            .filter { it.isNotBlank() }.joinToString("\n\n")
+    private suspend fun withoutRejectedFields(send: suspend (omit: Set<String>) -> RawResponse): RawResponse =
+        optional.send(if (maxOutputTokens != null) listOf(MAX_OUTPUT) else emptyList(), send)
+
+    private suspend fun request(
+        system: String, messages: List<Message>, tools: List<ToolSpec>, stream: Boolean, omit: Set<String> = emptySet(), key: String = resolveKey(),
+    ): Request {
+        val systemText = systemText(system, messages)
+        val maxOutputTokens = maxOutputTokens?.takeIf { MAX_OUTPUT_TOKENS !in omit }
         val payload = buildJsonObject {
             if (systemText.isNotBlank()) putJsonObject("systemInstruction") {
                 putJsonArray("parts") { add(buildJsonObject { put("text", systemText) }) }
@@ -95,7 +100,7 @@ class GeminiModel(
             })
             put("contents", buildContents(messages))
             if (maxOutputTokens != null || reasoningEffort != null) putJsonObject("generationConfig") {
-                maxOutputTokens?.let { put("maxOutputTokens", it) }
+                maxOutputTokens?.let { put(MAX_OUTPUT_TOKENS, it) }
                 reasoningEffort?.let { effort ->
                     putJsonObject("thinkingConfig") {
                         if (effort == "none") {
@@ -109,10 +114,8 @@ class GeminiModel(
             }
         }
         return Request.Builder().url(if (stream) streamEndpoint else endpoint)
-            .withHeaders(headers)
-            .headerOrReject("x-goog-api-key", key)
             .postInference(InferenceProtocol.Gemini, payload)
-            .build()
+            .build().withHeaders(headers, key, "x-goog-api-key")
     }
 
     private fun mapError(status: Int, retryAfter: String?, body: String): ModelError = ModelHttp.geminiError(status, retryAfter, body, model)
@@ -156,7 +159,7 @@ class GeminiModel(
                 p is Part.Image && capabilities.vision -> buildJsonObject {
                     putJsonObject("inlineData") { put("mimeType", p.mime); put("data", p.pngBase64) }
                 }
-                p is Part.Image -> buildJsonObject { put("text", "[screenshot omitted: the current model cannot see images]") }
+                p is Part.Image -> buildJsonObject { put("text", IMAGE_OMITTED) }
                 else -> null
             }
         }
@@ -220,7 +223,7 @@ class GeminiModel(
         } catch (e: ModelError) {
             throw e
         } catch (e: Exception) {
-            throw ModelError.BadResponse(e.message.orEmpty().take(200), e)
+            throw ModelError.BadResponse(e.message.orEmpty().takeWhole(200), e)
         }
     }
 
@@ -234,6 +237,11 @@ class GeminiModel(
         return Usage(inT, (n("candidatesTokenCount") ?: 0) + thoughts, cached ?: 0, thoughts, cacheReported = cached != null)
     }
 }
+
+private const val MAX_OUTPUT_TOKENS = "maxOutputTokens"
+
+/** 回复上限这个可选字段:报错里两种写法(`maxOutputTokens`、`max_output_tokens`)都算点了它的名。 */
+private val MAX_OUTPUT = OptionalFields.Field(MAX_OUTPUT_TOKENS, listOf(MAX_OUTPUT_TOKENS, "max_output_tokens"))
 
 private class GeminiStream(
     private val onText: (String) -> Unit,

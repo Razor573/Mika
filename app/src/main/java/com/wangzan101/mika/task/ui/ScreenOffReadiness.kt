@@ -27,12 +27,14 @@ internal data class ScreenOffReadiness(
     val exactAlarm: Boolean,
     val battery: PlanBatteryPolicy,
     val unlock: PlanUnlockReadiness,
+    val virtualDisplayWhileLocked: Boolean,
 ) {
     /** 要用户去处理的几项:精确闹钟没开、电池受限、解锁要补凭据或被停用。用户自己没开解锁、系统不支持的不算。 */
     val pending: Int get() = listOf(
         !exactAlarm,
         battery == PlanBatteryPolicy.Restricted,
-        unlock == PlanUnlockReadiness.NeedsCredential || unlock == PlanUnlockReadiness.Blocked,
+        // 与 TaskGate 一致:在虚拟屏上办时不尝试解锁实体屏。
+        !virtualDisplayWhileLocked && (unlock == PlanUnlockReadiness.NeedsCredential || unlock == PlanUnlockReadiness.Blocked),
     ).count { it }
 }
 

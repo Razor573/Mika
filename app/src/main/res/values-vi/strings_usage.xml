@@ -20,7 +20,6 @@
     <string name="usage_others">Khác</string>
     <string name="usage_deleted">" (đã xóa)"</string>
     <string name="usage_change_dates">Đổi ngày</string>
-    <string name="usage_last_7d">%1$s trong 7 ngày</string>
     <plurals name="usage_missing">
         <item quantity="other">%1$d cuộc gọi không có mức dùng do nhà cung cấp báo cáo và không được tính.</item>
     </plurals>

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.discord
 
+import com.wangzan101.mika.core.workspace.FileNames
 import android.content.Context
 import com.wangzan101.mika.channel.ChannelImagePolicy
 import com.wangzan101.mika.channel.PreparedInboundImage
@@ -11,6 +12,7 @@ import com.wangzan101.mika.channel.withInboundExtension
 import com.wangzan101.mika.core.cap.discord.DiscordApi
 import com.wangzan101.mika.core.cap.discord.DiscordAttachment
 import com.wangzan101.mika.core.cap.discord.DiscordMessage
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.Delivery
 import com.wangzan101.mika.core.workspace.SandboxTree
@@ -48,9 +50,9 @@ class StoredDiscordImages(private val remote: StoredRemoteImages) : DiscordImage
 
     override suspend fun saveIncoming(message: DiscordMessage, peer: ChannelPeer, maxBytes: Long): List<SavedDiscordImage> {
         // 消息 ID 只用来区分不同消息:去掉路径分隔符等字符并限长,避免拼进文件名后带路径或超长。
-        val prefix = "discord_${StoredRemoteImages.safeName(message.id, "unknown").take(32)}_"
+        val prefix = "discord_${StoredRemoteImages.safeName(message.id, "unknown").takeWhole(32)}_"
         val images = message.imageAttachments().mapIndexed { index, att ->
-            val file = StoredRemoteImages.safeName(att.filename, "img_$index.jpg").takeLast(64)
+            val file = FileNames.fit(StoredRemoteImages.safeName(att.filename, "img_$index.jpg"), maxChars = 64)
             RemoteImage(att.url.ifBlank { att.proxyUrl.orEmpty() }, att.contentType, att.filename) { ext ->
                 prefix + withInboundExtension(file, ext)
             }

@@ -30,5 +30,9 @@ data class LegacyRealtimeProfileSnapshot(
 )
 
 fun interface LegacyVoiceSnapshotSource {
+    /** 迁移用:旧数据有读不出的(比如密钥解不开)就抛,这次不迁。 */
     fun readSnapshot(): LegacyVoiceSnapshot
+
+    /** 运行时投影用:读不出的那部分当没有,其余照给;默认和 [readSnapshot] 一样。 */
+    fun readForProjection(): LegacyVoiceSnapshot = readSnapshot()
 }

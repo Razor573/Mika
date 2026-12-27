@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.cap.phone
 
 import com.wangzan101.mika.core.screen.uistate.Pace
+import com.wangzan101.mika.core.screen.uistate.normText
 import com.wangzan101.mika.core.screen.uistate.TextField
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
@@ -97,7 +98,7 @@ class TypingPacing(private val random: Random?, val limits: Limits = Limits()) {
             if (!field.write(prefix)) return false
             if (k == 0) {
                 val back = field.read() ?: return false
-                if (back.filterNot { it.isWhitespace() } != prefix.filterNot { it.isWhitespace() }) return false
+                if (normText(back) != normText(prefix)) return false
             }
         }
         sleep(steps.last().delayMs)

@@ -3,9 +3,12 @@ package com.wangzan101.mika.discord
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.channel.ChannelGroupMentions
 import com.wangzan101.mika.channel.ChannelInbox
+import com.wangzan101.mika.channel.InboundMessage
+import com.wangzan101.mika.channel.InboundPlan
+import com.wangzan101.mika.channel.outboundImageName
+import com.wangzan101.mika.channel.sendDelivery
 import com.wangzan101.mika.channel.ChannelPlaceholders
 import com.wangzan101.mika.channel.PendingChannelMessage
-import com.wangzan101.mika.core.agent.AttachmentLines
 import com.wangzan101.mika.core.cap.discord.DiscordApi
 import com.wangzan101.mika.core.cap.discord.DiscordMessage
 import com.wangzan101.mika.core.run.ChannelPairing
@@ -14,10 +17,7 @@ import com.wangzan101.mika.core.run.ChannelInputSink
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.Delivery
 import com.wangzan101.mika.core.run.SendOutcome
-import com.wangzan101.mika.core.run.sendOutcomeOf
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
@@ -52,51 +52,42 @@ class DiscordChannel(
 
     override fun acknowledge(messageId: String) = store.acknowledge(messageId)
 
-    override suspend fun send(peer: ChannelPeer, delivery: Delivery): SendOutcome {
-        if (!store.accepts(peer)) return SendOutcome.Failed
-        val account = store.current() ?: return SendOutcome.Failed
-
-        return withContext(Dispatchers.IO) {
-            try {
-                val replyTo = peer.replyReference ?: store.lastSource(peer)
-                when (delivery) {
-                    is Delivery.Image -> {
-                        if (!images.verify(peer, delivery)) {
-                            MikaLog.w(TAG, "Skipping unverified outbound Discord image: ${delivery.uri}")
-                            return@withContext SendOutcome.Failed
-                        }
-                        // 本地读图出错:肯定没发出去
-                        val bytes = try { images.read(peer, delivery) } catch (e: CancellationException) { throw e }
-                        catch (e: Exception) {
-                            MikaLog.w(TAG, "Failed to read outbound Discord image", e)
-                            return@withContext SendOutcome.Failed
-                        }
-                        val fileName = delivery.name.ifBlank { delivery.uri.substringAfterLast('/') }.ifBlank { "image.jpg" }
-                        // 和文字落在同一处:频道里那一轮的图片也引用 @Mika 的那条
-                        api.sendPhoto(account.botToken, targetOf(peer), bytes, fileName, replyToMessageId = replyTo)
-                    }
-
-                    is Delivery.Progress -> {
-                        runCatching { api.sendTyping(account.botToken, targetOf(peer)) }
-                        sendText(account, peer, delivery.text, replyTo)
-                    }
-
-                    is Delivery.Result -> sendText(account, peer, delivery.text, replyTo)
-                    is Delivery.Ask -> sendText(account, peer, delivery.text, replyTo)
-                    is Delivery.Notice -> placeholders.sent(delivery, sendText(account, peer, delivery.text, replyTo))
-                }
-                placeholders.retire(delivery) { api.deleteMessage(account.botToken, targetOf(peer), it) }
-                SendOutcome.Delivered
-            } catch (e: Exception) {
-                sendOutcomeOf(e).also { MikaLog.w(TAG, "Discord delivery send $it", e) }
+    override suspend fun send(peer: ChannelPeer, delivery: Delivery): SendOutcome = sendDelivery(
+        delivery,
+        account = { store.current()?.takeIf { store.accepts(peer) } },
+        stillBound = { store.accepts(peer) },
+        log = ::logSend,
+        sendImage = { account, image ->
+            if (!images.verify(peer, image)) {
+                MikaLog.w(TAG, "Skipping unverified outbound Discord image: ${image.uri}")
+                return@sendDelivery SendOutcome.Failed
             }
-        }
-    }
+            // 本地读图出错:肯定没发出去
+            val bytes = try { images.read(peer, image) } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                MikaLog.w(TAG, "Failed to read outbound Discord image", e)
+                return@sendDelivery SendOutcome.Failed
+            }
+            // 和文字落在同一处:频道里那一轮的图片也引用 @Mika 的那条
+            api.sendPhoto(account.botToken, targetOf(peer), bytes, outboundImageName(image), replyToMessageId = replyTo(peer))
+            SendOutcome.Delivered
+        },
+        sendText = { account, text ->
+            if (delivery is Delivery.Progress) runCatching { api.sendTyping(account.botToken, targetOf(peer)) }
+            api.sendMessage(account.botToken, targetOf(peer), text.trim(), replyTo(peer))
+        },
+        afterText = { account, sentId ->
+            placeholders.sent(delivery, sentId)
+            placeholders.retire(delivery) { api.deleteMessage(account.botToken, targetOf(peer), it) }
+        },
+    )
 
-    private suspend fun sendText(account: DiscordAccount, peer: ChannelPeer, text: String, replyTo: String?): String? {
-        val body = text.trim()
-        if (body.isEmpty()) return null
-        return api.sendMessage(account.botToken, targetOf(peer), body, replyTo)
+    /** 回复引用哪条消息:群里那一轮是 @Mika 的那条,私信是对方最近一条。 */
+    private fun replyTo(peer: ChannelPeer): String? = peer.replyReference ?: store.lastSource(peer)
+
+    /** 诊断日志只记没发成的(带异常)。 */
+    private fun logSend(message: String, error: Exception?) {
+        if (error != null) MikaLog.w(TAG, "Discord $message", error)
     }
 
     /** 发到哪个 Discord 频道:群里那一轮回到那个服务器频道,私聊回到私信频道。 */
@@ -109,6 +100,8 @@ class DiscordChannel(
     suspend fun handleIncoming(message: DiscordMessage) {
         val input = sink ?: return
         if (message.author.bot) return
+        // 贴纸不在 attachments 里(协议放在 stickers):「@Mika + 一个贴纸」是带了收不了的东西,不当成只 @ 了一下忽略
+        val stickers = message.stickers.isNotEmpty()
         val peer: ChannelPeer
         val body: String
         if (message.guildId == null) {
@@ -119,54 +112,44 @@ class DiscordChannel(
             val account = store.current() ?: return
             body = ChannelGroupMentions.extractUserIdMention(message.content, account.botUserId) ?: return
             peer = store.groups.peer(ID, message.author.id, message.channelId)?.copy(replyReference = message.id) ?: return
-            if (ChannelGroupMentions.isBareMention(body, hasAttachments = message.attachments.isNotEmpty(),
+            if (ChannelGroupMentions.isBareMention(body, hasAttachments = message.attachments.isNotEmpty() || stickers,
                     quotesMessage = message.referencedMessage != null)) return
         }
         if (!store.accepts(peer) || store.hasMessage(message.id)) return
 
-        val text = composePromptText(message, body)
-        val hasImages = message.imageAttachments().isNotEmpty()
         if (ChannelPairing.isPairingCommand(body)) {
             store.acknowledge(message.id)
             return
         }
         store.rememberSource(peer, message.id)
 
-        val askId = inbox.inputAskId(peer.threadId)
-        val (unsupported, alsoNotice) = inbox.verdict(text,
-            ownImages = message.attachments.any { it.isImage() },
-            otherAttachments = message.attachments.any { !it.isImage() },
-            quotedImages = message.referencedMessage?.attachments.orEmpty().any { it.isImage() })
-        val pending = (if (unsupported) {
-            store.journal(message.id, peer, inbox.unsupportedText(), noticeOnly = true)
-        } else if (!hasImages) {
-            store.journal(
-                message.id, peer, text,
-                replyToAskId = inbox.textReplyTo(askId, text, quotesMessage = message.referencedMessage != null),
-                requireMatchingAsk = false,
-            )
-        } else {
-            try {
+        val ownImages = message.attachments.any { it.isImage() }
+        val quoted = message.referencedMessage?.attachments.orEmpty()
+        val inbound = InboundMessage(
+            message.id, peer, composePromptText(message, body),
+            ownImages = ownImages,
+            // 回复的那条带着收不了的附件(文件、语音……)时,附件进不了任务:这条消息自己没带图,就和它自己带了收不了的附件一样回提示,
+            // 不丢下附件按那句话起任务(#1535 给微信修的同一形态)。自己带了图时图片本身就是内容,照常起任务
+            otherAttachments = stickers || message.attachments.any { !it.isImage() } || (!ownImages && quoted.any { !it.isImage() }),
+            quotedImages = !ownImages && quoted.any { it.isImage() },
+            quotesMessage = message.referencedMessage != null,
+        )
+        val pending = when (val plan = inbox.plan(inbound)) {
+            is InboundPlan.Journal -> plan.entry
+            is InboundPlan.Images -> try {
                 val saved = images.saveIncoming(message, peer, imageDownloadLimit())
                 if (saved.isEmpty()) throw IOException("No Discord image could be saved")
-                if (askId != null && inbox.inputAskId(peer.threadId) != askId) {
-                    // 收图期间提问换了:这条不再是那个提问的回答,只确认收下
+                inbox.withImages(inbound, plan, saved.map { it.workspacePath to it.bytes }) ?: run {
                     store.acknowledge(message.id)
                     return
                 }
-                store.journal(
-                    message.id, peer, AttachmentLines.composeBytes(text, saved.map { it.workspacePath to it.bytes }),
-                    replyToAskId = askId,
-                    requireMatchingAsk = askId != null,
-                    alsoNotice = alsoNotice,
-                )
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                store.journal(message.id, peer, imageFailureText(), noticeOnly = true)
+                inbox.notice(message.id, peer, imageFailureText())
             }
-        }) ?: return
-        dispatch(pending, input)
+        }
+        if (store.journal(pending)) dispatch(pending, input)
     }
 
     /**

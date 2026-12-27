@@ -58,7 +58,6 @@ import com.wangzan101.mika.core.tool.ToolExecution
 import com.wangzan101.mika.core.tool.Verb
 import com.wangzan101.mika.core.learn.replay.RouteMatcher
 import com.wangzan101.mika.core.screen.map.ScreenMapStore
-import com.wangzan101.mika.core.safety.verify.Verifier
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -98,10 +97,10 @@ private val DISCUSSION_LOOKUP_VERBS = setOf(Verb.MemorySearch, Verb.KnowledgeSea
 /**
  * 驱动“模型 ↔ 工具”的循环,只做调度:问模型([ModelCaller])→ 交执行入口([ActionExecutor])→
  * 按策略([TurnPolicy]、[StopRules]、[StuckAdvice]、[NoticePolicy])决定提醒、建议与结局 → 写进历史。
- * 结局:不带工具调用的回复就是给用户的最终回答(核对见 [AnswerReview],来源由代码从证据账本里找);
+ * 结局:不带工具调用的回复就是给用户的最终回答(来源由代码从证据账本里找,见 [conclude]);
  * 随调用写的文字是进度说明([TaskState.Running.narration])。做不成、要问用户、要用户亲手做,各走 end_not_done、
  * ask_user、hand_to_user。只有空回复(或被输出上限截断的回复)会被提醒,而且只提醒一次。
- * 每轮只执行第一个工具调用,写操作前过 [gate](能力的前置条件不满足时挂起,如手机锁屏),守卫结论放进工具结果的 guard 字段。
+ * 整轮都是可并行的读取才一起做,否则只执行首个动作。写操作前过 [gate](能力的前置条件不满足时挂起,如手机锁屏),守卫结论放进工具结果的 guard 字段。
  * gate 挂起前用 setWaiting 报告原因(能力给的 [TaskState.Held]),放行时传 null;
  * 等待期间对外显示该状态,结束后恢复 Running。
  * 运行过程以 [RunEvent] 交给 [sink](已脱敏、大字段截短),存下的画面经 [RunSink.media] 交出。
@@ -120,8 +119,6 @@ class AgentLoop(
     internal val installedApps: suspend () -> List<Pair<String, String>> = { emptyList() },
     /** 问系统这台手机上负责某一类(计算器、日历……)的是哪个 App,开局给 App 候选用(见 [AppCandidates]);为 null 时只按显示名找。 */
     internal val appKinds: AppKindLookup? = null,
-    /** 最终回答交出前、按风险才请的独立核查(见 [AnswerReview]);为 null 时只做字面核对(产品路径必须给)。 */
-    internal val verifier: Verifier? = null,
     /** 付款的确认关卡；自主执行路径传 null，也不向模型提供 request_confirmation。 */
     internal val confirmations: ConfirmationGate? = ConfirmationGate(),
     /** 询问 / 自主(中途换成自主时从下一步起照它);默认询问。 */
@@ -134,15 +131,15 @@ class AgentLoop(
     inputTimeoutMs: Long = DEFAULT_INPUT_TIMEOUT_MS,
     /** 选渠道用的事实;给了就在任务开头注入一行「可用渠道」。 */
     internal val channelFacts: (suspend () -> ChannelFacts)? = null,
-    /** 提速开关;默认全关。 */
+    /** 还在实验的开关(见 [SpeedFlags]);默认全关。 */
     val flags: SpeedFlags = SpeedFlags.OFF,
     /** 事件时间与耗时用的钟;测试里换成假时钟。 */
     internal val clock: () -> Long = System::currentTimeMillis,
-    /** 大小模型分工;只在 flags.lightSteps 打开时用。 */
+    /** 大小模型分工;为 null 时每一步都问主模型。 */
     router: ModelRouter? = null,
     /** 规划任务阶段([stages])用的模型(轻量模型);null 用主模型。 */
     internal val stagePlanner: ChatModel? = null,
-    /** 经验回放的路线匹配;只在 flags.replay 打开时用。 */
+    /** 经验回放的路线匹配;为 null 时不回放。 */
     routes: RouteMatcher? = null,
     /** 技能目录(含个人技能);任务开始时列出全部技能,并按目标给几条 App/站点知识的索引。为 null 或 [recommendSkills] 关着时不给索引。 */
     internal val skills: GuideCatalog? = null,
@@ -170,8 +167,6 @@ class AgentLoop(
     internal val streamReplies: Boolean = false,
     /** 这个对话里用户发来的屏幕(见 [UserScreenTurns]);没有时带屏幕的那一行原样给模型。 */
     internal val userScreens: UserScreenSource? = null,
-    /** 评测可保留旧收尾核查；交互产品由执行过程观察结果，收尾只整理来源。 */
-    internal val reviewFinalAnswer: Boolean = true,
     /** 同一网站、App 里连着做对外动作(发送、提交)时两次之间的间隔;默认不等。 */
     internal val outwardPacing: OutwardPacing = OutwardPacing.Off,
     /** 主模型的备援链。 */
@@ -185,8 +180,8 @@ class AgentLoop(
 ) {
     init {
         require(maxSteps > 0) { "maxSteps must be positive" }
-        // 只有开着回放才在写操作前取目标元素与锚点
-        tools.captureTargets = flags.replay
+        // 写操作前取目标元素与锚点(经验回放用)
+        tools.captureTargets = true
         tools.observeMcpCalls(::showMcpCall)
     }
 
@@ -200,7 +195,7 @@ class AgentLoop(
         tools.observer = { record { order.observed(RunEvent.Observed.of(it)) } }
     }
 
-    internal val caller = ModelCaller(model, tools, router, flags, retry, ::emit, ::now, autonomous, trace, modelFallbacks)
+    internal val caller = ModelCaller(model, tools, router, retry, ::emit, ::now, autonomous, trace, modelFallbacks)
     /** 本任务的上下文生成器(外壳、预算、已给过的参考资料)。 */
     internal var ctx = ContextBuilder()
     /** 本任务里用户发来的屏幕(开局时建)。 */
@@ -246,18 +241,15 @@ class AgentLoop(
     @Volatile internal var interruptedStep = 0
     /** 紧挨在回答之前那次调用随手写的正文(见 [AnswerCarry]);之后的调用没写正文就清掉。 */
     @Volatile internal var carriedBody: String? = null
-    /** 本对话之前几轮用户说的话,只给核查器理解追问;不含干活模型的任何东西。 */
+    /** 本对话之前几轮用户说的话(只有用户原话,不含干活模型的任何东西)。 */
     internal var earlierGoals: List<String> = emptyList()
     /** 本次运行的结局;判过结局后路线计数要用([noteOutcome])。 */
     @Volatile internal var lastEnd: TaskState? = null
     /** 本次运行动过手:调过查阅(记忆、知识、技能、历史、通知)以外的工具,或照路线回放过。纯问答为 false,收尾据此决定要不要判结局。 */
     @Volatile var handsOn: Boolean = false
         private set
-    internal val review = AnswerReview(tools, verifier, ::emit, ::now)
     /** 本任务每一步存下的画面编号(步 → 编号),回答的来源按它附上画面。 */
     internal val media = mutableMapOf<Int, MutableList<Int>>()
-    /** 本任务的回答已因核对没对上退回过一次;再没对上就标成未确认交出,不再退回。 */
-    internal var gapsNudged = false
     internal var provenance = RunProvenance()
     /** 这次运行能不能照学过的路线先做(见 [RunSpec.replay])。 */
     internal var replayAllowed = true
@@ -389,7 +381,7 @@ class AgentLoop(
     /** 当前给模型的工具单和它的系统提示词:展开新组时一起换,没展开就一字不变。 */
     internal inner class ToolOffer {
         private var openGroups = tools.expanded
-        private val extra = listOfNotNull(BatchRunner.spec(tools.batchable()).takeIf { flags.batchSteps })
+        private val extra = listOf(BatchRunner.spec(tools.batchable()))
         var current = emptyList<ToolSpec>()
             internal set
 
@@ -433,7 +425,6 @@ class AgentLoop(
             provenance = provenance,
             selfPackage = selfPackage, autonomous = autonomous, pacing = outwardPacing, onScreenAction = stages?.let { it::action })
         media.clear()
-        gapsNudged = false
         interruptedStep = 0
         carriedBody = null
         // 除用户原话以外的上下文都经它生成:统一外壳、统一预算
@@ -459,9 +450,6 @@ class AgentLoop(
         private var emptyNudged = false
         private var progressOnlyTurns = 0
         private var truncatedCallTurns = 0
-        // 调过工具才有可核对的材料;交给用户付款和放行过对外动作一样,回答要另请核查
-        private var acted = false
-        private var paymentHandedOver = false
         // 用户回答了追问、还没做别的事:这时就要交回答,先提醒一次照做(见 [owedFollowUp])
         private var answered: String? = null
         private var followUpNudged = false
@@ -473,7 +461,8 @@ class AgentLoop(
         // 这时调 end_not_done 多半是拿它当「收尾」:「任务已完成，无需结束失败。」,任务却记成没办成。先提醒一次,再调才算数
         private var changeWentThrough = false
         private var endQuestioned = false
-        private fun facts() = ReviewFacts(acted, paymentHandedOver || recorder.outwardActs > 0, recorder.lastChangeMark?.let { !tools.readSince(it) } == true)
+        /** 最近一次改了状态的动作之后没有重新读过:回答说的结果没人看过。 */
+        private fun unreadChange() = recorder.lastChangeMark?.let { !tools.readSince(it) } == true
         // 网页上每个站点只在第一次进入时按域名找一次知识
         private val visitedSites = mutableSetOf<String>()
 
@@ -504,13 +493,13 @@ class AgentLoop(
             }
             appendSteers(history, inbox)
             offer.refresh()
-            return finalTurn(task, history, offer.current, maxSteps + 1, labels, place, recorder, facts(), inbox, progress)
+            return finalTurn(task, history, offer.current, maxSteps + 1, labels, place, recorder, inbox, progress)
         }
 
         private suspend fun replayOpening() {
             // 第一次模型调用之前:有合适的路线就先照着做,不调模型;做完或对不上都交还模型
-            if (flags.replay && replayAllowed && replay != null) {
-                replay.run(task, history, executor, ctx, track)?.let { place = it; acted = true; handsOn = true }
+            if (replayAllowed && replay != null) {
+                replay.run(task, history, executor, ctx, track)?.let { place = it; handsOn = true }
             }
         }
 
@@ -634,8 +623,7 @@ class AgentLoop(
                 history += ctx.notice(Feedback["before_accept_source"], before.note)
                 return null
             }
-            val currentFacts = facts()
-            if (!reviewFinalAnswer && currentFacts.unreadChange && !resultReadNudged) {
+            if (unreadChange() && !resultReadNudged) {
                 resultReadNudged = true
                 history += ctx.notice("operation_result", "The result of the last action has not been read yet. Look at the current screen first to confirm the actual state, then answer; if it cannot be read, say so plainly.")
                 return null
@@ -649,14 +637,11 @@ class AgentLoop(
                     return null
                 }
             }
-            // 不带调用的回复就是最终回答；产品路径只整理来源。
-            val result = conclude(task, text, step, currentFacts, history)
-            if (result != null) {
-                // 交出之前还有插话(核对、整理来源时到的):不收尾,带着它接着做;没有就关上收件箱,之后的话才是下一件事
-                if (inbox?.closeUnlessSteered() == false) { keepFinished(history, inbox); return null }
-                return result
-            }
-            return null
+            // 不带调用的回复就是最终回答;收尾只整理来源。
+            val result = conclude(task, text)
+            // 交出之前还有插话(整理来源时到的):不收尾,带着它接着做;没有就关上收件箱,之后的话才是下一件事
+            if (inbox?.closeUnlessSteered() == false) { keepFinished(history, inbox); return null }
+            return result
         }
 
         /** 带调用的回复:批量步、确认关卡、单步执行和执行后的收尾判断。 */
@@ -672,7 +657,6 @@ class AgentLoop(
             leakNudged = false
             progressOnlyTurns = 0
             carriedBody = narration?.takeIf(AnswerCarry::isBody)
-            acted = true
             if (tools.verb(first.name) !in DISCUSSION_LOOKUP_VERBS) handsOn = true
             if (firstToolStep == null) firstToolStep = step
             // 回答之后又做了别的:那个回答算有了下文
@@ -681,11 +665,33 @@ class AgentLoop(
             if (stages != null && tools.verb(first.name) !in setOf(Verb.AskUser, Verb.RequestConfirmation, Verb.HandToUser)) {
                 stages.planIfNeeded(latestWords, stagePlanner ?: model)
             }
+            if (calls.actions.size > 1 && confirmations?.hasGrant != true) {
+                val reads = executor.parallelReads(calls.actions, Origin.Model(step), object : FollowUp {
+                    override suspend fun present(exec: ToolExecution, verdicts: List<GuardVerdict>) =
+                        presented(exec, verdicts, stuckAdvice(verdicts, null))
+                }) {
+                    if (calls.actions.any { tools.verb(it.name) !in DISCUSSION_LOOKUP_VERBS }) handsOn = true
+                    recordReply(Redactor.args(tools.verb(first.name), first.argsJson, secretField = true))
+                    calls.actions.forEach { trace?.toolStarted(step, it.name, it.id, now()) }
+                }
+                if (reads != null) {
+                    val results = calls.actions.zip(reads) { call, ran -> result(call, ran.exec, ran.content) }
+                    history += calls.results(*results.toTypedArray())
+                    var noNewData = false
+                    for ((call, ran) in calls.actions.zip(reads)) {
+                        if (afterTool(step, call, ran, ran.content.containsKey("advice"))) noNewData = true
+                        attachReads(call, ran.exec)
+                    }
+                    if (results.any { it.isError } || reads.any { it.verdicts.isNotEmpty() }) track.markRecovery()
+                    (guards.stop ?: executor.offScreenStop)?.let { return StopRules.guard(it) }
+                    return closeIfNeeded(step, noNewData)
+                }
+            }
             trace?.toolStarted(step, first.name, first.id, now())
             val args = parseArgs(first.argsJson)
 
             // 用户刚同意的那一步要单独做:批里的步不带同意,混进去会被关卡拦下,同意也可能被别的步用掉或作废
-            if (((flags.batchSteps && first.name == DO_STEPS_TOOL) || tools.composite(first.name)) && confirmations?.hasGrant == true) {
+            if ((first.name == DO_STEPS_TOOL || tools.composite(first.name)) && confirmations?.hasGrant == true) {
                 val content = fail("approved_step_first", APPROVED_STEP_FIRST).content
                 history += calls.results(Part.ToolResult(first.id, content.toString(), isError = true))
                 recordReply(if (first.name == DO_STEPS_TOOL) BatchRunner.redactArgs(first.argsJson) else Redactor.args(tools.verb(first.name), first.argsJson, secretField = true))
@@ -693,7 +699,7 @@ class AgentLoop(
                 track.after(tools.verb(first.name), ok = false, guard = false, changed = null, recovery = false, app = null)
                 return null
             }
-            if (flags.batchSteps && first.name == DO_STEPS_TOOL) {
+            if (first.name == DO_STEPS_TOOL) {
                 val end = batch(first, calls, history, offer.current, guards, executor, track, eachLoop, step, note, first.name, reason, narration, recordReply = recordReply,
                     app = { place = it }, steerWaiting = { inbox?.hasSteers() == true },
                     noteVerdicts = { s, sub, v ->
@@ -702,12 +708,11 @@ class AgentLoop(
                         stuckAdvice(v, typed)
                     })
                 if (end != null) return end
-                if (progress.plan.complete) return finalTurn(task, history, offer.current, step + 1, labels, place, recorder, facts(), inbox, progress, Closeout.Completed)
+                if (progress.plan.complete) return finalTurn(task, history, offer.current, step + 1, labels, place, recorder, inbox, progress, Closeout.Completed)
                 return null
             }
 
             val verb = tools.verb(first.name)
-            val offScreen = tools.offScreen(first.name)
             val running = TaskState.Running(step, note, first.name, progress = progress.state(step), reason = reason, narration = narration)
             gateState = running
             var advice: String? = null
@@ -733,16 +738,12 @@ class AgentLoop(
                     val e = exec
                     val a = stuckAdvice(verdicts, StuckAdvice.typedText(verb, args, e.content))
                     advice = a
-                    val content = if (verdicts.isEmpty() && advice == null) e.content
-                    else JsonObject(e.content +
-                        (if (verdicts.isEmpty()) emptyMap() else mapOf("guard" to JsonArray(verdicts.map { it.toJson() }))) +
-                        (advice?.let { mapOf("advice" to JsonPrimitive(it)) } ?: emptyMap()))
-                    val isError = (e.content["ok"] as? JsonPrimitive)?.booleanOrNull == false
-                    history += calls.results(Part.ToolResult(first.id, ScreenElementTable.text(content, flags.tablesAtBirth && !isError), isError, e.observations.map { it.tag }))
+                    val shown = presented(e, verdicts, advice)
+                    history += calls.results(result(first, e, shown.content))
                     // 只有端口明确说「不是密码框」才记原文
                     val secret = (e.content["secret"] as? JsonPrimitive)?.booleanOrNull != false
                     if (!waitsForUser) recordReply(Redactor.args(tools.verb(first.name), first.argsJson, secret))
-                    return Presented(e, content)
+                    return shown
                 }
 
                 override fun refused(content: JsonObject) {
@@ -775,30 +776,8 @@ class AgentLoop(
                 is ActionOutcome.Ran -> action
             }
             val exec = ran.exec
-            val noNewData = newData.after(verb, exec)
-            if (noNewData) emit(RunEvent.State(now(), "no_new_data", NewDataTracker.LIMIT.toString()))
-            if (verb == Verb.HandToUser && (args["reason"] as? JsonPrimitive)?.contentOrNull == PAYMENT) paymentHandedOver = true
-            val isError = (exec.content["ok"] as? JsonPrimitive)?.booleanOrNull == false
-            noteResultEvents(verb, exec.content)
-            exec.place?.let { place = it }
-            track.after(tools.verb(first.name), !isError, ran.verdicts.isNotEmpty() || advice != null, exec.changed, false, exec.place?.name)
-            if (eachLoop.feed(verb, !isError)) {
-                history += ctx.notice(EACH_LOOP_SOURCE, Feedback.format("loop.repeating_items", "count" to EachLoopDetector.REPEATS))
-                track.markRecovery()
-            }
-            val picture = ran.picture
-            val shotId = ran.shotId
-            if (picture != null && shotId != null) {
-                record { sink.media(shotId, picture) }
-                media.getOrPut(step) { mutableListOf() } += shotId
-                emit(RunEvent.Media(now(), shotId, step, RunEvent.placeLabel(place)))
-            }
-
+            val noNewData = afterTool(step, first, ran, advice != null)
             val questionEnd = verb == Verb.EndNotDone && exec.outcome is Outcome.Failure && changeWentThrough && !endQuestioned
-            if (verb != Verb.EndNotDone) {
-                if (isError) changeWentThrough = false
-                else if (exec.committed) changeWentThrough = true
-            }
             val stopNow = guards.stop ?: executor.offScreenStop
             val end = StopRules.afterAction(exec.outcome, stopNow)
             if (end != null) {
@@ -816,6 +795,55 @@ class AgentLoop(
                 return end
             }
 
+            attachReads(first, exec)
+            return closeIfNeeded(step, noNewData)
+        }
+
+        private fun presented(exec: ToolExecution, verdicts: List<GuardVerdict>, advice: String?): Presented {
+            val content = if (verdicts.isEmpty() && advice == null) exec.content
+            else JsonObject(exec.content +
+                (if (verdicts.isEmpty()) emptyMap() else mapOf("guard" to JsonArray(verdicts.map { it.toJson() }))) +
+                (advice?.let { mapOf("advice" to JsonPrimitive(it)) } ?: emptyMap()))
+            return Presented(exec, content)
+        }
+
+        private fun result(call: Part.ToolCall, exec: ToolExecution, content: JsonObject): Part.ToolResult {
+            val error = (exec.content["ok"] as? JsonPrimitive)?.booleanOrNull == false
+            return Part.ToolResult(call.id, ScreenElementTable.text(content), error, exec.observations.map { it.tag })
+        }
+
+        private fun afterTool(step: Int, call: Part.ToolCall, ran: ActionOutcome.Ran, advised: Boolean): Boolean {
+            val verb = tools.verb(call.name)
+            val exec = ran.exec
+            val noNewData = newData.after(verb, exec)
+            if (noNewData) emit(RunEvent.State(now(), "no_new_data", NewDataTracker.LIMIT.toString()))
+            val isError = (exec.content["ok"] as? JsonPrimitive)?.booleanOrNull == false
+            noteResultEvents(verb, exec.content)
+            exec.place?.let { place = it }
+            track.after(verb, !isError, ran.verdicts.isNotEmpty() || advised, exec.changed, false, exec.place?.name)
+            if (eachLoop.feed(verb, !isError)) {
+                history += ctx.notice(EACH_LOOP_SOURCE, Feedback.format("loop.repeating_items", "count" to EachLoopDetector.REPEATS))
+                track.markRecovery()
+            }
+            val picture = ran.picture
+            val shotId = ran.shotId
+            if (picture != null && shotId != null) {
+                record { sink.media(shotId, picture) }
+                media.getOrPut(step) { mutableListOf() } += shotId
+                emit(RunEvent.Media(now(), shotId, step, RunEvent.placeLabel(place)))
+            }
+
+            if (verb != Verb.EndNotDone) {
+                if (isError) changeWentThrough = false
+                else if (exec.committed) changeWentThrough = true
+            }
+            return noNewData
+        }
+
+        private suspend fun attachReads(call: Part.ToolCall, exec: ToolExecution) {
+            val verb = tools.verb(call.name)
+            val offScreen = tools.offScreen(call.name)
+            val isError = (exec.content["ok"] as? JsonPrimitive)?.booleanOrNull == false
             if (exec.images.isNotEmpty()) {
                 // 读到的图片文件不是屏幕画面,不带 screenshotId
                 history += Message(Role.User, listOf(Part.Text(NoticePolicy.imageNote(verb, offScreen))) +
@@ -826,8 +854,11 @@ class AgentLoop(
                 // 同一份知识不会重复注入
                 is KnowledgeLookup.Site -> if (visitedSites.add(lookup.host)) injectKnowledge(history, knowledge?.byDomain(lookup.host), null)
             }
-            if (progress.plan.complete) return finalTurn(task, history, offer.current, step + 1, labels, place, recorder, facts(), inbox, progress, Closeout.Completed)
-            if (noNewData) return finalTurn(task, history, offer.current, step + 1, labels, place, recorder, facts(), inbox, progress, Closeout.NoNewData)
+        }
+
+        private suspend fun closeIfNeeded(step: Int, noNewData: Boolean): TaskState? {
+            if (progress.plan.complete) return finalTurn(task, history, offer.current, step + 1, labels, place, recorder, inbox, progress, Closeout.Completed)
+            if (noNewData) return finalTurn(task, history, offer.current, step + 1, labels, place, recorder, inbox, progress, Closeout.NoNewData)
             return null
         }
     }
@@ -843,13 +874,7 @@ class AgentLoop(
         const val APP_CANDIDATES_STATE = "app_candidates"
         /** 正常任务没有固定步数截止；显式步数预算只用于评测和指定上限的子任务。 */
         const val UNLIMITED_STEPS = Int.MAX_VALUE
-        /** 核查期间界面上这一步的说明。 */
-        const val VERIFYING_NOTE = "正在核实结果"
         val APPROVED_STEP_FIRST: String get() = Feedback["approved_step_first"]
-        /** 回答里退回一次后仍没对上的几处,结局说明里这样开头(界面另按 [TaskState.Succeeded.unconfirmed] 逐条标出)。 */
-        const val UNCONFIRMED_NOTE = "未确认:"
-        /** hand_to_user 交给用户付款时的原因;付款是不可逆的事,回答要另请核查。 */
-        internal const val PAYMENT = "payment"
         /** 逐条干活重复提醒的来源标签。 */
         internal const val EACH_LOOP_SOURCE = "each loop"
         const val DEFAULT_INPUT_TIMEOUT_MS = 15 * 60_000L

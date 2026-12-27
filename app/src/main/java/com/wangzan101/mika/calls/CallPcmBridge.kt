@@ -1,11 +1,13 @@
 package com.wangzan101.mika.calls
 
+import com.wangzan101.mika.core.model.takeWhole
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -22,6 +24,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.ConcurrentHashMap
 
 private const val PLAYBACK_PROGRESS_MS = 100L
 
@@ -58,14 +61,23 @@ internal class CallPcmBridge(
         val assistantText = StringBuilder()
         val farewell = CallFarewellPlayback()
         val finished = CompletableDeferred<Unit>()
-        var toolJob: Job? = null
+        val toolJobs = ConcurrentHashMap<String, Job>()
+        var dtmfToolJob: Job? = null
+        fun launchTool(callId: String, block: suspend () -> Unit): Job {
+            val job = launch(start = CoroutineStart.LAZY) { block() }
+            toolJobs[callId] = job
+            job.invokeOnCompletion { toolJobs.remove(callId, job) }
+            job.start()
+            return job
+        }
         // 最近一次清空以来交给播放的字节数和清空段号;清空时先归零字节数再换段号,进度轮询前后段号一致才采信
         val outputSent = AtomicLong()
         val outputEpoch = AtomicLong()
         var farewellWaiter: Job? = null
         fun cancelFarewellWaiter() { farewellWaiter?.cancel(); farewellWaiter = null }
         fun checkFarewell() {
-            if (toolJob?.isActive == true) return
+            // 只有拨号键要等它按完;前台工具不挡自然挂断,它做完不会再来查一次
+            if (dtmfToolJob != null) return
             val fence = farewell.takeFence() ?: return
             farewellWaiter = launch {
                 if (awaitFarewellDrain(fence) && commitDrainedFarewell(commitFarewell)) finished.complete(Unit)
@@ -143,7 +155,7 @@ internal class CallPcmBridge(
                         counters?.eventReceived(event)
                         CallVoiceStage.after(stage, event).takeIf { it != stage }?.let { stage = it; onStage(it) }
                         when (event) {
-                            is VolcRealtimeEvent.Audio -> {
+                            is RealtimeEvent.Audio -> {
                                 val queuedBytes = playbackQueue.offer(event.pcm)
                                 if (queuedBytes == null) {
                                     counters?.outputRejected()
@@ -154,7 +166,7 @@ internal class CallPcmBridge(
                                 outputSent.addAndGet(event.pcm.size.toLong())
                                 counters?.outputQueued(queuedBytes)
                             }
-                            VolcRealtimeEvent.UserSpeaking, VolcRealtimeEvent.AssistantInterrupted -> {
+                            RealtimeEvent.UserSpeaking, RealtimeEvent.AssistantInterrupted -> {
                                 cancelFarewellWaiter()
                                 farewell.cancelCandidate()
                                 if (farewell.hasPlaybackSinceFlush) {
@@ -178,7 +190,7 @@ internal class CallPcmBridge(
                                 // Without newly accepted PCM, another flush would only reset the route.
                                 flushAssistantText()
                             }
-                            is VolcRealtimeEvent.UserTranscript -> {
+                            is RealtimeEvent.UserTranscript -> {
                                 if (event.isCurrentTurn) cancelFarewellWaiter()
                                 if (event.isFinal) {
                                     if (event.isCurrentTurn) farewell.callerFinal(event.text, event.isCompleteFinal && !event.hasUnresolvedPriorTurn)
@@ -186,36 +198,41 @@ internal class CallPcmBridge(
                                     onFinalTranscript("caller", event.text)
                                 } else if (event.isCurrentTurn) farewell.cancelCandidate()
                             }
-                            VolcRealtimeEvent.AssistantAudioStarted -> {
+                            RealtimeEvent.AssistantAudioStarted -> {
                                 cancelFarewellWaiter()
                                 farewell.audioStarted()
                             }
-                            VolcRealtimeEvent.AssistantAudioEnded -> {
+                            RealtimeEvent.AssistantAudioEnded -> {
                                 farewell.audioEnded()
                                 checkFarewell()
                             }
-                            is VolcRealtimeEvent.AssistantTranscript -> {
+                            is RealtimeEvent.AssistantTranscript -> {
                                 val room = CallHistory.MAX_LINE_LENGTH - assistantText.length
-                                if (room > 0) assistantText.append(event.delta.take(room))
+                                if (room > 0) assistantText.append(event.delta.takeWhole(room))
                             }
-                            VolcRealtimeEvent.AssistantTextEnded -> {
+                            RealtimeEvent.AssistantTextEnded -> {
                                 farewell.assistantFinal(assistantText.toString())
                                 flushAssistantText(completed = true)
                                 checkFarewell()
                             }
-                            is VolcRealtimeEvent.FunctionCall -> {
+                            is RealtimeEvent.ToolCallCancellation -> {
+                                event.callIds.forEach { toolJobs[it]?.cancel() }
+                            }
+                            is RealtimeEvent.FunctionCall -> {
                                 // Tool execution must not block the microphone or incoming audio/events.
                                 // A function request invalidates any pending natural-hangup candidate.
                                 cancelFarewellWaiter()
                                 farewell.cancelCandidate()
                                 if (callToolRoute(event.name) == CallToolRoute.Desk) {
                                     // 前台工具立刻返回(请示主人不等回复),也放在旁边跑,不挡音频
-                                    launch {
+                                    launchTool(event.callId) {
                                         val result = try {
                                             desk?.invoke(event.name, event.arguments) ?: buildJsonObject { put("status", "unsupported") }
                                         } catch (cancelled: CancellationException) { throw cancelled }
                                         catch (_: Exception) { buildJsonObject { put("status", "failed") } }
-                                        if (!session.sendToolResult(event.callId, result)) throw CallMediaFailure(CallMsg.DESK_RESULT_FAILED())
+                                        if (!session.sendToolResult(event.callId, result) && !session.isToolCallCancelled(event.callId)) {
+                                            throw CallMediaFailure(CallMsg.DESK_RESULT_FAILED())
+                                        }
                                     }
                                     return@collect
                                 }
@@ -227,15 +244,17 @@ internal class CallPcmBridge(
                                         put("requested_digits", result.requestedDigits)
                                         put("remote_confirmed", false)
                                         put("next", "Wait for the next phone prompt; never retry uncertain or partial input automatically.")
-                                    })) throw CallMediaFailure(CallMsg.DTMF_RESULT_FAILED())
+                                    }) && !session.isToolCallCancelled(event.callId)) {
+                                        throw CallMediaFailure(CallMsg.DTMF_RESULT_FAILED())
+                                    }
                                 }
                                 if (digits.isEmpty() || digits.length > 32 ||
                                     digits.any { it !in "0123456789*#" }) {
                                     reply(CallDtmfResult.rejected("invalid_digits"))
-                                } else if (toolJob?.isActive == true) {
+                                } else if (dtmfToolJob != null) { // 被取消的那次还没停下来也算在按
                                     reply(CallDtmfResult.rejected("busy", digits.length))
                                 } else {
-                                    toolJob = launch {
+                                    val job = launchTool(event.callId) {
                                         val result = try { sendDtmf(digits) }
                                         catch (cancelled: CancellationException) { throw cancelled }
                                         catch (_: Exception) { CallDtmfResult.rejected("execution_uncertain", digits.length) }
@@ -243,10 +262,14 @@ internal class CallPcmBridge(
                                         reply(result)
                                         farewell.cancelCandidate()
                                     }
+                                    dtmfToolJob = job
+                                    job.invokeOnCompletion {
+                                        if (dtmfToolJob === job) dtmfToolJob = null
+                                    }
                                 }
                             }
-                            is VolcRealtimeEvent.Failed -> throw event.error
-                            VolcRealtimeEvent.Closed -> throw CallMediaFailure(CallMsg.SESSION_ENDED())
+                            is RealtimeEvent.Failed -> throw event.error
+                            RealtimeEvent.Closed -> throw CallMediaFailure(CallMsg.SESSION_ENDED())
                             else -> Unit
                         }
                     }
@@ -262,7 +285,8 @@ internal class CallPcmBridge(
                 eventReader.cancelAndJoin()
             } finally {
                 cancelFarewellWaiter()
-                toolJob?.cancel()
+                toolJobs.values.forEach { it.cancel() }
+                toolJobs.clear()
                 progress?.cancel()
                 eventReader.cancel()
             }
@@ -359,7 +383,7 @@ internal class CallPlaybackQueue(capacityBytes: Int = MAX_PENDING_BYTES) {
     }
 
     companion object {
-        private const val BYTES_PER_SECOND = VolcRealtimeClient.OUTPUT_SAMPLE_RATE * 2
+        private const val BYTES_PER_SECOND = RealtimeAudioFormat.OUTPUT_SAMPLE_RATE * 2
         const val WRITE_BYTES = BYTES_PER_SECOND / 50
         // 云端按 24kHz 实时生成，播放必须跟上。个别手机(见 #695)的电话 AudioTrack 会反复死/重建、
         // 播放线程欠载，消费阶段性落后于生成；8 秒太小，会把这可恢复的设备抖动升级成「积压超限」。

@@ -25,8 +25,11 @@ object QuoteMessage {
     const val MAX_CHARS = 1000
 
     /** 多段编号格式里「> 1. 原文」的序号行;批注行的前缀。 */
-    private val ITEM = Regex("(\\d+)\\. (.*)")
+    private val ITEM = Regex("> (\\d+)\\. (.+)")
     private const val NOTE_MARK = "批注："
+    private const val USER_NOTE = ">$NOTE_MARK"
+    private const val LEGACY_NOTE = ">    $NOTE_MARK"
+    private const val ESCAPED_CONTINUATION = ">| "
 
     data class Quote(val from: From, val text: String)
 
@@ -34,13 +37,19 @@ object QuoteMessage {
     data class Parsed(val quote: Quote?, val words: String)
 
     /** 同一条回复里选中的一段引文:[text] 是引的原文,[note] 是用户给这段写的批注(没有就是空串)。 */
-    data class AnnotatedQuote(val text: String, val note: String = "")
+    data class AnnotatedQuote(val text: String, val note: String = "", val legacyNote: Boolean = false) {
+        /** 旧格式的缩进行也可能是引文的一部分，只有用户改过才按新批注写回。 */
+        fun withNote(value: String) = if (value == note) this else copy(note = value, legacyNote = false)
+    }
 
     /** 同一条回复里选中的多段引文(也可能只有一段)。 */
     data class Quotes(val from: From, val items: List<AnnotatedQuote>)
 
     /** 拆开的一句话:[quotes] 是多段引文(没引为 null),[words] 是用户这次说的话。 */
     data class ParsedQuotes(val quotes: Quotes?, val words: String)
+
+    private fun parsedItem(text: String, note: String, legacyNote: Boolean): AnnotatedQuote =
+        AnnotatedQuote(text, note.removePrefix(if (legacyNote) LEGACY_NOTE else USER_NOTE), legacyNote)
 
     /** 引的内容:去掉首尾空白,超过 [max] 截断加「…」。 */
     fun clip(text: String, max: Int = MAX_CHARS): String {
@@ -60,7 +69,7 @@ object QuoteMessage {
 
     /**
      * 多段引用在前,话在后:只有一段且没有批注时走旧的单条格式(与 [compose] 的旧版逐字节一致);
-     * 否则写成编号块——每段一行「> 序号. 原文」,多行引文的续行和批注缩进 4 格,批注行以「批注：」开头。
+     * 否则写成编号块——每段一行「> 序号. 原文」,多行引文的续行缩进 4 格,批注行以「>批注：」开头。
      * 引文按 [max] 累计截断:前一段用剩的额度才给后一段。
      */
     fun compose(quotes: Quotes, words: String, max: Int = MAX_CHARS): String {
@@ -74,7 +83,7 @@ object QuoteMessage {
             val t = item.text.trim()
             if (t.isEmpty()) continue
             if (remaining <= 0) break
-            kept += AnnotatedQuote(clip(item.text, remaining), item.note.trim())
+            kept += item.copy(text = clip(item.text, remaining), note = item.note.trim().lines().joinToString(" "))
             remaining -= t.length
         }
         if (kept.isEmpty()) return words
@@ -86,10 +95,12 @@ object QuoteMessage {
                 val lines = item.text.lines()
                 append('\n').append("> ").append(i).append(". ").append(lines.first())
                 for (l in lines.drop(1)) {
-                    append('\n').append(if (l.isBlank()) ">" else ">    $l")
+                    val line = if (l.isBlank()) ">" else ">    $l"
+                    append('\n').append(if (line.startsWith(LEGACY_NOTE)) ESCAPED_CONTINUATION + l else line)
                 }
                 if (item.note.isNotBlank()) {
-                    append('\n').append(">    ").append(NOTE_MARK).append(item.note)
+                    val prefix = if (item.legacyNote) LEGACY_NOTE else USER_NOTE
+                    append('\n').append(prefix).append(item.note)
                 }
             }
         }
@@ -113,54 +124,38 @@ object QuoteMessage {
         val lines = text.lines()
         val from = From.entries.firstOrNull { it.header == lines.firstOrNull()?.trim() }
             ?: return ParsedQuotes(null, text)
-        val body = lines.drop(1)
-        val itemLines = body.count { it.startsWith("> ") && ITEM.matches(it.substring(2)) }
-        val hasNote = body.any {
-            it.startsWith("> ") && it.substring(2).trimStart(' ').startsWith(NOTE_MARK)
-        }
-        // 只有一条、没有批注的行,可能是旧单条格式里首行恰好以「1. 」开头;按旧格式读,不丢那个序号。
-        // 取舍:旧单条引用若内容本身就是编号列表(≥2 个「N. 」行),和新的多段编号格式逐字节相同,这里只能按多段读——序号当条目序号、列表文字保留;同理,引文自身以「批注：」开头的行也会被当成批注行。格式本身无歧义消解手段。
-        if (itemLines < 2 && !hasNote) {
-            val p = parse(text)
-            return ParsedQuotes(p.quote?.let { Quotes(it.from, listOf(AnnotatedQuote(it.text))) }, p.words)
+        // 只在开头连续的引用行内识别编号。任何歧义都按整段单条引用处理，不能把剩余行交给正文。
+        fun single(): ParsedQuotes {
+            val parsed = parse(text)
+            val item = AnnotatedQuote(parsed.quote?.text.orEmpty())
+            return ParsedQuotes(Quotes(from, listOf(item)), parsed.words)
         }
         val items = mutableListOf<AnnotatedQuote>()
-        var textLines = mutableListOf<String>()
-        var note = ""
-        var started = false
-        var wordsFrom = -1
-        for ((idx, line) in body.withIndex()) {
-            when {
-                line == ">" -> if (started) textLines += ""
-                line.startsWith("> ") -> {
-                    val rest = line.substring(2)
-                    when {
-                        ITEM.matches(rest) -> {
-                            if (started) items += AnnotatedQuote(textLines.joinToString("\n").trim(), note)
-                            textLines = mutableListOf(ITEM.matchEntire(rest)!!.groupValues[2])
-                            note = ""
-                            started = true
-                        }
-                        rest.startsWith(" ") -> {
-                            val content = rest.trimStart(' ')
-                            if (content.startsWith(NOTE_MARK)) note = content.removePrefix(NOTE_MARK)
-                            else if (started) textLines += content
-                        }
-                        else -> {
-                            wordsFrom = idx
-                            break
-                        }
-                    }
+        var i = 1
+        while (i < lines.size && lines[i].startsWith(">")) {
+            val item = ITEM.matchEntire(lines[i]) ?: return single()
+            if (item.groupValues[1] != (items.size + 1).toString()) return single()
+            val passage = StringBuilder(item.groupValues[2])
+            i++
+            while (i < lines.size) {
+                val line = lines[i]
+                when {
+                    line == ">" -> passage.append('\n')
+                    line.startsWith(LEGACY_NOTE) -> break
+                    line.startsWith(">    ") -> passage.append('\n').append(line.removePrefix(">    "))
+                    line.startsWith(ESCAPED_CONTINUATION) -> passage.append('\n').append(line.removePrefix(ESCAPED_CONTINUATION))
+                    else -> break
                 }
-                else -> {
-                    wordsFrom = idx
-                    break
-                }
+                i++
             }
+            // 每段最多一条批注，且必须在段尾。再次遇到批注或续行时，下一轮会退回单条引用。
+            val next = lines.getOrNull(i).orEmpty()
+            val legacy = next.startsWith(LEGACY_NOTE)
+            val note = if (legacy || next.startsWith(USER_NOTE)) lines[i++] else ""
+            items += parsedItem(passage.toString(), note, legacy)
         }
-        if (started) items += AnnotatedQuote(textLines.joinToString("\n").trim(), note)
-        val words = if (wordsFrom >= 0) body.drop(wordsFrom).joinToString("\n").trim() else ""
-        return ParsedQuotes(if (items.isEmpty()) null else Quotes(from, items), words)
+        if (items.isEmpty() || items.singleOrNull()?.note?.isBlank() == true) return single()
+        return ParsedQuotes(Quotes(from, items), lines.drop(i).joinToString("\n").trim())
     }
 
     /** 去掉引用后的话;没引用的原样返回。 */

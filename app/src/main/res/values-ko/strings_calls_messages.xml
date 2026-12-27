@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">언제든 취소하거나 직접 이어받을 수 있도록 AI 통화 알림을 켜세요</string>
     <string name="calls_msg_helper_not_connected">Mika 내장 도우미가 연결되어 있지 않습니다</string>
     <string name="calls_msg_voice_config_unavailable_model">실시간 음성 설정을 사용할 수 없습니다. 음성 모델을 확인하세요</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">실시간 음성 설정을 사용할 수 없습니다. 다시 선택하세요</string>
     <string name="calls_msg_voice_credentials_unavailable">실시간 음성 자격 증명을 사용할 수 없습니다. 다시 저장하세요</string>
     <string name="calls_msg_two_way_audio_unavailable">이 기기에서는 양방향 통화 오디오를 사용할 수 없습니다</string>
     <string name="calls_msg_audio_setup_changed_retry">통화 오디오 설정이 바뀌었습니다. 다시 시도하세요</string>

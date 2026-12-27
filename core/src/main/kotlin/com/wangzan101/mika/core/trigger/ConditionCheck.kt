@@ -29,19 +29,6 @@ const val CONDITION_PLAN_EDITED = "plan_edited"
 /** 用户暂停了条件计划:正在跑的那次检查办完也不再派发动作。 */
 const val CONDITION_PLAN_DISABLED = "plan_disabled"
 
-/** 编辑界面可能打开了很久，保留存储中的最新检查状态，除非用户修改了检查规则。 */
-internal fun TriggerDefinition.withConditionHistoryFrom(previous: TriggerDefinition): TriggerDefinition {
-    val sameCondition = conditionGoal == previous.conditionGoal && notifyWhen == previous.notifyWhen &&
-        cooldownMs == previous.cooldownMs && reminderText == previous.reminderText
-    return copy(
-        lastConditionMet = previous.lastConditionMet.takeIf { sameCondition },
-        lastValue = previous.lastValue.takeIf { sameCondition },
-        baselineValue = previous.baselineValue.takeIf { sameCondition },
-        baselineAtMs = previous.baselineAtMs.takeIf { sameCondition },
-        lastFiredAtMs = previous.lastFiredAtMs.takeIf { sameCondition },
-    )
-}
-
 /**
  * 有效检查之后怎么办。想执行:满足,且每次满足都执行或上次不是满足。
  * 冷却从上次执行动作那次检查的计划时间([slotMs])算起,检查跑得快慢不影响;

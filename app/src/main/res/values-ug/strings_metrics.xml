@@ -5,7 +5,6 @@
     <string name="metrics_act">مەشغۇلات</string>
     <string name="metrics_other">باشقا (كۈتۈش، قايتا سىناش)</string>
     <string name="metrics_title">ئىجرا ستاتىستىكىسى</string>
-    <string name="metrics_sub">يېقىنقى بىر قانچە قېتىملىق ئىجرانىڭ ۋاقتى، بېرىپ-كېلىش قېتىم سانى ۋە Token</string>
     <string name="metrics_empty">تېخى ئىجرا ستاتىستىكىسى يوق. مۇكاغا بىر ئىش بۇيرۇسىڭىز، بۇ يەرگە خاتىرىلىنىدۇ.</string>
     <string name="metrics_note">پەقەت بۇ تېلېفوندىكى يېقىنقى %1$d قېتىملىق ئىجرالا ستاتىستىكا قىلىنىدۇ؛ ۋاقىت مۇكا بىر تەرەپ قىلىشنى باشلىغاندىن تارتىپ ھېسابلىنىدۇ، تۇنجى ئىنكاس — ئۇنىڭ نېمە قىلىۋاتقانلىقى تۇنجى قېتىم كۆرۈنگەن ۋاقىت.</string>
     <string name="metrics_copy">JSON نى كۆچۈرۈش</string>

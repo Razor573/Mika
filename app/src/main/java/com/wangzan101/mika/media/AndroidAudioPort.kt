@@ -1,7 +1,6 @@
 package com.wangzan101.mika.media
 
 import android.content.Context
-import android.webkit.MimeTypeMap
 import com.wangzan101.mika.cap.audio.AudioExporter
 import com.wangzan101.mika.cap.sandbox.Attachments
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
@@ -12,6 +11,7 @@ import com.wangzan101.mika.core.model.StoredAudio
 import com.wangzan101.mika.core.model.TtsCapabilities
 import com.wangzan101.mika.core.model.TtsRequest
 import com.wangzan101.mika.core.model.TtsResponse
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.SandboxPaths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -70,7 +70,7 @@ class AndroidAudioPort(
                     if (g.size > MAX_AUDIO_BYTES) throw com.wangzan101.mika.core.model.TtsError.TooLarge(g.size)
                     g.read(0, g.size.toInt())
                 }
-                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(path.substringAfterLast('.', "").lowercase())
+                val mime = Mimes.ofName(path)
                     ?.takeIf { it.startsWith("audio/") } ?: "audio/wav"
                 val saved = AudioExporter(context).save(bytes, mime, name ?: path.substringAfterLast('/'))
                 onSaved(saved)
@@ -89,7 +89,7 @@ class AndroidAudioPort(
     }
 
     private fun baseName(hint: String?, text: String, mime: String): String {
-        val raw = hint?.takeIf { it.isNotBlank() } ?: text.lineSequence().firstOrNull().orEmpty().take(24)
+        val raw = hint?.takeIf { it.isNotBlank() } ?: text.lineSequence().firstOrNull().orEmpty().takeWhole(24)
         val safe = Attachments.safeName(raw).ifBlank { "audio" }
         return if (safe.substringAfterLast('.', "").isEmpty()) "$safe.${extensionOf(mime)}" else safe
     }

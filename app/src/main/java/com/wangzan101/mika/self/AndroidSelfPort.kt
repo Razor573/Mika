@@ -80,7 +80,7 @@ class AndroidSelfPort(
                 app.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(app.packageName)
             }.getOrNull(),
             browserAvailable = WebViewCompat.getCurrentWebViewPackage(app) != null,
-            webSearchConfigured = WebSearchSettings.get(app).service() != null,
+            webSearchConfigured = WebSearchSettings.get(app).configured(),
             userPageHost = host,
             userPageTitle = page?.title,
             keptPages = if (app.pageKeeper.page.value != null) 1 else 0,

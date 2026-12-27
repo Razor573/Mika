@@ -80,6 +80,7 @@
     <string name="drawer_recent">Yëqinqi</string>
     <string name="drawer_delete_title">Bu söhbetni öchüremsiz?</string>
     <string name="drawer_delete_body">«%1$s» we uning ichidiki höjjetlerning hemmisi öchürülidu.</string>
+    <string name="drawer_delete_body_project">«%1$s» öchürülidu. Tür ichidiki höjjetler qalidu.</string>
     <string name="drawer_delete_running">Ëlip bëriliwatqan wezipe toxtitilidu.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="one">Bu söhbettiki %1$d qerellik wezipe saqlap qëlinidu.</item>
@@ -98,6 +99,7 @@
         <item quantity="one">%1$d söhbet öchürülidu, ichidiki höjjetlerning hemmisi öchürülidu.</item>
         <item quantity="other">%1$d söhbet öchürülidu, ichidiki höjjetlerning hemmisi öchürülidu.</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">Tür ichidiki söhbetlerning özila öchürülidu, tür ichidiki höjjetler qalidu.</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="one">Buning ichidiki ëlip bëriliwatqan %1$d wezipe toxtitilidu.</item>
         <item quantity="other">Buning ichidiki ëlip bëriliwatqan %1$d wezipe toxtitilidu.</item>
@@ -292,6 +294,11 @@
     <string name="chat_audio">Ün</string>
     <string name="chat_audio_play">Qoyush</string>
     <string name="chat_audio_stop">Toxtitish</string>
+    <string name="chat_auto_read">Bu söhbette aptomatik oqush</string>
+    <string name="chat_auto_read_default">Köngüldiki tengshekke egishish</string>
+    <string name="chat_auto_read_on">Ëchish</string>
+    <string name="chat_auto_read_off">Taqash</string>
+    <string name="chat_stop_reading">Oqushni toxtitish</string>
     <string name="plus_clipboard">Chaplash taxtisi</string>
     <string name="plus_sub_teach">Bir qëtim qilip körsitip, uninggha ögiting</string>
     <string name="plus_skills_empty">Tëxi shexsiy maharet yoq. Muka muweppeqiyetlik tamamlan\'ghan wezipilerdin ögen\'gen maharetler bu yerde körünidu.</string>

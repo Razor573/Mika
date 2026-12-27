@@ -9,8 +9,6 @@
     <string name="model_context_range">허용 범위 (토큰) · %1$d–%2$d</string>
     <string name="model_context_effective">실제 적용 예산 (토큰) · 윈도우 %1$d · 기준 %2$d</string>
     <string name="model_context_save_failed">이 설정을 저장하지 못했어요. 모델을 다시 열고 시도하세요.</string>
-    <string name="models_lead">“역할”에서 각 작업을 맡을 모델을 고르세요. 모델은 아래에 연결한 제공업체에서 가져와요.</string>
-    <string name="models_roles">역할</string>
     <string name="models_providers">제공업체</string>
     <plurals name="models_providers_count">
         <item quantity="other">%1$d개</item>
@@ -38,7 +36,6 @@
     <string name="models_list_failed">모델 목록을 가져오지 못했어요</string>
     <string name="models_url">URL</string>
     <string name="models_key_saved">저장됨</string>
-    <string name="models_change">변경</string>
     <string name="models_change_key">API 키 변경</string>
     <string name="save">저장</string>
     <string name="models_models">모델</string>
@@ -89,7 +86,7 @@
     <string name="models_used_by">%1$s로 사용 중</string>
 
     <string name="chatgpt_use_plan_title">ChatGPT 요금제 사용</string>
-    <string name="chatgpt_use_plan_body">ChatGPT Plus / Pro 요금제의 사용량을 써요. Mika는 따로 요금을 받지 않아요.</string>
+    <string name="chatgpt_use_plan_body">ChatGPT Go / Plus / Pro / Business 요금제의 사용량을 써요. Mika는 따로 요금을 받지 않아요.</string>
     <string name="chatgpt_continue">ChatGPT로 계속</string>
     <string name="chatgpt_waiting">브라우저에서 로그인을 마친 다음 Mika로 돌아오세요.</string>
     <string name="chatgpt_welcome_title">ChatGPT 요금제를 사용 중이에요</string>
@@ -101,7 +98,7 @@
     <string name="chatgpt_manage_usage">사용량 관리</string>
     <string name="chatgpt_plan_note">Plus는 5시간 한도를 요금제를 쓰는 다른 앱과 함께 써요.</string>
     <string name="chatgpt_revoke_unconfirmed">이 휴대전화에서는 로그아웃했지만 ChatGPT가 확인해 주지 않았어요. ChatGPT 설정에서 Mika 연결을 해제할 수도 있어요.</string>
-    <string name="chatgpt_fail_denied">로그인이 취소됐어요. 페이지에 필요한 권한을 쓸 수 없다고 나왔다면, 요금제 사용에는 ChatGPT Plus나 Pro가 필요해요. 무료 계정이라면 다른 제공업체의 API 키를 추가하세요.</string>
+    <string name="chatgpt_fail_denied">로그인이 취소됐어요. 페이지에 필요한 권한을 쓸 수 없다고 나왔다면, 요금제 사용에는 ChatGPT Go / Plus / Pro / Business가 필요해요. 무료 계정이라면 다른 제공업체의 API 키를 추가하세요. ChatGPT Business라면 워크스페이스 관리자가 다른 앱에서 플랜 사용을 허용해야 해요(관리 콘솔 › External access).</string>
     <string name="chatgpt_fail_mismatch">로그인 응답이 이번 시도와 맞지 않아요. 다시 시도하세요.</string>
     <string name="chatgpt_fail_no_client">ChatGPT가 Mika 등록을 마치지 못했어요. 다시 시도하세요.</string>
     <string name="chatgpt_fail_timed_out">로그인 시간이 초과됐어요. 다시 시도하세요.</string>
@@ -110,7 +107,7 @@
     <string name="chatgpt_fail_region">OpenAI가 지원하지 않는 지역의 네트워크예요. 다른 네트워크로 시도하세요.</string>
     <string name="chatgpt_fail_blocked">OpenAI의 보호 기능이 요청을 차단했어요. 다른 네트워크로 시도하거나 나중에 다시 시도하세요.</string>
     <string name="chatgpt_fail_id_token">ChatGPT 계정을 확인하지 못했어요. 다시 시도하세요.</string>
-    <string name="chatgpt_fail_no_plan">Mika가 ChatGPT 요금제를 사용하도록 허용되지 않았어요. 다시 로그인하고 요금제 사용을 허용하세요 (Plus 또는 Pro 필요).</string>
+    <string name="chatgpt_fail_no_plan">Mika가 ChatGPT 요금제를 사용하도록 허용되지 않았어요. 다시 로그인하고 요금제 사용을 허용하세요 (Go / Plus / Pro / Business 필요). ChatGPT Business라면 워크스페이스 관리자가 다른 앱에서 플랜 사용을 허용해야 해요(관리 콘솔 › External access).</string>
     <string name="chatgpt_fail_network">ChatGPT에 연결하지 못했어요. 네트워크를 확인하고 다시 시도하세요.</string>
     <string name="chatgpt_page_title">Mika</string>
     <string name="chatgpt_page_done">로그인했어요. Mika로 돌아가세요.</string>
@@ -138,7 +135,7 @@
     <string name="account_signed_in_note_xai">사용량은 이 계정의 다른 클라이언트와 함께 써요.</string>
     <string name="account_signed_out_note">xAI 쪽 권한까지 취소하려면 xAI 계정 설정에서 연결을 끊으세요.</string>
     <string name="account_manage_xai">xAI 계정 열기</string>
-    <string name="signin_row_chatgpt">Plus / Pro 요금제 사용</string>
+    <string name="signin_row_chatgpt">Go / Plus / Pro / Business 요금제 사용</string>
     <string name="signin_row_xai">SuperGrok 또는 X Premium+ 구독 사용</string>
     <string name="signin_row_openrouter">계정 하나로 수백 개 모델을, 내 잔액으로 결제</string>
     <string name="signin_running">로그인하는 중…</string>

@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.cap.image
 
 import com.wangzan101.mika.core.action.ActionRisk
 import com.wangzan101.mika.core.action.Risk as ApprovalRisk
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.core.model.ImageAspect
 import com.wangzan101.mika.core.model.ImageError
@@ -89,7 +90,7 @@ internal object ImageGenerate : AgentTool {
     }
 
     override fun logTarget(o: JsonObject, r: ToolExecution, ctx: ToolContext): String? =
-        (o["prompt"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.take(200)
+        (o["prompt"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeWhole(200)
 
     private fun aspects() = ImageAspect.entries.joinToString(" | ") { it.wire }
 }
@@ -159,7 +160,7 @@ internal object ImageEdit : AgentTool {
     }
 
     override fun logTarget(o: JsonObject, r: ToolExecution, ctx: ToolContext): String? =
-        (o["prompt"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.take(200)
+        (o["prompt"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeWhole(200)
 
     private fun aspects() = ImageAspect.entries.joinToString(" | ") { it.wire }
 }
@@ -217,7 +218,7 @@ internal class ImageSave(private val ask: Boolean) : AgentTool {
     private fun nameOf(args: JsonObject): String =
         ((args["name"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
             ?: (args["path"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.substringAfterLast('/')
-            ?: "image").take(120)
+            ?: "image").takeWhole(120)
 }
 
 private fun result(
@@ -258,7 +259,7 @@ private fun failure(e: Throwable): ToolExecution = when (e) {
     is ModelError.Network, is ModelError.Proxy -> fail("image_network_failed", "Could not reach the image service. Check the network or proxy, then try again.")
     is ModelError.Server -> fail("image_server_error", "The image service had a server error. Try again later.")
     is ModelError.BadResponse -> fail("image_bad_response", "The image service returned something unreadable (${e.message ?: "bad response"}).")
-    else -> fail("image_failed", e.message?.take(300) ?: "Image generation failed.")
+    else -> fail("image_failed", e.message?.takeWhole(300) ?: "Image generation failed.")
 }
 
 private fun aspectOf(wire: String?): ImageAspect =

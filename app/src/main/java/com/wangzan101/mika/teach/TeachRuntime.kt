@@ -26,6 +26,7 @@ import com.wangzan101.mika.core.learn.teach.TeachTrace
 import com.wangzan101.mika.core.learn.teach.TeachWatch
 import com.wangzan101.mika.core.learn.teach.teachGoalAccepted
 import com.wangzan101.mika.core.tool.Verb
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.modelFor
 import com.wangzan101.mika.task.TaskCenterState
@@ -392,7 +393,7 @@ class TeachRuntime(
             if (cur?.id != snapshot.id || cur.phase != TeachPhase.Drafting) return
             session = cur.copy(phase = TeachPhase.Reviewing, updatedAt = System.currentTimeMillis())
             // 写盘失败也要把「没能写成草稿、可以重来」的页面给出来,不能再抛回去把进程带走
-            runCatching { files.save(session!!) }
+            runCatchingLogged("teach session write") { files.save(session!!) }
             publish(notice)
         }
     }

@@ -1,6 +1,6 @@
 package com.wangzan101.mika.voicecall
 
-import com.wangzan101.mika.calls.VolcRealtimeClient
+import com.wangzan101.mika.calls.RealtimeAudioFormat
 import kotlin.math.sin
 
 /**
@@ -15,7 +15,7 @@ object VoiceCallTone {
     private const val AMPLITUDE = 0.35 * Short.MAX_VALUE
 
     /** 返回 16 位单声道小端 PCM:两段各 [TONE_MS] 毫秒。 */
-    fun connectTonePcm(sampleRate: Int = VolcRealtimeClient.OUTPUT_SAMPLE_RATE): ByteArray {
+    fun connectTonePcm(sampleRate: Int = RealtimeAudioFormat.OUTPUT_SAMPLE_RATE): ByteArray {
         require(sampleRate > 0) { "sampleRate must be positive" }
         val segmentSamples = sampleRate * TONE_MS / 1000
         val fadeSamples = minOf(sampleRate * FADE_MS / 1000, segmentSamples / 2)

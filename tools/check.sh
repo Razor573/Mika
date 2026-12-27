@@ -23,6 +23,7 @@ cli() {
   "$PY" tools/mcp/build_catalog.py --check
   "$PY" -m unittest discover -s tools/sandbox -p 'test_*.py' -v
   "$PY" -m unittest discover -s tools/release -p 'test_*.py' -v
+  "$PY" -m unittest discover -s tools/models -p 'test_*.py' -v
 }
 
 app() {

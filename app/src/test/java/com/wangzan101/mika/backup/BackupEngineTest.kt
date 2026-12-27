@@ -1,6 +1,11 @@
 package com.wangzan101.mika.backup
 
+import com.wangzan101.mika.cap.sandbox.SharedFile
+import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.chat.KeptFiles
 import com.wangzan101.mika.chat.ProjectEnvStore
+import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.core.export.ExportPackage
 import com.wangzan101.mika.core.learn.memory.TaskMemory
 import com.wangzan101.mika.core.learn.memory.TaskMemoryStep
 import com.wangzan101.mika.memory.TaskMemoryFile
@@ -8,6 +13,12 @@ import com.wangzan101.mika.settings.AesGcmKeyCipher
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.ImageModelSettings
 import com.wangzan101.mika.settings.McpServerStore
+import com.wangzan101.mika.settings.ProviderConfig
+import com.wangzan101.mika.settings.ProviderHttpHeader
+import com.wangzan101.mika.settings.ProviderStore
+import com.wangzan101.mika.settings.connect
+import com.wangzan101.mika.settings.providerHeaders
+import com.wangzan101.mika.settings.setProviderHeaders
 import com.wangzan101.mika.settings.VideoSettings
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -101,6 +112,66 @@ class BackupEngineTest {
         val out = ByteArrayOutputStream()
         engine(filesDir, prefsDir, exportCipher).export { out }
         return out.toByteArray()
+    }
+
+    @Test fun providerHeadersAreReencryptedForTheDestinationInstall() {
+        val source = tmp.newFolder()
+        val store = ProviderStore(File(source, "settings"), exportCipher)
+        val p = store.connect("Gateway", ProviderConfig.Kind.OpenAiCompat, "https://example.test/v1", "key", emptyList())
+        val headers = listOf(ProviderHttpHeader("X-Gateway", "private-value"), ProviderHttpHeader("X-Key", "{{apiKey}}", false))
+        store.setProviderHeaders(p.id, headers)
+        val archive = exportBytes(source, tmp.newFolder())
+        val target = tmp.newFolder()
+        val manifest = engine(target, tmp.newFolder(), importCipher).import(ByteArrayInputStream(archive), replace = true)
+        assertTrue(manifest.entries.any { it.path == "files/${BackupEngine.PROVIDER_HEADERS_PATH}" && it.encrypted })
+        val settings = File(target, "settings")
+        assertFalse(File(target, BackupEngine.PROVIDER_HEADERS_PATH).readText().contains("private-value"))
+        assertEquals(headers, ProviderStore(settings, importCipher).providerHeaders(p.id))
+        assertTrue(ProviderStore(settings, exportCipher).providerHeaders(p.id).isEmpty())
+    }
+
+    @Test fun branchingA70MiBDocumentKeepsOneBackupPayloadAndRestoresBothChats() {
+        val source = tmp.newFolder()
+        val prefs = tmp.newFolder()
+        val authority = "mika.attachfiles"
+        val path = "original/3fb01ee9-222e-4e8d-a145-5eb6e6fce2eb/report.pdf"
+        val card = SharedFile("report.pdf", 70L shl 20, uri = "content://$authority/kept/$path")
+        fun keptFiles(dir: File) = KeptFiles.History(File(dir, "conversation-files"), authority)
+        val kept = keptFiles(source)
+        val original = requireNotNull(kept.file(card.uri)).apply { parentFile!!.mkdirs() }
+        RandomAccessFile(original, "rw").use {
+            it.setLength(card.size)
+            it.seek(card.size / 2)
+            it.writeUTF("document contents")
+        }
+        val conversations = ConversationStore(File(source, "conversations"), kept)
+        conversations.append("original", Turn("Make a report", "Done", "succeeded"), listOf(card))
+        val export = engine(source, prefs, exportCipher)
+        val before = export.export { ByteArrayOutputStream() }
+        assertEquals(1, before.entries.count { it.path.startsWith("files/conversation-files/") })
+
+        assertTrue(conversations.branch("original", "branch", 0))
+        val zip = ByteArrayOutputStream()
+        val after = export.export { zip }
+        assertEquals(before.entries.filter { it.path.startsWith("files/conversation-files/") },
+            after.entries.filter { it.path.startsWith("files/conversation-files/") })
+        val restored = tmp.newFolder()
+        engine(restored, tmp.newFolder(), importCipher).import(ByteArrayInputStream(zip.toByteArray()), replace = false)
+        val restoredFiles = keptFiles(restored)
+        val restoredChats = ConversationStore(File(restored, "conversations"), restoredFiles)
+        val restoredFile = requireNotNull(restoredFiles.file(card.uri))
+        val digest = ExportPackage.sha256(original)
+        assertEquals(digest, ExportPackage.sha256(restoredFile))
+        for (chat in listOf("original", "branch")) assertEquals(listOf(card), restoredChats.records(chat).single().second)
+
+        conversations.delete("original")
+        restoredChats.delete("branch")
+        assertEquals(digest, ExportPackage.sha256(original))
+        assertEquals(digest, ExportPackage.sha256(restoredFile))
+        conversations.delete("branch")
+        restoredChats.delete("original")
+        assertFalse(original.exists())
+        assertFalse(restoredFile.exists())
     }
 
     @Test fun keptConversationFilesRoundTripWithTheirOriginalNames() {
@@ -388,6 +459,25 @@ class BackupEngineTest {
         // 超限在打开目标文件之前就失败:用户选中的文件(可能原来就有一份)不会被清掉
         assertFalse("the destination must stay unopened when the backup is too large", opened)
         assertEquals(0, out.size())
+    }
+
+    /** 导出和导入按同一个口径算大小(manifest 也算):数据本身刚好不超、加上 manifest 才超的备份,导出时就拒绝,不产出自己导不回来的包。 */
+    @Test fun exportCountsTheManifestAgainstTheLimitLikeImportDoes() {
+        val srcFiles = tmp.newFolder("edge-src-files")
+        val edge = File(srcFiles, "conversations/edge.json").also { it.parentFile.mkdirs() }
+        RandomAccessFile(edge, "rw").use { it.setLength(BackupEngine.MAX_BACKUP_BYTES - 1) }
+
+        var opened = false
+        try {
+            engine(srcFiles, tmp.newFolder("edge-src-prefs"), exportCipher).export {
+                opened = true
+                ByteArrayOutputStream()
+            }
+            fail("data plus manifest over the limit must be refused on export")
+        } catch (e: BackupTooLargeException) {
+            assertEquals(BackupEngine.MAX_BACKUP_BYTES, e.limitBytes)
+        }
+        assertFalse(opened)
     }
 
     @Test fun corruptZipFailsAndChangesNothing() {
@@ -971,6 +1061,41 @@ class BackupEngineTest {
         assertEquals(listOf("release", "restored"), calls)
     }
 
+    /** 换文件换到一半失败:已经换上的新文件撤掉、旧文件原样回来,还没轮到的也不动;排除障碍后再导入照常成功,不留暂存和留底文件。 */
+    @Test fun replaceFailureRestoresTheFilesAlreadyReplaced() {
+        val srcFiles = tmp.newFolder("undo-src-files")
+        val srcPrefs = tmp.newFolder("undo-src-prefs")
+        srcFiles.write("a/first.json", "NEW")
+        srcFiles.write("stuck", "NEW")
+        val zip = exportBytes(srcFiles, srcPrefs)
+
+        val dstFiles = tmp.newFolder("undo-dst-files")
+        val dstPrefs = tmp.newFolder("undo-dst-prefs")
+        // 按路径顺序先换 a/first.json,再换 stuck;stuck 是个非空目录,换到它时失败
+        dstFiles.write("a/first.json", "OLD")
+        dstFiles.write("local-only.json", "OLD ONLY")
+        dstFiles.write("stuck/inner", "x")
+        fun leftovers() = dstFiles.walkTopDown()
+            .filter { it.isFile && (it.name.endsWith(".import-tmp") || it.name.endsWith(".import-old")) }.toList()
+        try {
+            engine(dstFiles, dstPrefs, importCipher).import(ByteArrayInputStream(zip), replace = true)
+            fail("a target that cannot be replaced must fail the import")
+        } catch (_: BackupException) {
+            // expected
+        }
+        assertEquals("OLD", File(dstFiles, "a/first.json").readText())
+        assertEquals("OLD ONLY", File(dstFiles, "local-only.json").readText())
+        assertEquals("x", File(dstFiles, "stuck/inner").readText())
+        assertEquals(emptyList<File>(), leftovers())
+
+        File(dstFiles, "stuck").deleteRecursively()
+        engine(dstFiles, dstPrefs, importCipher).import(ByteArrayInputStream(zip), replace = true)
+        assertEquals("NEW", File(dstFiles, "a/first.json").readText())
+        assertEquals("NEW", File(dstFiles, "stuck").readText())
+        assertFalse(File(dstFiles, "local-only.json").exists())
+        assertEquals(emptyList<File>(), leftovers())
+    }
+
     /** 重开时出错(例如通知监听对不上)不算导入失败:文件已经换好了。 */
     @Test fun restoreHookFailureDoesNotFailTheImport() {
         val srcFiles = tmp.newFolder("thr-src-files")
@@ -1029,6 +1154,46 @@ class BackupEngineTest {
         BackupEngine(srcFiles, srcPrefs, { exportCipher }, onRestored = { reported += it })
             .export { ByteArrayOutputStream() }
         assertEquals(emptyList<BackupManifest>(), reported)
+    }
+
+    /** 导入边解压边查累计大小:一个解开后超限的条目(压缩包本身很小)解到上限就停,盘上的数据不动,暂存目录不留东西。 */
+    @Test fun importStopsUnpackingAtTheLimitAndLeavesNoSpool() {
+        val srcFiles = tmp.newFolder("bomb-src-files")
+        val srcPrefs = tmp.newFolder("bomb-src-prefs")
+        buildSource(srcFiles, srcPrefs)
+        val spool = tmp.newFolder("bomb-spool")
+        fun engineWithSpool(files: File, prefs: File, cipher: KeyCipher) =
+            BackupEngine(files, prefs, { cipher }, appVersionName = "0.1.43", appVersionCode = 48, spoolRoot = spool)
+        val good = ByteArrayOutputStream().also { out -> engineWithSpool(srcFiles, srcPrefs, exportCipher).export { out } }.toByteArray()
+        assertEquals(emptyList<String>(), spool.list()!!.toList())
+
+        val bomb = ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(bomb).use { zip ->
+            readZip(good).forEach { (name, bytes) ->
+                zip.putNextEntry(java.util.zip.ZipEntry(name)); zip.write(bytes); zip.closeEntry()
+            }
+            zip.putNextEntry(java.util.zip.ZipEntry("files/zeros.bin"))
+            val block = ByteArray(1024 * 1024)
+            repeat((BackupEngine.MAX_BACKUP_BYTES / block.size).toInt() + 1) { zip.write(block) }
+            zip.closeEntry()
+        }
+        val dstFiles = tmp.newFolder("bomb-dst-files")
+        val dstPrefs = tmp.newFolder("bomb-dst-prefs")
+        dstFiles.write("memory/keep.md", "still here")
+        try {
+            engineWithSpool(dstFiles, dstPrefs, importCipher).import(ByteArrayInputStream(bomb.toByteArray()), replace = true)
+            fail("an archive that unpacks past the limit must be refused")
+        } catch (e: BackupTooLargeException) {
+            assertEquals(BackupEngine.MAX_BACKUP_BYTES, e.limitBytes)
+        }
+        assertEquals("still here", File(dstFiles, "memory/keep.md").readText())
+        assertEquals(listOf("memory"), dstFiles.list()!!.toList())
+        assertEquals(emptyList<String>(), spool.list()!!.toList())
+
+        // 同一个引擎照常导回一份正常的备份
+        engineWithSpool(dstFiles, dstPrefs, importCipher).import(ByteArrayInputStream(good), replace = true)
+        assertTrue(File(dstFiles, "settings/providers.json").isFile)
+        assertEquals(emptyList<String>(), spool.list()!!.toList())
     }
 
     private fun readZip(zip: ByteArray): Map<String, ByteArray> {

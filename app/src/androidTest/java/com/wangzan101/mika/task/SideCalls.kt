@@ -3,7 +3,7 @@ package com.wangzan101.mika.task
 import com.wangzan101.mika.core.prompt.Prompts
 
 /**
- * 测试用模型分辨「任务主流程的一步」和「后台另问的一次」(起标题、写停止交代、判意图、核查、结局判分、任务阶段……)。
+ * 测试用模型分辨「任务主流程的一步」和「后台另问的一次」(起标题、写停止交代、判意图、结局判分、任务阶段……)。
  *
  * 不拿整段提示词逐字比:旁路的提示词会在前面或后面接上语言指令、把例子换成别的语言,逐字比一变就认不出,
  * 认不出的那一问会吃掉脚本里给主流程的一步,后面整串错位。这里按结构认:
@@ -26,7 +26,6 @@ object SideCalls {
         isRole(system, "task_stages") -> "[]"
         isRole(system, "conversation_title") -> "测试对话"
         isRole(system, "intent_gate") -> "ACT"
-        isRole(system, "verifier") -> ScriptedModel.PASS
         else -> "{}"
     }
 

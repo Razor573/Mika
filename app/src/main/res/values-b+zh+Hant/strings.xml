@@ -10,7 +10,6 @@
     <string name="takeover_reason_payment">付款</string>
     <string name="takeover_reason_decision">請你決定</string>
     <string name="takeover_handed_over_hint">這個 App 已移至主螢幕。處理完畢後，點選「處理好了」；如果你已自行完成，點選「我自己做完了」。</string>
-    <string name="takeover_web_busy">設定中有網站登入畫面。請先在該畫面點選「完成」，再點選「我來處理」。</string>
     <string name="takeover_move_to_main_failed">無法將 App 移至主螢幕。請再次點選「我來處理」重試。</string>
     <string name="takeover_move_back_failed">無法將 App 移回 Mika 的螢幕。請重試。</string>
     <string name="action_take_over">我來處理</string>

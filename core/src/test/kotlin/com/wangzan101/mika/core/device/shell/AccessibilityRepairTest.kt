@@ -29,11 +29,16 @@ class AccessibilityRepairTest {
         val result: PermissionResult = PermissionResult.Done,
         var direct: Boolean = false,
         unlocked: Boolean = true,
-        var paused: Boolean = false,
+        paused: Boolean = false,
+        val userOff: AccessibilityRepair.UserOffStore = AccessibilityRepair.UserOffStore.InMemory(),
     ) {
         val userUnlocked = MutableStateFlow(unlocked)
         val service = MutableStateFlow(initial)
         val helper = MutableStateFlow(helperStatus)
+        val pausedState = MutableStateFlow(paused)
+        var paused: Boolean
+            get() = pausedState.value
+            set(value) { pausedState.value = value }
         val restarts = mutableListOf<Long>()
         lateinit var scope: TestScope
 
@@ -47,15 +52,56 @@ class AccessibilityRepairTest {
             },
             consent = { consent },
             direct = { direct },
+            userOff = userOff,
             now = { scope.currentTime },
-            paused = { paused },
+            paused = { pausedState.value },
         )
 
         fun start(s: TestScope) {
             scope = s
-            s.backgroundScope.launch { repair.watch(service, helper, userUnlocked) }
+            s.backgroundScope.launch { repair.watch(service, helper, userUnlocked, pausedState) }
             s.runCurrent()
         }
+    }
+
+    @Test
+    fun serviceTheUserSwitchesOffWhileMikaRunsIsNotWrittenBack() = runTest {
+        // 三种到达顺序:一次到、先出列表后断开、先断开后出列表(在等待时间里)
+        val orders = listOf(
+            listOf(off),
+            listOf(A11yObservation(enabled = false, connected = true), off),
+            listOf(stuck, off),
+        )
+        for (steps in orders) {
+            val rig = Rig(initial = on).also { it.start(this) }
+            steps.forEach { rig.service.value = it; advanceTimeBy(1_000) }
+            advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+            assertEquals("$steps", emptyList<Long>(), rig.restarts)
+            assertTrue("$steps", rig.userOff.value)
+        }
+    }
+
+    @Test
+    fun switchedOffStaysOffAcrossRestartsUntilTheUserTurnsItBackOn() = runTest {
+        // 关掉之后 Mika 被杀再起来:看到的是不在列表里,但记着是用户关的,不写回
+        val rig = Rig(initial = off, userOff = AccessibilityRepair.UserOffStore.InMemory(true)).also { it.start(this) }
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertEquals(emptyList<Long>(), rig.restarts)
+        // 用户自己打开了(只是还没绑定):清掉记录,照常修
+        rig.service.value = stuck
+        advanceTimeBy(10_000)
+        assertFalse(rig.userOff.value)
+        assertEquals(1, rig.restarts.size)
+        assertEquals(on, rig.service.value)
+    }
+
+    @Test
+    fun removedBeforeMikaStartedIsStillRepaired() = runTest {
+        // 强行停止:进程先被杀,没看到它出列表;下次启动时不在列表里,照旧当被拿掉来修
+        val rig = Rig(initial = off).also { it.start(this) }
+        advanceTimeBy(10_000)
+        assertEquals(listOf(AccessibilityRepair.GRACE_MS), rig.restarts)
+        assertFalse(rig.userOff.value)
     }
 
     @Test
@@ -292,6 +338,81 @@ class AccessibilityRepairTest {
         runCurrent()
         assertTrue(rig.restarts.isEmpty())
         assertEquals(A11yObservation(enabled = true, connected = false), rig.service.value)
+    }
+
+    @Test
+    fun pauseDisablingAccessibilityDoesNotMarkUserOffAndResumeRepairsCleanly() = runTest {
+        // 正常暂停:无障碍原本开着,先标暂停再由暂停关掉无障碍;不能误记成用户在系统设置里关掉,恢复后自动修回
+        val rig = Rig(initial = on, helperStatus = BuiltinShellStatus.Running, direct = true).also { it.start(this) }
+        rig.paused = true
+        rig.helper.value = BuiltinShellStatus.Paused
+        runCurrent()
+        rig.service.value = off
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertTrue(rig.restarts.isEmpty())
+        assertFalse(rig.userOff.value)
+
+        // 恢复:不依赖其他信号变化也能立刻修回无障碍
+        rig.paused = false
+        rig.helper.value = BuiltinShellStatus.Running
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS)
+        assertFalse(rig.userOff.value)
+        assertEquals(1, rig.restarts.size)
+        assertEquals(on, rig.service.value)
+    }
+
+    @Test
+    fun directResumeTurnsAccessibilityBackOnEvenWithoutHelperStateChange() = runTest {
+        // 有直接写设置权限、但未配对助手时:只靠暂停状态从 true 变回 false 就重新触发修复
+        val rig = Rig(initial = on, helperStatus = BuiltinShellStatus.NotPaired, direct = true).also { it.start(this) }
+        rig.paused = true
+        runCurrent()
+        rig.service.value = off
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertTrue(rig.restarts.isEmpty())
+        assertFalse(rig.userOff.value)
+
+        rig.paused = false
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS)
+        assertFalse(rig.userOff.value)
+        assertEquals(1, rig.restarts.size)
+        assertEquals(on, rig.service.value)
+    }
+
+    @Test
+    fun pausingDuringGraceWindowDoesNotMarkUserOffAndResumeRepairsCleanly() = runTest {
+        val rig = Rig(initial = on, helperStatus = BuiltinShellStatus.Running, direct = true).also { it.start(this) }
+        rig.service.value = stuck
+        advanceTimeBy(1_000)
+        // 等待窗口中途点了暂停,接着无障碍被暂停关掉
+        rig.paused = true
+        rig.helper.value = BuiltinShellStatus.Paused
+        rig.service.value = off
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertTrue(rig.restarts.isEmpty())
+        assertFalse(rig.userOff.value)
+
+        rig.paused = false
+        rig.helper.value = BuiltinShellStatus.Running
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS)
+        assertEquals(1, rig.restarts.size)
+        assertEquals(on, rig.service.value)
+    }
+
+    @Test
+    fun pausingDoesNotFightExistingUserOffState() = runTest {
+        // 用户未暂停时在系统设置里关掉无障碍:记下 userOff,之后即使暂停也不覆盖、不写回
+        val rig = Rig(initial = on, helperStatus = BuiltinShellStatus.Running, direct = true).also { it.start(this) }
+        rig.service.value = off
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertTrue(rig.userOff.value)
+        assertTrue(rig.restarts.isEmpty())
+
+        rig.paused = true
+        rig.helper.value = BuiltinShellStatus.Paused
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertTrue(rig.userOff.value)
+        assertTrue(rig.restarts.isEmpty())
     }
 
     @Test

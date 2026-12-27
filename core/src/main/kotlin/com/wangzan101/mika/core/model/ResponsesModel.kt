@@ -50,9 +50,11 @@ enum class OpenAiServiceTier(val requestValue: String) {
  *
  * 推理模型的思考:请求加密后的思考内容(`include: reasoning.encrypted_content`),原样存在这一回合第一个工具调用的
  * [Part.ToolCall.opaque] 里,回放时放回工具调用前面,模型接着上一步的思路做;只给文字回答的回合不需要接着想,不存。
- * 服务端说不收 `include` 时去掉再发一次。
- * 调用方每轮只执行一个工具调用时([SingleToolCall]),带工具的请求发 `parallel_tool_calls: false`;服务端回 400 点了它的名时
- * 去掉再发,这个模型之后都不带([parallelRejected])。
+ * 调用方每轮只执行一个工具调用时([SingleToolCall]),带工具的请求发 `parallel_tool_calls: false`。
+ * `include`、`parallel_tool_calls`、`prompt_cache_key`、`max_output_tokens` 都是可有可无的字段:服务端点了名时去掉再发,
+ * 这个模型之后都不带(见 [OptionalFields])。
+ * 给了 [promptCacheKey](对话的会话号 [ModelSession.id])时发 `prompt_cache_key`:OpenAI 按提示词开头和这个键把请求路由到同一处,
+ * 所有用户的系统提示词和工具都一样,不带键时同一段对话的各步落在不同机器上,缓存几乎不中。
  *
  * 只有收到 `response.completed`(或 `response.incomplete`)才算成功;流在这之前断开当作网络故障(会重试)。
  * [chatGptPlan] 为真时请求用的是用户的 ChatGPT 套餐额度:HTTP 429 是额度到了上限、403 是账号不能这样用,都不重试。
@@ -75,94 +77,87 @@ class ResponsesModel(
     private val keySupplier: (() -> String?)? = null,
     /** 每把密钥的结果交给密钥池记账:被拒(429/401/403)带上 HTTP 状态码,用成功了报一声(见 [KeyLedger])。 */
     private val keyLedger: KeyLedger? = null,
-) : StreamingChatModel {
+    /** 发作 `prompt_cache_key` 的对话会话号;null 不发。 */
+    private val promptCacheKey: String? = null,
+) : ChatAdapter() {
     override val name: String get() = model
     private val endpoint = baseUrl.trim().trimEnd('/') + "/responses"
-    private val json = Json { ignoreUnknownKeys = true }
     private val maxOutputTokens = if (chatGptPlan) null else OutputLimit.known(capabilities)
-    /** 服务端拒过 `parallel_tool_calls`:之后不再发。 */
-    @Volatile private var parallelRejected = false
+    private val optional = OptionalFields()
 
-    override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
-        completeStreaming(system, messages, tools) {}
+    override suspend fun send(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
+        sendStreaming(system, messages, tools) {}
 
-    override suspend fun completeStreaming(
+    override suspend fun sendStreaming(
         system: String, messages: List<Message>, tools: List<ToolSpec>, onText: (String) -> Unit,
     ): ModelReply {
-        var includeReasoning = true
         var fresh = false
         val single = SingleToolCall.active() && tools.isNotEmpty()
         val supplier = keySupplier
+        val sent = listOfNotNull(
+            INCLUDE,
+            PARALLEL_TOOL_CALLS.takeIf { single }?.let { OptionalFields.Field(it) },
+            PROMPT_CACHE_KEY.takeIf { promptCacheKey != null }?.let { OptionalFields.Field(it) },
+            MAX_OUTPUT_TOKENS.takeIf { maxOutputTokens != null }?.let { OptionalFields.Field(it) },
+        )
         while (true) {
             var stream = ResponsesStream(onText, ::errorOf)
-            val serial = single && !parallelRejected
             val bearer = token.get(fresh)
-            val (status, retryAfter, text) = if (supplier == null) {
-                HttpSupport.stream(http, request(bearer, system, messages, tools, includeReasoning, serial), stream::accept)
-            } else {
+            // 可选字段被点名的重发在最里面;固定 Key 的换下一把重发包在它外面
+            suspend fun send(key: String?): RawResponse = optional.send(sent) { omit ->
+                stream = ResponsesStream(onText, ::errorOf)
+                HttpSupport.stream(http, request(key, system, messages, tools, omit, single), stream::accept)
+            }
+            val (status, retryAfter, text) = if (supplier == null) send(bearer) else {
                 // 固定 Key:先按适配器自己的说法分类(401 是这把密钥被拒,余额不足、模型无权等不算),
                 // 只有真鉴权/真限流才照池里的记账换下一把重发,和别的对话适配器同一套
                 requestWithKeyRotation({ supplier.invoke()?.takeIf { it.isNotBlank() } ?: bearer }, keyLedger,
-                    { status, retryAfter, text -> httpError(status, retryAfter, text, errorBody(text)) }) { key ->
-                    stream = ResponsesStream(onText, ::errorOf)
-                    HttpSupport.stream(http, request(key, system, messages, tools, includeReasoning, serial), stream::accept)
-                }
+                    { status, retryAfter, text -> httpError(status, retryAfter, text, errorBody(text)) }, ::send)
             }
             if (status in 200..299) {
-                if (text.isNotEmpty()) return stream.fromBody(text).also { reply ->
-                    reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.takeIf(String::isNotEmpty)?.let(onText)
-                }
+                if (text.isNotEmpty()) return whole(stream.fromBody(text), onText)
                 return stream.finish()
             }
-            val err = errorBody(text)
-            when {
-                // 固定 Key 的 401 是这把密钥被拒,已经在上面换过池里的下一把;没有别的可用密钥才走到这里,照常报错
-                status == 401 && token.refreshable && !fresh -> fresh = true
-                status == 400 && includeReasoning && (err?.param == "include" || text.contains("reasoning.encrypted_content")) ->
-                    includeReasoning = false
-                status == 400 && serial && (err?.param == PARALLEL_TOOL_CALLS || text.contains(PARALLEL_TOOL_CALLS)) ->
-                    parallelRejected = true
-                else -> throw httpError(status, retryAfter, text, err)
-            }
+            // 固定 Key 的 401 是这把密钥被拒,已经在上面换过池里的下一把;没有别的可用密钥才走到这里,照常报错
+            if (status == 401 && token.refreshable && !fresh) fresh = true
+            else throw httpError(status, retryAfter, text, errorBody(text))
         }
     }
 
+    /** [omit] 是这次不发的可选字段(见 [OptionalFields]);[single] 是调用方每轮只执行一个工具调用。 */
     internal fun body(
-        system: String, messages: List<Message>, tools: List<ToolSpec>, includeReasoning: Boolean = true, serial: Boolean = false,
+        system: String, messages: List<Message>, tools: List<ToolSpec>, omit: Set<String> = emptySet(), single: Boolean = false,
     ): JsonObject =
         buildJsonObject {
             put("model", model)
             if (system.isNotEmpty()) put("instructions", system)
             put("input", JsonArray(messages.flatMap(::serialize)))
             if (tools.isNotEmpty()) putJsonArray("tools") { tools.forEach { add(toolJson(it)) } }
-            if (serial && tools.isNotEmpty()) put(PARALLEL_TOOL_CALLS, false)
+            if (single && tools.isNotEmpty() && PARALLEL_TOOL_CALLS !in omit) put(PARALLEL_TOOL_CALLS, false)
             put("store", false)
             put("stream", true)
-            maxOutputTokens?.let { put("max_output_tokens", it) }
+            if (PROMPT_CACHE_KEY !in omit) promptCacheKey?.let { put(PROMPT_CACHE_KEY, it) }
+            if (MAX_OUTPUT_TOKENS !in omit) maxOutputTokens?.let { put(MAX_OUTPUT_TOKENS, it) }
             reasoningEffort?.let { effort -> putJsonObject("reasoning") { put("effort", effort) } }
             serviceTier?.let { put("service_tier", it.requestValue) }
-            if (includeReasoning) putJsonArray("include") { add(ENCRYPTED_REASONING) }
+            if (INCLUDE.name !in omit) putJsonArray(INCLUDE.name) { add(ENCRYPTED_REASONING) }
         }
 
     private suspend fun request(
-        bearer: String?, system: String, messages: List<Message>, tools: List<ToolSpec>, includeReasoning: Boolean, serial: Boolean,
+        bearer: String?, system: String, messages: List<Message>, tools: List<ToolSpec>, omit: Set<String>, single: Boolean,
     ): Request =
         Request.Builder().url(endpoint)
-            .withHeaders(headers)
-            .apply { if (!bearer.isNullOrEmpty()) headerOrReject("Authorization", "Bearer $bearer") }
             .header("Accept", "text/event-stream")
-            .postInference(InferenceProtocol.Responses, body(system, messages, tools, includeReasoning, serial)) {
+            .postInference(InferenceProtocol.Responses, body(system, messages, tools, omit, single)) {
                 if (chatGptPlan || endpoint.toHttpUrlOrNull()?.host == "api.openai.com") "openai" else "openai_compatible"
             }
-            .build()
+            .build().withHeaders(headers, bearer)
 
     private fun toolJson(t: ToolSpec): JsonObject = buildJsonObject {
         put("type", "function")
         put("name", t.name)
         put("description", t.description)
-        put("parameters", try { json.parseToJsonElement(t.parametersJsonSchema) } catch (e: Exception) {
-            throw IllegalArgumentException("工具 ${t.name} 的参数 schema 不是合法 JSON", e)
-        })
+        put("parameters", schemaOf(t))
         put("strict", false)
     }
 
@@ -219,49 +214,49 @@ class ResponsesModel(
         return root.str("detail")?.let { ErrorBody(null, it, null) }
     }
 
-    /** 流里的 `response.failed` / `error`,以及 HTTP 出错时内容里的 `error.code`。认不出的代码为 null。 */
-    private fun errorOf(code: String?, message: String, param: String?): ModelError? {
+    /**
+     * 流里的 `response.failed` / `error`,以及 HTTP 出错时内容里的 `error.code`。先认这个接口特有的(订阅额度、速度档位、
+     * 模型不存在),其余按四种协议共用的代码表([ModelHttp.codeError])。认不出的代码为 null。
+     * [retryAfter] 是 HTTP 的 `Retry-After` 头(流里的错误没有);限流等多久先看它,再看原话里的「try again in Ns」。
+     */
+    private fun errorOf(code: String?, message: String, param: String?, retryAfter: String? = null): ModelError? {
         if (serviceTier != null && param == "service_tier") {
             return ModelError.ServiceTierRejected(ModelAccessErrors.clip(message))
         }
         return when (code) {
             "subscription_sharing_usage_limit_exceeded" -> ModelError.ChatGptLimitReached()
-            "subscription_sharing_user_not_eligible" -> ModelError.ChatGptNotEligible(message.take(200))
+            "subscription_sharing_user_not_eligible" -> ModelError.ChatGptNotEligible(message.takeWhole(200))
             // 服务端一时不可用:保留登录,过一会儿再试
             "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable" -> ModelError.Server(503)
             "subscription_sharing_unsupported_capability" -> ModelError.BadResponse("服务端不支持请求里的 ${param ?: "某项内容"}")
             "subscription_sharing_route_not_supported" -> ModelError.BadResponse("服务端不支持这个接口")
             "subscription_sharing_invalid_user", "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context" ->
                 ModelError.Auth()
-            "context_length_exceeded" -> ModelError.ContextTooLong()
-            "insufficient_quota" -> ModelError.QuotaExceeded()
-            "rate_limit_exceeded" -> if (chatGptPlan) ModelError.ChatGptLimitReached() else ModelError.RateLimited(null)
+            "rate_limit_exceeded" -> if (chatGptPlan) ModelError.ChatGptLimitReached() else ModelError.RateLimited(HttpSupport.retryAfterMs(retryAfter, message))
             "model_not_found" -> ModelError.ModelNotFound(model, ModelAccessErrors.clip(message))
-            in Refusal.ERROR_CODES -> ModelError.ContentRefused()
-            "server_error" -> ModelError.Server(500)
-            else -> null
+            else -> ModelHttp.codeError(code, message)
         }
     }
 
     private fun httpError(status: Int, retryAfter: String?, body: String, err: ErrorBody?): ModelError =
-        err?.let { errorOf(it.code, it.message, it.param) }
+        err?.let { errorOf(it.code, it.message, it.param, retryAfter) }
             // 账号登录已经核对过身份:没有认得出的错误代码的 403 是档位不够,不当成 Key 不对或某个模型没开通
-            ?: (if (status == 403 && accountLogin != null) ModelError.AccountPlanNotAllowed(accountLogin, err?.message.orEmpty().take(200)) else null)
+            ?: (if (status == 403 && accountLogin != null) ModelError.AccountPlanNotAllowed(accountLogin, err?.message.orEmpty().takeWhole(200)) else null)
             ?: ModelHttp.reasoningEffortRejected(status, body)
-            ?: ModelAccessErrors.of(status, body, model) ?: when {
-            status == 401 -> ModelError.Auth()
-            status == 403 -> if (chatGptPlan) ModelError.ChatGptNotEligible(err?.message.orEmpty().take(200)) else ModelError.Auth()
-            status == 429 -> if (chatGptPlan) ModelError.ChatGptLimitReached() else ModelError.RateLimited(HttpSupport.retryAfterMs(retryAfter))
-            status == 402 -> ModelError.QuotaExceeded()
-            ModelHttp.contextTooLong(status, body) -> ModelError.ContextTooLong()
-            status == 404 -> ModelError.ModelNotFound(model, ModelAccessErrors.jsonDetail(body))
-            else -> ModelHttp.fallback(status, body)
-        }
+            ?: ModelAccessErrors.of(status, body, model)
+            // ChatGPT 套餐:403 是账号不能这样用,429 是额度到了上限;其余和别的对话协议同一套
+            ?: (if (chatGptPlan && status == 403) ModelError.ChatGptNotEligible(err?.message.orEmpty().takeWhole(200)) else null)
+            ?: (if (chatGptPlan && status == 429) ModelError.ChatGptLimitReached() else null)
+            ?: ModelHttp.statusError(status, retryAfter, body, model)
+            ?: ModelHttp.fallback(status, body)
 
     private companion object {
         const val ENCRYPTED_REASONING = "reasoning.encrypted_content"
         const val PARALLEL_TOOL_CALLS = "parallel_tool_calls"
-        const val IMAGE_OMITTED = "[screenshot omitted: the current model cannot see images]"
+        const val PROMPT_CACHE_KEY = "prompt_cache_key"
+        const val MAX_OUTPUT_TOKENS = "max_output_tokens"
+        /** 加密思考这个可选字段:报错 `error.param` 是 `include`,或内容里提到 `reasoning.encrypted_content`,算点了它的名。 */
+        val INCLUDE = OptionalFields.Field("include", listOf(ENCRYPTED_REASONING))
     }
 }
 
@@ -304,7 +299,7 @@ private class ResponsesStream(
     private fun failure(e: JsonObject?): ModelError {
         val code = e?.str("code")
         val message = e?.str("message").orEmpty()
-        return errorOf(code, message, e?.str("param")) ?: ModelError.BadResponse(listOfNotNull(code, message.take(200)).joinToString(" "))
+        return errorOf(code, message, e?.str("param")) ?: ModelError.BadResponse(listOfNotNull(code, message.takeWhole(200)).joinToString(" "))
     }
 
     /** 服务端没按流式回、直接给了整个 response 对象。 */

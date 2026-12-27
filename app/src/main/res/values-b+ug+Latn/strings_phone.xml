@@ -4,7 +4,6 @@
     <string name="phone_intro">Muka ayrim bir mewhum ëkranda sizning orningizda eplerni meshghulat qilidu, siz tëlëfonni adettikidek ishliteleysiz. Buning üchün Android ning özidiki «USB sazlash» we «simsiz sazlash» tin paydilinish kërek: bir qëtim jüplisingizla bolidu, këyin Muka aptomatik ulinidu, kompyutër kërek emes. Tor bet we höjjet türidiki ishlar tesirge uchrimaydu, tengshimisingizmu qilghili bolidu. Ijadkar tallanmiliridiki Muka tilgha almighan almashturghuchlarning hëchqaysisigha tegmeng, beziliri tëlëfon sanliq melumatini taziliwëtidu.</string>
     <string name="phone_later">Këyin</string>
     <string name="phone_bar_title">Tëlëfon meshghulati</string>
-    <string name="phone_skip_note">Awwal atlap ötüp, peqet tor, höjjet we söhbetnila ishletsingizmu bolidu; tunji qëtim ep meshghulat qilishqa toghra kelgende qayta eskertilidu.</string>
     <string name="phone_unavailable">Bu muhitta tëlëfondiki eplerni meshghulat qilghili bolmaydu; söhbet, tor bet, höjjet we hësablashni adettikidek ishletkili bolidu.</string>
     <string name="phone_unavailable_reason">Tëlëfon eplirini meshghulat qilish üchün Android ning «ijadkar tallanmiliri» we «simsiz sazlash» kërek, bu yerde ikkilisi yoq.</string>
     <string name="phone_step_dev">Ijadkar tallanmilirini ëchish</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">Bir qanche sëkuntqiche inkas bolmisa: uqturush baldiqini töwen\'ge tartip, «%1$s» ge kodni toldurung</string>
     <string name="phone_turned_on_next">Ëchildi, këyinki qedem</string>
     <string name="phone_revisit_back">Eslidiki qedemge qaytish</string>
-    <string name="phone_revisit_note">Yuqiridiki xalighan bir qedemni chëkip, qaytip qayta qilsingiz bolidu.</string>
     <string name="phone_suspect_dev">Muka «ijadkar tallanmiliri» ni taqaq dep oqudi (bezi tëlëfonlarda toghra oqulmaydu). Qaytip ëchilghanliqini jezmleng.</string>
     <string name="phone_suspect_wireless_off">«Simsiz sazlash» ëchilmighandek turidu: Muka uni taqaq dep oqudi. Qaytip uning ëchilghanliqini hemde Wi-Fi gha ulan\'ghanliqini jezmleng.</string>
     <string name="phone_suspect_wireless_unreadable">Bu tëlëfonda «simsiz sazlash» almashturghuchini oqughili bolmaydu. Qaytip uning ëchilghanliqini hemde Wi-Fi gha ulan\'ghanliqini jezmleng.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Wi-Fi tengshikini ëchish</string>
     <string name="phone_open_wireless">Simsiz sazlashni ëchish</string>
     <string name="phone_reconnect">Qayta ulinish</string>
-    <string name="phone_row_sub">Simsiz sazlashtin paydilinip, mewhum ëkranda eplerni meshghulat qilidu</string>
     <string name="phone_wireless_off">Simsiz sazlash taqaq</string>
     <string name="phone_connecting">Uliniwatidu</string>
     <string name="phone_line_running">Ulandi, tëlëfon eplirini meshghulat qilalaydu</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s; %2$s</string>
     <string name="phone_no_wifi_line">Wi-Fi yoq; xalighan bir Wi-Fi gha ulan\'ghandin këyin aptomatik eslige këlidu</string>
     <string name="phone_wifi_not_allowed_line">Simsiz sazlashni öz qolingiz bilen bir qëtim ëchip, «bu torda hemishe yol qoyush» ni tallang</string>
-    <string name="phone_repair_sub">Ulan\'ghili bolmighanda yaki tëlëfon tengshiki özgergende ishlitilidu</string>
     <string name="phone_degraded">Tëlëfon meshghulati tëxi teyyar emes, bu qëtim tëlëfon eplirini meshghulat qilghili bolmaydu; tor bet we höjjet adettikidek.</string>
     <string name="phone_channel">Jüplesh</string>
     <string name="phone_notify_enter_title">Jüplesh kodini kirgüzüng</string>
@@ -176,11 +172,11 @@
     <string name="phone_root_entry_on">Yardemchi aptomatik qozghitilidu; root buyruqliri ëchilghan</string>
     <string name="phone_root_entry_off">Yardemchi aptomatik qozghitilidu; root buyruqliri taqalghan</string>
     <string name="fail_shizuku_not_installed">Shizuku qachilanmighan</string>
-    <string name="fail_shizuku_not_installed_body">Shizuku ni qachilap qozghiting, Mukagha ijazet bëring yaki «tëlëfon kontrolluqi» din simsiz sazlashqa qayturung.</string>
+    <string name="fail_shizuku_not_installed_body">Shizuku ni qachilap qozghiting, Mukagha ijazet bëring yaki «tëlëfon meshghulati» din simsiz sazlashqa qayturung.</string>
     <string name="fail_shizuku_not_running">Shizuku ijra bolmaywatidu</string>
-    <string name="fail_shizuku_not_running_body">Shizuku qachilan\'ghan, lëkin uning mulazimiti ijra bolmaywatidu (mesilen tëlëfon qayta qozghitilghandin këyin). Shizuku ni ëchip qozghitip «qayta sinash» ni chëking yaki «tëlëfon kontrolluqi» din simsiz sazlashni jüpleng.</string>
+    <string name="fail_shizuku_not_running_body">Shizuku qachilan\'ghan, lëkin uning mulazimiti ijra bolmaywatidu (mesilen tëlëfon qayta qozghitilghandin këyin). Shizuku ni ëchip qozghitip «qayta sinash» ni chëking yaki «tëlëfon meshghulati» din simsiz sazlashni jüpleng.</string>
     <string name="fail_shizuku_permission">Shizuku ijaziti kërek</string>
-    <string name="fail_shizuku_permission_body">Shizuku ijra boluwatidu, lëkin Muka tëxi ijazet almidi. «Tëlëfon kontrolluqi» ni ëchip Shizuku gha ijazet bëring yaki simsiz sazlashqa almashturung.</string>
+    <string name="fail_shizuku_permission_body">Shizuku ijra boluwatidu, lëkin Muka tëxi ijazet almidi. «Tëlëfon meshghulati» ni ëchip Shizuku gha ijazet bëring yaki simsiz sazlashqa almashturung.</string>
     <string name="fail_shizuku_bind_failed">Shizuku arqiliq yardemchini qozghatqili bolmidi</string>
     <string name="fail_shizuku_bind_failed_body">Shizuku ijra boluwatidu hemde ijazet bërilgen, lëkin tëlëfon yardemchisi ulanmidi. «Qayta sinash» ni chëking yaki Shizuku ni qayta qozghitip andin sinang.</string>
     <string name="phone_shizuku_line_starting">Tëlëfon yardemchisi ijra bolmaywatidu, Shizuku arqiliq qozghitiliwatidu…</string>

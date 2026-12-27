@@ -20,7 +20,6 @@
     <string name="usage_others">Другие</string>
     <string name="usage_deleted">" (удалён)"</string>
     <string name="usage_change_dates">Изменить даты</string>
-    <string name="usage_last_7d">%1$s за 7 дней</string>
     <plurals name="usage_missing">
         <item quantity="one">%1$d вызов не учтён: провайдер не сообщил расход.</item>
         <item quantity="few">%1$d вызова не учтены: провайдер не сообщил расход.</item>

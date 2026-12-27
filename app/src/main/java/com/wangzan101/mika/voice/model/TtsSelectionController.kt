@@ -4,19 +4,13 @@ import android.content.Context
 import com.wangzan101.mika.core.model.TtsCapabilities
 import com.wangzan101.mika.core.model.TtsModel
 
-/**
- * Maps a catalog TTS protocol to the settings protocol family used for capability hints. Vendor protocols
- * deliver WAV/PCM only, the same output family as the device engine.
- */
-internal fun TtsProtocol.settingsProtocol(): com.wangzan101.mika.settings.TtsProtocol = when (this) {
-    TtsProtocol.OpenAiSpeech -> com.wangzan101.mika.settings.TtsProtocol.OpenAiSpeech
-    TtsProtocol.GeminiTts -> com.wangzan101.mika.settings.TtsProtocol.GeminiTts
-    else -> com.wangzan101.mika.settings.TtsProtocol.AndroidSystem
-}
-
 /** Reads and writes only TTS selection; resolution and protocol work happen when speech is actually used. */
 class TtsSelectionController(private val environment: VoiceModelEnvironment) {
     internal val catalog: VoiceCatalogStore get() = environment.catalog
+    /**
+     * 旧设置有没有迁进目录。只给设置页用:没迁成时设置页还改旧设置(改完由 [VoiceModelEnvironment.projectLegacy] 重新投影);
+     * 运行路径不看它,一律按目录解析。
+     */
     val migrated: Boolean get() = environment.catalog.state.value.legacyMigrationComplete
 
     fun current(): VoiceModelRef? = environment.catalog.state.value.selections.tts
@@ -59,7 +53,7 @@ class TtsSelectionController(private val environment: VoiceModelEnvironment) {
 
     fun requireModel(ref: VoiceModelRef): ResolvedVoiceModel {
         val snapshot = environment.catalog.state.value
-        if (snapshot.error != null) throw VoiceModelError.IncompleteConfig("Voice catalog is not readable")
+        if (!snapshot.usable) throw VoiceModelError.IncompleteConfig("Voice catalog is not readable")
         if (ref.capability != VoiceCapability.TTS) throw VoiceModelError.Unsupported(VoiceCapability.TTS)
         val model = snapshot.models.firstOrNull { it.serviceId == ref.serviceId && it.id == ref.modelId }
             ?: throw VoiceModelError.IncompleteConfig("Selected TTS model is not registered")

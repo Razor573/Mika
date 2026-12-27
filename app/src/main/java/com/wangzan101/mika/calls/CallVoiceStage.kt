@@ -8,13 +8,13 @@ enum class CallVoiceStage {
     Listening, Thinking, Speaking;
 
     companion object {
-        fun after(stage: CallVoiceStage, event: VolcRealtimeEvent): CallVoiceStage = when (event) {
-            VolcRealtimeEvent.UserSpeaking, VolcRealtimeEvent.AssistantInterrupted,
-            VolcRealtimeEvent.UserTranscriptionEmpty, VolcRealtimeEvent.UserTranscriptionFailed,
-            VolcRealtimeEvent.AssistantAudioEnded -> Listening
-            VolcRealtimeEvent.UserSpeechEnded -> Thinking
-            is VolcRealtimeEvent.UserTranscript -> if (event.isFinal && event.isCurrentTurn) Thinking else stage
-            VolcRealtimeEvent.AssistantAudioStarted, is VolcRealtimeEvent.Audio -> Speaking
+        fun after(stage: CallVoiceStage, event: RealtimeEvent): CallVoiceStage = when (event) {
+            RealtimeEvent.UserSpeaking, RealtimeEvent.AssistantInterrupted,
+            RealtimeEvent.UserTranscriptionEmpty, RealtimeEvent.UserTranscriptionFailed,
+            RealtimeEvent.AssistantAudioEnded -> Listening
+            RealtimeEvent.UserSpeechEnded -> Thinking
+            is RealtimeEvent.UserTranscript -> if (event.isFinal && event.isCurrentTurn) Thinking else stage
+            RealtimeEvent.AssistantAudioStarted, is RealtimeEvent.Audio -> Speaking
             else -> stage
         }
     }

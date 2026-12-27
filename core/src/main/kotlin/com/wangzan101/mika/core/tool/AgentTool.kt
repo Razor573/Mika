@@ -37,6 +37,7 @@ enum class Verb {
     VideoFrames, VideoInfo, VideoSave, VideoGenerate,
     MiniAppOpen, MiniAppQuery, MiniAppRun, MiniAppUndo, MiniAppSave,
     RootCommand,
+    Skydive,
     CallState, CallDial, CallAnswer, CallHangup, CallTakeover,
     Wait, AskUser, RequestConfirmation, HandToUser, HandleObstacle, EndNotDone,
     KnowledgeSearch, KnowledgeRead, SkillSearch, SkillRead, SkillSave, SkillImport, MemorySearch, MemorySave, MemoryEdit, ProfileEdit, HistoryRead, NoticesRead, WebSearch, WebFetch, ChannelSendOwner,

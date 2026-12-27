@@ -1,7 +1,6 @@
 package com.wangzan101.mika.proactive
 
 import com.wangzan101.mika.core.proactive.ContactPool
-import com.wangzan101.mika.core.proactive.ContactRelation
 import com.wangzan101.mika.core.proactive.DigestPool
 import com.wangzan101.mika.core.proactive.SpanKind
 import com.wangzan101.mika.core.proactive.TopicPool
@@ -17,60 +16,7 @@ import com.wangzan101.mika.proactive.LearnRunner.Companion.MARK_DAY
 import com.wangzan101.mika.proactive.LearnRunner.Companion.MARK_WEEK
 import com.wangzan101.mika.proactive.LearnRunner.Companion.MARK_MONTH
 
-// 学习:主题与联系人的删改合并、清除与删除记录
-internal fun LearnRunner.deleteTopic(id: String) {
-    val p = loadedPool() ?: return
-    if (p.delete(id)) {
-        // 先记下来再存:没存上、进程又没了的,下次读出来时补做(见 [LearnPurges])
-        val mark = MARK_TOPIC + id
-        purges.topicPurges = purges.topicPurges - mark + mark
-        topicPurgesApplied = topicPurgesApplied + mark
-        topicsGone(setOf(id))
-        save(p)
-        dropBroken()
-    }
-}
-
-/**
- * 把话题 [fromId] 并进 [intoId](用户在话题页上做的;规则见 [TopicPool.merge]):事件上、联系人上指着 [fromId] 的改指 [intoId]。
- * 不走删除那条路:并掉的名字不进「不再记录」,连接也不丢。
- *
- * 和删除一样先记下来再存(见 [LearnPurges]),存上了才划掉;没存上、进程又没了的,下次读出来时照记下的先后补做:
- * - 话题那份:不补做的话,文件里两个话题都还在。用户并完接着把并好的那个删了(删除是记着的、会补做),
- *   补做时文件里没有这次合并,并掉的那个就带着它的证据回来了,名字也不在「不再记录」里。
- * - 联系人那份:这会儿读不出来、或改了没存上的,文件里连着的还是并掉的那个 id;等话题那份存上了,
- *   下次整理就把这些连接当成指着空处的去掉了。
- * 这一笔两份一次记上([LearnPurges.addToTopicsAndContacts]):只记上话题那一半的话,补做时联系人上的连接就丢了。
- *
- * 记号里只有两个 id,补做时两个话题都得在文件里。有一个还不在文件里(刚归纳出来、没存上的)时先存一次,还存不上就不并——
- * 并了也记不住:进程一没,目标不在文件里,这次合并补不回来,并掉的那个又回来了。合并分不开,存不下的时候宁可不做。
- *
- * 先存联系人再存话题:中途进程没了,联系人上连着的是还在的那个话题。
- */
-internal fun LearnRunner.mergeTopic(fromId: String, intoId: String) {
-    val p = loadedPool() ?: return
-    if (p[fromId] == null || p[intoId] == null || fromId == intoId) return
-    if ((fromId !in savedTopics || intoId !in savedTopics) && !save(p)) {
-        log("learn merge not done: topic not saved")
-        return
-    }
-    if (!p.merge(fromId, intoId)) return
-    val mark = MARK_MERGE + fromId + MERGE_INTO + intoId
-    purges.addToTopicsAndContacts(mark)
-    topicPurgesApplied = topicPurgesApplied + mark
-    buffer.remapTopic(fromId, intoId)
-    val c = contactPool
-    if (c == null) {
-        // 联系人还没读出来:读出来的那一刻把记着的(连同这一项)做掉;读不出来就留到读得出来时
-        loadedContacts()
-    } else {
-        c.remapTopic(fromId, intoId)
-        contactPurgesApplied = contactPurgesApplied + mark
-        saveContacts(c)
-    }
-    save(p)
-}
-
+// 学习:清空全部,和补做记着还没落盘的删除
 /** 记着的一次合并:并掉的话题 id、并进去的 id;不是合并的记号、写得不对的为 null。 */
 internal fun LearnRunner.mergeIn(mark: String): Pair<String, String>? {
     if (!mark.startsWith(MARK_MERGE)) return null
@@ -97,8 +43,6 @@ internal fun LearnRunner.clearAll() {
     } else {
         topicsCleared = wipe("topics") { store.wipe() }
         pool = TopicPool()
-        topicsFlow.value = emptyList()
-        topicsBlockedFlow.value = 0
     }
     val c = loadedContacts()
     val contactsCleared: Boolean
@@ -110,7 +54,7 @@ internal fun LearnRunner.clearAll() {
     } else {
         contactsCleared = wipe("contacts") { contactStore.wipe() }
         contactPool = ContactPool()
-        contactsFlow.value = ContactsView()
+        contactsFlow.value = emptyList()
     }
     dropBroken()
     // 清空了、落了盘的,没有还要补做的删除。既没存上也没删掉的(文件里还是旧的):记一个「全清」,
@@ -125,76 +69,10 @@ internal fun LearnRunner.clearAll() {
     if (host != null) evaluate()
 }
 
-/** 关掉「敏感类推断」并选了删除:删掉标了敏感的话题,去掉联系人上「伴侣」的票。当时读不出来的那一份记下来,读得出来时补做。 */
-internal fun LearnRunner.deleteSensitive() = purge(PURGE_SENSITIVE)
-
-/** 清掉某个 App 的:话题上它的证据,和它的联系人(同样不记进「不再记录」)。当时读不出来的那一份记下来,读得出来时补做。 */
-internal fun LearnRunner.clearApp(packageName: String) = purge(packageName)
-
-/** 删掉一个联系人:同一个会话以后也不再记。 */
-internal fun LearnRunner.deleteContact(id: String) {
-    loadedContacts()?.let {
-        if (it.delete(id)) {
-            val mark = MARK_CONTACT + id
-            purges.contactPurges = purges.contactPurges + mark
-            contactPurgesApplied = contactPurgesApplied + mark
-            saveContacts(it)
-            dropBroken()
-        }
-    }
-}
-
-/** 用户设关系;null 是交回给 Mika 判断。 */
-internal fun LearnRunner.setContactRelation(id: String, relation: ContactRelation?) {
-    loadedContacts()?.let { if (it.setRelation(id, relation)) saveContacts(it) }
-}
-
-/** 重新允许删掉过的话题(一次全部)。 */
-internal fun LearnRunner.allowDeletedTopics() {
-    loadedPool()?.let { if (it.allowAgain()) save(it) }
-}
-
-/** 重新允许删掉过的联系人(一次全部)。 */
-internal fun LearnRunner.allowDeletedContacts() {
-    loadedContacts()?.let { if (it.allowAgain()) saveContacts(it) }
-}
-
 /**
- * [what] 是 [PURGE_SENSITIVE] 或一个包名:两份里各删一遍。先记进 [purges] 再做,删过的那份存上了才划掉:
- * 所以当时读不出来的、删了却没存上就没了进程的,下次读出来时([loadedPool]、[loadedContacts])都会补做。
- * 存上之后就不再记着,不会过后再做一遍、把这之后新攒的也删掉。
+ * 在话题池上照 [what] 补做(读出来时、[clearAll] 没落盘之后):现在只有「全清」([MARK_ALL])还会被记下;
+ * 别的几种是旧版本记着、还没落盘的(见 [LearnRunner.Companion.PURGE_SENSITIVE] 上面的说明),照着做完、存上就划掉。
  */
-internal fun LearnRunner.purge(what: String) {
-    if (what != PURGE_SENSITIVE) {
-        // 这个 App 正在发的那一批(归纳话题的、分段归纳的)取消,缓冲里它还没发的也去掉:
-        // 不然回复回来又把刚清掉的话题、联系人加回去,剩下的通知文字过后还会发给模型
-        if (notesApp == what || buffer.sending().firstOrNull()?.packageName == what) stopRequest()
-        buffer.purge { it != what }
-        // 「清掉这个 App 的」也清通知原文里它的那些段;日志这时读不出来就整份删(原文不留着等以后补删)。
-        // 开关关着时日志本来就删掉了
-        if (on() && digest()) {
-            if (loadedJournal() == null) {
-                // 整份删;删不掉的话 dropJournal 记着,读得出来时补做
-                dropJournal()
-            } else {
-                journalRemove(setOf(what))
-            }
-        }
-        // 句子和各级归纳:开关关着时也还留着,所以照样清。这时读不出来(密钥库一时不可用)的,不整份删——
-        // 里面有留两年的月归纳;记下来,读得出来时补做(见 loadedDigest)
-        digestRemove(setOf(what), stopRequests = true)
-    }
-    purges.addToTopicsAndContacts(what)
-    // 这一次才读出来的,读出来的那一刻已经把记着的(连同这一项)做掉了
-    val hadTopics = pool != null
-    val p = loadedPool()
-    if (p != null && hadTopics) purgeTopics(p, setOf(what))
-    val hadContacts = contactPool != null
-    val c = loadedContacts()
-    if (c != null && hadContacts) purgeContacts(c, setOf(what))
-    dropBroken()
-}
-
 internal fun LearnRunner.purgeTopics(p: TopicPool, what: Set<String>) {
     if (what.isEmpty()) return
     val gone = HashSet<String>()
@@ -271,7 +149,7 @@ internal fun LearnRunner.digestRemove(marks: Set<String>, stopRequests: Boolean 
     }
 }
 
-/** 用户删了东西:两份另存的旧文件都删掉(读不出来的副本里可能还有刚删的)。删不掉只记一笔。 */
+/** 清空之后:两份另存的旧文件都删掉(读不出来的副本里可能还有刚清掉的)。删不掉只记一笔。 */
 internal fun LearnRunner.dropBroken() {
     wipe("topics copies") { store.dropBroken() }
     wipe("contacts copies") { contactStore.dropBroken() }

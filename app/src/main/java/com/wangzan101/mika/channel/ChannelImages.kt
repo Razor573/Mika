@@ -1,5 +1,6 @@
 package com.wangzan101.mika.channel
 
+import com.wangzan101.mika.core.workspace.FileNames
 import android.content.Context
 import android.net.Uri
 import com.wangzan101.mika.cap.sandbox.AndroidSandbox
@@ -141,9 +142,8 @@ class StoredRemoteImages(
     }
 
     companion object {
-        /** 只留文件名安全字符、去掉开头的点;空了用 [fallback]。 */
-        fun safeName(raw: String, fallback: String): String =
-            raw.replace(Regex("[^A-Za-z0-9._-]"), "_").trimStart('.').ifBlank { fallback }
+        /** 渠道给的名字、ID 拼进文件名前的清洗(见 [FileNames.clean]);空了用 [fallback]。 */
+        fun safeName(raw: String, fallback: String): String = FileNames.clean(raw, fallback)
 
         fun android(
             context: Context,

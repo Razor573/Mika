@@ -66,7 +66,7 @@ data class ModelGroup(
 
     /**
      * 这个组能不能被某个用途选中。主模型要求全员支持工具调用;看图要求至少一个成员能看图;
-     * 轻量不强制(不支持工具时 lightSteps 自己不会启用)。[capsOf] 取不到配置时按不满足算。
+     * 轻量不强制(不支持工具时分工自己不会启用)。[capsOf] 取不到配置时按不满足算。
      */
     fun usableFor(role: ModelRole, capsOf: (String) -> Capabilities?): Boolean {
         val caps = enabledMembers.mapNotNull { capsOf(it.configId) }

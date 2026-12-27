@@ -1,6 +1,7 @@
 package com.wangzan101.mika.chat.ui
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
+import com.wangzan101.mika.chat.BranchCopyResult
 import com.wangzan101.mika.chat.BranchOrigin
 import com.wangzan101.mika.chat.RetryAttachmentResult
 import com.wangzan101.mika.chat.RetryAttachmentStatus
@@ -9,6 +10,7 @@ import com.wangzan101.mika.cap.sandbox.AttachmentFailureReason
 import com.wangzan101.mika.core.agent.AttachmentLines
 import com.wangzan101.mika.core.agent.QuoteMessage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -104,20 +106,26 @@ internal class ChatBranchOps(private val vm: ChatViewModel, private val session:
         val base = withContext(io) { store.title(sourceId) }?.takeIf { it.isNotBlank() }
             ?: ChatCopy.title(ui.exchanges).ifBlank { tr(R.string.chat_new) }
         val origin = BranchOrigin(sourceId, turn, afterTurn, at = clock())
+        var missing = emptyList<String>()
         val created = withContext(io) {
-            if (afterTurn) store.branch(sourceId, targetId, turn, branchTitle(base), origin)
-            else store.branchBefore(sourceId, targetId, turn, branchTitle(base), origin)
+            val title = branchTitle(base)
+            val checkActive = { ensureActive() }
+            val onMissing: (List<String>) -> Unit = { missing = it }
+            if (afterTurn) store.branch(sourceId, targetId, turn, title, origin, checkActive, onMissing)
+            else store.branchBefore(sourceId, targetId, turn, title, origin, checkActive, onMissing)
         }
         if (!created) return null
-        if (!retryPaths.isNullOrEmpty()) {
+        val copy = if (!retryPaths.isNullOrEmpty()) {
             val failed = retryPaths.map { RetryAttachmentResult(it, RetryAttachmentStatus.FAILED) }
             val results = try {
                 branchWorkspace?.copyInboxForRetry(sourceId, targetId, retryPaths) ?: failed
             } catch (e: CancellationException) { throw e } catch (e: Exception) { failed }
             onRetryCopied(if (results.map { it.path } == retryPaths) results else failed)
+            null
         } else {
-            _branchCopy.value = try { branchWorkspace?.copyInbox(sourceId, targetId) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            try { branchWorkspace?.copyInbox(sourceId, targetId) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
         }
+        _branchCopy.value = if (missing.isEmpty()) copy else (copy ?: BranchCopyResult(0)).copy(missingHistoryFiles = missing)
         if (_ui.value.conversationId == sourceId && !branchBlocked()) vm.chats.openConversation(targetId)
         return targetId
     }

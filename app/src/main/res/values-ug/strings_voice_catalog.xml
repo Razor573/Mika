@@ -58,6 +58,7 @@
     <string name="voice_catalog_protocol_tts_chat_completions_audio">Chat Completions ئاۋازى</string>
     <string name="voice_catalog_protocol_realtime_volc_duplex">Volcano قوش يۆنىلىشلىك</string>
     <string name="voice_catalog_protocol_realtime_openai_realtime">OpenAI ھەقىقىي ۋاقىتلىق</string>
+    <string name="voice_catalog_protocol_realtime_gemini_live">Gemini Live</string>
     <string name="voice_catalog_tts_sample">ياخشىمۇسىز، بۇ بىر قېتىملىق ئاۋاز سىنىقى.</string>
     <string name="voice_catalog_provider_id_placeholder">مەسىلەن openai-main</string>
     <string name="voice_catalog_account_owned_placeholder">مەسىلەن Doubao ھەقىقىي ۋاقىتلىق ئاۋازى</string>

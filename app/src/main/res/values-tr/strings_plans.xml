@@ -143,4 +143,6 @@
         <item quantity="one">Ekran kapalıyken durabilir: %1$d izin kapalı</item>
         <item quantity="other">Ekran kapalıyken durabilir: %1$d izin kapalı</item>
     </plurals>
+    <string name="reminder_notifications_off">Hatırlatıcı bildirimleri kapalı. Bağlı bir mesajlaşma kanalı yoksa hatırlatıcılar yalnızca sohbette görünür. Bildirim ayarlarını açmak için dokunun.</string>
+    <string name="reminder_not_delivered">Hatırlatıcı iletilemedi. Bildirimleri ve mesajlaşma kanallarını kontrol edin.</string>
 </resources>

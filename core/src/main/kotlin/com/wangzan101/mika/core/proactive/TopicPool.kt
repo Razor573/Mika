@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.proactive
 
+import com.wangzan101.mika.core.model.takeWhole
 import java.text.Normalizer
 import java.time.Instant
 import java.time.ZoneId
@@ -97,9 +98,9 @@ data class LearnSignal(
 
 /**
  * 话题池:纯逻辑,不是线程安全的(在 ProactiveRuntime 那条串行协程上用)。
- * 模型只能「加一个话题」或「引用一个话题」,改名、合并、删除都只有用户能做。唯一的例外是有意留的:模型新起的话题标了敏感、
- * 又和一个已有的同名时,已有的那个也标成敏感(只会变严,不会放宽;早先漏标的能这样补上)。
- * 不定时整理:每次用上归纳结果、或打开那个页面时整理一遍([maintain])。
+ * 模型只能「加一个话题」或「引用一个话题」,不能改名、合并、删除。敏感类(健康、财务、宗教、政治、性取向之类)不留:
+ * 模型标了敏感的不收,以前存下的敏感话题不给模型看、不再往上加东西。
+ * 不定时整理:每次用上归纳结果时整理一遍([maintain])。
  *
  * 用户单独删掉的话题不再被学回来:记下它名字的指纹,模型之后再新起同名的话题(不管归到哪一种)不收。
  * 只按名字认:换一个说法的拦不住。「清空全部」「清掉某个 App 的」「删掉敏感的」和久了自己忘掉的都是另一回事,不记。
@@ -122,12 +123,7 @@ class TopicPool(data: TopicPoolData = TopicPoolData(), private val newId: () -> 
     fun data(): TopicPoolData =
         TopicPoolData(topics = topics.values.toList(), blocked = blocked.toList(), merged = aliases.filterValues { it in topics })
 
-    /** 用户删掉后不再记录的话题有几个。 */
-    val blockedCount: Int get() = blocked.size
-
     fun all(): List<ObservedTopic> = topics.values.toList()
-
-    operator fun get(id: String): ObservedTopic? = topics[id]
 
     /**
      * 给模型看的已有话题,一共 [limit] 个,都按强度×留存从高到低挑:先是 [packageName](这一批的 App)印证过的,最多占三分之二的位置;
@@ -139,10 +135,9 @@ class TopicPool(data: TopicPoolData = TopicPoolData(), private val newId: () -> 
     fun strongest(
         nowMs: Long,
         limit: Int = LearnTuning.EXISTING_MAX,
-        includeSensitive: Boolean = false,
         packageName: String? = null,
     ): List<ObservedTopic> {
-        val byScore = topics.values.filter { includeSensitive || !it.sensitive }.sortedByDescending { it.score(nowMs) }
+        val byScore = topics.values.filter { !it.sensitive }.sortedByDescending { it.score(nowMs) }
         val own = if (packageName == null) emptyList() else byScore.filter { packageName in it.evidence }.take(limit * 2 / 3)
         val ownIds = own.mapTo(HashSet()) { it.id }
         return own + byScore.filter { it.id !in ownIds }.take(limit - own.size)
@@ -167,30 +162,27 @@ class TopicPool(data: TopicPoolData = TopicPoolData(), private val newId: () -> 
         signals: List<LearnSignal>,
         nowMs: Long,
         zone: ZoneId,
-        allowSensitive: Boolean = false,
     ): Applied {
-        // 这一次里每个话题被引用到的通知(下标),和有没有哪条给它标了敏感
+        // 这一次里每个话题被引用到的通知(下标)
         val cites = LinkedHashMap<String, LinkedHashSet<Int>>()
-        val flagged = HashSet<String>()
         var applied = 0
         var missing = 0
         var refused = 0
         for (s in signals) {
             val cited = s.events.distinct().filter { it in events.indices }
             if (cited.isEmpty()) continue
-            // 「敏感类推断」关着时:标了敏感的新话题不收,已有的敏感话题不加证据(用的是用上结果这一刻的开关)
-            if (!allowSensitive && s.sensitive) { missing++; continue }
+            // 标了敏感的新话题不收,已有的敏感话题不加证据
+            if (s.sensitive) { missing++; continue }
             val id = when {
                 s.topicId != null -> (moved[s.topicId] ?: s.topicId).takeIf { it in topics }
                 // 先认已有的同名话题(留着的照常用),再认用户并掉过的名字;要新起时才看这个名字是不是用户删掉过的
                 s.newKind != null && s.newLabel != null -> findSame(s.newKind, s.newLabel)?.id
                     ?: aliases[fingerprint(s.newLabel)]?.takeIf { it in topics }
-                    ?: if (fingerprint(s.newLabel) in blocked) { refused++; continue } else create(s.newKind, s.newLabel, s.sensitive, nowMs)
+                    ?: if (fingerprint(s.newLabel) in blocked) { refused++; continue } else create(s.newKind, s.newLabel, nowMs)
                 else -> null
             }
-            if (id == null || (!allowSensitive && topics.getValue(id).sensitive)) { missing++; continue }
+            if (id == null || topics.getValue(id).sensitive) { missing++; continue }
             cites.getOrPut(id) { LinkedHashSet() } += cited
-            if (s.sensitive) flagged += id
             applied++
         }
         val byEvent = HashMap<Int, MutableSet<String>>()
@@ -202,7 +194,6 @@ class TopicPool(data: TopicPoolData = TopicPoolData(), private val newId: () -> 
                 lastSeenMs = maxOf(t.lastSeenMs, seen),
                 opened = t.opened + cited.count { events[it].outcome == LearnOutcome.Opened },
                 dismissed = t.dismissed + cited.count { events[it].outcome == LearnOutcome.Dismissed },
-                sensitive = t.sensitive || id in flagged,
             )
             cited.forEach { byEvent.getOrPut(it) { HashSet() } += id }
         }
@@ -212,14 +203,13 @@ class TopicPool(data: TopicPoolData = TopicPoolData(), private val newId: () -> 
     }
 
     /**
-     * 归纳过的通知后来才被点开/划掉:补到它归到的话题上。有改动返回 true。
-     * 「敏感类推断」关着([allowSensitive] 为 false)时敏感话题不动:关着就是不再往上加任何东西。
+     * 归纳过的通知后来才被点开/划掉:补到它归到的话题上。有改动返回 true。敏感话题不动:不再往上加任何东西。
      */
-    fun addOutcome(ids: Set<String>, outcome: LearnOutcome, allowSensitive: Boolean = false): Boolean {
+    fun addOutcome(ids: Set<String>, outcome: LearnOutcome): Boolean {
         var changed = false
         for (id in ids) {
             val t = topics[id] ?: continue
-            if (t.sensitive && !allowSensitive) continue
+            if (t.sensitive) continue
             topics[id] = when (outcome) {
                 LearnOutcome.Opened -> t.copy(opened = t.opened + 1)
                 LearnOutcome.Dismissed -> t.copy(dismissed = t.dismissed + 1)
@@ -298,13 +288,6 @@ class TopicPool(data: TopicPoolData = TopicPoolData(), private val newId: () -> 
         return true
     }
 
-    /** 重新允许删掉过的话题(一次全部)。 */
-    fun allowAgain(): Boolean {
-        if (blocked.isEmpty()) return false
-        blocked.clear()
-        return true
-    }
-
     /** 清空全部:是重来,不记进「不再记录」(已经记着的留着);并掉过的名字也不再记着。 */
     fun clear() {
         topics.clear()
@@ -340,33 +323,21 @@ class TopicPool(data: TopicPoolData = TopicPoolData(), private val newId: () -> 
         return topics.values.firstOrNull { it.kind == kind && normalize(it.label) == n }
     }
 
-    private fun create(kind: TopicKind, label: String, sensitive: Boolean, nowMs: Long): String {
+    private fun create(kind: TopicKind, label: String, nowMs: Long): String {
         var id = newId()
         while (id in topics) id = newId()
-        topics[id] = ObservedTopic(id, kind, label, firstSeenMs = nowMs, lastSeenMs = nowMs, sensitive = sensitive)
+        topics[id] = ObservedTopic(id, kind, label, firstSeenMs = nowMs, lastSeenMs = nowMs)
         return id
     }
 
     companion object {
         /** 新话题的 id:`k` 加 12 位随机的十六进制。 */
-        fun randomId(): String = "k" + UUID.randomUUID().toString().replace("-", "").take(12)
+        fun randomId(): String = "k" + UUID.randomUUID().toString().replace("-", "").takeWhole(12)
 
         private val SPACES = Regex("[\\s\\p{Z}\\u200B\\uFEFF]+")
 
         /** 话题名的指纹:按 [normalize] 之后的名字算,和种类无关。存它而不存名字:用户删掉的东西不该原样留着。 */
         fun fingerprint(label: String): String = NoticeDedup.idOf("topic:" + normalize(label))
-
-        /**
-         * 「并入」时列给用户挑的其他话题:名字和 [of] 像的排在前面(相同的相邻两个字越多越靠前;要并的多半是说法差不多的那个,
-         * 话题多的时候不该让人从头翻),其余按强度×留存从高到低。
-         */
-        fun mergeCandidates(of: ObservedTopic, all: List<ObservedTopic>, nowMs: Long): List<ObservedTopic> {
-            val pairs = pairsOf(of.label)
-            return all.filter { it.id != of.id }
-                .sortedWith(compareByDescending<ObservedTopic> { t -> pairsOf(t.label).count { it in pairs } }.thenByDescending { it.score(nowMs) })
-        }
-
-        private fun pairsOf(label: String): Set<String> = normalize(label).windowed(2).toSet()
 
         /** 比较话题名用:全半角、兼容字符统一,不分大小写,不计空白。 */
         fun normalize(label: String): String =

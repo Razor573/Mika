@@ -9,24 +9,11 @@ Write progress JSON inside <task_progress>...</task_progress> in your reply text
 ## truncated_reply
 Your reply was cut off by the output limit before it was complete. Continue the task with your tools, or reply again with a shorter final answer.
 
-## unconfirmed_nudge
-Before this answer goes to the user:
-{{findings}}
-Check this: read the place again if you can, then reply with your corrected final answer. Anything you still cannot confirm, say plainly in the answer that you could not confirm it instead of stating it as fact. This check happens once; your next answer goes to the user.
-
 ## language_nudge
 Before this answer goes to the user: it is written mostly in {{answer}}, but the user's latest message is in {{user}}. Rewrite the whole answer in the language of the user's latest message. Translate what you read; keep the original only for proper names, or for labels the user must find on the screen, written as "translation (original)". Do not change any value: numbers, dates, amounts, units and names stay exactly as read. This check happens once; your next answer goes to the user.
 
 ## leaked_call_nudge
 Your last reply contained a call to the tool `{{tool}}` written out as plain text, so it was not run: a tool call only takes effect when it is made through tool calling. If you meant to call a tool, call it again now; otherwise reply with your final answer to the user in plain words. This check happens once.
-
-## unconfirmed_gaps
-These items in your answer do not appear in anything you read during this task:
-{{items}}
-
-## unconfirmed_objection
-An independent check of your answer against what you read during this task found a problem:
-{{reasons}}
 
 ## followup_nudge
 Before this goes to the user: {{what}}, and nothing has been done with it since. Carry it out now, or, if you are not going to, tell the user plainly why.
@@ -82,9 +69,6 @@ added before the answer
 
 ## followup_source
 not carried out yet
-
-## unconfirmed_source
-answer check
 
 ## language_source
 answer language

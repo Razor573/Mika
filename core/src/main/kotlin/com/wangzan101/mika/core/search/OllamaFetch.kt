@@ -2,7 +2,6 @@ package com.wangzan101.mika.core.search
 
 import com.wangzan101.mika.core.model.ApiKeyText
 import com.wangzan101.mika.core.net.JsonHttp
-import com.wangzan101.mika.core.net.NetProxy
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,7 +19,7 @@ import okhttp3.Request
  */
 class OllamaFetch(
     apiKey: String,
-    private val client: OkHttpClient = NetProxy.shared.client(),
+    private val client: OkHttpClient = SearchHttp.shared,
     private val url: HttpUrl = URL.toHttpUrl(),
 ) : WebFetch {
     private val key = apiKey.trim()

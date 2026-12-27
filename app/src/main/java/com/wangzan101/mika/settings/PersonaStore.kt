@@ -1,8 +1,10 @@
 package com.wangzan101.mika.settings
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.prompt.PersonaPrompt
 import com.wangzan101.mika.core.prompt.PersonaStyle
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,7 +82,7 @@ class PersonaStore(private val dir: File) {
     @Synchronized fun setActive(id: String?): Boolean {
         if (id != null && get(id) == null) return false
         if (id == _activeId.value) return true
-        return runCatching { save(_personas.value, id); true }.getOrDefault(false)
+        return runCatchingLogged("persona active write") { save(_personas.value, id); true }.getOrDefault(false)
     }
 
     fun get(id: String?): Persona? = id?.takeIf(ID::matches)?.let { key -> _personas.value.firstOrNull { it.id == key } }
@@ -107,7 +109,7 @@ class PersonaStore(private val dir: File) {
         val current = active()
         if (current != null) return@runCatching update(change(current)).getOrThrow()
         val now = System.currentTimeMillis()
-        val created = change(Persona(name = defaultName.trim().take(PersonaPrompt.MAX_NAME), prompt = "", createdAt = now, updatedAt = now))
+        val created = change(Persona(name = defaultName.trim().takeWhole(PersonaPrompt.MAX_NAME), prompt = "", createdAt = now, updatedAt = now))
         if (created.changesNothing) return@runCatching created
         validate(created)
         checkRoom()
@@ -151,7 +153,7 @@ class PersonaStore(private val dir: File) {
         val source = get(id) ?: error("persona not found")
         val now = System.currentTimeMillis()
         val copy = source.copy(
-            id = UUID.randomUUID().toString(), name = name(source.name).trim().take(PersonaPrompt.MAX_NAME),
+            id = UUID.randomUUID().toString(), name = name(source.name).trim().takeWhole(PersonaPrompt.MAX_NAME),
             revision = 1, createdAt = now, updatedAt = now, builtin = false,
         )
         validate(copy)
@@ -165,7 +167,7 @@ class PersonaStore(private val dir: File) {
         if (existing.builtin) return false
         val next = _personas.value.filterNot { it.id == id }
         // 删的正是在用的那一套:同一次写盘里把在用的清掉
-        return runCatching { save(next, _activeId.value.takeIf { it != id }); true }.getOrDefault(false)
+        return runCatchingLogged("persona delete write") { save(next, _activeId.value.takeIf { it != id }); true }.getOrDefault(false)
     }
 
     private fun checkRoom() = check(_personas.value.size < MAX_PERSONAS) { "too many personas" }

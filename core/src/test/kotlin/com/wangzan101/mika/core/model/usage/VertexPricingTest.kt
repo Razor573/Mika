@@ -131,7 +131,7 @@ class VertexPricingTest {
                     tools = toolDispatcher(FakeScreen()),
                     basePrompt = "BASE",
                     sink = runSink,
-                    flags = SpeedFlags(lightSteps = true),
+                    flags = SpeedFlags(),
                     router = ModelRouter(main, light),
                 ).run("check screen")
             }

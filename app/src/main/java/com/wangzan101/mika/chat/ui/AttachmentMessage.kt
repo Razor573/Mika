@@ -2,6 +2,7 @@ package com.wangzan101.mika.chat.ui
 
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.agent.AttachmentLines
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.i18n.trPlural
 import com.wangzan101.mika.ui.viewer.ViewerKind
@@ -64,7 +65,7 @@ object PhotoGrid {
 object FileBadge {
     enum class Kind { Pdf, Sheet, Doc, Slides, Archive, Other }
 
-    fun text(name: String): String = ext(name).uppercase().take(4).ifEmpty { tr(R.string.attach_files) }
+    fun text(name: String): String = ext(name).uppercase().takeWhole(4).ifEmpty { tr(R.string.attach_files) }
 
     fun kind(name: String): Kind = when (ext(name)) {
         "pdf" -> Kind.Pdf

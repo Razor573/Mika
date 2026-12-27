@@ -56,7 +56,6 @@ import com.wangzan101.mika.settings.imageModel
 import com.wangzan101.mika.settings.ttsModel
 import com.wangzan101.mika.settings.videoModel
 import com.wangzan101.mika.takeover.Takeover
-import com.wangzan101.mika.voice.model.settingsProtocol
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -92,13 +91,11 @@ internal fun mutePipSound(takeover: Takeover?, mutePhone: () -> Unit) {
 internal fun taskTranscribePort(
     run: com.wangzan101.mika.core.run.RunProvenance,
     stt: com.wangzan101.mika.voice.model.SttSelectionController,
-    legacyPort: () -> com.wangzan101.mika.core.cap.transcribe.TranscribePort?,
-    migratedPort: () -> com.wangzan101.mika.core.cap.transcribe.TranscribePort,
+    port: () -> com.wangzan101.mika.core.cap.transcribe.TranscribePort,
 ): com.wangzan101.mika.core.cap.transcribe.TranscribePort? {
     if (!OriginCapabilities.of(run).media) return null
-    if (!stt.migrated) return legacyPort()
     return try {
-        if (stt.batchModel() == null) null else migratedPort()
+        if (stt.batchModel() == null) null else port()
     } catch (_: com.wangzan101.mika.voice.model.VoiceModelError) {
         null
     }
@@ -514,16 +511,7 @@ class TaskRun(
 
     internal val audioSettings by lazy { com.wangzan101.mika.settings.VoiceSettings.get(service) }
 
-    /** 未迁移的任务保持原有的一次性端口决定;只有迁移后的目录选择需要动态刷新。 */
-    private val legacyTranscribePort by lazy {
-        val voiceModels = com.wangzan101.mika.voice.model.VoiceModelEnvironment.get(service)
-        val choice = com.wangzan101.mika.voice.SpeechSettings.get(service).choice.value as? com.wangzan101.mika.voice.SpeechChoice.Provider
-            ?: return@lazy null
-        ProviderStore.get(service).provider(choice.providerId) ?: return@lazy null
-        com.wangzan101.mika.media.AndroidTranscribePort(service, conversationId, choice, voiceModels.stt) { workspaceKey }
-    }
-
-    /** 迁移后的转写端口:目录与执行都按当前批量 STT 决定,配置失效只让转写工具不可用。 */
+    /** 转写端口:目录与执行都按当前批量 STT 决定,配置失效只让转写工具不可用。 */
     internal val transcribePort: com.wangzan101.mika.core.cap.transcribe.TranscribePort?
         get() {
             if (!OriginCapabilities.of(provenance).media) return null
@@ -531,9 +519,8 @@ class TaskRun(
             return taskTranscribePort(
                 provenance,
                 voiceModels.stt,
-                legacyPort = { legacyTranscribePort },
-                migratedPort = {
-                    com.wangzan101.mika.media.AndroidTranscribePort(service, conversationId, null, voiceModels.stt) { workspaceKey }
+                port = {
+                    com.wangzan101.mika.media.AndroidTranscribePort(service, conversationId, voiceModels.stt) { workspaceKey }
                 },
             )
         }
@@ -585,8 +572,7 @@ class TaskRun(
         if (!trimmed.startsWith(prefix)) return@withContext null
         val rel = trimmed.removePrefix(prefix)
         if (rel.isEmpty() || rel.split('/').any { it.isEmpty() || it == "." || it == ".." }) return@withContext null
-        val mime = android.webkit.MimeTypeMap.getSingleton()
-            .getMimeTypeFromExtension(trimmed.substringAfterLast('.', "").lowercase())
+        val mime = com.wangzan101.mika.media.Mimes.ofName(trimmed)
             ?.takeIf { it.startsWith("video/") } ?: return@withContext null
         val dirs = com.wangzan101.mika.cap.sandbox.SandboxDirs(service)
         dirs.tree.shared {
@@ -627,27 +613,17 @@ class TaskRun(
         if (!state.enabled || !OriginCapabilities.of(provenance).media) null
         else {
             val voiceModels = com.wangzan101.mika.voice.model.VoiceModelEnvironment.get(service)
-            if (voiceModels.tts.migrated) migratedAudioPort(voiceModels, state) else legacyAudioPort(state)
+            catalogAudioPort(voiceModels, state)
         }
     }
 
-    private fun legacyAudioPort(state: com.wangzan101.mika.settings.VoiceSettingsState): com.wangzan101.mika.media.AndroidAudioPort? {
-        val choice = state.choice ?: return null
-        return audioSettings.capabilities()?.let { caps ->
-            com.wangzan101.mika.settings.ProviderStore.get(service).ttsModel(choice, caps)?.let { model ->
-                buildAudioPort(model, caps, choice.voice, choice.speed)
-            }
-        }
-    }
-
-    private fun migratedAudioPort(
+    private fun catalogAudioPort(
         voiceModels: com.wangzan101.mika.voice.model.VoiceModelEnvironment,
         state: com.wangzan101.mika.settings.VoiceSettingsState,
     ): com.wangzan101.mika.media.AndroidAudioPort? {
         val ref = voiceModels.tts.current() ?: return null
         return try {
-            val protocol = voiceModels.tts.requireModel(ref).model.tts?.protocol
-                ?.let { it.settingsProtocol() } ?: return null
+            val protocol = voiceModels.tts.requireModel(ref).model.tts?.protocol ?: return null
             val caps = audioSettings.capabilities(protocol)
             val model = voiceModels.tts.createSpeaker(service, ref, caps)
             buildAudioPort(model, caps, state.voice, state.speed)
@@ -703,6 +679,7 @@ class TaskRun(
         if (resultReadyAtMs == 0L) resultReadyAtMs = SystemClock.elapsedRealtime()
         handoffUnconsumed()
         c.side.cancel()
+        c.approval?.let { (service.application as MikaApp).approvalControl.end(it) }
         runState._frames.value = null
         runState._phoneFrames.value = null
         runState._webOpen.value = false

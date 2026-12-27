@@ -9,7 +9,6 @@ import com.wangzan101.mika.core.net.NetProxy
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.cap.wechat.WechatAccount
 import com.wangzan101.mika.core.cap.wechat.WechatApi
-import com.wangzan101.mika.core.cap.wechat.WechatHttpException
 import com.wangzan101.mika.core.cap.wechat.WechatQrStart
 import com.wangzan101.mika.cap.sandbox.Attachments
 import com.wangzan101.mika.task.TaskService
@@ -52,7 +51,6 @@ class WechatRuntime(
     override fun clearBinding() = store.clear()
     /** 微信要有主人最近一条消息留下的 context token 才能主动发。 */
     override fun ownerDeliveryPeer() = store.boundOwnerPeer()
-    override fun isRevoked(e: Exception) = e is WechatHttpException && (e.httpCode == 401 || e.httpCode == 403)
 
     override suspend fun runSession(connected: () -> Unit) {
         channel.pollOnce()

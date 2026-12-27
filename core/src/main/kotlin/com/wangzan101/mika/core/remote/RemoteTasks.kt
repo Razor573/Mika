@@ -38,7 +38,6 @@ sealed interface StartOutcome {
  * 两个令牌位各管各的任务。旧版按令牌摘要([of])记归属,各令牌位在启动时把当前令牌的摘要迁移过来。
  */
 object RemoteOwnership {
-    const val UNSCOPED = "unscoped"
     /** USB 令牌位:每次开机换新令牌,任务照样留着。 */
     const val USB = "usb"
     /** 网络令牌位:局域网、私有组网与远程网关共用的访问令牌;换令牌任务照样留着。 */

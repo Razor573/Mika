@@ -161,12 +161,12 @@ class CallSessionStartTest {
         }
         repeat(2) { server.enqueue(MockResponse().withWebSocketUpgrade(listener)) }
         server.start()
-        var oldSession: VolcRealtimeSession? = null
-        var ownedNewSession: VolcRealtimeSession? = null
+        var oldSession: RealtimeDialogueSession? = null
+        var ownedNewSession: RealtimeDialogueSession? = null
         try {
             withTimeout(10_000L) {
-                val client = VolcRealtimeClient(http, server.url("/synthetic-local-only").toString(), 1_000, 500)
-                val credentials = VolcRealtimeCredentials(apiKey = "synthetic-local-key")
+                val client = RealtimeDialogueClient(http, server.url("/synthetic-local-only").toString(), 1_000, 500)
+                val credentials = RealtimeCredentials(apiKey = "synthetic-local-key")
                 // Negative control: the old session already exists when the ringing transport fails.
                 val old = client.connect(credentials)
                 oldSession = old
@@ -177,7 +177,7 @@ class CallSessionStartTest {
                 old.awaitClosed()
                 assertFalse(old.setMuted(false))
                 assertFalse(old.sendGreeting("synthetic opening"))
-                assertEquals(VolcRealtimeEvent.Closed, old.events.first())
+                assertEquals(RealtimeEvent.Closed, old.events.first())
 
                 val active = CompletableDeferred<Unit>()
                 val starting = async {
@@ -197,7 +197,7 @@ class CallSessionStartTest {
                 assertSame(ownedNewSession, fresh)
                 assertTrue(fresh.setMuted(false))
                 assertTrue(fresh.sendGreeting("synthetic opening"))
-                val audio = fresh.events.first { it is VolcRealtimeEvent.Audio } as VolcRealtimeEvent.Audio
+                val audio = fresh.events.first { it is RealtimeEvent.Audio } as RealtimeEvent.Audio
                 assertArrayEquals(byteArrayOf(1, 2), audio.pcm)
                 assertEquals(listOf("session.create", "input_audio_mute.commit", "input_audio_unmute.commit",
                     "speech_text_buffer.commit"), bySocket.getValue(newSocket).toList())

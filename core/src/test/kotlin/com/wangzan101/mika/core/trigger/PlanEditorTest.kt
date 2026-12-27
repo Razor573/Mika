@@ -243,7 +243,7 @@ class PlanEditorTest {
         assertNull(weekly.intervalMs)
     }
 
-    @Test fun calendarEditsRecalculateChangedSchedulesAndElapsedStarts() {
+    @Test fun calendarEditsRecalculateChangedSchedulesAndKeepUntouchedOnes() {
         val first = Instant.parse("2026-11-20T01:00:00Z").toEpochMilli()
         val original = TriggerDefinition(
             "plan", "thread", "goal", first,
@@ -261,8 +261,9 @@ class PlanEditorTest {
             assertEquals(Instant.parse(expected).toEpochMilli(), edited.nextAtMs)
         }
 
+        // 只改内容:排期没碰,已到点还没认领的这一次也留着,不跳到下周
         val edited = editedTrigger(draft.copy(content = "new goal"), original, "unused", "unused", first)
-        assertEquals(Instant.parse("2026-11-27T01:00:00Z").toEpochMilli(), edited.nextAtMs)
+        assertEquals(first, edited.nextAtMs)
     }
 
     @Test fun contentEditsKeepTheIdleWaitOfPlansWithoutAnExecutionWindow() {

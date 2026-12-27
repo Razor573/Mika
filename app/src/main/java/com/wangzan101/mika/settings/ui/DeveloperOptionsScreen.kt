@@ -30,8 +30,7 @@ data class DevSwitch(
 )
 
 /**
- * 开发者选项「实验」组里还没定下来的提速开关(默认关)。其余提速已转正、一直开,不在这里列;
- * 评测仍可经 FeatureFlags.setSpeed 临时关掉它们做对比。开关的值与存储([SpeedFlags])不变。
+ * 开发者选项「实验」组里还没定下来的开关(默认关),值与存储见 [SpeedFlags]。
  */
 object DeveloperSwitches {
     fun experimental(flags: SpeedFlags): List<DevSwitch> = listOf(
@@ -43,7 +42,6 @@ object DeveloperSwitches {
 data class GroundingSetting(val model: String, val verified: Boolean)
 
 object GroundingCopy {
-    val GROUP: String get() = tr(R.string.cap_vision)
     val TITLE: String get() = tr(R.string.dev_grounding)
 
     fun subtitle(model: String) = tr(R.string.dev_grounding_sub, model)

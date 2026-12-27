@@ -22,7 +22,6 @@ object PhoneSetupCopy {
     val LATER: String get() = tr(R.string.phone_later)
     /** 引导页顶栏上的短标题。 */
     val BAR_TITLE: String get() = tr(R.string.phone_bar_title)
-    val SKIP_NOTE: String get() = tr(R.string.phone_skip_note)
     /** 这个环境设置不了手机操作(见 [com.wangzan101.mika.core.device.shell.PhoneSetupFlow.unavailable]):一句结论,一句原因。 */
     val UNAVAILABLE: String get() = tr(R.string.phone_unavailable)
     val UNAVAILABLE_REASON: String get() = tr(R.string.phone_unavailable_reason)
@@ -98,7 +97,6 @@ object PhoneSetupCopy {
     val TURNED_ON_NEXT: String get() = tr(R.string.phone_turned_on_next)
     /** 点回前面某一步重做时,不改了就回去。 */
     val REVISIT_BACK: String get() = tr(R.string.phone_revisit_back)
-    val REVISIT_NOTE: String get() = tr(R.string.phone_revisit_note)
 
     /** 配对、连接没成功时,最可能要回去重做的那一步怎么说。 */
     fun suspect(s: SetupSuspect): String = when {
@@ -260,8 +258,6 @@ object PhoneSetupCopy {
             s.reason != BuiltinShellFailure.ShizukuNotInstalled &&
             s.reason != BuiltinShellFailure.ShizukuPermissionNeeded
 
-    val ROW_TITLE: String get() = tr(R.string.settings_phone_ops)
-    val ROW_SUBTITLE: String get() = tr(R.string.phone_row_sub)
 
     /**
      * 「高级」里状态那一行的说明。[usbDebugging] 关着时,在运行也提醒一句:断了 Wi-Fi 就会停(经 root 或 Shizuku 起的不靠 Wi-Fi,不提醒)。
@@ -356,8 +352,6 @@ object PhoneSetupCopy {
     }
     val WIFI_NOT_ALLOWED_LINE: String get() = tr(R.string.phone_wifi_not_allowed_line)
 
-    val REPAIR: String get() = tr(R.string.phone_repair)
-    val REPAIR_SUBTITLE: String get() = tr(R.string.phone_repair_sub)
 
     // ---------- 对话页(手机操作不可用时) ----------
 

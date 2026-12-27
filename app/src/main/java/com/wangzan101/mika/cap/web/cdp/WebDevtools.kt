@@ -1,5 +1,6 @@
 package com.wangzan101.mika.cap.web.cdp
 
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
 import android.icu.util.ULocale
@@ -218,7 +219,7 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
         val s = link.session?.takeIf { !it.closed.value } ?: return
         scope.launch {
             link.lock.withLock {
-                if (link.session === s && !link.mobile) runCatching { configure(link, s) }.onFailure { MikaLog.w(TAG, "re-fit tab ${link.tab.id}: ${it.message}") }
+                if (link.session === s && !link.mobile) runSuspendCatching { configure(link, s) }.onFailure { MikaLog.w(TAG, "re-fit tab ${link.tab.id}: ${it.message}") }
             }
         }
     }
@@ -392,7 +393,7 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
         // 新会话上没有仿真(断开时 WebView 已撤销)
         link.metricsSet = false
         link.sessionScriptId = null
-        runCatching { configure(link, s) }.onFailure { MikaLog.w(TAG, "emulation on tab ${tab.id}: ${it.message}") }
+        runSuspendCatching { configure(link, s) }.onFailure { MikaLog.w(TAG, "emulation on tab ${tab.id}: ${it.message}") }
         if (!link.everAttached && link.loadedBeforeAttach && (!link.mobile || link.acceptLanguage != null)) {
             // 页面在仿真设好之前就加载了(弹出的标签、第一页没等到会话等):按桌面版或选定的语言重新加载一次。
             // WebView 设置里没有语言这一项,只有仿真能换请求头,所以手机版选定了语言时也要重载
@@ -427,10 +428,10 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
             desktop?.let { s.send("Emulation.setUserAgentOverride", PageLanguage.withLanguage(it, link.acceptLanguage), timeoutMs = CALL_TIMEOUT_MS) }
             // 触摸、指针与悬停:每条单独发,内核不认的那条不影响别的
             for ((m, p) in DesktopProfile.emulationCalls()) {
-                runCatching { s.send(m, p, timeoutMs = CALL_TIMEOUT_MS) }.onFailure { Log.i(TAG, "$m not applied on tab ${link.tab.id}: ${it.message}") }
+                runSuspendCatching { s.send(m, p, timeoutMs = CALL_TIMEOUT_MS) }.onFailure { Log.i(TAG, "$m not applied on tab ${link.tab.id}: ${it.message}") }
             }
             if (link.sessionScriptId == null && !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                link.sessionScriptId = runCatching {
+                link.sessionScriptId = runSuspendCatching {
                     s.send("Page.addScriptToEvaluateOnNewDocument", buildJsonObject { put("source", DesktopProfile.identityScript()) }, timeoutMs = CALL_TIMEOUT_MS)["identifier"]
                         ?.jsonPrimitive?.contentOrNull
                 }.getOrNull()
@@ -472,7 +473,7 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
         return v
     }
 
-    private suspend fun readDpr(s: CdpSession): Double? = runCatching {
+    private suspend fun readDpr(s: CdpSession): Double? = runSuspendCatching {
         s.evaluate("devicePixelRatio", timeoutMs = CALL_TIMEOUT_MS)["value"]?.jsonPrimitive?.contentOrNull?.toDouble()
     }.getOrNull()
 
@@ -574,7 +575,7 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
     }
 
     private suspend fun probe(t: CdpTransport): Boolean =
-        runCatching { CdpDiscovery.version(t, socketName, timeoutMs = PROBE_TIMEOUT_MS) }.isSuccess
+        runSuspendCatching { CdpDiscovery.version(t, socketName, timeoutMs = PROBE_TIMEOUT_MS) }.isSuccess
 
     companion object {
         private const val TAG = "MikaDevtools"

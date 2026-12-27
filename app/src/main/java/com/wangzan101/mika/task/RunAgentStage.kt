@@ -1,6 +1,5 @@
 package com.wangzan101.mika.task
 
-import com.wangzan101.mika.core.safety.gate.ConfirmationGate
 import com.wangzan101.mika.core.agent.RetryingChatModel
 import com.wangzan101.mika.diag.MikaLog
 import android.content.Context
@@ -111,10 +110,12 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
             )
         },
         maxSteps = env.evalHooks.maxSteps ?: runSpec.stepBudget ?: AgentLoop.UNLIMITED_STEPS,
-        reviewFinalAnswer = false,
         inputTimeoutMs = TaskService.INPUT_TIMEOUT_MS,
-        // 付款一律先问(确认关卡和 request_confirmation);不再有「自主模式」
-        confirmations = ConfirmationGate(),
+        // 询问 / 自主:询问时付款、打电话、卸载清空先问(确认关卡和 request_confirmation);自主时这些也不问。
+        // 开工时询问、中途换成自主的,下一步起不再问;开工时自主的,换成询问留给下一个任务
+        confirmations = t.runApproval.gate(),
+        approvals = t.runApproval,
+        autonomous = t.runApproval.startedAutonomous,
         deskNote = brief,
         deskWords = withContext(Dispatchers.IO) {
             val store = com.wangzan101.mika.chat.ConversationStore.shared(service)
@@ -126,15 +127,15 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
         confirmTimeoutMs = TaskService.CONFIRM_TIMEOUT_MS,
         selfPackage = service.packageName,
         flags = speed,
-        // 只在 lightSteps 打开、轻量模型能调工具且与主模型不是同一份配置或同一个模型组时生效
+        // 只在轻量模型能调工具且与主模型不是同一份配置或同一个模型组时生效
         modelFallbacks = chainModels,
         router = routedLight?.let { ModelRouter(model, it, fallbacks = lightFallbacks) },
         // 规划任务阶段用轻量模型(阶段只给手机上的 UI 任务),没配用主模型
         stagePlanner = light,
         // 选路线是辅助判断:用轻量模型,没配用主模型
-        routes = if (speed.replay) RouteMatcher(light ?: model, routeStore, knowledge, decision) { detail ->
+        routes = RouteMatcher(light ?: model, routeStore, knowledge, decision) { detail ->
             sink.event(RunEvent.State(System.currentTimeMillis(), "jev_route", detail))
-        } else null,
+        },
         skills = catalog,
         memory = memory,
         interaction = service.interaction(conversationId, askPeer().also { askThread = it?.threadId }, key),
@@ -152,7 +153,7 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
     // 收尾和学习都是主循环之外的一次性调用:带上各自的备援链和重试
     kit = LearnKit(switches, memory, utterances, tools, agent, catalog, knowledge,
         RetryingChatModel(listOf(model) + m.mainFallbacks), light?.let { RetryingChatModel(listOf(it) + lightFallbacks) },
-        runRecords, agent.flags.replay, priorTurns)
+        runRecords, priorTurns)
     return agent
 }
 
@@ -230,8 +231,6 @@ internal suspend fun TaskRun.assembleTakeover(a: RunAssembly, agent: AgentLoop, 
             }
         }
 
-        override fun webBusy() = WebHandover.loginOpen
-
         override suspend fun returnWeb(loggedIn: Boolean): HandoverActivity? =
             webStack?.let { w -> withContext(Dispatchers.Main) { w.returnFromTakeover(loggedIn) } }
     }, side, queue = service.takeoverQueue, remind = { service.refreshNotifications(this@assembleTakeover) })
@@ -277,7 +276,7 @@ internal fun TaskRun.askPeer(): com.wangzan101.mika.core.run.ChannelPeer? = chan
 /** 网页接管界面的按钮 → 任务服务的动作,带着这次等待的编号和任务编号(多个任务同时跑时只作用于这一个)。 */
 private fun webTakeoverActions(context: Context, waitKey: Int, runKey: String?): (WebHandover.Action) -> Unit = { action ->
     when (action) {
-        WebHandover.Action.HandBack, WebHandover.Action.Done -> TaskService.handBack(context, waitKey, runKey)
+        WebHandover.Action.HandBack -> TaskService.handBack(context, waitKey, runKey)
         WebHandover.Action.FinishedMyself -> TaskService.finishedMyself(context, waitKey, runKey)
         WebHandover.Action.Cancel -> TaskService.cancel(context, runKey)
         WebHandover.Action.PutAside -> TaskService.putAside(context, waitKey, runKey)

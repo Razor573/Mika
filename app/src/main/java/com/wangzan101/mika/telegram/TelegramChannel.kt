@@ -3,8 +3,11 @@ package com.wangzan101.mika.telegram
 import android.util.Log
 import com.wangzan101.mika.channel.ChannelGroupMentions
 import com.wangzan101.mika.channel.ChannelInbox
+import com.wangzan101.mika.channel.InboundMessage
+import com.wangzan101.mika.channel.InboundPlan
+import com.wangzan101.mika.channel.outboundImageName
+import com.wangzan101.mika.channel.sendDelivery
 import com.wangzan101.mika.channel.ChannelPlaceholders
-import com.wangzan101.mika.core.agent.AttachmentLines
 import com.wangzan101.mika.core.cap.telegram.TelegramAccount
 import com.wangzan101.mika.core.cap.telegram.TelegramApi
 import com.wangzan101.mika.core.cap.telegram.TelegramMessage
@@ -15,13 +18,10 @@ import com.wangzan101.mika.core.run.ChannelInputSink
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.run.Delivery
 import com.wangzan101.mika.core.run.SendOutcome
-import com.wangzan101.mika.core.run.sendOutcomeOf
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
@@ -58,56 +58,45 @@ class TelegramChannel(
 
     override fun acknowledge(messageId: String) = store.acknowledge(messageId)
 
-    override suspend fun send(peer: ChannelPeer, delivery: Delivery): SendOutcome {
-        if (peer.channelId != id || !isAlive(peer)) return SendOutcome.Failed
-        val account = store.account() ?: return SendOutcome.Failed
-        if (delivery is Delivery.Image) return sendImage(account, peer, delivery)
-        val text = when (delivery) {
-            is Delivery.Ask -> delivery.text
-            is Delivery.Result -> delivery.text
-            is Delivery.Notice -> delivery.text
-            is Delivery.Progress -> delivery.text
-            is Delivery.Image -> error("handled above")
-        }
-        return withContext(Dispatchers.IO) {
-            val started = System.nanoTime()
-            val outcome = try {
-                if (!store.accepts(peer, account)) return@withContext SendOutcome.Failed
-                val chat = chatOf(peer, account)
-                if (delivery is Delivery.Progress) {
-                    runCatching { api.sendChatAction(account.botToken, chat, "typing") }
-                }
-                val sentId = api.sendMessage(account.botToken, chat, text)
-                placeholders.sent(delivery, sentId)
-                placeholders.retire(delivery) { api.deleteMessage(account.botToken, chat, it) }
-                SendOutcome.Delivered
-            } catch (e: Exception) {
-                sendOutcomeOf(e)
+    override suspend fun send(peer: ChannelPeer, delivery: Delivery): SendOutcome = sendDelivery(
+        delivery,
+        account = { store.account()?.takeIf { peer.channelId == id && isAlive(peer) } },
+        stillBound = { store.accepts(peer, it) },
+        log = { message, _ -> log(message) },
+        sendImage = { account, image -> sendImage(account, peer, image) },
+        sendText = { account, text ->
+            val chat = chatOf(peer, account)
+            if (delivery is Delivery.Progress) {
+                runCatching { api.sendChatAction(account.botToken, chat, "typing") }
             }
-            log("${delivery::class.simpleName} send $outcome in ${(System.nanoTime() - started) / 1_000_000} ms")
-            outcome
+            api.sendMessage(account.botToken, chat, text)
+        },
+        afterText = { account, sentId ->
+            placeholders.sent(delivery, sentId)
+            placeholders.retire(delivery) { api.deleteMessage(account.botToken, chatOf(peer, account), it) }
+        },
+    )
+
+    private suspend fun sendImage(account: TelegramAccount, peer: ChannelPeer, delivery: Delivery.Image): SendOutcome {
+        val files = imageFiles ?: return SendOutcome.Failed
+        // 本地读图出错:肯定没发出去
+        val bytes = try {
+            files.read(delivery)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return SendOutcome.Failed
         }
+        if (!store.accepts(peer, account)) return SendOutcome.Failed
+        api.sendPhoto(account.botToken, chatOf(peer, account), bytes, photoFileName(delivery))
+        return SendOutcome.Delivered
     }
 
-    private suspend fun sendImage(account: TelegramAccount, peer: ChannelPeer, delivery: Delivery.Image): SendOutcome =
-        withContext(Dispatchers.IO) {
-            val files = imageFiles ?: return@withContext SendOutcome.Failed
-            val bytes = try {
-                if (!store.accepts(peer, account)) return@withContext SendOutcome.Failed
-                files.read(delivery)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                return@withContext SendOutcome.Failed
-            }
-            if (!store.accepts(peer, account)) return@withContext SendOutcome.Failed
-            try {
-                api.sendPhoto(account.botToken, chatOf(peer, account), bytes, "mika-image.png")
-                SendOutcome.Delivered
-            } catch (e: Exception) {
-                sendOutcomeOf(e)
-            }
-        }
+    /** 上传用的文件名只取扩展名(导出的图可能是 jpg、webp),名字本身固定,不把任意字符带进请求头。 */
+    private fun photoFileName(delivery: Delivery.Image): String {
+        val ext = outboundImageName(delivery).substringAfterLast('.', "").lowercase()
+        return "mika-image." + (ext.takeIf { it in PHOTO_EXTENSIONS } ?: "png")
+    }
 
     suspend fun pollOnce(
         timeoutSeconds: Int = TelegramApi.DEFAULT_POLL_TIMEOUT_SEC,
@@ -247,57 +236,46 @@ class TelegramChannel(
         for (part in unsupportedParts) {
             val partId = "tg-${part.chat.id}-${part.messageId}"
             if (store.hasMessage(partId)) continue
-            store.journal(partId, peer, inbox.unsupportedText(), noticeOnly = true, expectedAccount = account)
+            store.journal(inbox.notice(partId, peer, inbox.unsupportedText()), account)
             store.pending().firstOrNull { it.messageId == partId }?.let { dispatchPending(it, account, input) }
         }
 
-        val unsupported = inbox.isUnsupported(rawText,
-            hasImages = directImages.isNotEmpty(), otherAttachments = kept.any { it.hasNonImageAttachment() })
-        val images = if (unsupported) emptyList() else resolveImages(kept, directImages, peer, account)
-
-        if (unsupported) {
-            store.journal(
-                messageId, peer, inbox.unsupportedText(), noticeOnly = true,
-                expectedAccount = account, alsoHandled = alsoHandled,
-            )
-        } else if (images.isEmpty()) {
-            if (rawText.isBlank()) return true
-            // Skip bare `/start` pairing echoes once already paired.
-            if (ChannelPairing.isStartCommand(rawText)) return true
-            val replyTo = inbox.textReplyTo(askId, rawText, quotesMessage = quotesMessage)
-            store.journal(
-                messageId, peer, rawText, replyTo,
-                expectedAccount = account,
-                requireMatchingAsk = false,
-                sourceImages = emptyList(),
-                alsoHandled = alsoHandled,
-            )
-        } else {
-            try {
+        // 被回复的那条带着收不了的附件(语音、视频、文件……)时,附件进不了任务:这条消息自己没带图,就和它自己带了收不了的附件一样回提示,
+        // 不丢下附件按那句话起任务(#1535 给微信修的同一形态)。自己带了图时图片本身就是内容,照常起任务
+        val repliedUnsupported = directImages.isEmpty() &&
+            parts.firstNotNullOfOrNull { it.replyToMessage }?.hasNonImageAttachment() == true
+        // 自己没带图时,回复的那条有图(消息里直接带着,或之前收过记在账本里)就带上
+        val images = resolveImages(kept, directImages, peer, account)
+        val inbound = InboundMessage(
+            messageId, peer, rawText,
+            ownImages = directImages.isNotEmpty(),
+            otherAttachments = kept.any { it.hasNonImageAttachment() } || repliedUnsupported,
+            quotedImages = directImages.isEmpty() && images.isNotEmpty(),
+            quotesMessage = quotesMessage,
+        )
+        when (val plan = inbox.plan(inbound, askId)) {
+            is InboundPlan.Journal -> {
+                // Skip bare `/start` pairing echoes once already paired.
+                if (!plan.entry.noticeOnly && ChannelPairing.isStartCommand(rawText)) return true
+                store.journal(plan.entry, account, alsoHandled = alsoHandled,
+                    sourceImages = emptyList<SavedTelegramImage>().takeUnless { plan.entry.noticeOnly })
+            }
+            is InboundPlan.Images -> try {
                 val files = imageFiles ?: throw IOException("Image storage unavailable")
                 files.receive(account.botToken, peer, images) { stored ->
                     if (!current(account, input)) return@receive false
-                    if (askId != null && inbox.inputAskId(peer.threadId) != askId) {
+                    val entry = inbox.withImages(inbound, plan, stored.map { it.path to it.bytes }) ?: run {
                         store.acknowledge(messageId, account, alsoHandled)
                         return@receive false
                     }
-                    val composed = AttachmentLines.composeBytes(rawText, stored.map { it.path to it.bytes })
-                    store.journal(
-                        messageId, peer, composed, askId,
-                        expectedAccount = account,
-                        requireMatchingAsk = askId != null,
-                        sourceImages = if (directImages.isEmpty()) emptyList() else stored,
-                        alsoHandled = alsoHandled,
-                    )
+                    store.journal(entry, account, alsoHandled = alsoHandled,
+                        sourceImages = if (directImages.isEmpty()) emptyList() else stored)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 if (!current(account, input)) return false
-                store.journal(
-                    messageId, peer, imageFailureText(), noticeOnly = true,
-                    expectedAccount = account, alsoHandled = alsoHandled,
-                )
+                store.journal(inbox.notice(messageId, peer, imageFailureText()), account, alsoHandled = alsoHandled)
             }
         }
         if (!current(account, input)) return false
@@ -350,5 +328,6 @@ class TelegramChannel(
         private const val ALBUM_SETTLE_MS = 500L
         /** 最多再看几次:余下的几张一直不来时也别把这一轮拖太久。 */
         private const val ALBUM_SETTLE_ROUNDS = 3
+        private val PHOTO_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif")
     }
 }

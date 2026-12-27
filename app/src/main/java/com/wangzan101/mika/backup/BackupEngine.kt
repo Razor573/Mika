@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.Base64
@@ -111,6 +112,8 @@ class BackupEngine(
     private val onRestored: (BackupManifest) -> Unit = {},
     /** [beforeExport] 出的错（记日志用）。 */
     private val onHookError: (Throwable) -> Unit = {},
+    /** 导出、导入时逐个条目暂存用的临时目录建在哪（App 的缓存目录）；不给就用系统临时目录。用完即删。 */
+    private val spoolRoot: File? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -132,10 +135,17 @@ class BackupEngine(
     }
 
     companion object {
-        /** Largest backup the import will read into memory. */
+        /**
+         * Largest backup the import will unpack: the summed uncompressed size of every ZIP entry,
+         * manifest.json included, checked while unpacking. Export charges the same entries against the same
+         * limit, so a backup this install exports is never refused by its own import. Neither side holds the
+         * whole backup in memory: entries are spooled to a temporary directory one at a time.
+         */
         const val MAX_BACKUP_BYTES: Long = 128L * 1024 * 1024
         private const val MANIFEST_PATH = "manifest.json"
+        private const val SPOOL_PREFIX = "mika-backup-"
         internal const val PROVIDER_KEYS_PATH = "settings/provider-keys.json"
+        internal const val PROVIDER_HEADERS_PATH = "settings/provider-headers.json"
         internal const val PROVIDER_KEYS_ALIAS = "mika-provider-keys"
 
         /**
@@ -156,6 +166,7 @@ class BackupEngine(
             "telegram/account.enc" to "mika-telegram-account",
             "discord/account.enc" to "mika-discord-account",
             "slack/account.enc" to "mika-slack-account",
+            "settings/skydive.bin" to "mika-skydive-account",
         )
 
         /**
@@ -201,6 +212,7 @@ class BackupEngine(
                 },
                 onRestored = { manifest -> BackupRestoreGate.markRestored(manifest) },
                 onHookError = { MikaLog.w("BackupEngine", "mini app checkpoint before export failed", it) },
+                spoolRoot = app.cacheDir,
             )
         }
     }
@@ -223,11 +235,16 @@ class BackupEngine(
     fun export(openOutput: () -> OutputStream): BackupManifest {
         // 小应用库写回出了岔子不该让整个 App 的备份做不成，照盘上的文件导出
         runCatching(beforeExport).onFailure(onHookError)
+        return withSpool { spool -> export(spool, openOutput) }
+    }
+
+    /** 每个文件读出（要解密的解开）先存进 [spool]，全部读完、查过大小才打开目标往里写：内存里同时只有一个文件。 */
+    private fun export(spool: File, openOutput: () -> OutputStream): BackupManifest {
         val entries = mutableListOf<BackupEntryInfo>()
         val decryptedPrefs = mutableMapOf<String, Map<String, String>>()
         val skippedProviderKeys = mutableListOf<String>()
         val skippedPrefs = mutableMapOf<String, List<String>>()
-        val payloads = mutableListOf<Pair<String, ByteArray>>()
+        val spooled = mutableListOf<Pair<String, File>>()
         var totalBytes = 0L
         fun charge(bytes: Long, label: String) {
             totalBytes += bytes
@@ -236,37 +253,48 @@ class BackupEngine(
         fun refuseOversize(file: File, label: String) {
             if (totalBytes + file.length() > MAX_BACKUP_BYTES) throw BackupTooLargeException(MAX_BACKUP_BYTES, label)
         }
+        fun keep(zipPath: String, plain: ByteArray) {
+            charge(plain.size.toLong(), zipPath)
+            spooled += zipPath to File(spool, spooled.size.toString()).also { it.writeBytes(plain) }
+        }
+        fun read(file: File): ByteArray = try {
+            file.readBytes()
+        } catch (e: Exception) {
+            throw BackupException("Could not read ${file.name}: ${e.message}")
+        }
 
         collectFiles().forEach { (zipPath, file) ->
             val rel = zipPath.removePrefix("files/")
             val alias = if (ProjectEnvStore.isEnvironmentFile(rel)) ProjectEnvStore.KEY_ALIAS else ENCRYPTED_FILES[rel]
             refuseOversize(file, zipPath)
-            val bytes = try {
-                file.readBytes()
-            } catch (e: Exception) {
-                throw BackupException("Could not read ${file.name}: ${e.message}")
-            }
             when {
-                rel == PROVIDER_KEYS_PATH -> {
-                    val (plain, skipped) = decryptProviderKeys(bytes)
+                rel == PROVIDER_KEYS_PATH || rel == PROVIDER_HEADERS_PATH -> {
+                    val (plain, skipped) = decryptProviderKeys(read(file), rel)
                     skippedProviderKeys += skipped
-                    payloads += zipPath to plain
-                    charge(plain.size.toLong(), zipPath)
+                    keep(zipPath, plain)
                     entries += BackupEntryInfo(zipPath, encrypted = true, alias = PROVIDER_KEYS_ALIAS)
                 }
                 alias != null -> {
+                    val bytes = read(file)
                     val plain = try {
                         cipherFor(alias).decrypt(bytes)
                     } catch (_: Exception) {
                         throw BackupException("Could not decrypt $rel: the backup cannot be completed")
                     }
-                    payloads += zipPath to plain
-                    charge(plain.size.toLong(), zipPath)
+                    keep(zipPath, plain)
                     entries += BackupEntryInfo(zipPath, encrypted = true, alias = alias)
                 }
                 else -> {
-                    payloads += zipPath to bytes
-                    charge(bytes.size.toLong(), zipPath)
+                    // 原样进备份的文件（占大头）不整个读进内存，边读边存边计大小
+                    val copy = File(spool, spooled.size.toString())
+                    try {
+                        file.inputStream().use { input -> copy.outputStream().use { out -> copyCharged(input, out) { charge(it, zipPath) } } }
+                    } catch (e: BackupException) {
+                        throw e
+                    } catch (e: Exception) {
+                        throw BackupException("Could not read ${file.name}: ${e.message}")
+                    }
+                    spooled += zipPath to copy
                     entries += BackupEntryInfo(zipPath, encrypted = false)
                 }
             }
@@ -278,16 +306,10 @@ class BackupEngine(
             ?.forEach { file ->
                 val zipPath = "shared_prefs/${file.name}"
                 refuseOversize(file, zipPath)
-                val bytes = try {
-                    file.readBytes()
-                } catch (e: Exception) {
-                    throw BackupException("Could not read ${file.name}: ${e.message}")
-                }
-                val (plain, transformed, skipped) = BackupPrefs.transformForExport(bytes, file.name, cipherFor)
+                val (plain, transformed, skipped) = BackupPrefs.transformForExport(read(file), file.name, cipherFor)
                 if (transformed.isNotEmpty()) decryptedPrefs[file.name] = transformed
                 if (skipped.isNotEmpty()) skippedPrefs[file.name] = skipped
-                payloads += zipPath to plain
-                charge(plain.size.toLong(), zipPath)
+                keep(zipPath, plain)
                 entries += BackupEntryInfo(zipPath, encrypted = transformed.isNotEmpty())
             }
 
@@ -303,17 +325,44 @@ class BackupEngine(
                 listOf("noBackupFilesDir/adb/ (wireless-debugging key, must re-pair)"),
             appLanguageTag = readAppLanguage(),
         )
+        val manifestBytes = json.encodeToString(manifest).toByteArray(Charsets.UTF_8)
+        // 导入把 manifest 也算进上限(见 readBackup),这里一样算
+        charge(manifestBytes.size.toLong(), MANIFEST_PATH)
         ZipOutputStream(openOutput()).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST_PATH))
-            zip.write(json.encodeToString(manifest).toByteArray(Charsets.UTF_8))
+            zip.write(manifestBytes)
             zip.closeEntry()
-            payloads.forEach { (path, bytes) ->
+            spooled.forEach { (path, file) ->
                 zip.putNextEntry(ZipEntry(path))
-                zip.write(bytes)
+                file.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
         }
         return manifest
+    }
+
+    /** 建一个临时目录给 [block] 暂存条目，出来就删（里面是解开的明文）。 */
+    private fun <T> withSpool(block: (File) -> T): T {
+        // 上次做到一半进程被杀留下的暂存先清掉
+        spoolRoot?.listFiles { f -> f.name.startsWith(SPOOL_PREFIX) }?.forEach { it.deleteRecursively() }
+        val spool = (spoolRoot?.also { it.mkdirs() }?.let { Files.createTempDirectory(it.toPath(), SPOOL_PREFIX) }
+            ?: Files.createTempDirectory(SPOOL_PREFIX)).toFile()
+        try {
+            return block(spool)
+        } finally {
+            spool.deleteRecursively()
+        }
+    }
+
+    /** 边读边写，每读一块先交给 [charge] 计大小（超限由它抛出），不等整个读完。 */
+    private fun copyCharged(input: InputStream, out: OutputStream, charge: (Long) -> Unit) {
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            charge(n.toLong())
+            out.write(buffer, 0, n)
+        }
     }
 
     /** 盘上 shared_prefs 里的偏好文件名（不带 `.xml`）。 */
@@ -331,8 +380,11 @@ class BackupEngine(
     fun import(input: InputStream, replace: Boolean): BackupManifest =
         import(input, if (replace) BackupImportMode.REPLACE_ALL else BackupImportMode.UNCONFIRMED)
 
-    internal fun import(input: InputStream, mode: BackupImportMode): BackupManifest {
-        val (manifest, payloads) = readBackup(input)
+    internal fun import(input: InputStream, mode: BackupImportMode): BackupManifest =
+        withSpool { spool -> import(spool, input, mode) }
+
+    private fun import(spool: File, input: InputStream, mode: BackupImportMode): BackupManifest {
+        val (manifest, payloads) = readBackup(input, spool)
         val byPath = payloads.toMap()
         // Validate all destination paths before staging, and snapshot obsolete files
         // before temporary imports appear in the tree. Excluded data stays outside
@@ -354,18 +406,22 @@ class BackupEngine(
         // Stage every entry before replacing anything: a corrupt payload or a full
         // disk then fails with the install's existing data untouched.
         val staged = mutableListOf<Pair<File, File>>()
+        // 换文件时改名留底的旧文件（留底 -> 原名）和已经就位的新文件，失败时据此还原
+        val aside = mutableListOf<Pair<File, File>>()
+        val placed = mutableListOf<File>()
         // 放开过连接（开始换文件）就一定要通知重开，换到一半失败也一样：小应用按盘上现有的文件对齐
         var released = false
         try {
             try {
                 manifest.entries.forEach { info ->
-                    val bytes = byPath[info.path]
+                    val bytes = byPath[info.path]?.readBytes()
                         ?: throw BackupException("Backup is missing ${info.path}")
                     val target = targets.getValue(info.path)
                     val out: ByteArray = when {
-                        info.path.removePrefix("files/") == PROVIDER_KEYS_PATH -> {
+                        info.path.removePrefix("files/") == PROVIDER_KEYS_PATH ||
+                            info.path.removePrefix("files/") == PROVIDER_HEADERS_PATH -> {
                             val alias = info.alias ?: PROVIDER_KEYS_ALIAS
-                            encryptProviderKeys(bytes, alias)
+                            encryptProviderKeys(bytes, alias, info.path.removePrefix("files/"))
                         }
                         // Prefs files go before the generic encrypted branch: their entries carry
                         // no single alias (each decrypted key has its own, in manifest.decryptedPrefs).
@@ -393,18 +449,27 @@ class BackupEngine(
                 }
                 released = true
                 beforeReplace()
+                // 旧文件先改名留底,新的全部就位、过时的也都挪开之后才删;中途失败就把已就位的撤掉、留底的改回原名
+                fun setAside(file: File, failure: String) {
+                    val kept = File(file.parentFile, "${file.name}.import-old")
+                    if (!file.renameTo(kept)) throw BackupException("$failure ${file.name}")
+                    aside += kept to file
+                }
                 staged.forEach { (tmp, target) ->
-                    if (target.exists() && !target.delete()) {
-                        throw BackupException("Could not replace ${target.name}")
-                    }
+                    // 目标是目录:空的才换得掉(里面没有要留底的东西),非空照旧报失败
+                    if (target.isDirectory) {
+                        if (!target.delete()) throw BackupException("Could not replace ${target.name}")
+                    } else if (target.exists()) setAside(target, "Could not replace")
                     if (!tmp.renameTo(target)) throw BackupException("Could not write ${target.name}")
+                    placed += target
                 }
                 // Do not delete old-only data if validation, encryption or staging fails.
-                obsolete.forEach { old ->
-                    if (old.exists() && !old.delete()) throw BackupException("Could not remove ${old.name}")
-                }
+                obsolete.forEach { old -> if (old.exists()) setAside(old, "Could not remove") }
+                aside.forEach { (kept, _) -> kept.delete() }
             } catch (e: Exception) {
                 staged.forEach { (tmp, _) -> tmp.delete() }
+                placed.forEach { it.delete() }
+                aside.asReversed().forEach { (kept, original) -> kept.renameTo(original) }
                 if (e is BackupException) throw e
                 throw BackupException("Import failed: ${e.message}")
             }
@@ -427,11 +492,12 @@ class BackupEngine(
      */
     private fun overwritesLocal(
         manifest: BackupManifest,
-        payloads: Map<String, ByteArray>,
+        payloads: Map<String, File>,
         targets: Map<String, File>,
     ): Boolean = manifest.entries.any { info ->
         val target = targets.getValue(info.path)
-        val incoming = payloads.getValue(info.path)
+        // 只有本机已有这个文件才读备份里的那份，一次一个
+        val incoming by lazy { payloads.getValue(info.path).readBytes() }
         when {
             !target.isFile -> false
             info.path.startsWith("shared_prefs/") -> BackupPrefs.wouldOverwrite(
@@ -442,7 +508,8 @@ class BackupEngine(
             else -> runCatching {
                 val local = target.readBytes()
                 when {
-                    info.path.removePrefix("files/") == PROVIDER_KEYS_PATH -> decryptProviderKeys(local).first
+                    info.path.removePrefix("files/") == PROVIDER_KEYS_PATH ||
+                        info.path.removePrefix("files/") == PROVIDER_HEADERS_PATH -> decryptProviderKeys(local, info.path.removePrefix("files/")).first
                     info.encrypted -> cipherFor(info.alias!!).decrypt(local)
                     else -> local
                 }
@@ -488,12 +555,12 @@ class BackupEngine(
         }
     }
 
-    /** provider-keys.json: JSON map providerId -> base64(ciphertext). Returns plaintext JSON + skipped ids. */
-    private fun decryptProviderKeys(bytes: ByteArray): Pair<ByteArray, List<String>> {
+    /** Provider secrets: JSON map providerId -> base64(ciphertext). Returns plaintext JSON + skipped ids. */
+    private fun decryptProviderKeys(bytes: ByteArray, fileName: String): Pair<ByteArray, List<String>> {
         val root = try {
             json.decodeFromString<JsonObject>(String(bytes, Charsets.UTF_8))
-        } catch (e: Exception) {
-            throw BackupException("provider-keys.json is not valid JSON: ${e.message}")
+        } catch (_: Exception) {
+            throw BackupException("$fileName is not valid JSON")
         }
         val cipher = cipherFor(PROVIDER_KEYS_ALIAS)
         val skipped = mutableListOf<String>()
@@ -508,12 +575,12 @@ class BackupEngine(
         return json.encodeToString(plain).toByteArray(Charsets.UTF_8) to skipped
     }
 
-    /** Re-encrypt a plaintext provider-keys.json (as written by [decryptProviderKeys]) for this install. */
-    private fun encryptProviderKeys(bytes: ByteArray, alias: String): ByteArray {
+    /** Re-encrypt a plaintext provider secret map (as written by [decryptProviderKeys]) for this install. */
+    private fun encryptProviderKeys(bytes: ByteArray, alias: String, fileName: String): ByteArray {
         val root = try {
             json.decodeFromString<JsonObject>(String(bytes, Charsets.UTF_8))
-        } catch (e: Exception) {
-            throw BackupException("provider-keys.json in the backup is not valid JSON: ${e.message}")
+        } catch (_: Exception) {
+            throw BackupException("$fileName in the backup is not valid JSON")
         }
         val cipher = cipherFor(alias)
         val encrypted = buildJsonObject {
@@ -525,9 +592,13 @@ class BackupEngine(
         return json.encodeToString(encrypted).toByteArray(Charsets.UTF_8)
     }
 
-    /** Read a whole backup into memory and validate it. Returns (manifest, payloads). */
-    private fun readBackup(input: InputStream): Pair<BackupManifest, List<Pair<String, ByteArray>>> {
-        val payloads = mutableListOf<Pair<String, ByteArray>>()
+    /**
+     * Unpack a whole backup into [spool] (one file per entry; only the manifest stays in memory) and validate it.
+     * The size limit is checked while unpacking, so an oversized or bomb entry stops at the limit instead of
+     * being inflated first. Returns (manifest, entry path -> unpacked file).
+     */
+    private fun readBackup(input: InputStream, spool: File): Pair<BackupManifest, List<Pair<String, File>>> {
+        val payloads = mutableListOf<Pair<String, File>>()
         var total = 0L
         var manifestBytes: ByteArray? = null
         try {
@@ -541,10 +612,17 @@ class BackupEngine(
                     ) {
                         throw BackupException("Backup has an unsafe entry name: $name")
                     }
-                    val bytes = ByteArrayOutputStream().also { out -> zip.copyTo(out) }.toByteArray()
-                    total += bytes.size
-                    if (total > MAX_BACKUP_BYTES) throw BackupTooLargeException(MAX_BACKUP_BYTES, name)
-                    if (name == MANIFEST_PATH) manifestBytes = bytes else payloads += name to bytes
+                    fun charge(bytes: Long) {
+                        total += bytes
+                        if (total > MAX_BACKUP_BYTES) throw BackupTooLargeException(MAX_BACKUP_BYTES, name)
+                    }
+                    if (name == MANIFEST_PATH) {
+                        manifestBytes = ByteArrayOutputStream().also { out -> copyCharged(zip, out, ::charge) }.toByteArray()
+                    } else {
+                        val file = File(spool, payloads.size.toString())
+                        file.outputStream().use { out -> copyCharged(zip, out, ::charge) }
+                        payloads += name to file
+                    }
                     zip.closeEntry()
                 }
             }
@@ -592,8 +670,8 @@ class BackupEngine(
                     (missing?.let { ": missing $it" } ?: extra?.let { ": unexpected $it" } ?: ""),
             )
         }
-        payloads.forEach { (path, bytes) ->
-            if (path.startsWith("shared_prefs/")) BackupPrefs.validateXml(bytes)
+        payloads.forEach { (path, file) ->
+            if (path.startsWith("shared_prefs/")) BackupPrefs.validateXml(file.readBytes())
         }
         return manifest to payloads
     }

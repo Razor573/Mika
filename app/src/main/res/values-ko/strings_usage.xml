@@ -20,7 +20,6 @@
     <string name="usage_others">기타</string>
     <string name="usage_deleted">" (삭제됨)"</string>
     <string name="usage_change_dates">날짜 변경</string>
-    <string name="usage_last_7d">7일간 %1$s</string>
     <plurals name="usage_missing">
         <item quantity="other">제공업체가 사용량을 보고하지 않은 호출 %1$d건은 집계에 포함되지 않아요.</item>
     </plurals>

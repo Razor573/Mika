@@ -1,15 +1,18 @@
 package com.wangzan101.mika.core.cap.discord
 
+import com.wangzan101.mika.core.run.ChannelFailure
+import com.wangzan101.mika.core.run.ChannelHttp
+import com.wangzan101.mika.core.run.ChannelHttpError
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.ChannelMarkup
 import com.wangzan101.mika.core.run.ChannelText
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -73,6 +76,8 @@ data class DiscordMessage(
     val author: DiscordUser,
     val content: String = "",
     val attachments: List<DiscordAttachment> = emptyList(),
+    /** 贴纸不在 [attachments] 里(协议单独放一个数组);只看有没有,内容不进任务。 */
+    val stickers: List<JsonElement> = emptyList(),
     @SerialName("referenced_message") val referencedMessage: DiscordReferencedMessage? = null,
 )
 
@@ -95,9 +100,15 @@ class DiscordApiException(
     val httpCode: Int,
     val apiCode: Int? = null,
     override val message: String,
-) : IOException(message), com.wangzan101.mika.core.run.ChannelRejection
+    /** 被限流(429)时服务端让等多久,已限在 0.25 到 15 秒;别的错误为 0。 */
+    override val retryAfterMs: Long = 0L,
+) : IOException(message), com.wangzan101.mika.core.run.ChannelRejection, ChannelHttpError {
+    override val failure get() = if (httpCode == 429) ChannelFailure.RateLimited else ChannelFailure.Rejected
+}
 
-class DiscordAuthException(message: String) : IOException(message), com.wangzan101.mika.core.run.ChannelRejection
+class DiscordAuthException(message: String) : IOException(message), com.wangzan101.mika.core.run.ChannelRejection, ChannelHttpError {
+    override val failure get() = ChannelFailure.CredentialRejected
+}
 
 data class DiscordBotIdentity(
     val user: DiscordUser,
@@ -206,7 +217,7 @@ class DiscordApi(
             .header("User-Agent", USER_AGENT)
             .post("".toRequestBody(null))
             .build()
-        http.newCall(req).execute().use { /* best-effort typing indicator */ }
+        ChannelHttp.await(http, req) { /* best-effort typing indicator */ }
     }
 
     suspend fun sendMessage(
@@ -276,7 +287,7 @@ class DiscordApi(
             else -> "image/jpeg"
         }.toMediaType()
         val payloadJson = buildJsonObject {
-            if (caption.isNotBlank()) put("content", caption.take(MAX_MESSAGE_CHARS))
+            if (caption.isNotBlank()) put("content", caption.takeWhole(MAX_MESSAGE_CHARS))
             if (!replyToMessageId.isNullOrBlank()) {
                 put("message_reference", buildJsonObject {
                     put("message_id", replyToMessageId)
@@ -305,64 +316,30 @@ class DiscordApi(
             .header("User-Agent", USER_AGENT)
             .get()
             .build()
-        http.newCall(req).execute().use { res ->
+        ChannelHttp.await(http, req) { res ->
             if (!res.isSuccessful) throw DiscordApiException(res.code, message = "Discord attachment download failed (${res.code})")
-            val body = res.body ?: throw IOException("Empty attachment body")
-            val len = body.contentLength()
-            if (len > maxBytes) throw IOException("Attachment exceeds limit ($len > $maxBytes)")
-            val out = java.io.ByteArrayOutputStream()
-            val buf = ByteArray(16 * 1024)
-            var total = 0L
-            body.byteStream().use { input ->
-                while (true) {
-                    val read = input.read(buf)
-                    if (read <= 0) break
-                    total += read
-                    if (total > maxBytes) throw IOException("Attachment exceeds limit ($total > $maxBytes)")
-                    out.write(buf, 0, read)
-                }
-            }
-            out.toByteArray()
+            ChannelHttp.readAtMost(res.body ?: throw IOException("Empty attachment body"), maxBytes, "Attachment")
         }
     }
 
-    private suspend fun executeJsonWithRateLimit(req: Request): String {
-        return try {
-            executeJson(req)
-        } catch (e: DiscordApiException) {
-            if (e.httpCode == 429) {
-                val waitMs = e.message.substringAfter("retry_after=", "").toDoubleOrNull()
-                    ?.let { (it * 1000.0).toLong().coerceIn(250L, 15_000L) } ?: 1_500L
-                delay(waitMs)
-                executeJson(req)
-            } else {
-                throw e
-            }
-        }
-    }
+    /** 被限流(429)时等一次重发,见 [ChannelHttp.retryRateLimited];等多久由 [DiscordApiException.retryAfterMs] 给。 */
+    private suspend fun executeJsonWithRateLimit(req: Request): String = ChannelHttp.retryRateLimited { executeJson(req) }
 
-    private fun executeJson(req: Request): String {
-        try {
-            http.newCall(req).execute().use { res ->
-                val raw = res.body?.string().orEmpty()
-                if (res.code == 401 || res.code == 403) {
-                    if (res.code == 401) throw DiscordAuthException("Discord bot token rejected (401)")
-                }
-                if (res.code == 429) {
-                    val retryAfter = runCatching { json.decodeFromString(RateLimitResponse.serializer(), raw).retryAfter }.getOrDefault(1.5)
-                    throw DiscordApiException(429, message = "Rate limited retry_after=$retryAfter")
-                }
-                if (!res.isSuccessful) {
-                    val code = runCatching {
-                        (json.parseToJsonElement(raw) as? JsonObject)?.get("code")?.toString()?.toIntOrNull()
-                    }.getOrNull()
-                    throw DiscordApiException(res.code, code, "Discord API ${res.code}: ${raw.take(200)}")
-                }
-                return raw
-            }
-        } catch (e: CancellationException) {
-            throw e
+    private suspend fun executeJson(req: Request): String = ChannelHttp.await(http, req) { res ->
+        val raw = res.body?.string().orEmpty()
+        if (res.code == 401) throw DiscordAuthException("Discord bot token rejected (401)")
+        if (res.code == 429) {
+            val retryAfter = runCatching { json.decodeFromString(RateLimitResponse.serializer(), raw).retryAfter }.getOrDefault(1.5)
+            throw DiscordApiException(429, message = "Rate limited retry_after=$retryAfter",
+                retryAfterMs = (retryAfter * 1000.0).toLong().coerceIn(250L, 15_000L))
         }
+        if (!res.isSuccessful) {
+            val code = runCatching {
+                (json.parseToJsonElement(raw) as? JsonObject)?.get("code")?.toString()?.toIntOrNull()
+            }.getOrNull()
+            throw DiscordApiException(res.code, code, "Discord API ${res.code}: ${raw.takeWhole(200)}")
+        }
+        raw
     }
 
     companion object {

@@ -50,6 +50,8 @@ internal class RunAssembly(
     // 手机一侧(内置助手、无障碍、虚拟屏)第一次 launch_app 时才接上:只用网页、沙箱的任务不需要它们
     var connection: com.wangzan101.mika.cap.phone.shell.ShellBinding? = null
     var watcher: DeviceStateWatcher? = null
+    // 询问 / 自主:开工时取一份,换「自主模式」时跟着变;收尾时交还
+    var approval: com.wangzan101.mika.settings.RunApproval? = null
     var mute: AudioMute? = null
     // 模型标下的任务结束时各 App 的去留(在手机端口上);收尾时交给内置助手
     var afterTask: com.wangzan101.mika.core.screen.uistate.AfterTaskMarks? = null
@@ -116,4 +118,4 @@ internal class RunMemory(
 
 internal class RunPrompt(val userScreens: UserScreenSource, val basePrompt: String, val personaLabel: String?, val runSpec: RunSpec)
 
-internal class RunTools(val promptHook: com.wangzan101.mika.plugin.PluginPromptHook, val tools: ToolDispatcher)
+internal class RunTools(val runApproval: com.wangzan101.mika.settings.RunApproval, val promptHook: com.wangzan101.mika.plugin.PluginPromptHook, val tools: ToolDispatcher)

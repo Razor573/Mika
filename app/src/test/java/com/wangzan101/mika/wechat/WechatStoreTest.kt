@@ -1,5 +1,7 @@
 package com.wangzan101.mika.wechat
 
+import com.wangzan101.mika.channel.ChannelLedger
+import com.wangzan101.mika.channel.PendingChannelMessage
 import com.wangzan101.mika.core.run.ChannelPeer
 import com.wangzan101.mika.core.cap.wechat.WechatAccount
 import com.wangzan101.mika.settings.KeyCipher
@@ -27,8 +29,8 @@ class WechatStoreTest {
         first.setEnabled(true)
         first.rememberContext("owner", "context")
         val peer = first.peer("owner")
-        assertTrue(first.journal("message-1", peer, "任务"))
-        assertFalse(first.journal("message-1", peer, "任务"))
+        assertTrue(first.journal(PendingChannelMessage("message-1", peer, "任务")))
+        assertFalse(first.journal(PendingChannelMessage("message-1", peer, "任务")))
         first.saveCursor("next")
 
         val reopened = WechatStore(dir, cipher)
@@ -41,26 +43,26 @@ class WechatStoreTest {
 
         reopened.acknowledge("message-1")
         assertEquals(emptyList<PendingWechatMessage>(), WechatStore(dir, cipher).pending())
-        assertFalse(reopened.journal("message-1", peer, "任务"))
-        assertFalse(WechatStore(dir, cipher).journal("message-1", peer, "任务"))
+        assertFalse(reopened.journal(PendingChannelMessage("message-1", peer, "任务")))
+        assertFalse(WechatStore(dir, cipher).journal(PendingChannelMessage("message-1", peer, "任务")))
     }
 
     @Test fun acknowledgementHistoryPrunesOldestFirstAndSurvivesReopen() {
         val dir = tmp.newFolder()
         val store = WechatStore(dir, cipher)
         val peer = ChannelPeer(WechatChannel.ID, "owner", "thread")
-        val count = WechatStore.MAX_ACKNOWLEDGED_MESSAGES + 2
+        val count = ChannelLedger.MAX_ACKNOWLEDGED + 2
         repeat(count) { index ->
             val id = "message-$index"
-            assertTrue(store.journal(id, peer, "任务 $index"))
+            assertTrue(store.journal(PendingChannelMessage(id, peer, "任务 $index")))
             store.acknowledge(id)
         }
 
         val reopened = WechatStore(dir, cipher)
-        assertTrue(reopened.journal("message-0", peer, "旧消息"))
-        assertTrue(reopened.journal("message-1", peer, "旧消息"))
+        assertTrue(reopened.journal(PendingChannelMessage("message-0", peer, "旧消息")))
+        assertTrue(reopened.journal(PendingChannelMessage("message-1", peer, "旧消息")))
         for (index in 2 until count) {
-            assertFalse("message-$index should remain deduplicated", reopened.journal("message-$index", peer, "重复"))
+            assertFalse("message-$index should remain deduplicated", reopened.journal(PendingChannelMessage("message-$index", peer, "重复")))
         }
     }
 
@@ -72,8 +74,8 @@ class WechatStoreTest {
         store.saveCursor("next")
         store.rememberContext("owner", "context")
         val oldPeer = store.peer("owner")
-        store.journal("old-pending", oldPeer, "待登记")
-        store.journal("old-ack", oldPeer, "已登记")
+        store.journal(PendingChannelMessage("old-pending", oldPeer, "待登记"))
+        store.journal(PendingChannelMessage("old-ack", oldPeer, "已登记"))
         store.acknowledge("old-ack")
 
         store.saveAccount(WechatAccount("new-token", "https://example.test", "bot", "owner"))
@@ -83,7 +85,7 @@ class WechatStoreTest {
         assertEquals("context", store.contextToken("owner"))
         assertEquals(oldPeer, store.peer("owner"))
         assertEquals(1, store.pending().size)
-        assertFalse(store.journal("old-ack", oldPeer, "重复"))
+        assertFalse(store.journal(PendingChannelMessage("old-ack", oldPeer, "重复")))
 
         store.saveAccount(WechatAccount("secret", "https://example.test", "bot", "new-owner"))
         assertFalse(store.enabled())
@@ -91,7 +93,7 @@ class WechatStoreTest {
         assertEquals(null, store.contextToken("owner"))
         assertEquals(emptyList<PendingWechatMessage>(), store.pending())
         val newPeer = store.peer("new-owner")
-        assertTrue(store.journal("old-ack", newPeer, "新账号消息"))
+        assertTrue(store.journal(PendingChannelMessage("old-ack", newPeer, "新账号消息")))
         assertTrue(newPeer.threadId != oldPeer.threadId)
         assertFalse(store.canUnlock(newPeer))
         store.setEnabled(true)
@@ -205,7 +207,7 @@ class WechatStoreTest {
         val dir = tmp.newFolder()
         val store = boundStore(dir)
         val peer = store.peer("owner")
-        store.journal("pending", peer, "待登记")
+        store.journal(PendingChannelMessage("pending", peer, "待登记"))
         blockWrites(dir, "state.json")
 
         assertThrows(IOException::class.java) {
@@ -221,7 +223,7 @@ class WechatStoreTest {
         val store = boundStore(dir)
         val peer = store.peer("owner")
         store.saveCursor("next")
-        store.journal("pending", peer, "待登记")
+        store.journal(PendingChannelMessage("pending", peer, "待登记"))
         store.setEnabled(false)
         val blocker = blockWrites(dir, "state.json")
 

@@ -304,7 +304,7 @@ private class Check(private val timeoutSec: Long, private val modelArg: String?,
 private fun explain(e: Throwable): String = when (e) {
     is SignInException -> when (e.reason) {
         SignInFailure.Denied -> "授权页返回了错误(${e.message?.substringAfter(": ", "")}):" +
-            "access_denied 是在授权页点了取消;授权页若写着「所需权限不可用」,说明账号不是 Plus 或 Pro,不能把套餐额度给其他 App"
+            "access_denied 是在授权页点了取消;授权页若写着「所需权限不可用」,说明这个账号的套餐不能给其他 App 用额度(需要 Go / Plus / Pro / Business;Business 还要工作区管理员在管理后台 › External access 里允许)"
         SignInFailure.StateMismatch -> "回调里的 state 和这次发起的不一致(不是这次登录的回调)"
         SignInFailure.ClientMismatch -> "回调给出的 client_id 和保存的不一致:删掉 ~/.mika-dev/chatgpt-check/host.json 里的 clientId 后重来"
         SignInFailure.NoClientId -> "第一次注册,回调里却没有给出 client_id"
@@ -314,7 +314,7 @@ private fun explain(e: Throwable): String = when (e) {
         SignInFailure.Region -> "换令牌被拒(${e.message?.substringAfter(": ", "")}):当前网络所在的地区不被支持"
         SignInFailure.Blocked -> "换令牌被拒(${e.message?.substringAfter(": ", "")}):返回的是网页不是 JSON,请求被防护拦下了"
         SignInFailure.IdToken -> "ID 令牌没通过校验(${e.message?.substringAfter(": ", "")})"
-        SignInFailure.NoPlanScope -> "没授予 ${ChatGptAuth.PLAN_SCOPE}:这个账号的套餐不能在其他 App 里用额度(需要 Plus 或 Pro),或授权时没勾选"
+        SignInFailure.NoPlanScope -> "没授予 ${ChatGptAuth.PLAN_SCOPE}:这个账号的套餐不能在其他 App 里用额度(需要 Go / Plus / Pro / Business;Business 还要工作区管理员允许),或授权时没勾选"
         SignInFailure.Network -> "连不上 OpenAI 登录服务(${e.message?.substringAfter(": ", "")})"
     }
     is ModelError.ChatGptNotEligible -> "subscription_sharing_user_not_eligible:这个账号不能在其他 App 里用 ChatGPT 额度(套餐、地区或账号策略不允许)" +

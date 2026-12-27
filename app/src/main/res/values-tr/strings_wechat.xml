@@ -46,5 +46,5 @@
     <string name="wechat_phone_only">Telefon</string>
     <string name="wechat_later">Daha sonra</string>
     <string name="wechat_footer">Mika\'nın aktarma sunucusu yok, ancak internet bağlantısı gerekir. Mesajlar yine de WeChat üzerinden geçer; bulut modelleri mevcut ağ ayarlarını kullanır. Bot kimlik bilgileri Android Keystore ile şifrelenir ve yalnızca bu telefonda saklanır.</string>
-    <string name="wechat_image_receive_failed">Mika görüntüleri alamadı, bu yüzden bu mesaj bir göreve iletilmedi. Bağlantıyı kontrol edin ve her biri en fazla 10 MiB olmak üzere en fazla 8 görüntüyü yeniden gönderin.</string>
+    <string name="wechat_image_receive_failed">Mika görüntüleri alamadı, bu yüzden bu mesaj bir göreve iletilmedi. Bağlantıyı kontrol edin ve her biri en fazla 10 MiB olmak üzere en fazla 10 görüntüyü yeniden gönderin.</string>
 </resources>

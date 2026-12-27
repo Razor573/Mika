@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.screen.vision
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.Message
@@ -46,24 +47,14 @@ class VisionService(
     suspend fun askWithGrounding(system: String, text: String, images: List<ByteArray>): Answer {
         val parts = listOf(Part.Text(text)) + images.map { ModelImage.part(it, ops) }
         val messages = listOf(Message(Role.User, parts, Author.Mika))
-        var lastError: ModelError? = null
-
-        for (i in chain.indices) {
-            val candidate = chain[i]
-            try {
-                val reply = candidate.complete(system, messages, emptyList())
-                val answer = reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
-                if (answer.isBlank()) throw ModelError.BadResponse("视觉模型没有给出回答")
-                return Answer(answer, candidate.capabilities.groundingVerified)
-            } catch (e: ModelError) {
-                lastError = e
-                val next = chain.getOrNull(i + 1)
-                if (next != null) {
-                    onModelSwitch?.invoke(candidate, next, e)
-                    continue
-                }
-            }
+        val call = RoleCall(chain, onSwitch = { from, to, e -> if (e is ModelError) onModelSwitch?.invoke(from, to, e) })
+        val reply = call.call("vision", system, messages) { answer ->
+            if (answer.isBlank()) throw ModelError.BadResponse("视觉模型没有给出回答")
+            answer
         }
-        throw lastError ?: ModelError.BadResponse("视觉模型没有给出回答")
+        return when (reply) {
+            is RoleCall.Reply.Ok -> Answer(reply.value, reply.model.capabilities.groundingVerified)
+            is RoleCall.Reply.Failed -> throw reply.error ?: ModelError.BadResponse("视觉模型没有给出回答")
+        }
     }
 }

@@ -492,7 +492,7 @@ class TriageRunnerTest {
         assertEquals(1, e.runner.state.value.counts.judged)
     }
 
-    @Test fun triageStopsAtItsShareOfTokensAndResumesWhenTheLimitIsRaised() = runTest {
+    @Test fun triageStopsAtItsShareOfTokens() = runTest {
         val e = Env(this)
         e.model.reply = { ok("n1") }
         e.tokens = ProactiveBudget.triageShare(e.limit) - 1
@@ -505,11 +505,6 @@ class TriageRunnerTest {
         assertEquals("到判定那份(整份还剩两成)就停", 1, e.model.calls.size)
         assertEquals(TriageStatus.TokensUsedUp, e.runner.state.value.status)
         assertFalse(e.runner.timerActive)
-        // 用户调高上限:接着判
-        e.limit = 2 * ProactiveBudget.DEFAULT_DAILY_LIMIT
-        e.runner.budgetChanged()
-        runCurrent()
-        assertEquals(2, e.model.calls.size)
     }
 
     @Test fun triageStopsAtItsShareOfRequests() = runTest {

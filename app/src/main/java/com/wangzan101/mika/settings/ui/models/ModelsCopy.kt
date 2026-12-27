@@ -3,6 +3,7 @@ package com.wangzan101.mika.settings.ui.models
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.model.oauth.AccountSignInException
 import com.wangzan101.mika.core.model.oauth.AccountSignInFailure
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.i18n.trPlural
 import androidx.compose.foundation.layout.size
@@ -30,8 +31,6 @@ import com.wangzan101.mika.chat.ui.Exchange
 /** 模型页(用途、选择页、服务商详情、全部模型)的文字(纯函数,便于测试)。三个用途的说法全 App 只在这里。 */
 object ModelsCopy {
     val TITLE: String get() = tr(R.string.settings_model)
-    val LEAD: String get() = tr(R.string.models_lead)
-    val ROLES: String get() = tr(R.string.models_roles)
     val PROVIDERS: String get() = tr(R.string.models_providers)
     val ADD_PROVIDER: String get() = tr(R.string.models_add_provider)
     val KEY_NOTE: String get() = tr(R.string.models_key_note)
@@ -56,10 +55,7 @@ object ModelsCopy {
     val STATUS: String get() = tr(R.string.models_status)
     val CONNECTED: String get() = tr(R.string.phone_connected)
     val LIST_FAILED: String get() = tr(R.string.models_list_failed)
-    val KIND: String get() = tr(R.string.model_kind)
     val BASE_URL: String get() = tr(R.string.models_url)
-    const val API_KEY = "API Key"
-    val CHANGE: String get() = tr(R.string.models_change)
     val CHANGE_KEY: String get() = tr(R.string.models_change_key)
     val SAVE: String get() = tr(R.string.save)
     val MODELS: String get() = tr(R.string.models_models)
@@ -208,7 +204,7 @@ object ModelsCopy {
         if (p.name == "Cloudflare Workers AI" && p.baseUrl.contains("/accounts/")) {
             val acc = p.baseUrl.substringAfter("/accounts/").substringBefore("/").trim()
             if (acc.isNotEmpty() && !acc.contains("{")) {
-                val shortId = if (acc.length >= 8) "${acc.take(4)}…${acc.takeLast(4)}" else acc
+                val shortId = if (acc.length >= 8) "${acc.takeWhole(4)}…${acc.takeLast(4)}" else acc
                 return tr(R.string.provider_name_with_note, base, shortId)
             }
         }

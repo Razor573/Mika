@@ -80,6 +80,7 @@
     <string name="drawer_recent">Terbaru</string>
     <string name="drawer_delete_title">Hapus obrolan ini?</string>
     <string name="drawer_delete_body">“%1$s” dan berkas di dalamnya akan dihapus.</string>
+    <string name="drawer_delete_body_project">“%1$s” akan dihapus. Berkas di dalam proyek tetap ada.</string>
     <string name="drawer_delete_running">Tugasnya yang sedang berjalan akan dihentikan.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="other">%1$d tugas terjadwal di obrolan ini akan dipertahankan.</item>
@@ -95,6 +96,7 @@
     <plurals name="drawer_delete_many_body">
         <item quantity="other">%1$d obrolan yang dipilih dan berkas di dalamnya akan dihapus.</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">Pada obrolan di dalam proyek, hanya obrolan yang dihapus; berkas di dalam proyek tetap ada.</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="other">%1$d tugas yang sedang berjalan akan dihentikan.</item>
     </plurals>
@@ -279,6 +281,11 @@
     <string name="chat_audio">Audio</string>
     <string name="chat_audio_play">Putar</string>
     <string name="chat_audio_stop">Hentikan</string>
+    <string name="chat_auto_read">Baca otomatis di obrolan ini</string>
+    <string name="chat_auto_read_default">Ikuti setelan default</string>
+    <string name="chat_auto_read_on">Aktif</string>
+    <string name="chat_auto_read_off">Nonaktif</string>
+    <string name="chat_stop_reading">Hentikan pembacaan</string>
     <string name="plus_clipboard">Papan klip</string>
     <string name="plus_sub_teach">Tunjukkan sekali, Mika akan belajar</string>
     <string name="plus_skills_empty">Belum ada skill pribadi. Skill yang dipelajari Mika dari tugas yang selesai akan muncul di sini.</string>

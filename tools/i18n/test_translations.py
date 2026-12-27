@@ -81,6 +81,25 @@ class TranslationCliTest(unittest.TestCase):
             result.stdout,
         )
 
+    def test_date_time_substitutions_are_counted(self):
+        self.write_resources(
+            "values",
+            '<string name="date">Year: %1$tY; time: %1$TR</string>'
+            '<string name="reordered">%1$tY %2$tB</string>'
+            '<string name="literal">Type %%tY</string>',
+        )
+        self.write_resources(
+            "values-es",
+            '<string name="date">Año; hora</string>'
+            '<string name="reordered">%2$tB de %1$tY</string>'
+            '<string name="literal">Formato del año</string>',
+        )
+        result = self.run_cli("check")
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("placeholder count string/date: default=2, translation=0", result.stdout)
+        self.assertNotIn("string/reordered:", result.stdout)
+        self.assertNotIn("string/literal:", result.stdout)
+
     def test_arabic_plural_categories_and_optional_count_in_short_forms(self):
         self.write_resources(
             "values",

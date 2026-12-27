@@ -3,6 +3,8 @@ package com.wangzan101.mika.cap.web
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.wangzan101.mika.core.cap.web.PageDigest
+import com.wangzan101.mika.core.model.takeWhole
+import com.wangzan101.mika.core.workspace.runSuspendCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -229,7 +231,7 @@ class PageScript(private val tab: WebTab, private val useDocumentStart: Boolean 
     }
 
     /** 正文的(长度, 摘要),判断正文稳定用;读不到为 null。 */
-    suspend fun contentSample(): Pair<Int, Int>? = runCatching { pair(call("contentSample()")) }.getOrNull()
+    suspend fun contentSample(): Pair<Int, Int>? = runSuspendCatching { pair(call("contentSample()")) }.getOrNull()
 
     /**
      * 往下滚几屏触发懒加载,滚完才返回;之后必须调 [endLazy] 复位滚动位置。返回令牌;页面脚本不在时为 null。
@@ -301,7 +303,7 @@ class PageScript(private val tab: WebTab, private val useDocumentStart: Boolean 
     private fun quote(s: String) = JsonPrimitive(s).toString()
 
     companion object {
-        private fun newBridgeName() = "_" + UUID.randomUUID().toString().replace("-", "").take(16)
+        private fun newBridgeName() = "_" + UUID.randomUUID().toString().replace("-", "").takeWhole(16)
         private const val ASSET = "web/page.js"
         private const val MAX_NAMED_URL_CHARS = 100_000
         /** 不指定快照号时页面脚本用的编号表。 */

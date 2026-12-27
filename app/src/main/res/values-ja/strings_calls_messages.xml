@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">いつでも取り消し・引き継ぎができるよう、AI 通話の通知をオンにしてください</string>
     <string name="calls_msg_helper_not_connected">Mika の内蔵ヘルパーが接続されていません</string>
     <string name="calls_msg_voice_config_unavailable_model">リアルタイム音声の設定を利用できません。音声モデルを確認してください</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">リアルタイム音声の設定を利用できません。選び直してください</string>
     <string name="calls_msg_voice_credentials_unavailable">リアルタイム音声の認証情報を利用できません。もう一度保存してください</string>
     <string name="calls_msg_two_way_audio_unavailable">この端末では双方向の通話音声を利用できません</string>
     <string name="calls_msg_audio_setup_changed_retry">通話音声の設定が変わりました。もう一度お試しください</string>

@@ -17,6 +17,12 @@ class UnseenFieldTest {
         assertEquals(Verification.MATCH, UnseenField.verify("好的，我 7 点到。", chat, after, changed = false))
     }
 
+    /** 屏上把半角显示成全角:和打进去的字算同一段。 */
+    @Test fun fullWidthOnScreenMatchesHalfWidthTyped() {
+        val after = chat + line("ＷＬＡＮ 已连接", 850)
+        assertEquals(Verification.MATCH, UnseenField.verify("WLAN 已连接", chat, after, changed = true))
+    }
+
     @Test fun textAlreadyOnScreenMustAppearOnceMore() {
         // 打字前聊天记录里就有「明天见」:只出现那一次不算打进去了
         assertEquals(Verification.UNKNOWN, UnseenField.verify("明天见", chat, chat + line("其他", 850), changed = true))

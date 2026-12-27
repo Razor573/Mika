@@ -10,7 +10,6 @@
     <string name="takeover_reason_payment">Оплата</string>
     <string name="takeover_reason_decision">Решать вам</string>
     <string name="takeover_handed_over_hint">Приложение сейчас на основном экране. Когда закончите, нажмите «Готово». Если вы уже всё сделали сами, нажмите «Сделано вручную».</string>
-    <string name="takeover_web_busy">В настройках открыт вход на сайт. Сначала нажмите там «Готово», потом «Беру на себя».</string>
     <string name="takeover_move_to_main_failed">Не удалось перенести приложение на основной экран. Нажмите «Беру на себя», чтобы повторить.</string>
     <string name="takeover_move_back_failed">Не удалось вернуть приложение на экран Mika. Попробуйте ещё раз.</string>
     <string name="action_take_over">Беру на себя</string>

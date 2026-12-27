@@ -46,5 +46,5 @@
     <string name="wechat_phone_only">スマホ</string>
     <string name="wechat_later">今後対応</string>
     <string name="wechat_footer">Mika に中継サーバーはありませんが、インターネット接続が必要です。メッセージは WeChat を経由し、クラウドモデルは既存のネットワーク設定を使用します。Bot の認証情報は Android キーストアで暗号化され、このスマホにのみ保存されます。</string>
-    <string name="wechat_image_receive_failed">画像を受信できなかったため、このメッセージはタスクに渡されませんでした。接続を確認し、1 件につき最大 8 枚、1 枚につき 10 MiB 以下で再送してください。</string>
+    <string name="wechat_image_receive_failed">画像を受信できなかったため、このメッセージはタスクに渡されませんでした。接続を確認し、1 件につき最大 10 枚、1 枚につき 10 MiB 以下で再送してください。</string>
 </resources>

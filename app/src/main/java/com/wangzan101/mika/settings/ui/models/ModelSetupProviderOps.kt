@@ -7,6 +7,7 @@ import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.model.oauth.VertexServiceAccount
 import com.wangzan101.mika.settings.BaseUrlUpdate
 import com.wangzan101.mika.settings.Provider
+import com.wangzan101.mika.settings.ProviderHttpHeader
 import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.accountSession
 import com.wangzan101.mika.settings.addProviderKey
@@ -24,6 +25,7 @@ import com.wangzan101.mika.settings.signOutChatGpt
 import com.wangzan101.mika.settings.updateProviderBaseUrl
 import com.wangzan101.mika.settings.updateProviderKey
 import com.wangzan101.mika.settings.updateVertexSettings
+import com.wangzan101.mika.settings.setProviderHeaders
 import com.wangzan101.mika.voice.model.VoiceModelRef
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
@@ -36,6 +38,29 @@ import com.wangzan101.mika.chat.ui.isActive
 fun ModelSetupViewModel.renameProvider(providerId: String, nickname: String?) {
     store.setProviderNickname(providerId, nickname)
     sync()
+}
+
+fun ModelSetupViewModel.saveProviderHeaders(
+    providerId: String, headers: List<ProviderHttpHeader>, onResult: (Boolean) -> Unit,
+) {
+    scope.launch {
+        try {
+            withContext(io) { store.setProviderHeaders(providerId, headers) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            onResult(false)
+            return@launch
+        }
+        refreshJobs.remove(providerId)?.cancel()
+        _state.update { ui ->
+            snapshot(ui.copy(
+                listing = ui.listing - providerId,
+                retest = ui.retest.filterKeys { it.first != providerId },
+            ))
+        }
+        onResult(true)
+    }
 }
 
 /** 就地修改这家的接口地址；改好后取消旧的列表请求并按新地址重新拉取。 */

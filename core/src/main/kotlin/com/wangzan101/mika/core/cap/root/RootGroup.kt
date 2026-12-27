@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.cap.root
 
 import com.wangzan101.mika.core.action.ActionRisk
 import com.wangzan101.mika.core.action.Risk as ApprovalRisk
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.tool.OutputClip
 import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.screen.observation.Observation
@@ -91,7 +92,7 @@ internal object RootRunCommand : AgentTool {
             if (r.droppedBytes > 0) put("droppedBytes", r.droppedBytes)
             if (hints.isNotEmpty()) put("hint", hints.joinToString(" "))
         }, observations = listOf(Observation(ObsKind.Output, "退出码 ${r.exitCode}:\n$out", source = ROOT,
-            place = Place.command("root_run_command「${command.take(200)}」"), trust = Trust.Untrusted, authored = command)))
+            place = Place.command("root_run_command「${command.takeWhole(200)}」"), trust = Trust.Untrusted, authored = command)))
     }
 
     /** root 命令失败一律不可重试。 */

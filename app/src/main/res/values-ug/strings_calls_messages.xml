@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">خالىغان ۋاقىتتا بىكار قىلىش ياكى ئۆتكۈزۈۋېلىش ئۈچۈن AI تېلېفون ئۇقتۇرۇشىنى ئېچىش كېرەك</string>
     <string name="calls_msg_helper_not_connected">مۇكانىڭ ئىچكى ياردەمچىسى ئۇلانمىغان</string>
     <string name="calls_msg_voice_config_unavailable_model">ھەقىقىي ۋاقىتلىق ئاۋاز سەپلىمىسىنى ئىشلەتكىلى بولمايدۇ، ئاۋاز مودېلىنى تەكشۈرۈڭ</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">ھەقىقىي ۋاقىتلىق ئاۋاز سەپلىمىسىنى ئىشلەتكىلى بولمايدۇ، قايتا تاللاڭ</string>
     <string name="calls_msg_voice_credentials_unavailable">ھەقىقىي ۋاقىتلىق ئاۋاز كىملىك ئۇچۇرىنى ئىشلەتكىلى بولمايدۇ، قايتا ساقلاڭ</string>
     <string name="calls_msg_two_way_audio_unavailable">بۇ ئۈسكۈنىنىڭ قوش يۆنىلىشلىك سۆزلىشىش ئۈنىنى ئىشلەتكىلى بولمايدۇ</string>
     <string name="calls_msg_audio_setup_changed_retry">سۆزلىشىش ئۈن تەڭشىكى ئۆزگەردى، قايتا سىناڭ</string>

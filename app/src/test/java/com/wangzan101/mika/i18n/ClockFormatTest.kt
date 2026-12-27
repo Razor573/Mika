@@ -29,7 +29,6 @@ class ClockFormatTest {
         UiText.source = ResFileTexts.english
         ClockFormat.uses24Hour = { false }
         assertEquals("9:30 PM", plain(ClockFormat.clock(at, ZoneOffset.UTC)))
-        assertEquals("1970-01-01 9:30 PM", plain(ClockFormat.dateTime(at, ZoneOffset.UTC)))
         UiText.source = ResFileTexts.chinese
         assertEquals("下午9:30", ClockFormat.clock(at, ZoneOffset.UTC))
         ClockFormat.uses24Hour = { true }

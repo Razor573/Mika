@@ -181,7 +181,7 @@ internal class ScriptCalls(private val callId: String, private val sub: SubActio
         val maxChars = int(args, "maxChars", 1, textMax) ?: return bad("maxChars must be 1-$textMax")
         if (reads >= SCRIPT_MAX_READS) stop("limit_exceeded", "the script reached its limit of $SCRIPT_MAX_READS reads")
         reads++
-        steps += buildJsonObject { put("n", ++n); put("op", op); put("selector", selector.take(100)); put("ok", true) }
+        steps += buildJsonObject { put("n", ++n); put("op", op); put("selector", selector.takeWhole(100)); put("ok", true) }
         val mode = when {
             op == "text" -> "text"
             fields == listOf("count") -> "count"

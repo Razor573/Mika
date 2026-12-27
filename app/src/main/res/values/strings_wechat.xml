@@ -46,5 +46,5 @@
     <string name="wechat_phone_only">Phone</string>
     <string name="wechat_later">Later</string>
     <string name="wechat_footer">Mika has no relay server, but an internet connection is required. Messages still pass through WeChat; cloud models use the existing network settings. Bot credentials are encrypted with Android Keystore and stored only on this phone.</string>
-    <string name="wechat_image_receive_failed">Mika could not receive the images, so this message was not passed to a task. Check the connection and resend up to 8 images, at most 10 MiB each.</string>
+    <string name="wechat_image_receive_failed">Mika could not receive the images, so this message was not passed to a task. Check the connection and resend up to 10 images, at most 10 MiB each.</string>
 </resources>

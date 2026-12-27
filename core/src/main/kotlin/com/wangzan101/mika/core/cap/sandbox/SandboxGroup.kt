@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.cap.sandbox
 
 import com.wangzan101.mika.core.model.ModelError
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.tool.Entry
 import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.screen.observation.Observation
@@ -71,7 +72,7 @@ internal object RunCommand : SandboxTool {
     override fun logTarget(o: JsonObject, r: ToolExecution, ctx: ToolContext) = o.argStr("command")
     override fun observations(o: JsonObject, r: ToolExecution, log: EvidenceLog) =
         // 命令是助手自己写的:放在来处里,不当证据;输出里原样是命令里的字的行(echo 回显)也不算
-        listOfNotNull(res(r, "output")?.let { output("退出码 ${res(r, "exitCode")}:\n$it", Place.command("run_command「${o.argStr("command")?.take(200)}」"), o.argStr("command")) })
+        listOfNotNull(res(r, "output")?.let { output("退出码 ${res(r, "exitCode")}:\n$it", Place.command("run_command「${o.argStr("command")?.takeWhole(200)}」"), o.argStr("command")) })
 }
 
 internal object RunBundledScript : SandboxTool {
@@ -245,7 +246,7 @@ internal object SearchFiles : SandboxTool {
         return listOfNotNull((r.content["matches"] as? JsonArray)?.joinToString("\n") { m ->
             val mo = m as? JsonObject
             "${(mo?.get("file") as? JsonPrimitive)?.contentOrNull}:${(mo?.get("line") as? JsonPrimitive)?.contentOrNull}: ${(mo?.get("text") as? JsonPrimitive)?.contentOrNull}"
-        }?.let { output(it, Place.command("search_files「${o.argStr("pattern")?.take(100)}」")) })
+        }?.let { output(it, Place.command("search_files「${o.argStr("pattern")?.takeWhole(100)}」")) })
     }
 }
 

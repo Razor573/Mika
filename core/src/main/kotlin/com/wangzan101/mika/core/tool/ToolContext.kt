@@ -81,6 +81,12 @@ internal class ToolContext(
 ) {
     private val parts = HashMap<CapabilityKey<*>, Any>()
 
+    /** 同轮读取共用端口和已有截图,调用编号、记忆候选等各存一份。 */
+    fun forRead(id: String) = ToolContext(config, EvidenceLog(), tools, scripts, shots).also {
+        it.parts.putAll(parts)
+        it.callId = id
+    }
+
     /** 能力在任务开始时放进来的东西;没放为 null。 */
     @Suppress("UNCHECKED_CAST")
     operator fun <T : Any> get(key: CapabilityKey<T>): T? = parts[key] as T?
@@ -89,7 +95,7 @@ internal class ToolContext(
 
     /** 最近一次被拒的付款申报;接管付款时补上模型没写的商品和金额。 */
     var refusedPay: ConfirmationRequest? = null
-    /** 本次任务有没有成功打开过 App;没有时核查器知道没有屏幕可对照。 */
+    /** 本次任务有没有成功打开过 App。 */
     var appOpened = false
     /** 本次调用的编号;页面脚本里的动作按它编号。 */
     var callId = ""

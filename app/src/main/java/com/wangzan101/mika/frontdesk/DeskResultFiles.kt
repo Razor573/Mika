@@ -1,5 +1,6 @@
 package com.wangzan101.mika.frontdesk
 
+import com.wangzan101.mika.core.workspace.FileNames
 import android.content.Context
 import android.net.Uri
 import com.wangzan101.mika.cap.sandbox.SandboxDirs
@@ -38,7 +39,7 @@ internal object DeskResultFiles {
                     runCatching {
                         val input = context.contentResolver.openInputStream(Uri.parse(f.uri)) ?: return@runCatching null
                         input.use {
-                            val (name, out) = dirs.gate.createNumbered(root, INBOX, ShareRules.fitName(f.name.takeIf(ShareRules::plainName) ?: "file"))
+                            val (name, out) = dirs.gate.createNumbered(root, INBOX, FileNames.fit(f.name.takeIf(ShareRules::plainName) ?: "file"))
                             out.use { g -> "/workspace/$INBOX/$name" to it.copyTo(g.output()) }
                         }
                     }.getOrNull()

@@ -22,7 +22,7 @@ import com.wangzan101.mika.R
 import com.wangzan101.mika.core.model.TtsRequest
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.ProviderStore
-import com.wangzan101.mika.settings.TtsProtocol
+import com.wangzan101.mika.voice.model.TtsProtocol
 import com.wangzan101.mika.settings.VoiceChoice
 import com.wangzan101.mika.settings.VoiceSettings
 import com.wangzan101.mika.settings.normalizeVoiceSpeed

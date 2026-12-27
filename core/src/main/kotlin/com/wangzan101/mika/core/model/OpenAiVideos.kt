@@ -146,8 +146,8 @@ class OpenAiVideosModel(
                 .addFormDataPart("input_reference", "first_frame.$ext", first.toRequestBody(mime.toMediaType()))
                 .build()
         }
-        val req = Request.Builder().url("$root/videos").withHeaders(headers)
-            .headerOrReject("Authorization", "Bearer ${key.orEmpty()}").post(body).build()
+        val req = Request.Builder().url("$root/videos")
+            .post(body).build().withHeaders(headers, key)
         val r = try {
             HttpSupport.execute(submitHttp, req)
         } catch (e: ModelError.Network) {
@@ -171,7 +171,7 @@ class OpenAiVideosModel(
         while (true) {
             delay(pollMs)
             val r = try {
-                HttpSupport.execute(http, video(jobId, key).get().build())
+                HttpSupport.execute(http, video(jobId).get().build().withHeaders(headers, key))
             } catch (e: ModelError) {
                 if (e.transient() && ++errors <= MAX_POLL_ERRORS) continue
                 throw e
@@ -190,7 +190,7 @@ class OpenAiVideosModel(
                     })
                 "failed", "error" -> {
                     val err = o["error"] as? JsonObject
-                    throw VideoModelError.Failed((err?.let { str(it, "message") } ?: "video task failed").take(300))
+                    throw VideoModelError.Failed((err?.let { str(it, "message") } ?: "video task failed").takeWhole(300))
                 }
                 "cancelled", "canceled" -> throw VideoModelError.Failed("video task was cancelled")
                 "expired" -> throw VideoModelError.Timeout("video task expired")
@@ -208,12 +208,12 @@ class OpenAiVideosModel(
     }
 
     private suspend fun download(url: String, key: String): ByteArray {
-        val req = Request.Builder().url(url).withHeaders(headers)
-            .headerOrReject("Authorization", "Bearer $key").get().build()
+        val req = Request.Builder().url(url)
+            .get().build().withHeaders(headers, key)
         return try {
             withContext(Dispatchers.IO) {
                 http.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) throw ModelError.Server(resp.code, resp.body?.string()?.take(200))
+                    if (!resp.isSuccessful) throw ModelError.Server(resp.code, resp.body?.string()?.takeWhole(200))
                     val body = resp.body ?: throw VideoModelError.BadResponse("empty video content")
                     val out = ByteArrayOutputStream()
                     body.byteStream().use { input ->
@@ -238,12 +238,11 @@ class OpenAiVideosModel(
 
     private suspend fun abandon(jobId: String, key: String) {
         withContext(NonCancellable) {
-            withTimeoutOrNull(5_000L) { runCatching { HttpSupport.execute(http, video(jobId, key).delete().build()) } }
+            withTimeoutOrNull(5_000L) { runCatching { HttpSupport.execute(http, video(jobId).delete().build().withHeaders(headers, key)) } }
         }
     }
 
-    private fun video(jobId: String, key: String): Request.Builder = Request.Builder().url("$root/videos/$jobId")
-        .withHeaders(headers).headerOrReject("Authorization", "Bearer $key")
+    private fun video(jobId: String): Request.Builder = Request.Builder().url("$root/videos/$jobId")
 
     private fun parse(body: String): JsonObject =
         runCatching { json.parseToJsonElement(body).jsonObject }.getOrElse { throw VideoModelError.BadResponse("bad video response") }

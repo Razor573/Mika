@@ -1,5 +1,6 @@
 package com.wangzan101.mika.wechat
 
+import com.wangzan101.mika.channel.PendingChannelMessage
 import com.wangzan101.mika.core.action.ConfirmChoice
 import com.wangzan101.mika.core.run.ChannelGateway
 import com.wangzan101.mika.core.run.ChannelInput
@@ -83,7 +84,7 @@ class WechatChannelTest {
             original.saveAccount(WechatAccount("token", server.url("/").toString(), "bot", "owner"))
             original.setEnabled(true)
             val peer = original.peer("owner")
-            assertTrue(original.journal("image-reply", peer, "附件:/workspace/inbox/wechat-1 (2).jpg(25 B)", "old"))
+            assertTrue(original.journal(PendingChannelMessage("image-reply", peer, "附件:/workspace/inbox/wechat-1 (2).jpg(25 B)", "old")))
             val store = WechatStore(dir, cipher)
             val active = Delivery.Ask("current", peer.threadId, "current", Delivery.Ask.Kind.Input, "Which photo?")
             val channel = WechatChannel(store, WechatApi(OkHttpClient(), "test"), { active }, {})
@@ -144,7 +145,7 @@ class WechatChannelTest {
             first.saveAccount(WechatAccount("token", server.url("/").toString(), "bot", "owner"))
             first.setEnabled(true)
             val peer = first.peer("owner")
-            assertTrue(first.journal("reply-1", peer, "答案", replyToAskId = "ask-1"))
+            assertTrue(first.journal(PendingChannelMessage("reply-1", peer, "答案", replyToAskId = "ask-1")))
             val store = WechatStore(dir, cipher)
             val channel = WechatChannel(store, WechatApi(OkHttpClient(), "0.1.35"), log = {})
             val received = mutableListOf<ChannelInput>()
@@ -191,7 +192,7 @@ class WechatChannelTest {
 
             assertEquals(listOf("answer:答案"), events)
             assertEquals(emptyList<PendingWechatMessage>(), store.pending())
-            assertFalse(store.journal("reply-1", peer, "答案", replyToAskId = "ask-1"))
+            assertFalse(store.journal(PendingChannelMessage("reply-1", peer, "答案", replyToAskId = "ask-1")))
         }
     }
 

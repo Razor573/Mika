@@ -1,6 +1,7 @@
 package com.wangzan101.mika.about
 
 import com.wangzan101.mika.core.device.adb.ConnectCandidates
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
 import com.wangzan101.mika.core.device.shell.PairingDiscovery
@@ -171,7 +172,7 @@ object Diagnostics {
         section("Recovery")
         val r = s.recovery
         for (c in RecoveryCapability.entries) {
-            line(capability(c), consent(r.consent, c) + r.autoFailures[c]?.let { " — failed: ${it.take(MAX_ERROR)}" }.orEmpty())
+            line(capability(c), consent(r.consent, c) + r.autoFailures[c]?.let { " — failed: ${it.takeWhole(MAX_ERROR)}" }.orEmpty())
         }
         line("write secure settings", if (r.writeSecureSettings) "granted" else "not granted")
         line("battery optimization", when (r.ignoringBatteryOptimizations) { true -> "unrestricted"; false -> "restricted"; null -> "unreadable" })
@@ -182,9 +183,9 @@ object Diagnostics {
         } ?: "never")
         r.lastRepair?.let { o ->
             line("accessibility auto restart", (if (o.restarted) "ok" else "failed") + " ${ago(s.generatedAtMs - o.atMillis)}, ${o.attempts} attempts" +
-                o.error?.let { " — ${it.take(MAX_ERROR)}" }.orEmpty())
+                o.error?.let { " — ${it.takeWhole(MAX_ERROR)}" }.orEmpty())
         }
-        r.autoOnBlocked?.let { line("auto wireless debugging stopped", it.take(MAX_ERROR)) }
+        r.autoOnBlocked?.let { line("auto wireless debugging stopped", it.takeWhole(MAX_ERROR)) }
         line("accessibility on start", r.lastA11yLoss?.let { "${it.loss.name.lowercase()} ${ago(s.generatedAtMs - it.atMs)}" } ?: "ok")
 
         section("Models")
@@ -197,11 +198,11 @@ object Diagnostics {
         line("ChatGPT sign-in", yes(m.chatGptSignedIn))
         m.chatGptLastFailure?.let { f ->
             line("ChatGPT last sign-in failure", "${ago(s.generatedAtMs - f.atMs)}: ${f.kind}" +
-                (f.code?.let { " (code $it)" } ?: "") + f.detail.takeIf { it.isNotBlank() }?.let { " — ${it.take(MAX_ERROR)}" }.orEmpty())
+                (f.code?.let { " (code $it)" } ?: "") + f.detail.takeIf { it.isNotBlank() }?.let { " — ${it.takeWhole(MAX_ERROR)}" }.orEmpty())
         }
         m.accountLastFailure?.let { f ->
             line("account last sign-in failure", "${ago(s.generatedAtMs - f.atMs)}: ${f.kind}" +
-                (f.code?.let { " (code $it)" } ?: "") + f.detail.takeIf { it.isNotBlank() }?.let { " — ${it.take(MAX_ERROR)}" }.orEmpty())
+                (f.code?.let { " (code $it)" } ?: "") + f.detail.takeIf { it.isNotBlank() }?.let { " — ${it.takeWhole(MAX_ERROR)}" }.orEmpty())
         }
 
         s.speech?.let { v ->
@@ -229,7 +230,7 @@ object Diagnostics {
         if (s.crashes.isEmpty()) appendLine("none recorded")
         s.crashes.forEach { c ->
             appendLine("- ${ago(s.generatedAtMs - c.atMs)}: ${c.kind}" + (c.process.takeIf { it.isNotBlank() }?.let { " [$it]" }.orEmpty()) +
-                c.headline.takeIf { it.isNotBlank() }?.let { " — ${it.take(MAX_ERROR)}" }.orEmpty())
+                c.headline.takeIf { it.isNotBlank() }?.let { " — ${it.takeWhole(MAX_ERROR)}" }.orEmpty())
         }
 
         s.startup?.let { st ->
@@ -241,7 +242,7 @@ object Diagnostics {
 
         section("Recent warnings")
         if (s.recentLog.isEmpty()) appendLine("none")
-        s.recentLog.forEach { appendLine(it.take(MAX_LOG_LINE)) }
+        s.recentLog.forEach { appendLine(it.takeWhole(MAX_LOG_LINE)) }
 
         section("Update")
         line("last check", s.update.status)
@@ -295,7 +296,7 @@ object Diagnostics {
         view.notifyIssue?.let { line("pairing notification issue", it.name) }
         line("attention channel", importance(p.attentionChannelImportance))
         line("Wi-Fi", when (p.wifiConnected) { true -> "connected"; false -> "not connected"; null -> "unknown" })
-        line("last error", p.lastError?.takeIf { it.isNotBlank() }?.take(MAX_ERROR) ?: "none")
+        line("last error", p.lastError?.takeIf { it.isNotBlank() }?.takeWhole(MAX_ERROR) ?: "none")
         line("helper launch stage", p.helperLaunchStage ?: "not tried in this session")
         line("helper handoff rejection", p.helperHandoffRejection ?: "none")
         p.keyInjection?.let { line("key injection", it) }

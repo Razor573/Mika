@@ -1,16 +1,11 @@
 package com.wangzan101.mika.core.safety.verify
 
 import com.wangzan101.mika.core.screen.observation.ObsKind
-import com.wangzan101.mika.core.agent.FakeModel
 import com.wangzan101.mika.core.eval.Checks
 import com.wangzan101.mika.core.eval.RunFacts
-import com.wangzan101.mika.core.model.ModelReply
-import com.wangzan101.mika.core.model.Part
-import com.wangzan101.mika.core.model.StopReason
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.testing.RECORDED_TOOLS
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,9 +14,6 @@ import org.junit.Test
 class EvidenceLedgerTest {
     private val goal = "比较长江和黄河哪条更长,各多长"
     private val answer = "长江更长:长江 6300 公里,黄河 5464 公里\n依据: 「长江全长 6300 公里」「黄河全长 5464 公里」"
-    private val criteria = Criteria(listOf("回答给出两条河的长度并比较"), "read", fallback = false)
-    private val pass = """{"checks": [{"criterion": "回答给出两条河的长度并比较", "status": "met", "quote": "6300 公里"}], "verdict": "pass", "reason": "有"}"""
-    private fun reply(s: String) = ModelReply(listOf(Part.Text(s)), StopReason.EndTurn, null)
     private fun filler(i: Int) = "当前网页:https://news.example.com/$i\n" + "无关的新闻正文。".repeat(700)
 
     /** 两个词条页读在前面,后面又读了很多页:旧的「最近 3 屏」窗口里已经没有它们。 */
@@ -39,44 +31,24 @@ class EvidenceLedgerTest {
         assertEquals(chosen.sortedBy { it.step }, chosen)
         assertEquals(listOf(2, 4, 24), chosen.map { it.step })
         assertEquals(true, Grounding.check(goal, answer, chosen.map { it.text }).found)
-        // 交给核查模型的是节选:总字数有上限,含有回答事实的行都在
-        val shown = Verifier.excerpts(goal, answer, chosen, EvidenceLedger.EXCERPT_CHARS)
-        assertTrue(shown.sumOf { it.text.length } <= EvidenceLedger.EXCERPT_CHARS)
-        assertTrue(shown.any { "长江全长 6300 公里" in it.text } && shown.any { "黄河全长 5464 公里" in it.text })
-    }
-
-    @Test fun verifierPassesOnPagesReadLongAgo() = runTest {
-        val m = FakeModel(reply(pass))
-        val e = Evidence(freshOf(filler(20)), null, ledger(), listOf("第24步 web_observe() 生效"), protected = false)
-        val v = Verifier(m, null).verify(goal, criteria, answer, e)
-        assertEquals(Verdict.Pass, v.verdict)
-        val body = (m.requests.single().single().parts.single() as Part.Text).text
-        // 带来处:第几步、哪种来源、哪个网址
-        assertTrue(body, "\"step\":2" in body && "\"kind\":\"read\"" in body && "wiki.example.com" in body)
     }
 
     // 账本只证得了读到过的:回答里没读到过的数,账本挑多少都证不了
-    @Test fun ledgerCannotVouchForWhatWasNeverRead() = runTest {
+    @Test fun ledgerCannotVouchForWhatWasNeverRead() {
         val wrong = "长江更长:长江 6397 公里,黄河 5464 公里\n依据: 「长江全长 6397 公里」「黄河全长 5464 公里」"
         val l = ledger()
         assertFalse(l.forAnswer(goal, wrong).any { "6397" in it.text })
-        val v = Verifier(FakeModel(reply(pass)), null).verify(goal, criteria, wrong,
-            Evidence(freshOf(filler(20)), null, l, emptyList(), protected = false))
-        assertEquals(Verdict.CannotVerify, v.verdict)
-        assertEquals(Verifier.NOT_IN_READS, v.reason)
-        assertTrue(v.notFound.toString(), v.notFound.any { "6397" in it })
         assertFalse(Checks.grounded(wrong, l.forAnswer(goal, wrong).map { it.text }, 2, goal))
     }
 
     // 助手自己打进输入框的字(回显)不给回答作证
-    @Test fun typedEchoCannotVouch() = runTest {
+    @Test fun typedEchoCannotVouch() {
         val l = EvidenceLedger().apply {
             noteTyped("长江 6300 公里")
             add(3, ObsKind.Read, "com.example.search", 1, "当前 App:com.example.search\n长江 6300 公里\n没有找到相关结果")
         }
         assertFalse(l.forAnswer(goal, answer).any { "6300" in it.text })
-        val v = Verifier(FakeModel(reply(pass)), null).verify(goal, criteria, answer, Evidence(freshOf(""), null, l, emptyList(), protected = false))
-        assertEquals(Verdict.CannotVerify, v.verdict)
+        assertFalse(Grounding.check(goal, answer, l.forAnswer(goal, answer).map { it.text }).found == true)
     }
 
     // 进账前只遮 Key;验证码照原样留着,用户问「验证码是多少」时证得了
@@ -99,8 +71,8 @@ class EvidenceLedgerTest {
         assertEquals(9L, l.all.last().atMs)
     }
 
-    // 评测的核对和核查兜底从同一份记录、同一个挑法拿证据:两边对同一个回答的看法一致
-    @Test fun evalAndVerifierReadTheSameLedger() {
+    // 评测的核对和重算录下的核查从同一份记录、同一个挑法拿证据:两边对同一个回答的看法一致
+    @Test fun evalAndRecordedVerificationsReadTheSameLedger() {
         fun page(step: Int, url: String, text: String) =
             RunEvent.ToolResult(step.toLong(), step, "web_read_page", """{"ok":true,"url":"$url","text":"$text"}""", null, null)
         val events = listOf(RunEvent.TaskStarted(0, goal, "m")) +
@@ -117,48 +89,25 @@ class EvidenceLedgerTest {
         }
     }
 
-    // ---------- 值属于哪个东西:核查模型判,代码保证它看得到来处 ----------
-
     private val shopGoal = "华为手环 9 卖多少钱"
     private fun shop(): EvidenceLedger = EvidenceLedger().apply {
         add(2, ObsKind.Read, "https://shop.example.com/a", 1, "网页正文\n小米手环 9\n售价 ¥299", title = "小米手环 9")
         add(6, ObsKind.Read, "https://shop.example.com/b", 2, "网页正文\n华为手环 9\n售价 ¥399", title = "华为手环 9")
     }
-    private val shopCriteria = Criteria(listOf("回答给出华为手环 9 的售价"), "read", fallback = false)
-    private val shopPass = """{"checks": [{"criterion": "回答给出华为手环 9 的售价", "status": "met", "quote": "¥299"}], "verdict": "pass", "reason": "有"}"""
-    private val shopUnmet = """{"checks": [{"criterion": "回答给出华为手环 9 的售价", "status": "unmet", "quote": "¥299"}], "verdict": "fail", "reason": "¥299 是小米手环 9 那一页的"}"""
 
-    /** 交给核查模型的账本条目(JSON)。 */
-    private fun shownLedger(m: FakeModel) = (m.requests.single().single().parts.first() as Part.Text).text
-        .let { kotlinx.serialization.json.Json.parseToJsonElement(it.substring(it.indexOf('{'))) }
-        .let { (it as kotlinx.serialization.json.JsonObject)["ledger"] as kotlinx.serialization.json.JsonArray }
-        .map { e -> (e as kotlinx.serialization.json.JsonObject).mapValues { (it.value as kotlinx.serialization.json.JsonPrimitive).content } }
-
-    // 反例:A 页的 ¥299 说成 B 的价格。代码只核字面(¥299 确实读到过),属于谁由核查模型判:
-    // 它拿到两页各自的来处(网址、标题、第几步)和价格那一行,提示词说清了这条规则
-    @Test fun valueFromAnotherPageIsTheModelsCallWithProvenance() = runTest {
+    // 代码只核字面:A 页的 ¥299 说成 B 的价格,¥299 确实读到过,字面上对得上(值属于谁代码不判);挑出的条目带着各自的来处
+    @Test fun literalCheckDoesNotJudgeWhichPageAValueBelongsTo() {
         val wrong = "华为手环 9 售价 ¥299。\n依据:「¥299」"
-        assertEquals(true, Grounding.check(shopGoal, wrong, shop().forAnswer(shopGoal, wrong).map { it.text }).found)
-        val m = FakeModel(reply(shopUnmet))
-        val v = Verifier(m, null).verify(shopGoal, shopCriteria, wrong, Evidence(freshOf("网页标题:华为手环 9\n售价 ¥399"), null, shop(), emptyList(), protected = false))
-        assertEquals(Verdict.Fail, v.verdict)
-        val shown = shownLedger(m)
-        val a = shown.single { it["where"] == "https://shop.example.com/a" }
-        assertEquals("小米手环 9", a["title"]); assertEquals("2", a["step"]); assertTrue(a["text"]!!, "小米手环 9\n售价 ¥299" in a["text"]!!)
-        // 后来读的那一页(回答说的那个东西)也在
-        assertTrue(shown.toString(), shown.any { it["title"] == "华为手环 9" && "¥399" in it["text"]!! })
-        assertTrue(Verifier.PROMPT, "值要属于回答说的那个东西" in Verifier.PROMPT && "where、title" in Verifier.PROMPT && "同一页上另一行" in Verifier.PROMPT)
-        // 对的回答:代码和模型都放过
+        val chosen = shop().forAnswer(shopGoal, wrong)
+        assertEquals(true, Grounding.check(shopGoal, wrong, chosen.map { it.text }).found)
+        assertEquals(listOf("小米手环 9", "华为手环 9"), chosen.map { it.title })
         val right = "华为手环 9 售价 ¥399。\n依据:「¥399」"
-        val ok = Verifier(FakeModel(reply(shopPass.replace("299", "399"))), null).verify(shopGoal, shopCriteria, right,
-            Evidence(freshOf("网页标题:华为手环 9\n售价 ¥399"), null, shop(), emptyList(), protected = false))
-        assertEquals(Verdict.Pass, ok.verdict)
         assertTrue(Checks.grounded(right, shop().forAnswer(shopGoal, right).map { it.text }, 1, shopGoal))
     }
 
     // ---------- 必须看的条目 ----------
 
-    // 后来读到的同一页可能和回答矛盾:那一页最近的一次一定交给核查器
+    // 后来读到的同一页可能和回答矛盾:那一页最近的一次一定挑出来
     @Test fun latestReadOfTheAnswersPlaceIsAlwaysIncluded() {
         val l = EvidenceLedger().apply {
             add(2, ObsKind.Read, "https://shop.example.com/b", 1, "网页标题:华为手环 9\n售价 ¥299")
@@ -222,52 +171,6 @@ class EvidenceLedgerTest {
         val texts = RunFacts.ledger(events, RECORDED_TOOLS).all.joinToString("\n") { it.text }
         assertFalse(texts, "6300" in texts.replace("退出码 0", "") || "5464" in texts)
         assertTrue(texts, "/workspace/out/a.txt" in texts)
-    }
-
-    // ---------- 值属于哪个东西(续):交给核查模型的节选留着名字和值的那几行 ----------
-
-    // 原生 App 里同一个包名先后两页:来处里有第几步,两页各自的名字和价格都在
-    @Test fun nativeAppPagesAcrossStepsKeepTheirSteps() = runTest {
-        val l = EvidenceLedger().apply {
-            add(5, ObsKind.Read, "com.example.shop", 1, "当前 App:com.example.shop\n小米手环 9\n售价 ¥299")
-            add(7, ObsKind.Read, "com.example.shop", 2, "当前 App:com.example.shop\n华为手环 9\n售价 ¥399")
-        }
-        val fresh = "当前 App:com.example.shop\n华为手环 9\n售价 ¥399"
-        val wrong = "华为手环 9 售价 ¥299。\n依据:「¥299」"
-        val m = FakeModel(reply(shopUnmet))
-        assertEquals(Verdict.Fail, Verifier(m, null).verify(shopGoal, shopCriteria, wrong, Evidence(freshOf(fresh), null, l, emptyList(), protected = false)).verdict)
-        val shown = shownLedger(m)
-        assertTrue(shown.toString(), shown.any { it["step"] == "5" && "小米手环 9\n售价 ¥299" in it["text"]!! })
-        assertTrue(shown.toString(), shown.any { it["step"] == "7" && "华为手环 9\n售价 ¥399" in it["text"]!! })
-    }
-
-    // 一屏上两行、按城市列的天气:长页面只给节选时,对上的值连同它前后的名字一起留下
-    @Test fun excerptKeepsTheRowAroundEachValue() {
-        val rows = (1..300).joinToString("\n") { "无关的一行 $it" }
-        val page = "网页正文\n$rows\n小米手环 9\n¥299\n华为手环 9\n¥399\n$rows"
-        val e = obs(3, ObsKind.Read, "https://shop.example.com/list", page)
-        val shown = Verifier.excerpts("小米手环 9 和华为手环 9 各多少钱", "华为手环 9 ¥299\n依据:「¥299」", listOf(e), 2_000).single().text
-        assertTrue(shown, shown.length < 2_000 && "小米手环 9\n¥299\n华为手环 9" in shown && "[省略" in shown)
-        val cities = "明天\n北京 小雨 12℃/9℃\n上海 阴 23℃/17℃\n广州 多云 30℃/20℃\n" + rows
-        val c = Verifier.excerpts("北京、上海、广州明天的最高气温", "北京:最高 23℃\n依据:城市列表", listOf(e.copy(text = cities)), 2_000).single().text
-        assertTrue(c, "北京 小雨 12℃/9℃\n上海 阴 23℃/17℃" in c)
-        // 每城一页时,页面自己的标题交给核查模型
-        val l = EvidenceLedger().apply {
-            add(2, ObsKind.Read, "https://weather.example.com/bj", 1, "25日(明天) 小雨 12℃/9℃", title = "北京天气预报")
-            add(4, ObsKind.Read, "https://weather.example.com/sh", 2, "25日(明天) 阴 23℃/17℃", title = "上海天气预报")
-        }
-        val chosen = l.forAnswer("北京、上海明天的最高气温", "北京:最高 23℃\n上海:最高 12℃\n依据:各城市预报页")
-        assertEquals(listOf("北京天气预报", "上海天气预报"), chosen.map { it.title })
-    }
-
-    // 一条也不丢:含有回答事实的条目很多、很长时,每条缩短,但每条都在,对上的行都在
-    @Test fun excerptsNeverDropAnEntryWithAClaim() {
-        val entries = (1..20).map { i -> obs(i, ObsKind.Read, "https://x.example.com/$i", "字".repeat(3_000) + "\n价格 ${1000 + i} 元\n" + "字".repeat(3_000)) }
-        val answer = (1..20).joinToString(",") { "${1000 + it} 元" }
-        val shown = Verifier.excerpts("", answer, entries, EvidenceLedger.EXCERPT_CHARS)
-        assertEquals(20, shown.size)
-        assertTrue(shown.sumOf { it.text.length } <= 20 * EvidenceLedger.MIN_EXCERPT + 20 * 40)
-        for (i in 1..20) assertTrue(shown[i - 1].text, "价格 ${1000 + i} 元" in shown[i - 1].text)
     }
 
     // 不认识的单位各算一种:¥5 + $3 = 8 不算数

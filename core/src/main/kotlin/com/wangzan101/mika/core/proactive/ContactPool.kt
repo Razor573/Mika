@@ -124,7 +124,7 @@ enum class ContactDrop {
  * 联系人池:纯逻辑,不是线程安全的(在 ProactiveRuntime 那条串行协程上用)。
  * 谁是一个联系人由 [ContactIdentity] 定,模型只给类型和关系的票;关系一律当猜测,除非用户自己设了。
  * 类型(人还是群)在通知的写法说得清时([LearnEvent.group],见 [NoticeShapes])按写法算,模型的那一票只在说不清时用。
- * 不定时整理:用上归纳结果、或打开页面时整理一遍([maintain])。
+ * 不定时整理:用上归纳结果时整理一遍([maintain])。
  */
 class ContactPool(data: ContactPoolData = ContactPoolData()) {
     private val contacts = LinkedHashMap<String, ObservedContact>().apply { data.contacts.forEach { put(it.id, it) } }
@@ -134,15 +134,11 @@ class ContactPool(data: ContactPoolData = ContactPoolData()) {
 
     fun all(): List<ObservedContact> = contacts.values.toList()
 
-    operator fun get(id: String): ObservedContact? = contacts[id]
-
-    val blockedCount: Int get() = blocked.size
-
     data class Applied(val accepted: Int, val dropped: Map<ContactDrop, Int>, val changed: Boolean)
 
     /**
      * 把一批的联系人归类用到池上。[events] 是这批现在的样子(标题还在);身份按 [strategy] 算。
-     * 一条归类引用的通知落在几个身份上,每个身份都记一票。「敏感类推断」关着([allowSensitive] 为 false)时「伴侣」当不确定。
+     * 一条归类引用的通知落在几个身份上,每个身份都记一票。「伴侣」属于敏感类,不推断:当不确定。
      * [topicsByEvent] 是这一批里各条通知被归到的话题:属于某个联系人的通知,它的话题连到这个联系人上(机械的,不是模型给的)。
      *
      * 一次回复对一个联系人最多记一天、每种类型和关系最多投一票:几条归类落在同一个身份上时并在一起,记在它们引用的通知里
@@ -154,7 +150,6 @@ class ContactPool(data: ContactPoolData = ContactPoolData()) {
         topicsByEvent: Map<Int, Set<String>>,
         nowMs: Long,
         zone: ZoneId,
-        allowSensitive: Boolean = false,
         strategy: ContactIdStrategy = LearnTuning.CONTACT_ID,
     ): Applied {
         // 标题是发言人、不是会话名的(没有会话名的群聊)认不出是哪个会话:不记
@@ -189,7 +184,7 @@ class ContactPool(data: ContactPoolData = ContactPoolData()) {
         var accepted = 0
         for (s in signals) {
             val cited = s.events.distinct().filter { it in events.indices }
-            val relation = if (!allowSensitive && s.relation == ContactRelation.Partner) ContactRelation.Unknown else s.relation
+            val relation = if (s.relation == ContactRelation.Partner) ContactRelation.Unknown else s.relation
             var used = false
             for ((id, idx) in cited.groupBy { ids[it]?.id }) {
                 if (id == null) { drop(ContactDrop.NoIdentity); continue }
@@ -270,14 +265,6 @@ class ContactPool(data: ContactPoolData = ContactPoolData()) {
         return changed
     }
 
-    /** 用户设关系;null 是交回去按票数猜。 */
-    fun setRelation(id: String, relation: ContactRelation?): Boolean {
-        val c = contacts[id] ?: return false
-        if (c.userRelation == relation) return false
-        contacts[id] = c.copy(userRelation = relation)
-        return true
-    }
-
     /**
      * 用户删一个:同一个会话以后也不再记(只记 id)。删的是按以前的算法存下来的一条时(补做以前没存上的删除),
      * 它按现在的算法该是哪个 id 也一并记进去——同名的那几条接下来会并成一条([adoptIdentities]),不能让它借着换算法回来。
@@ -326,13 +313,6 @@ class ContactPool(data: ContactPoolData = ContactPoolData()) {
         }
         contacts.clear()
         contacts.putAll(out)
-        return true
-    }
-
-    /** 重新允许删掉过的联系人(一次全部)。 */
-    fun allowAgain(): Boolean {
-        if (blocked.isEmpty()) return false
-        blocked.clear()
         return true
     }
 

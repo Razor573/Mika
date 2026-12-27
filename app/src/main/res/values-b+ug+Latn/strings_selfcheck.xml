@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">%1$d-qur</string>
 
     <string name="selfcheck_screen_off_start">Ëkran öchük halettiki tekshürüsh</string>
-    <string name="selfcheck_screen_off_wait">45 sëkunt ichide tok menbesi kunupkisini bësip ëkranni öchürüp tëlëfonni quluplang. Sinaq tamamlan\'ghandin këyin bu yerge qaytip netijini körüng.</string>
+    <string name="selfcheck_screen_off_wait">45 sëkunt ichide ëkranni öchürüng. Bixeter qulup tengshigen bolsingiz, tëlëfon quluplan\'ghuche saqlang. Sinaq tamamlan\'ghandin këyin bu yerge qaytip netijini körüng.</string>
     <string name="selfcheck_screen_off_interrupted">Sinaq jeryanida asasiy ëkran yorudi, tëlëfonning qulupi ëchildi yaki bashqa wezipe bashlandi.</string>
+    <string name="selfcheck_screen_off_no_lock">Ëkran öchük (bixeter qulup tengshelmigen)</string>
     <string name="selfcheck_screen_off_lock">Ëkran öchürülüp quluplandi</string>
     <string name="selfcheck_screen_off_capture">Mewhum ëkran kesmisi</string>
     <string name="selfcheck_screen_off_no_app_window">Qolayliq mulazimiti mewhum ëkrandiki ep köznikini melum qilmidi</string>

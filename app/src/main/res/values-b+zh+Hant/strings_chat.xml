@@ -80,6 +80,7 @@
     <string name="drawer_recent">最近</string>
     <string name="drawer_delete_title">刪除這個對話？</string>
     <string name="drawer_delete_body">「%1$s」和裡面的檔案都會刪掉。</string>
+    <string name="drawer_delete_body_project">「%1$s」會刪掉，專案裡的檔案留著。</string>
     <string name="drawer_delete_running">正在進行的任務會被停止。</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="other">這個對話裡的 %1$d 條定時任務會保留。</item>
@@ -95,6 +96,7 @@
     <plurals name="drawer_delete_many_body">
         <item quantity="other">將刪除 %1$d 個對話，裡面的檔案都會刪掉。</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">專案裡的對話只刪對話，專案裡的檔案留著。</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="other">其中 %1$d 個正在進行的任務會被停止。</item>
     </plurals>
@@ -279,6 +281,11 @@
     <string name="chat_audio">音訊</string>
     <string name="chat_audio_play">播放</string>
     <string name="chat_audio_stop">停止</string>
+    <string name="chat_auto_read">本對話自動朗讀</string>
+    <string name="chat_auto_read_default">跟隨預設</string>
+    <string name="chat_auto_read_on">開啟</string>
+    <string name="chat_auto_read_off">關閉</string>
+    <string name="chat_stop_reading">停止朗讀</string>
     <string name="plus_clipboard">剪貼簿</string>
     <string name="plus_sub_teach">做一遍，讓它學會</string>
     <string name="plus_skills_empty">還沒有個人技能。Mika 從做成的任務裡學會的技能會出現在這裡。</string>

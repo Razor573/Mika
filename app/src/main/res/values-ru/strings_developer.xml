@@ -8,4 +8,6 @@
     <string name="dev_run_log">Журнал запусков</string>
     <string name="dev_tools">Инструменты</string>
     <string name="dev_device_files">Импорт файлов устройства</string>
+    <string name="dev_autonomy">Автономный режим</string>
+    <string name="dev_autonomy_sub">Включено — Mika не спрашивает перед оплатой, звонком, удалением или сбросом приложений</string>
 </resources>

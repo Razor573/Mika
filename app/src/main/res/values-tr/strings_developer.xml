@@ -8,4 +8,6 @@
     <string name="dev_run_log">Çalıştırma kayıtları</string>
     <string name="dev_tools">Araçlar</string>
     <string name="dev_device_files">Cihaz dosyalarını içe aktar</string>
+    <string name="dev_autonomy">Otonom mod</string>
+    <string name="dev_autonomy_sub">Açıkken Mika ödeme, arama, uygulama kaldırma veya sıfırlamadan önce sormaz</string>
 </resources>

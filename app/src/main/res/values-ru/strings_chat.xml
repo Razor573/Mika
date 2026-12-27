@@ -80,6 +80,7 @@
     <string name="drawer_recent">Недавние</string>
     <string name="drawer_delete_title">Удалить этот чат?</string>
     <string name="drawer_delete_body">Чат «%1$s» и файлы в нём будут удалены.</string>
+    <string name="drawer_delete_body_project">Чат «%1$s» будет удалён. Файлы в проекте останутся.</string>
     <string name="drawer_delete_running">Выполняемая в нём задача будет остановлена.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="one">В этом чате будет сохранена %1$d задача по расписанию.</item>
@@ -104,6 +105,7 @@
         <item quantity="many">Будет удалено %1$d чатов и файлы в них.</item>
         <item quantity="other">Будет удалено %1$d чата и файлы в них.</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">У чатов внутри проекта удаляется только чат; файлы в проекте останутся.</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="one">Будет остановлена %1$d выполняемая задача.</item>
         <item quantity="few">Будут остановлены %1$d выполняемые задачи.</item>
@@ -318,6 +320,11 @@
     <string name="chat_audio">Аудио</string>
     <string name="chat_audio_play">Воспроизвести</string>
     <string name="chat_audio_stop">Остановить</string>
+    <string name="chat_auto_read">Авточтение в этом чате</string>
+    <string name="chat_auto_read_default">По умолчанию</string>
+    <string name="chat_auto_read_on">Включить</string>
+    <string name="chat_auto_read_off">Выключить</string>
+    <string name="chat_stop_reading">Остановить чтение</string>
     <string name="plus_clipboard">Буфер обмена</string>
     <string name="plus_sub_teach">Покажите один раз — Mika запомнит</string>
     <string name="plus_skills_empty">Личных навыков пока нет. Навыки, которым Mika научится на выполненных задачах, появятся здесь.</string>

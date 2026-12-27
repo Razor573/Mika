@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.model.usage
 
 import com.wangzan101.mika.core.model.Usage
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -124,7 +125,7 @@ class UsageLedger(
             !flushQueued.also { flushQueued = true }
         }
         _version.update { it + 1 }
-        if (queue) writer.schedule({ runCatching { flush() } }, flushDelayMs, TimeUnit.MILLISECONDS)
+        if (queue) writer.schedule({ runCatchingLogged("usage ledger write") { flush() } }, flushDelayMs, TimeUnit.MILLISECONDS)
     }
 
     fun snapshot(): UsageSnapshot = synchronized(lock) {

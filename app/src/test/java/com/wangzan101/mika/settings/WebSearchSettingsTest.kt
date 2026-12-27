@@ -5,14 +5,12 @@ import com.wangzan101.mika.core.search.DirectFetch
 import com.wangzan101.mika.core.search.FallbackFetch
 import com.wangzan101.mika.core.search.OllamaSearch
 import com.wangzan101.mika.core.search.ExaSearch
-import com.wangzan101.mika.core.search.JinaSearch
 import com.wangzan101.mika.core.search.SearxngSearch
 import com.wangzan101.mika.core.search.WebSearch
 import com.wangzan101.mika.core.search.WebSearchProvider
 import com.wangzan101.mika.core.search.WebSearchResult
 import com.wangzan101.mika.core.search.YouSearch
 import com.wangzan101.mika.settings.FeatureFlagsCapsuleTest.MemoryPrefs
-import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,12 +30,6 @@ class WebSearchSettingsTest {
         googleSearch: () -> WebSearch? = { null },
     ) = WebSearchSettings(prefs, identityCipher, groundingStatus, googleSearch)
 
-    /** 升级前只存了 enabled、endpoint、api_key_encrypted。 */
-    private fun legacy(prefs: MemoryPrefs, endpoint: String, key: String) {
-        prefs.edit().putBoolean("enabled", true).putString("endpoint", endpoint)
-            .putString("api_key_encrypted", Base64.getEncoder().encodeToString(key.toByteArray())).commit()
-    }
-
     @Test fun freshInstallIsOffAndPicksYou() {
         val config = settings().get()
         assertFalse(config.enabled)
@@ -49,6 +41,18 @@ class WebSearchSettingsTest {
         val prefs = MemoryPrefs()
         settings(prefs).set(WebSearchConfig(true, WebSearchProvider.You))
         assertTrue(settings(prefs).service() is YouSearch)
+    }
+
+    @Test fun configuredSaysWhetherAServiceWouldBeGiven() {
+        val prefs = MemoryPrefs()
+        assertFalse(settings(prefs).configured())
+        settings(prefs).set(WebSearchConfig(true, WebSearchProvider.You))
+        assertTrue(settings(prefs).configured())
+        // Google 还要主模型此刻能用 grounding
+        settings(prefs).set(WebSearchConfig(true, WebSearchProvider.Google, grounding = GroundingStatus(available = true)))
+        assertFalse(settings(prefs).configured())
+        assertNull(settings(prefs).service())
+        assertTrue(settings(prefs, groundingStatus = { GroundingStatus(available = true) }).configured())
     }
 
     @Test fun eachProviderKeepsItsOwnKey() {
@@ -69,38 +73,6 @@ class WebSearchSettingsTest {
         assertEquals("jina-key", back.entries[WebSearchProvider.Jina]!!.apiKey)
         assertFalse(prefs.getString("api_key_encrypted_exa", null)!!.contains("exa-key"))
         assertTrue(settings(prefs).service() is ExaSearch)
-    }
-
-    @Test fun anOldExaUrlBecomesExaWithItsKey() {
-        val prefs = MemoryPrefs()
-        legacy(prefs, "https://api.exa.ai/search", "exa-key")
-        val config = settings(prefs).get()
-        assertTrue(config.enabled)
-        assertEquals(WebSearchProvider.Exa, config.provider)
-        assertEquals("exa-key", config.current.apiKey)
-        assertTrue(settings(prefs).service() is ExaSearch)
-        // 保存后写成新的样子,旧的两个键删掉
-        settings(prefs).set(config)
-        assertNull(prefs.getString("endpoint", null))
-        assertNull(prefs.getString("api_key_encrypted", null))
-        assertEquals("exa-key", settings(prefs).get().entries[WebSearchProvider.Exa]!!.apiKey)
-    }
-
-    @Test fun anOldJinaUrlBecomesJina() {
-        val prefs = MemoryPrefs()
-        legacy(prefs, "https://s.jina.ai/", "jina-key")
-        assertEquals(WebSearchProvider.Jina, settings(prefs).get().provider)
-        assertTrue(settings(prefs).service() is JinaSearch)
-    }
-
-    @Test fun anyOtherOldUrlBecomesYouButOffAndDropsTheKey() {
-        val prefs = MemoryPrefs()
-        legacy(prefs, "https://example.com/search", "someone-elses-key")
-        val config = settings(prefs).get()
-        assertFalse(config.enabled)
-        assertEquals(WebSearchProvider.You, config.provider)
-        assertEquals("", config.current.apiKey)
-        assertNull(settings(prefs).service())
     }
 
     @Test(expected = IllegalArgumentException::class)

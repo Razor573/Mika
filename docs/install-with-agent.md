@@ -266,7 +266,7 @@ adb shell ps -A -o USER,PID,NAME | grep -i mika
 
 ## 第 8 步：添加模型
 
-告诉用户：在 Mika 里打开 设置 › 模型，添加一个服务商并填入自己的 API Key，点「测试并保存」；或者在添加服务商目录上方点「用账号登录」→ ChatGPT →「使用 ChatGPT 继续」，用 ChatGPT 账号登录（需要 Plus 或 Pro）。
+告诉用户：在 Mika 里打开 设置 › 模型，添加一个服务商并填入自己的 API Key，点「测试并保存」；或者在添加服务商目录上方点「用账号登录」→ ChatGPT →「使用 ChatGPT 继续」，用 ChatGPT 账号登录（需要 Go、Plus、Pro 或 Business；Business 要管理员允许在其他 App 使用套餐）。
 
 **这一步完全由用户在手机上操作。** 不要索要 Key，不要通过 adb 输入或发送 Key。
 
@@ -348,7 +348,7 @@ ADB 操作始终沿用第 1 步选定的手机：CLI / Skill 命令传同一个 
 
 - 拔插数据线之后（或者 adb 重启过），要再运行一次 `adb forward tcp:8765 tcp:8765`。令牌不变。
 - 重启手机后 USB 方式会关掉，要再运行一次第 1 条命令；这时令牌会换新的，MCP 配置里的令牌也要换上。
-- 关掉：`adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh off`，或者在 Mika 的 设置 › 让 AI 用 Mika › 其他连接方式 里关掉「经 USB 连接」，或者点通知上的「关闭」。关掉后旧令牌立即作废。
+- 关掉：`adb shell sh /sdcard/Android/data/com.wangzan101.mika/files/connect-computer.sh off`，或者在 Mika 的 设置 › 让 AI 用 Mika › 其他连接方式 里关掉「经 USB 连接」。关掉后旧令牌立即作废。
 
 ## 常见问题
 

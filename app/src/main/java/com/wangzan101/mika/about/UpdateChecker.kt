@@ -1,6 +1,7 @@
 package com.wangzan101.mika.about
 
 import com.wangzan101.mika.core.workspace.AtomicFiles
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -245,7 +246,7 @@ class UpdateChecker(
                 put("latestOfficial", latestOfficial)
             }
         }
-        runCatching {
+        runCatchingLogged("update check state write") {
             file.parentFile?.mkdirs()
             AtomicFiles.write(file, o.toString(), durable = false, move = AtomicFiles.Move.Rename, fallback = AtomicFiles.Fallback.WriteDirect)
         }

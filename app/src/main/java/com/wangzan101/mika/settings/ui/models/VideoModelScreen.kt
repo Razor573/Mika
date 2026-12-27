@@ -2,15 +2,12 @@ package com.wangzan101.mika.settings.ui.models
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.runtime.LaunchedEffect
-import com.wangzan101.mika.ui.openInBrowser
-import com.wangzan101.mika.settings.Vendor
-import com.wangzan101.mika.settings.Vendors
-import com.wangzan101.mika.ui.theme.MikaType
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,19 +18,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wangzan101.mika.R
-import com.wangzan101.mika.core.model.ArkSeedance
-import com.wangzan101.mika.core.model.OpenAiVideos
-import com.wangzan101.mika.core.model.VideoBackend
+import com.wangzan101.mika.core.model.KlingVideo
 import com.wangzan101.mika.core.model.VideoBackends
 import com.wangzan101.mika.core.model.VideoRequest
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.settings.Ability
-import com.wangzan101.mika.settings.Provider
+import com.wangzan101.mika.settings.MediaKind
+import com.wangzan101.mika.settings.MediaModelOptions
+import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderStore
+import com.wangzan101.mika.settings.Vendor
+import com.wangzan101.mika.settings.Vendors
 import com.wangzan101.mika.settings.VideoChoice
 import com.wangzan101.mika.settings.VideoProviders
 import com.wangzan101.mika.settings.VideoSelection
@@ -41,20 +40,18 @@ import com.wangzan101.mika.settings.VideoSettings
 import com.wangzan101.mika.settings.videoModel
 import com.wangzan101.mika.ui.components.FooterNote
 import com.wangzan101.mika.ui.components.GroupCard
-import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.InputRow
-import com.wangzan101.mika.ui.components.ListRow
 import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.RadioRow
-import com.wangzan101.mika.ui.components.RowChevron
-import com.wangzan101.mika.ui.components.TileTone
-import com.wangzan101.mika.ui.theme.MikaIcons
+import com.wangzan101.mika.ui.openInBrowser
 import com.wangzan101.mika.ui.theme.MikaTheme
+import com.wangzan101.mika.ui.theme.MikaType
 import kotlinx.coroutines.CancellationException
 
 /**
  * 设置 › 模型 › 视频模型:和图片模型页一个样子。已接服务商里能生成视频的([VideoProviders.compatible])一家一组,
- * 模型直接单选([VideoBackend.models]),选中的那一行右边「试生成」;以前在这页单独加的视频服务照旧列成一组,能选、能删。
+ * 合并内置模型([com.wangzan101.mika.core.model.VideoBackend.models])与服务商已拉取/可刷新的目录直接单选,
+ * 选中的那一行右边「试生成」;以前在这页单独加的视频服务照旧列成一组,能选、能删。
  * 时长、比例、清晰度由 Mika 每次按用户的话定,不在这里设。存着的选择对不上现在的服务商时说明原因,任务里也不会用它。
  * 和语音转写、声音模型一样不在 [com.wangzan101.mika.core.model.ModelRole] 里。
  */
@@ -92,7 +89,11 @@ private fun VideoModelPage(store: ProviderStore, settings: VideoSettings, onBack
     val c = MikaTheme.colors
     val trials = remember(scope) { MediaTrials<VideoChoice>(scope) }
     val tests by trials.states.collectAsState()
+    val loader = remember(store, scope) { MediaCatalogLoader(store, scope) }
+    val listing by loader.listing.collectAsState()
+    val serviceModels by loader.serviceModels.collectAsState()
     val compatible = VideoProviders.compatible(providers)
+    LaunchedEffect(compatible) { loader.ensureListed(compatible.map { it.provider }) }
     val selection = VideoProviders.resolve(state.choice, providers, state.services)
     val target = when (selection) {
         is VideoSelection.Ready -> selection.target
@@ -100,13 +101,43 @@ private fun VideoModelPage(store: ProviderStore, settings: VideoSettings, onBack
         else -> null
     }
     val choice = state.choice
+    val activeModel = choice?.model?.takeIf { target != null }
     val backends = compatible.associate { (p, b) -> p.id to b } +
         state.services.mapNotNull { s -> VideoBackends.of(s.backendId)?.let { s.id to it } }
-    val groups = compatible.map { (p, b) -> MediaGroup(p.id, ModelsCopy.providerName(p), b.models, b.modelHint) } +
-        state.services.map { s ->
-            val b = VideoBackends.of(s.backendId)
-            MediaGroup(s.id, s.name, b?.models.orEmpty(), b?.modelHint ?: "", onDelete = { settings.removeService(s.id) })
+    val groups = compatible.map { (p, b) ->
+        val selected = activeModel?.takeIf { target?.id == p.id }
+        val candidates = MediaModelOptions.resolve(MediaKind.Video, b.models, p.models.orEmpty(), selected)
+        val emptyHint = when {
+            p.savedUntested && p.models.isNullOrEmpty() -> ModelsCopy.UNTESTED_NOTE
+            p.models?.isEmpty() == true -> ModelsCopy.NO_LIST_NOTE
+            else -> null
         }
+        MediaGroup(
+            id = p.id,
+            name = ModelsCopy.providerName(p),
+            candidates = candidates,
+            example = b.modelHint,
+            onRefresh = if (loader.canList(p)) ({ loader.refreshProvider(p) }) else null,
+            listState = listing[p.id],
+            emptyHint = emptyHint,
+        )
+    } + state.services.map { s ->
+        val b = VideoBackends.of(s.backendId)
+        val selected = activeModel?.takeIf { target?.id == s.id }
+        val candidates = MediaModelOptions.resolve(MediaKind.Video, b?.models.orEmpty(), serviceModels[s.id].orEmpty(), selected)
+        MediaGroup(
+            id = s.id,
+            name = s.name,
+            candidates = candidates,
+            example = b?.modelHint ?: "",
+            onRefresh = if (s.backendId != KlingVideo.id) {
+                { loader.refreshService(s.id, ProviderConfig.Kind.OpenAiCompat, s.baseUrl, settings.serviceKey(s.id)) }
+            } else null,
+            listState = listing[s.id],
+            emptyHint = if (serviceModels[s.id]?.isEmpty() == true) ModelsCopy.NO_LIST_NOTE else null,
+            onDelete = { settings.removeService(s.id) },
+        )
+    }
 
     Page(tr(R.string.role_video), onBack) {
         Text(tr(R.string.video_hint), Modifier.padding(top = 4.dp, bottom = 12.dp), fontSize = 14.5.sp, lineHeight = 22.sp, color = c.ink2)
@@ -119,7 +150,7 @@ private fun VideoModelPage(store: ProviderStore, settings: VideoSettings, onBack
             )
         }
         MediaModelGroups(
-            groups, target?.id, choice?.model?.takeIf { target != null },
+            groups, target?.id, activeModel,
             onPick = { g, m ->
                 val b = backends[g.id] ?: return@MediaModelGroups
                 settings.setChoice(VideoChoice(g.id, m, b.id))
@@ -176,9 +207,9 @@ private fun VideoVendorKeyPage(vendor: Vendor, settings: VideoSettings, onDone: 
     Page(vendor.name, onDone) {
         GroupCard(Modifier.padding(top = 8.dp)) {
             // 地址是这家官方的,只显示不让改
-            androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(tr(R.string.models_url), style = MikaType.Body, color = c.ink)
-                Text(url, Modifier.padding(top = 4.dp), fontSize = 13.5.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = c.ink2)
+                Text(url, Modifier.padding(top = 4.dp), fontSize = 13.5.sp, fontFamily = FontFamily.Monospace, color = c.ink2)
             }
             InputRow("API Key", key, onChange = { key = it }, placeholder = "sk-…", secret = true, first = false, modifier = Modifier.testTag("video-vendor-key"))
         }

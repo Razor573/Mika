@@ -8,4 +8,6 @@
     <string name="dev_run_log">Ijra xatirisi</string>
     <string name="dev_tools">Qorallar</string>
     <string name="dev_device_files">Tëlëfon höjjetlirini ekirish</string>
+    <string name="dev_autonomy">Özlükidin ishlesh haliti</string>
+    <string name="dev_autonomy_sub">Ochuq bolsa, Muka pul tölesh, tëlëfon qilish, epni chiqiriwëtish yaki epning barliq sanliq melumatlirini tazilashtin burunmu sizdin sorimaydu</string>
 </resources>

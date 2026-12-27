@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.agent
 
+import com.wangzan101.mika.core.model.ModelJson
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.Message
@@ -8,8 +10,6 @@ import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.run.record.RunEvent
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -55,20 +55,10 @@ class OutcomeJudge(
             append("<request>\n").append(untag(goal)).append("\n</request>\n\n<reply>\n").append(untag(answer)).append("\n</reply>")
         }
         val messages = listOf(Message(Role.User, listOf(Part.Text(input)), Author.User))
-        for (candidate in listOfNotNull(judge, fallback?.takeUnless { it === judge })) {
-            val result = try {
-                withTimeoutOrNull(timeoutMs) {
-                    val reply = candidate.complete(Prompts.role("outcome_judge"), messages, emptyList())
-                    parse(reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text })
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
-            if (result != null) return result.copy(model = candidate.name.ifBlank { null })
+        return when (val reply = RoleCall(judge, fallback, timeoutMs).call("outcome_judge", Prompts.role("outcome_judge"), messages, parse = ::parse)) {
+            is RoleCall.Reply.Ok -> reply.value.copy(model = reply.model.name.ifBlank { null })
+            is RoleCall.Reply.Failed -> JudgedOutcome(RunOutcome.Unknown)
         }
-        return JudgedOutcome(RunOutcome.Unknown)
     }
 
     companion object {
@@ -83,21 +73,9 @@ class OutcomeJudge(
          * 回复里最后一个能读懂的 JSON 对象:{"outcome": "done|partial|not_possible", "reason": "…"};读不懂为 null。
          * 取最后一个:判定者复述材料时带出的对象在前面,结论在最后。
          */
-        fun parse(raw: String): JudgedOutcome? {
-            var end = raw.lastIndexOf('}')
-            while (end >= 0) {
-                var start = raw.lastIndexOf('{', end)
-                while (start >= 0) {
-                    of(raw.substring(start, end + 1))?.let { return it }
-                    start = if (start == 0) -1 else raw.lastIndexOf('{', start - 1)
-                }
-                end = if (end == 0) -1 else raw.lastIndexOf('}', end - 1)
-            }
-            return null
-        }
+        fun parse(raw: String): JudgedOutcome? = ModelJson.lastObject(raw, ::of)
 
-        private fun of(json: String): JudgedOutcome? {
-            val o = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: return null
+        private fun of(o: JsonObject): JudgedOutcome? {
             val outcome = RunOutcome.ofWire((o["outcome"] as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase())
                 ?.takeIf { it != RunOutcome.Unknown } ?: return null
             return JudgedOutcome(outcome, (o["reason"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty())

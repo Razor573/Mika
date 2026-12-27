@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.screen.vision
 
+import com.wangzan101.mika.core.model.ModelJson
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.uistate.ScreenFamily
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.prompt.Feedback
@@ -141,12 +143,12 @@ class Locator(private val screen: ScreenPort, private val vision: VisionService,
             ?: return LocateResult.NotFound("not_found", "The described element was not found on the screen. ${m.notFoundNext}")
 
         if (text != null && box.seen != null && disagree(box.seen, text)) {
-            return LocateResult.NotFound("name_mismatch", "The closest match reads \"${box.seen.take(40)}\", not \"$text\", so it was not used. ${m.notFoundNext}")
+            return LocateResult.NotFound("name_mismatch", "The closest match reads \"${box.seen.takeWhole(40)}\", not \"$text\", so it was not used. ${m.notFoundNext}")
         }
         val x = mid(box.l, box.r); val y = mid(box.t, box.b)
         val occupant = if (synced) elementAt(elements!!, x, y) else null
         if (text != null && occupant != null && occupant.name.isNotBlank() && disagree(occupant.name, text)) {
-            return LocateResult.NotFound("name_mismatch", "The spot that looked like it is labelled \"${occupant.name.take(40)}\", not \"$text\", so it was not used. ${m.notFoundNext}")
+            return LocateResult.NotFound("name_mismatch", "The spot that looked like it is labelled \"${occupant.name.takeWhole(40)}\", not \"$text\", so it was not used. ${m.notFoundNext}")
         }
 
         val boxArr = intArrayOf(box.l, box.t, box.r, box.b)
@@ -287,7 +289,7 @@ class Locator(private val screen: ScreenPort, private val vision: VisionService,
     }.minByOrNull(::area)
 
     private fun parseBox(reply: String): Box? {
-        val t = reply.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val t = ModelJson.unfenced(reply)
         if (t == "null") return null
         if (Regex("bbox_2d").findAll(t).count() > 1 || FOUR_NUMBERS.findAll(t).count() > 1) return null
         val m = BBOX_2D.find(t) ?: BARE_BOX.find(t) ?: return null
@@ -296,7 +298,7 @@ class Locator(private val screen: ScreenPort, private val vision: VisionService,
         // 0–1 的小数框是另一种坐标约定,换算不可靠
         if (maxOf(x1, y1, x2, y2) <= 1) return null
         fun scale(v: Double) = (v * 999 / 1000).roundToInt()
-        val seen = SEEN.find(t)?.groupValues?.get(1)?.let(::unescape)?.trim()?.take(MAX_SEEN)?.ifEmpty { null }
+        val seen = SEEN.find(t)?.groupValues?.get(1)?.let(::unescape)?.trim()?.takeWhole(MAX_SEEN)?.ifEmpty { null }
         return Box(scale(x1), scale(y1), scale(x2), scale(y2), seen)
     }
 

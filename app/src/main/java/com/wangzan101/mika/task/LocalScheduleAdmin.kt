@@ -4,6 +4,7 @@ import android.content.Context
 import com.wangzan101.mika.core.trigger.ScheduleAdmin
 import com.wangzan101.mika.core.trigger.TriggerDefinition
 import com.wangzan101.mika.core.trigger.EditedSchedule
+import com.wangzan101.mika.core.trigger.TriggerEdit
 
 class LocalScheduleAdmin internal constructor(
     private val plans: () -> List<TriggerDefinition>,
@@ -11,7 +12,7 @@ class LocalScheduleAdmin internal constructor(
     private val delete: (String) -> Unit,
     private val changeTime: (String, Long) -> Unit,
     private val executeNow: (String) -> Unit,
-    private val editPlan: (String, String, (TriggerDefinition) -> TriggerDefinition) -> EditedSchedule? = { _, _, _ -> null },
+    private val editPlan: (String, String, (TriggerDefinition) -> TriggerEdit) -> EditedSchedule? = { _, _, _ -> null },
 ) : ScheduleAdmin {
     constructor(context: Context) : this(
         { TriggerRuntime.list(context) },
@@ -50,7 +51,7 @@ class LocalScheduleAdmin internal constructor(
         return true
     }
 
-    override fun edit(threadId: String, id: String, change: (TriggerDefinition) -> TriggerDefinition): EditedSchedule? {
+    override fun edit(threadId: String, id: String, change: (TriggerDefinition) -> TriggerEdit): EditedSchedule? {
         // 编辑要用计划自己所属的对话(全局后不再拿当前对话的 threadId 去匹配)
         val own = plans().firstOrNull { it.id == id }?.threadId ?: return null
         return editPlan(own, id, change)

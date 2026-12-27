@@ -248,11 +248,11 @@ private fun withHint(r: ToolExecution, hint: String): ToolExecution {
 private suspend fun skipSplashAd(ctx: ToolContext, p: String, opened: ActionResult, r: ToolExecution): ToolExecution {
     val ok = opened as? ActionResult.Ok ?: return r
     if (ok.chooser != null || ok.opened != null || ok.coveredBy != null) return r
-    val tapped = SplashAdSkipper.run(ctx.phone.screen, p).tapped
+    val tapped = SplashAdSkipper.run(ctx.phone.screen, p, ctx.phone.clock).tapped
     // 晚来的广告(首页出来之后才弹)交给后台接着盯;点了就把模型手里那屏标成过时
     ctx.phone.splashWatch?.cancel()
     val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.currentCoroutineContext().minusKey(kotlinx.coroutines.Job) + kotlinx.coroutines.SupervisorJob())
-    ctx.phone.splashWatch = SplashAdSkipper.watch(scope, ctx.phone.screen, p) { ctx.sessions[ctx.phone.id]?.movedByMika() }
+    ctx.phone.splashWatch = SplashAdSkipper.watch(scope, ctx.phone.screen, p, ctx.phone.clock) { ctx.sessions[ctx.phone.id]?.movedByMika() }
     if (tapped.isEmpty()) return r
     return ToolExecution(JsonObject(r.content + ("splashAdSkipped" to JsonPrimitive(tapped.size))), changed = r.changed)
 }

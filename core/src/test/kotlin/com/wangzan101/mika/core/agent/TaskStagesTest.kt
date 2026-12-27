@@ -1,7 +1,9 @@
 package com.wangzan101.mika.core.agent
 
 import com.wangzan101.mika.core.assembly.toolDispatcher
+import com.wangzan101.mika.core.learn.knowledge.KnowledgeEntry
 import com.wangzan101.mika.core.learn.knowledge.KnowledgeStore
+import com.wangzan101.mika.core.learn.knowledge.Surface
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.StopReason
@@ -24,10 +26,19 @@ class TaskStagesTest {
     private val amap = "com.autonavi.minimap"
     private val dianping = "com.dianping.v1"
     private val xhs = "com.xingin.xhs"
+    private val ctrip = "ctrip.android.view"
+    private val rail = "com.MobileTicket"
     // Ordinary words in the coffee request can also be launcher app names.
     private val installed = listOf(amap to "高德地图", dianping to "大众点评", xhs to "小红书",
-        "example.search" to "搜索", "example.notes" to "笔记")
-    private fun stages(words: String) = TaskStages().apply { prepare(words, emptyList(), emptyList()) }
+        "example.search" to "搜索", "example.notes" to "笔记", ctrip to "携程旅行", rail to "铁路12306")
+    // App names come only from what is installed and from knowledge entries (which carry the short names people say).
+    private fun known(display: String, pkg: String, alias: String) =
+        KnowledgeEntry(display, display, Surface.Android, listOf(pkg), emptyList(), listOf(alias), null, "", null)
+    private val knowledge = listOf(known("高德地图", amap, "高德"), known("大众点评", dianping, "点评"),
+        known("携程旅行", ctrip, "携程"), known("铁路12306", rail, "12306"))
+    private fun stages(words: String) = TaskStages().apply { prepare(words, installed, knowledge) }
+    /** 「1/3 高德地图」: which stage, and which app it is (the chip itself drops names that do not fit). */
+    private fun TaskStages.at() = current?.let { "${it.ordinal} ${it.detail}" }
 
     @Test fun coffeeFollowsTaskToolsWithoutAnyProgressReports() = runTest {
         var pkg = "android"
@@ -44,21 +55,23 @@ class TaskStagesTest {
         val seen = mutableListOf<String>()
         lateinit var tracker: TaskStages
         tracker = TaskStages { seen += tracker.current!!.compact }
-        val end = AgentLoop(model, toolDispatcher(screen), "base", stages = tracker, reviewFinalAnswer = false,
-            installedApps = { installed }, knowledge = KnowledgeStore(KnowledgeStore.loadBundled())).run(coffee)
+        val end = AgentLoop(model, toolDispatcher(screen), "base", stages = tracker,
+            installedApps = { listOf(amap to "高德地图", dianping to "大众点评", xhs to "小红书") }, knowledge = KnowledgeStore(emptyList()))
+            .run("打开高德地图查地址，再打开大众点评找咖啡馆，最后去小红书看攻略")
         assertTrue(end.toString(), end is TaskState.Succeeded)
-        assertEquals(listOf("1/3 高德", "2/3 点评", "3/3 小红书"), seen)
+        // The chip shows the installed name when it fits, otherwise only the ordinal.
+        assertEquals(listOf("1/3", "2/3", "3/3 小红书"), seen)
         assertEquals(4, model.requests.size)
     }
 
     @Test fun incidentalAppNamesAreNotNavigationButGenuinelyNamedNotesStillCount() {
         fun first(words: String, apps: List<Pair<String, String>> = installed): String? =
-            TaskStages().apply { prepare(words, apps, emptyList()) }.current?.compact
-        assertEquals("1/3 高德", first(coffee))
-        assertEquals("1/3 高德", first(coffee, installed.filter { it.second != "笔记" }))
-        assertEquals("1/3 高德", first(coffee, installed.filter { it.second != "搜索" }))
+            TaskStages().apply { prepare(words, apps, knowledge) }.at()
+        assertEquals("1/3 高德地图", first(coffee))
+        assertEquals("1/3 高德地图", first(coffee, installed.filter { it.second != "笔记" }))
+        assertEquals("1/3 高德地图", first(coffee, installed.filter { it.second != "搜索" }))
         assertEquals("1/2 笔记", first("打开笔记写提纲，再去小红书查资料"))
-        assertEquals("1/3 高德", first("高德 点评 小红书"))
+        assertEquals("1/3 高德地图", first("高德 点评 小红书"))
         assertNull(first("在高德或大众点评找店，再去小红书查资料"))
         assertNull(first("看看高德、大众点评和小红书有什么区别"))
         assertNull(first("比较一下高德、大众点评、小红书的区别"))
@@ -103,21 +116,24 @@ class TaskStagesTest {
         assertEquals(1, tracker.current!!.number)
         observe(Place.app(dianping))
         launch(amap)
-        assertEquals("2/3 点评", tracker.current!!.compact)
+        assertEquals("2/3 大众点评", tracker.at())
         launch(xhs)
         assertEquals("3/3 小红书", tracker.current!!.compact)
-        assertEquals("1/3 高德", stages(coffee).current!!.compact)
+        assertEquals("1/3 高德地图", stages(coffee).at())
     }
 
-    @Test fun usesNamedOrderAliasesAndTheLocalRailwayAction() {
-        assertEquals("1/3 查票", stages("先在铁路12306查余票，再去携程看酒店，最后去小红书找攻略").current?.compact)
-        assertEquals("1/2 退票", stages("用12306退票，再去携程订酒店").current?.compact)
+    @Test fun usesNamedOrderAndAliasesWithTheAppNameAsLabelForEveryApp() {
+        assertEquals("1/3 铁路12306", stages("先在铁路12306查余票，再去携程看酒店，最后去小红书找攻略").at())
+        // No app gets a label of its own from the words after it: the label is the app's name, whatever the app.
+        for (words in listOf("用12306退票，再去携程订酒店", "12306 → 携程", "12306 查票，携程看酒店，小红书找攻略", "12306 看退票规则，携程看酒店")) {
+            assertEquals(words, "铁路12306", stages(words).current?.label)
+            assertEquals(words, "铁路12306", stages(words).current?.detail)
+        }
         assertEquals("1/2", stages("12306 → 携程").current?.compact)
-        assertEquals("铁路12306", stages("12306 → 携程").current?.detail)
-        assertEquals("1/2 携程", stages("携程 → 12306").current?.compact)
-        assertEquals("1/3 高德", stages("按高德、大众点评、小红书的顺序查咖啡馆").current?.compact)
-        assertEquals("1/3 查票", stages("12306 查票，携程看酒店，小红书找攻略").current?.compact)
-        assertEquals("1/2 查询", stages("12306 看退票规则，携程看酒店").current?.compact)
+        assertEquals("1/2 携程旅行", stages("携程 → 12306").at())
+        assertEquals("1/3 高德地图", stages("按高德、大众点评、小红书的顺序查咖啡馆").at())
+        // Nothing is known about an app that is neither installed nor in the knowledge given.
+        assertNull(TaskStages().apply { prepare("12306 → 携程", emptyList(), emptyList()) }.current)
         assertNull(stages("高德、大众点评、小红书哪个更好用？").current)
         assertNull(stages("可以用携程或者小红书查攻略").current)
         assertNull(stages("打开携程之前先去小红书找攻略").current)
@@ -134,7 +150,7 @@ class TaskStagesTest {
         val seen = mutableListOf<String>()
         lateinit var tracker: TaskStages
         tracker = TaskStages { seen += tracker.current!!.compact }
-        val end = AgentLoop(model, toolDispatcher(FakeScreen()), "base", stages = tracker, reviewFinalAnswer = false).run("帮我安排周末的出行")
+        val end = AgentLoop(model, toolDispatcher(FakeScreen()), "base", stages = tracker).run("帮我安排周末的出行")
         assertTrue(end.toString(), end is TaskState.Succeeded)
         assertEquals(listOf("1/2 查票", "2/2 比价"), seen)
         assertEquals(emptyList<String>(), model.offeredTools[1])
@@ -150,6 +166,10 @@ class TaskStagesTest {
             assertNull(tracker.current)
             assertEquals(1, model.requests.size)
         }
+        // A sentence before the plan does not lose it.
+        val prefaced = stages("查一查")
+        prefaced.planIfNeeded("查一查", FakeModel(answerReply("好的，计划如下：\n[{\"goal\":\"第一段\",\"label\":\"查询\"},{\"goal\":\"第二段\",\"label\":\"核对\"}]")))
+        assertEquals("1/2 查询", prefaced.current?.compact)
         val tracker = stages("查一查")
         tracker.planIfNeeded("查一查", FakeModel(answerReply("""[{"goal":"第一段","label":"张先生"},{"goal":"第二段","label":"核对"}]""")))
         assertEquals("1/2", tracker.current!!.compact)

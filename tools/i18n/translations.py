@@ -22,8 +22,9 @@ LANGUAGE_DIRECTORY = re.compile(
 # and is skipped below: otherwise the percent left over from a pair starts a new conversion and
 # whatever word follows it (often a different one in each language) is counted as an argument.
 FORMAT_ARGUMENT = re.compile(
-    r"%%|%(?![%n])(?:\d+\$)?[-#+ 0,(<]*\d*(?:\.\d+)?(?:[tT])?"
-    r"[bBhHsScCdoxXeEfFgGaA]"
+    r"%%|%(?![%n])(?:\d+\$)?[-#+ 0,(<]*\d*(?:\.\d+)?"
+    # java.util.Formatter date/time conversions have their own two-character syntax.
+    r"(?:[tT][HIklMSLNpzZsQBbhAaCYyjmdeRTrDFc]|[bBhHsScCdoxXeEfFgGaA])"
 )
 ET.register_namespace("xliff", "urn:oasis:names:tc:xliff:document:1.2")
 

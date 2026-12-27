@@ -141,7 +141,7 @@ class BackupAliasRegistryTest {
         val cloudOnly = setOf("file:runs/", "external:runs/")
         assertEquals("device-transfer must match cloud-backup apart from runs/", cloud.filterNot { it in cloudOnly }, transfer)
         assertEquals("backup_rules.xml must match cloud-backup", cloud.toSet(), legacy.toSet())
-        val secrets = BackupEngine.SECRET_FILES.keys + BackupEngine.PROVIDER_KEYS_PATH + "projects/env/"
+        val secrets = BackupEngine.SECRET_FILES.keys + BackupEngine.PROVIDER_KEYS_PATH + BackupEngine.PROVIDER_HEADERS_PATH + "projects/env/"
         val notExcluded = secrets.filter { "file:$it" !in cloud }
         assertTrue(
             "Keystore-encrypted files must stay out of Android system backup (the new phone cannot decrypt them); " +

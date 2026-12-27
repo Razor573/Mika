@@ -20,7 +20,6 @@
     <string name="usage_others">Bashqa</string>
     <string name="usage_deleted">(Öchürülgen)</string>
     <string name="usage_change_dates">Chëslani özgertish</string>
-    <string name="usage_last_7d">Yëqinqi 7 kün %1$s</string>
     <plurals name="usage_missing">
         <item quantity="one">%1$d qëtimliq chaqirishta mulazimet teminligüchi ishlitish miqdarini melum qilmighachqa, hësabqa kirgüzülmidi.</item>
         <item quantity="other">%1$d qëtimliq chaqirishta mulazimet teminligüchi ishlitish miqdarini melum qilmighachqa, hësabqa kirgüzülmidi.</item>

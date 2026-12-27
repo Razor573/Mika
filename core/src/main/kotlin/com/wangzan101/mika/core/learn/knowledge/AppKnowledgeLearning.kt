@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.learn.knowledge
 
+import com.wangzan101.mika.core.model.RoleCall
 import com.wangzan101.mika.core.agent.FailKind
 import com.wangzan101.mika.core.agent.LearnGate
 import com.wangzan101.mika.core.agent.RunOutcome
@@ -7,9 +8,6 @@ import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.learn.memory.SensitiveFilter
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
-import com.wangzan101.mika.core.model.Message
-import com.wangzan101.mika.core.model.Part
-import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.learn.skills.ActionDigest
@@ -18,7 +16,6 @@ import com.wangzan101.mika.core.learn.skills.Eligibility
 import com.wangzan101.mika.core.learn.skills.SkillDrafter
 import com.wangzan101.mika.core.tool.ToolIndex
 import com.wangzan101.mika.core.tool.Verb
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -124,11 +121,7 @@ class AppKnowledgeDrafter(private val model: ChatModel) {
             "current" to existing.orEmpty(),
             "actions" to ActionDigest.render(lines),
         ))
-        val reply = try {
-            model.complete(PROMPT, listOf(Message(Role.User, listOf(Part.Text(request)), Author.Mika)), emptyList())
-        } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { return null }
-        val raw = SkillDrafter.stripFence(reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text })
+        val raw = RoleCall(model).ask("app_knowledge", PROMPT, request, Author.Mika) { SkillDrafter.stripFence(it) } ?: return null
         if (raw.isEmpty() || raw.equals(NOTHING, ignoreCase = true)) return null
         if (!valid(raw, run.tools)) return null
         val facts = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")

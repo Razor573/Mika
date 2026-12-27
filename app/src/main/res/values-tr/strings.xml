@@ -27,7 +27,6 @@
     <string name="takeover_reason_payment">Ödeme</string>
     <string name="takeover_reason_decision">Sizin kararınız</string>
     <string name="takeover_handed_over_hint">Uygulama artık ana ekranınızda. İşiniz bitince \'Tamam\'a dokunun; her şeyi zaten kendiniz yaptıysanız \'Kendim yaptım\'a dokunun.</string>
-    <string name="takeover_web_busy">Ayarlar\'da bir web sitesi oturumu açık. Önce orada \'Tamam\'a dokunun, ardından \'Ben halledeceğim\'e dokunun.</string>
     <string name="takeover_move_to_main_failed">Uygulama ana ekrana taşınamadı. Tekrar denemek için \'Ben halledeceğim\'e dokunun.</string>
     <string name="takeover_move_back_failed">Uygulama Mika\'nın ekranına geri taşınamadı. Tekrar deneyin.</string>
     <string name="action_take_over">Ben halledeceğim</string>

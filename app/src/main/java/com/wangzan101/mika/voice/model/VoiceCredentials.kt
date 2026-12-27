@@ -1,6 +1,7 @@
 package com.wangzan101.mika.voice.model
 
 import android.content.Context
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.KeystoreKeyCipher
 import kotlinx.serialization.json.Json
@@ -30,6 +31,35 @@ interface VoiceOwnedAccountSource {
     fun credentialsConfigured(secretId: String): Boolean
     /** Non-secret revision token; implementations must derive it from ciphertext, never plaintext. */
     fun configurationToken(secretId: String): String
+}
+
+/**
+ * 自带账号的密钥从哪儿取:平时就是 [store]。目录里放着旧设置的投影时([VoiceModelEnvironment]),迁移给旧账号起的编号
+ * ([LegacyVoiceProjection.SECRET_PREFIX])在 [store] 里可能还没有,用到时现从旧设置读([legacy]),不提前解出来放在内存里。
+ * 还没迁移时旧设置才是准的,这些编号只认旧设置;已迁移(目录读不出)时先认 [store],没有再看旧设置。
+ */
+class LegacyAwareCredentials(private val store: VoiceOwnedAccountSource) : VoiceOwnedAccountSource {
+    /** 投影在用时给出旧设置里的密钥;null 表示没有投影,只认 [store]。 */
+    @Volatile internal var legacy: (() -> Map<String, VoiceCredentials>)? = null
+    /** 投影里有密钥的那些编号(只是编号,不含密钥),给不解密的判断用。 */
+    @Volatile internal var legacyIds: Set<String> = emptySet()
+    @Volatile internal var legacyOnly: Boolean = false
+
+    private fun fromLegacy(secretId: String): Boolean = legacy != null && secretId.startsWith(LegacyVoiceProjection.SECRET_PREFIX)
+
+    override fun read(secretId: String): VoiceCredentials? {
+        if (!fromLegacy(secretId)) return store.read(secretId)
+        if (!legacyOnly) store.read(secretId)?.let { return it }
+        return runCatching { legacy?.invoke()?.get(secretId) }.getOrNull()?.takeIf { it.configured }
+    }
+
+    override fun credentialsConfigured(secretId: String): Boolean = configurationToken(secretId).isNotBlank()
+
+    override fun configurationToken(secretId: String): String {
+        if (!fromLegacy(secretId)) return store.configurationToken(secretId)
+        if (!legacyOnly) store.configurationToken(secretId).takeIf { it.isNotBlank() }?.let { return it }
+        return if (secretId in legacyIds) "legacy" else ""
+    }
 }
 
 /** String backend containing only Base64-encoded ciphertext. */
@@ -135,8 +165,8 @@ class VoiceCredentialStore(
             val plain = prefix + name
             if (validSecretId(plain)) return plain
             val digest = MessageDigest.getInstance("SHA-256").digest(name.toByteArray(Charsets.UTF_8))
-                .joinToString("") { "%02x".format(it) }.take(12)
-            return prefix + name.replace(SECRET_ID_UNSAFE, "_").take(120) + "." + digest
+                .joinToString("") { "%02x".format(it) }.takeWhole(12)
+            return prefix + name.replace(SECRET_ID_UNSAFE, "_").takeWhole(120) + "." + digest
         }
         private fun key(secretId: String) = "voice_owned_$secretId"
     }

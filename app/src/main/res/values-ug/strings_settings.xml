@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">تىل</string>
-    <string name="language_prompt_title">تىل مايىللىقى</string>
-    <string name="language_prompt_hint">مۇكانىڭ ئويلىنىش، ئىجرا قەدەملىرىنى بايان قىلىش ۋە جاۋاب قايتۇرۇشتا ئىشلىتىدىغان تىلىنى تاللاڭ.</string>
-    <string name="language_search_hint">تىل ئىزدەش</string>
-    <string name="language_prompt_confirm">جەزملەش</string>
-    <string name="language_prompt_dismiss">ھازىرچە تەڭشىمەسلىك</string>
     <string name="language_system">سىستېمىغا ئەگىشىش</string>
     <string name="settings_language_appearance">تىل ۋە كۆرۈنۈش</string>
     <string name="settings_model">مودېل</string>
@@ -212,4 +207,13 @@
     <string name="mcp_catalog_added">قوشۇلغان</string>
     <string name="settings_sandbox_sub">مۇكا ھۆججەت بىر تەرەپ قىلىدىغان، قوليازما ئىجرا قىلىدىغان جاي</string>
     <string name="settings_sandbox_aliases">قۇم ساندۇقى ھېسابلاش مۇھىتى ھۆججەت ۋە ھېسابلاش مۇھىتى</string>
+    <string name="provider_custom_headers">ئىختىيارى تەلەپ بېشى</string>
+    <string name="provider_custom_headers_hint">ھەر قېتىملىق تەلەپتە ئىشلىتىلىدىغان API ئاچقۇچىنى قىستۇرۇش ئۈچۈن قىممەتكە {{apiKey}} نى كىرگۈزۈڭ.</string>
+    <string name="provider_custom_header_delete">تەلەپ بېشىنى ئۆچۈرۈش</string>
+    <string name="provider_custom_header_enabled">تەلەپ بېشىنى قوزغىتىش</string>
+    <string name="provider_header_invalid_name">ئالدىن ساقلاپ قويۇلمىغان ئىناۋەتلىك نام كىرگۈزۈڭ.</string>
+    <string name="provider_header_duplicate">چوڭ ۋە كىچىك ھەرپ پەرقلەندۈرۈلمەيدۇ، نام تەكرارلانمىسۇن.</string>
+    <string name="provider_header_invalid_value">قۇر ئالماشتۇرماي بوش بولمىغان ASCII قىممىتى كىرگۈزۈڭ.</string>
+    <string name="provider_custom_headers_saved">تەلەپ بېشى ساقلاندى</string>
+    <string name="provider_custom_headers_failed">تەلەپ بېشىنى ساقلىغىلى بولمىدى. قايتا سىناڭ.</string>
 </resources>

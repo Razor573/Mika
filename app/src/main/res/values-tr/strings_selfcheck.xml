@@ -79,8 +79,9 @@
     <string name="selfcheck_target_row">Satır %1$d</string>
 
     <string name="selfcheck_screen_off_start">Ekran kapalıyken sınama</string>
-    <string name="selfcheck_screen_off_wait">45 saniye içinde güç düğmesine basarak ekranı kapatın ve telefonu kilitleyin. Sınama bitince sonucu görmek için buraya dönün.</string>
+    <string name="selfcheck_screen_off_wait">45 saniye içinde ekranı kapatın. Güvenli ekran kilidi kullanıyorsanız telefonun kilitlenmesini bekleyin. Testten sonra sonucu görmek için buraya dönün.</string>
     <string name="selfcheck_screen_off_interrupted">Sınama sırasında ekran açıldı, telefonun kilidi çözüldü veya başka bir görev başladı.</string>
+    <string name="selfcheck_screen_off_no_lock">Ekran kapalı (güvenli kilit ayarlanmamış)</string>
     <string name="selfcheck_screen_off_lock">Ekran kapalı ve telefon kilitli</string>
     <string name="selfcheck_screen_off_capture">Sanal ekran görüntüsü</string>
     <string name="selfcheck_screen_off_no_app_window">Erişilebilirlik sanal ekranda uygulama penceresi bildirmedi</string>

@@ -62,17 +62,4 @@ class LearnPrefsTest {
         raw.edit().putStringSet("learn_purge_topics", setOf("com.z")).commit()
         assertEquals(setOf("com.z"), ProactivePrefs(raw).topicPurges)
     }
-
-    // 一次合并两份都要记:一次写上,排在各自的末尾
-    @Test fun aMergeIsRecordedOnBothListsAtOnce() {
-        val raw = FeatureFlagsCapsuleTest.MemoryPrefs()
-        val p = ProactivePrefs(raw)
-        p.topicPurges = setOf(":topic:k1")
-        p.contactPurges = setOf("com.chat")
-        val merge = ":merge:k0123456789ab>kba9876543210"
-        p.addToTopicsAndContacts(merge)
-        val back = ProactivePrefs(raw)
-        assertEquals(listOf(":topic:k1", merge), back.topicPurges.toList())
-        assertEquals(listOf("com.chat", merge), back.contactPurges.toList())
-    }
 }

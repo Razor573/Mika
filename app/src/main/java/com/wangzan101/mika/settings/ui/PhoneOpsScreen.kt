@@ -87,6 +87,9 @@ fun PhoneOpsScreen(
     /** 「应用访问」一行:禁用了几个 App(0 不写);为空时不显示。 */
     blockedApps: Int? = null,
     onOpenAppAccess: () -> Unit = {},
+    /** 「做事时」里的「自主模式」(默认开):开着时付款、打电话、卸载清空也不先问;为空时不显示。安卓 12 以下也显示(渠道、定时任务照样用得上)。 */
+    autonomous: Boolean? = null,
+    onAutonomous: (Boolean) -> Unit = {},
     /** 「做事时」里的操作节奏:右边写全局档位,点了打开操作节奏页;为空时不显示。 */
     operatingPace: OperatingPace? = null,
     onOpenPace: () -> Unit = {},
@@ -108,6 +111,7 @@ fun PhoneOpsScreen(
         }
         WorkRows(
             blockedApps.takeIf { modern }, onOpenAppAccess, folders, onOpenFolders,
+            autonomous, onAutonomous,
             operatingPace.takeIf { modern }, onOpenPace, modern && pocketAvailable,
         )
         screenOff?.invoke()
@@ -136,15 +140,16 @@ fun PhoneOpsScreen(
     }
 }
 
-/** 「做事时」一组:应用访问、文件夹访问(Mika 能碰手机上的哪些 App、哪些文件夹)、操作节奏,下面一句说口袋模式。 */
+/** 「做事时」一组:应用访问、文件夹访问(Mika 能碰手机上的哪些 App、哪些文件夹)、自主模式、操作节奏,下面一句说口袋模式。 */
 @Composable
 private fun WorkRows(
     blockedApps: Int?, onOpenAppAccess: () -> Unit,
     folders: List<String>?, onOpenFolders: () -> Unit,
+    autonomous: Boolean?, onAutonomous: (Boolean) -> Unit,
     operatingPace: OperatingPace?, onOpenPace: () -> Unit,
     pocketAvailable: Boolean,
 ) {
-    if (blockedApps == null && folders == null && operatingPace == null) return
+    if (blockedApps == null && folders == null && autonomous == null && operatingPace == null) return
     GroupLabel(stringResource(R.string.phone_ops_group_work))
     GroupCard(note = if (pocketAvailable) stringResource(R.string.pocket_mode_summary) else null) {
         var first = true
@@ -162,6 +167,16 @@ private fun WorkRows(
             ) {
                 RowValue(if (count == 0) stringResource(R.string.settings_not_set) else pluralStringResource(R.plurals.device_dirs_count, count, count))
                 RowChevron()
+            }
+        }
+        autonomous?.let { on ->
+            val label = stringResource(R.string.dev_autonomy)
+            ListRow(
+                MikaIcons.Route, label, stringResource(R.string.dev_autonomy_sub), first = takeFirst(),
+                onClick = { onAutonomous(!on) },
+                modifier = Modifier.focusHighlightTarget(SettingsFocusKey.AUTONOMOUS),
+            ) {
+                MikaSwitch(on, onAutonomous, Modifier.testTag("work-autonomous").semantics { contentDescription = label })
             }
         }
         operatingPace?.let { pace ->

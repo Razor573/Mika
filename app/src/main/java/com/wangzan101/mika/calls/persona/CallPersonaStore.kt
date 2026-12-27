@@ -2,6 +2,7 @@ package com.wangzan101.mika.calls.persona
 
 import android.content.Context
 import com.wangzan101.mika.backup.PlainData
+import com.wangzan101.mika.core.workspace.runCatchingLogged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
@@ -53,7 +54,7 @@ class CallPersonaStore internal constructor(
         val next = normalized(change(mutable.value))
         require(valid(next)) { "Invalid call persona settings." }
         if (next == mutable.value) return
-        check(runCatching { backend.write(json.encodeToString(next)) }.getOrDefault(false)) { "Call persona settings could not be saved." }
+        check(runCatchingLogged("call persona write") { backend.write(json.encodeToString(next)) }.getOrDefault(false)) { "Call persona settings could not be saved." }
         mutable.value = next
     }
 

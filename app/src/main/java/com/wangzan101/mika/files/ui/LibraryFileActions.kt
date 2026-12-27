@@ -1,5 +1,6 @@
 package com.wangzan101.mika.files.ui
 
+import com.wangzan101.mika.core.workspace.FileNames
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -307,7 +308,7 @@ object LibraryFileActions {
      * 保留扩展名、不劈开字(放进草稿、预览都按扩展名认类型),和导出、导入附件用的是同一个函数。
      */
     internal fun copyName(raw: String): String =
-        ShareRules.fitName(raw.replace(Regex("[\\\\/\\u0000-\\u001f]"), "_"))
+        FileNames.fit(raw.replace(Regex("[\\\\/\\u0000-\\u001f]"), "_"))
             .takeUnless { it.isBlank() || it == "." || it == ".." } ?: "attachment"
 
     private data class Copy(val file: File, val attachment: PendingAttachment)

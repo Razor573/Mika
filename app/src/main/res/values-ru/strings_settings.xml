@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_title">Язык</string>
-    <string name="language_prompt_title">Язык</string>
-    <string name="language_prompt_hint">Выберите язык, который Mika будет использовать для размышлений, пояснений и ответов.</string>
-    <string name="language_search_hint">Поиск языка</string>
-    <string name="language_prompt_confirm">Подтвердить</string>
-    <string name="language_prompt_dismiss">Не сейчас</string>
     <string name="language_system">Как в системе</string>
     <string name="settings_language_appearance">Язык и оформление</string>
     <string name="settings_model">Модель</string>
@@ -219,4 +214,13 @@
     <string name="mcp_catalog_added">Добавлен</string>
     <string name="settings_sandbox_sub">Где Mika обрабатывает файлы и запускает скрипты</string>
     <string name="settings_sandbox_aliases">песочница вычислительная среда</string>
+    <string name="provider_custom_headers">Свои заголовки запросов</string>
+    <string name="provider_custom_headers_hint">Вставьте {{apiKey}} в значение, чтобы подставить ключ API для каждого запроса.</string>
+    <string name="provider_custom_header_delete">Удалить заголовок</string>
+    <string name="provider_custom_header_enabled">Включить заголовок</string>
+    <string name="provider_header_invalid_name">Укажите допустимое незарезервированное имя заголовка.</string>
+    <string name="provider_header_duplicate">Имена должны быть уникальными без учёта регистра.</string>
+    <string name="provider_header_invalid_value">Введите непустое значение ASCII без переноса строк.</string>
+    <string name="provider_custom_headers_saved">Заголовки сохранены</string>
+    <string name="provider_custom_headers_failed">Не удалось сохранить заголовки. Повторите попытку.</string>
 </resources>

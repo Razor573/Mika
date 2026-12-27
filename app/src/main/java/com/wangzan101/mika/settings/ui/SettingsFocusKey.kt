@@ -9,6 +9,7 @@ object SettingsFocusKey {
 
 
     // 手机操作
+    const val AUTONOMOUS = "autonomous"
     const val OPERATING_PACE = "operating_pace"
     const val ACCESSIBILITY = "accessibility"
     const val SHIZUKU = "shizuku"
@@ -59,6 +60,7 @@ object SettingsFocusKey {
         PERM_NOTIFICATION_ACCESS,
         PERM_PHONE,
         PERM_CONTACTS,
+        AUTONOMOUS,
         OPERATING_PACE,
         ACCESSIBILITY,
         SHIZUKU,

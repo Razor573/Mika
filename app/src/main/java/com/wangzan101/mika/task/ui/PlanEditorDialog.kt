@@ -1,5 +1,6 @@
 package com.wangzan101.mika.task.ui
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.i18n.ClockFormat
 import com.wangzan101.mika.ui.components.MikaTextField
 import androidx.compose.runtime.setValue
@@ -50,6 +51,8 @@ import com.wangzan101.mika.core.trigger.ConditionNotify
 import com.wangzan101.mika.core.trigger.PlanDraft
 import com.wangzan101.mika.core.trigger.PlanExecutionWindow
 import com.wangzan101.mika.core.trigger.PlanRepeat
+import com.wangzan101.mika.core.trigger.PlanSave
+import com.wangzan101.mika.core.trigger.planSave
 import com.wangzan101.mika.core.trigger.formatPlanClock
 import com.wangzan101.mika.core.trigger.PlanValidationException
 import com.wangzan101.mika.core.trigger.TriggerDefinition
@@ -99,7 +102,7 @@ fun PlanEditorDialog(
     original: TriggerDefinition?,
     newThreadId: String,
     onDismiss: () -> Unit,
-    onSave: (TriggerDefinition) -> Unit,
+    onSave: (PlanSave) -> Unit,
     initialDraft: PlanDraft? = null,
     deviceAccess: DeviceAccessSettings? = null,
     /** 小时制跟系统设置,编辑器里不另给开关;测试可固定成某一种。 */
@@ -202,7 +205,7 @@ fun PlanEditorDialog(
                             tr(R.string.save),
                             onClick = {
                                 val saved = runCatching {
-                                    editedTrigger(draft, original, newId, newThreadId, System.currentTimeMillis())
+                                    planSave(draft, original, newId, newThreadId, System.currentTimeMillis())
                                 }
                                 if (saved.isFailure) attempted = true
                                 else onSave(saved.getOrThrow())
@@ -235,6 +238,7 @@ fun PlanEditorDialog(
                             },
                             tags = listOf("plan-editor-task", "plan-editor-reminder"),
                         )
+                        if (draft.reminder) ReminderNotificationWarning()
                         Spacer(Modifier.height(MikaSpace.S12))
                         GroupCard {
                             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -573,7 +577,7 @@ fun PlanEditorDialog(
                                     InputRow(
                                         label = tr(R.string.plans_preauth_call_number),
                                         value = draft.preauthorizedCallNumber,
-                                        onChange = { draft = draft.copy(preauthorizedCallNumber = it.take(32)) },
+                                        onChange = { draft = draft.copy(preauthorizedCallNumber = it.takeWhole(32)) },
                                         placeholder = tr(R.string.plans_preauth_call_number_hint),
                                         keyboard = KeyboardType.Phone,
                                         modifier = Modifier.testTag("plan-editor-preauth-call-number"),

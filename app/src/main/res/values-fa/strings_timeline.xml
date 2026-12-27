@@ -5,6 +5,7 @@
     <string name="tag_declined">شما رد کردید</string>
     <string name="tag_needs_ok">به تأیید شما نیاز داشت</string>
     <string name="tag_takeover">از شما خواسته شد کار را به دست بگیرید</string>
+    <string name="tag_takeover_unavailable">نتوانست از شما بخواهد کار را به دست بگیرید</string>
     <string name="tag_barrier">با مانع روبه‌رو شد</string>
     <string name="timing_unrecorded">زمان ثبت نشده است</string>
     <string name="timing_total">حدود %1$s</string>

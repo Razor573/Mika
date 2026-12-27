@@ -80,6 +80,7 @@
     <string name="drawer_recent">Recent</string>
     <string name="drawer_delete_title">Delete this chat?</string>
     <string name="drawer_delete_body">“%1$s” and the files in it will be deleted.</string>
+    <string name="drawer_delete_body_project">“%1$s” will be deleted. The files in its project will stay.</string>
     <string name="drawer_delete_running">Its running task will be stopped.</string>
     <plurals name="drawer_delete_schedules">
         <item quantity="one">%1$d scheduled task in this chat will be kept.</item>
@@ -98,6 +99,7 @@
         <item quantity="one">Will delete %1$d chat and the files in it.</item>
         <item quantity="other">Will delete %1$d chats and the files in them.</item>
     </plurals>
+    <string name="drawer_delete_many_project_files_kept">Files in chats inside a project stay in the project.</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="one">%1$d running task will be stopped.</item>
         <item quantity="other">%1$d running tasks will be stopped.</item>
@@ -292,6 +294,11 @@
     <string name="chat_audio">Audio</string>
     <string name="chat_audio_play">Play</string>
     <string name="chat_audio_stop">Stop</string>
+    <string name="chat_auto_read">Auto-read in this chat</string>
+    <string name="chat_auto_read_default">Default</string>
+    <string name="chat_auto_read_on">On</string>
+    <string name="chat_auto_read_off">Off</string>
+    <string name="chat_stop_reading">Stop reading</string>
     <string name="plus_clipboard">Clipboard</string>
     <string name="plus_sub_teach">Show it once and Mika learns</string>
     <string name="plus_skills_empty">No personal skills yet. Skills Mika learns from finished tasks appear here.</string>

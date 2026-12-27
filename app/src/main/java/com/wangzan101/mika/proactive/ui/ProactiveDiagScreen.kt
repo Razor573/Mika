@@ -67,8 +67,8 @@ fun ProactiveDiagScreen(onBack: () -> Unit) {
     val inbox by runtime.inbox.state.collectAsState()
     val triage by runtime.triageState.collectAsState()
     val learnState by runtime.learnState.collectAsState()
-    val contactsView by runtime.learnContactsView.collectAsState()
-    val limit by runtime.triageLimit.collectAsState()
+    val contacts by runtime.learnContacts.collectAsState()
+    val limit = ProactiveBudget.DEFAULT_DAILY_LIMIT
     val hints by runtime.hints.collectAsState()
     var target by remember { mutableStateOf<TriageTarget?>(null) }
     LaunchedEffect(enabled) { target = if (enabled) runtime.triageTarget() else null }
@@ -92,7 +92,7 @@ fun ProactiveDiagScreen(onBack: () -> Unit) {
     PageScaffold(stringResource(R.string.proactive_diag_title), onBack) {
         Diagnostics(
             runtime, enabled, connected, authorized, TriageGate.of(true, target?.let(TriageConsent::of), target), inbox, triage, learnState, budgetOut, allowed,
-            contactsView.contacts,
+            contacts,
             stringResource(R.string.proactive_triage_budget, tokenBudgetNumber(tokens), tokenBudgetNumber(limit), calls.toInt(), ProactiveBudget.callLimit(limit).toInt()),
             stringResource(R.string.notice_hint_feedback, hints.seenTotal, hints.dismissedUnseenTotal),
             { labels[it] ?: it }, timeFormat, dateFormat,

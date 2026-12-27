@@ -262,6 +262,7 @@ object SiliconFlowVideo : VideoBackend {
 object KlingVideo : VideoBackend {
     override val id = "kling"
     override val modelHint = "kling-4.0"
+    override val models = listOf("kling-4.0", "kling-4.0-flash")
     override val defaultBaseUrl = "https://api-singapore.klingai.com"
 
     override fun serves(baseUrl: String) = hostOf(baseUrl)?.host?.endsWith(".klingai.com") == true

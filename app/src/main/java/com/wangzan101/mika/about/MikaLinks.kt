@@ -5,7 +5,6 @@ import java.net.URLEncoder
 /** Mika 对外的地址都在这里:仓库、问题、检查更新用的两个来源。换地址只改这一处。 */
 object MikaLinks {
     const val REPO = "https://github.com/Razor573/Mika"
-    const val REPO_LABEL = "github.com/Razor573/Mika"
     const val README = "$REPO#readme"
     const val RELEASES = "$REPO/releases"
     const val NEW_ISSUE = "$REPO/issues/new"

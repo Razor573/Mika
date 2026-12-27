@@ -5,12 +5,10 @@ import android.content.ContextWrapper
 import com.wangzan101.mika.calls.CallRealtimeProvider
 import com.wangzan101.mika.calls.CallRealtimeSession
 import com.wangzan101.mika.calls.CallVoiceProfile
-import com.wangzan101.mika.calls.CallVoiceProtocol
 import com.wangzan101.mika.calls.OpenAiCallProtocol
-import com.wangzan101.mika.calls.VolcRealtimeConfig
-import com.wangzan101.mika.calls.VolcRealtimeCredentials
-import com.wangzan101.mika.calls.VolcRealtimeEvent
-import com.wangzan101.mika.calls.VolcRealtimeException
+import com.wangzan101.mika.calls.RealtimeCredentials
+import com.wangzan101.mika.calls.RealtimeEvent
+import com.wangzan101.mika.calls.RealtimeException
 import com.wangzan101.mika.calls.VolcRealtimeProtocol
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.ModelHttp
@@ -69,7 +67,7 @@ class VoiceAdapterRegistryTest {
     }
 
     private class FakeRealtimeSession(
-        override val events: Flow<VolcRealtimeEvent> = emptyFlow(),
+        override val events: Flow<RealtimeEvent> = emptyFlow(),
     ) : CallRealtimeSession {
         override fun sendPcm16(bytes: ByteArray, byteCount: Int): Boolean = true
         override fun sendGreeting(text: String): Boolean = true
@@ -80,7 +78,7 @@ class VoiceAdapterRegistryTest {
 
     private class RecordingRealtimeDelegate : CallRealtimeProvider {
         var profile: CallVoiceProfile? = null
-        var credentials: VolcRealtimeCredentials? = null
+        var credentials: RealtimeCredentials? = null
         var prompt: String? = null
         var validateError: Throwable? = null
         var connectError: Throwable? = null
@@ -94,10 +92,11 @@ class VoiceAdapterRegistryTest {
 
         override suspend fun connect(
             profile: CallVoiceProfile,
-            credentials: VolcRealtimeCredentials,
+            credentials: RealtimeCredentials,
             systemPrompt: String,
             enablePhoneDtmf: Boolean,
             languageTag: String?,
+            desk: com.wangzan101.mika.core.frontdesk.DeskPersona?,
         ): CallRealtimeSession {
             connectError?.let { throw it }
             this.profile = profile
@@ -550,7 +549,7 @@ class VoiceAdapterRegistryTest {
             Triple(
                 VolcDuplexRealtimeAdapter(),
                 RealtimeBinding(RealtimeProtocol.VolcDuplex, endpoint = "wss://voice.example/ws", speaker = "speaker_1"),
-                VolcRealtimeConfig.DEFAULT_SPEAKER,
+                VolcRealtimeProtocol.DEFAULT_SPEAKER,
             ),
             Triple(
                 OpenAiRealtimeAdapter(),
@@ -568,9 +567,9 @@ class VoiceAdapterRegistryTest {
             }
             val model = resolved(VoiceModel("rt", "realtime-1", "Realtime", realtime = binding), ownedAccount)
             val realtime = injected.create(model)
-            realtime.connect(CallVoiceProfile(), VolcRealtimeCredentials(), "system prompt")
+            realtime.connect(CallVoiceProfile(), RealtimeCredentials(), "system prompt")
 
-            val expectedProtocol = if (binding.protocol == RealtimeProtocol.VolcDuplex) CallVoiceProtocol.VOLC_DUPLEX else CallVoiceProtocol.OPENAI_REALTIME
+            val expectedProtocol = if (binding.protocol == RealtimeProtocol.VolcDuplex) RealtimeProtocol.VolcDuplex else RealtimeProtocol.OpenAiRealtime
             val expectedEndpoint = binding.endpoint.ifBlank {
                 if (binding.protocol == RealtimeProtocol.VolcDuplex) VolcRealtimeProtocol.ENDPOINT else OpenAiCallProtocol.ENDPOINT
             }
@@ -622,27 +621,27 @@ class VoiceAdapterRegistryTest {
         assertEquals(VoiceErrorCategory.NETWORK, validationError.category)
         assertSame(validationSource, validationError.cause)
 
-        val connectionSource = VolcRealtimeException(VolcRealtimeException.Kind.AUTH, 401)
+        val connectionSource = RealtimeException(RealtimeException.Kind.AUTH, 401)
         val connectionDelegate = RecordingRealtimeDelegate().apply { connectError = connectionSource }
         val connection = VolcDuplexRealtimeAdapter(connectionDelegate).create(model)
         val connectionError = assertThrows(VoiceModelError::class.java) {
-            runBlocking { connection.connect(CallVoiceProfile(), VolcRealtimeCredentials(), "system") }
+            runBlocking { connection.connect(CallVoiceProfile(), RealtimeCredentials(), "system") }
         }
         assertEquals(VoiceErrorCategory.AUTH_FAILED, connectionError.category)
         assertSame(connectionSource, connectionError.cause)
     }
 
     @Test fun `realtime asynchronous session failures expose voice error categories`() = runBlocking {
-        val source = VolcRealtimeException(VolcRealtimeException.Kind.RATE_LIMITED, 429)
+        val source = RealtimeException(RealtimeException.Kind.RATE_LIMITED, 429)
         val delegate = RecordingRealtimeDelegate().apply {
-            session = FakeRealtimeSession(flowOf(VolcRealtimeEvent.Failed(source)))
+            session = FakeRealtimeSession(flowOf(RealtimeEvent.Failed(source)))
         }
         val model = resolved(
             VoiceModel("rt", "realtime-1", "Realtime", realtime = RealtimeBinding(RealtimeProtocol.VolcDuplex)),
             ownedAccount,
         )
         val session = VolcDuplexRealtimeAdapter(delegate).create(model)
-            .connect(CallVoiceProfile(), VolcRealtimeCredentials(), "system")
+            .connect(CallVoiceProfile(), RealtimeCredentials(), "system")
 
         val error = assertThrows(VoiceModelError::class.java) {
             runBlocking { session.events.single() }
@@ -660,7 +659,7 @@ class VoiceAdapterRegistryTest {
         val realtime = VolcDuplexRealtimeAdapter(delegate).create(model)
 
         val actual = assertThrows(CancellationException::class.java) {
-            runBlocking { realtime.connect(CallVoiceProfile(), VolcRealtimeCredentials(), "system") }
+            runBlocking { realtime.connect(CallVoiceProfile(), RealtimeCredentials(), "system") }
         }
         assertSame(cancellation, actual)
     }

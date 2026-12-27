@@ -28,14 +28,14 @@ class CallMediaCountersTest {
 
     @Test fun recordsProviderEventCountsWithoutTextOrPcmContent() {
         val counters = CallMediaCounters()
-        counters.eventReceived(VolcRealtimeEvent.UserSpeaking)
-        counters.eventReceived(VolcRealtimeEvent.UserTranscript("private test input", false))
-        counters.eventReceived(VolcRealtimeEvent.UserTranscript("private test input", true))
-        counters.eventReceived(VolcRealtimeEvent.UserSpeechEnded)
-        counters.eventReceived(VolcRealtimeEvent.AssistantAudioStarted)
-        counters.eventReceived(VolcRealtimeEvent.Audio(ByteArray(12)))
-        counters.eventReceived(VolcRealtimeEvent.Audio(ByteArray(8)))
-        counters.eventReceived(VolcRealtimeEvent.AssistantAudioEnded)
+        counters.eventReceived(RealtimeEvent.UserSpeaking)
+        counters.eventReceived(RealtimeEvent.UserTranscript("private test input", false))
+        counters.eventReceived(RealtimeEvent.UserTranscript("private test input", true))
+        counters.eventReceived(RealtimeEvent.UserSpeechEnded)
+        counters.eventReceived(RealtimeEvent.AssistantAudioStarted)
+        counters.eventReceived(RealtimeEvent.Audio(ByteArray(12)))
+        counters.eventReceived(RealtimeEvent.Audio(ByteArray(8)))
+        counters.eventReceived(RealtimeEvent.AssistantAudioEnded)
 
         val result = counters.snapshot()
         assertEquals(1L, result["user_speaking_events"])
@@ -50,7 +50,7 @@ class CallMediaCountersTest {
     @Test fun distinguishesReceivedQueuedWrittenAndShellAcceptedPlayback() {
         val counters = CallMediaCounters()
         assertNull(counters.playbackDiagnostic())
-        counters.eventReceived(VolcRealtimeEvent.Audio(ByteArray(1920)))
+        counters.eventReceived(RealtimeEvent.Audio(ByteArray(1920)))
         counters.outputQueued(1920)
         counters.outputWritten(960)
         counters.outputQueued(960)
@@ -67,16 +67,16 @@ class CallMediaCountersTest {
     @Test fun laterUnansweredSpeechDoesNotInheritAudioFromThePreviousTurn() {
         val counters = CallMediaCounters(measureInputSignal = false)
         assertNull(counters.recordReport())
-        counters.eventReceived(VolcRealtimeEvent.Audio(ByteArray(640))) // greeting is not a reply to the caller
+        counters.eventReceived(RealtimeEvent.Audio(ByteArray(640))) // greeting is not a reply to the caller
         assertEquals(CallAudioReport.Turn.NONE, counters.recordReport()?.lastObservedTurn)
         repeat(2) {
-            counters.eventReceived(VolcRealtimeEvent.UserSpeaking)
-            counters.eventReceived(VolcRealtimeEvent.UserTranscript("private text", isFinal = true))
-            counters.eventReceived(VolcRealtimeEvent.Audio(ByteArray(640)))
+            counters.eventReceived(RealtimeEvent.UserSpeaking)
+            counters.eventReceived(RealtimeEvent.UserTranscript("private text", isFinal = true))
+            counters.eventReceived(RealtimeEvent.Audio(ByteArray(640)))
         }
-        counters.eventReceived(VolcRealtimeEvent.UserSpeaking)
+        counters.eventReceived(RealtimeEvent.UserSpeaking)
         assertEquals(CallAudioReport.Turn.SPEECH_DETECTED, counters.recordReport()?.lastObservedTurn)
-        counters.eventReceived(VolcRealtimeEvent.UserTranscript("last private text", isFinal = true))
+        counters.eventReceived(RealtimeEvent.UserTranscript("last private text", isFinal = true))
         val report = checkNotNull(counters.recordReport())
         assertEquals(3L, report.completeTranscripts)
         assertEquals(CallAudioReport.Turn.TRANSCRIPT_RECEIVED, report.lastObservedTurn)
@@ -87,11 +87,11 @@ class CallMediaCountersTest {
 
     @Test fun lateFinalIsCountedAsHistoryWithoutReclassifyingCurrentSpeech() {
         val counters = CallMediaCounters(measureInputSignal = false)
-        counters.eventReceived(VolcRealtimeEvent.UserSpeaking)
-        counters.eventReceived(VolcRealtimeEvent.UserTranscript("late historical final", isFinal = true, isCurrentTurn = false))
+        counters.eventReceived(RealtimeEvent.UserSpeaking)
+        counters.eventReceived(RealtimeEvent.UserTranscript("late historical final", isFinal = true, isCurrentTurn = false))
         assertEquals(1L, counters.recordReport()?.completeTranscripts)
         assertEquals(CallAudioReport.Turn.SPEECH_DETECTED, counters.recordReport()?.lastObservedTurn)
-        counters.eventReceived(VolcRealtimeEvent.UserTranscript("current final", isFinal = true))
+        counters.eventReceived(RealtimeEvent.UserTranscript("current final", isFinal = true))
         assertEquals(2L, counters.recordReport()?.completeTranscripts)
         assertEquals(CallAudioReport.Turn.TRANSCRIPT_RECEIVED, counters.recordReport()?.lastObservedTurn)
     }
@@ -99,15 +99,15 @@ class CallMediaCountersTest {
     @Test fun inputAfterTheLatestReplyIsMeasuredSeparatelyFromEarlierSpeechAndRecognitionFailures() {
         val counters = CallMediaCounters()
         counters.inputAccepted(pcm(400, -400), 100_000_000L)
-        counters.eventReceived(VolcRealtimeEvent.AssistantAudioEnded)
+        counters.eventReceived(RealtimeEvent.AssistantAudioEnded)
         counters.inputAccepted(pcm(500, -500), 120_000_000L)
-        counters.eventReceived(VolcRealtimeEvent.AssistantAudioEnded)
+        counters.eventReceived(RealtimeEvent.AssistantAudioEnded)
         counters.inputAccepted(pcm(0, 0), 140_000_000L)
         counters.inputAccepted(pcm(450, -450), 160_000_000L)
-        counters.eventReceived(VolcRealtimeEvent.InputAudioCommitted)
-        counters.eventReceived(VolcRealtimeEvent.UserTranscriptionFailed)
-        counters.eventReceived(VolcRealtimeEvent.PriorUserTranscriptionFailed)
-        counters.eventReceived(VolcRealtimeEvent.UserTranscriptionEmpty)
+        counters.eventReceived(RealtimeEvent.InputAudioCommitted)
+        counters.eventReceived(RealtimeEvent.UserTranscriptionFailed)
+        counters.eventReceived(RealtimeEvent.PriorUserTranscriptionFailed)
+        counters.eventReceived(RealtimeEvent.UserTranscriptionEmpty)
         counters.outputShellAccepted(0, captureSilencedMs = 2_000L)
 
         val report = checkNotNull(counters.recordReport())

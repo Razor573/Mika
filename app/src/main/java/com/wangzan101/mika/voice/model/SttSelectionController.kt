@@ -17,6 +17,10 @@ import java.net.SocketTimeoutException
 class SttSelectionController(private val environment: VoiceModelEnvironment) {
     internal val catalog: VoiceCatalogStore get() = environment.catalog
     internal val accounts: VoiceAccountResolver get() = environment.accountResolver
+    /**
+     * 旧设置有没有迁进目录。只给设置页用:没迁成时设置页还改旧设置(改完由 [VoiceModelEnvironment.projectLegacy] 重新投影);
+     * 运行路径不看它,一律按目录解析。
+     */
     val migrated: Boolean get() = environment.catalog.state.value.legacyMigrationComplete
 
     fun current(): SttSelection = environment.catalog.state.value.selections.stt
@@ -40,7 +44,7 @@ class SttSelectionController(private val environment: VoiceModelEnvironment) {
             return environment.accountResolver.resolve(SYSTEM_STT_SERVICE, SYSTEM_STT_MODEL)
         }
         val snapshot = environment.catalog.state.value
-        if (snapshot.error != null) throw VoiceModelError.IncompleteConfig("Voice catalog is not readable")
+        if (!snapshot.usable) throw VoiceModelError.IncompleteConfig("Voice catalog is not readable")
         if (ref.capability != VoiceCapability.STT) throw VoiceModelError.Unsupported(VoiceCapability.STT)
         val model = snapshot.models.firstOrNull { it.serviceId == ref.serviceId && it.id == ref.modelId }
             ?: throw VoiceModelError.IncompleteConfig("Selected STT model is not registered")
@@ -166,7 +170,6 @@ class SttSelectionController(private val environment: VoiceModelEnvironment) {
 
     /** Only batch protocols can transcribe an existing file; system and streaming selections return null. */
     fun batchModel(): ResolvedVoiceModel? {
-        if (!migrated) return null
         val ref = (current() as? SttSelection.Model)?.ref ?: return null
         val model = requireModel(ref)
         return model.takeIf { it.model.stt?.protocol in BATCH_PROTOCOLS }

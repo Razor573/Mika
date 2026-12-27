@@ -1,9 +1,8 @@
 package com.wangzan101.mika.core.trigger
 
-import kotlinx.serialization.json.Json
+import com.wangzan101.mika.core.model.ModelJson
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
@@ -18,8 +17,7 @@ sealed interface ConditionOutcome {
         private const val EVIDENCE_MAX = 500
 
         fun parse(answer: String): ConditionOutcome {
-            val raw = answer.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-            val body = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+            val body = ModelJson.firstObject(answer)
                 ?: return Error("条件检查没有返回可读取的结果")
             val met = (body["met"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
                 ?: return Error("条件检查结果缺少 met 状态")

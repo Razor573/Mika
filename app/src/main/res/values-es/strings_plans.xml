@@ -147,4 +147,6 @@
         <item quantity="many">Puede parar con la pantalla apagada: %1$d permisos desactivados</item>
         <item quantity="other">Puede parar con la pantalla apagada: %1$d permisos desactivados</item>
     </plurals>
+    <string name="reminder_notifications_off">Los avisos de recordatorios están desactivados. Sin un canal de mensajería conectado, solo aparecerán en el chat. Toca para abrir los ajustes de notificaciones.</string>
+    <string name="reminder_not_delivered">No se pudo entregar el recordatorio. Revisa las notificaciones y los canales de mensajería.</string>
 </resources>

@@ -1,20 +1,16 @@
 package com.wangzan101.mika.core.cap.wechat
 
+import com.wangzan101.mika.core.run.ChannelHttp
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.MessageDigest
@@ -22,8 +18,6 @@ import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 @Serializable
 data class WechatCdnMedia(
@@ -140,24 +134,10 @@ internal class WechatImageTransfer(private val client: OkHttpClient, cdnBaseUrl:
                 ?: throw IOException("WeChat image has no download reference")
             trustedUrl(base.newBuilder().addPathSegment("download").addQueryParameter("encrypted_query_param", param).build().toString())
         }
-        val bytes = awaitWechatResponse(client, Request.Builder().url(url).get().build()) { response ->
+        val bytes = ChannelHttp.await(client, Request.Builder().url(url).get().build()) { response ->
             if (response.code != 200) throw WechatHttpException(response.code)
             val body = response.body ?: throw IOException("Empty WeChat image response")
-            val limit = WechatImages.MAX_BYTES + if (key == null) 0 else 16
-            if (body.contentLength() > limit) throw IOException("WeChat image exceeds the 10 MiB limit")
-            body.byteStream().use { input ->
-                val out = ByteArrayOutputStream()
-                val buf = ByteArray(64 * 1024)
-                var total = 0
-                while (true) {
-                    val read = input.read(buf)
-                    if (read < 0) break
-                    total += read
-                    if (total > limit) throw IOException("WeChat image exceeds the 10 MiB limit")
-                    out.write(buf, 0, read)
-                }
-                out.toByteArray()
-            }
+            ChannelHttp.readAtMost(body, (WechatImages.MAX_BYTES + if (key == null) 0 else 16).toLong(), "WeChat image")
         }
         currentCoroutineContext().ensureActive()
         return WechatImages.validate(if (key == null) bytes else WechatImages.crypt(Cipher.DECRYPT_MODE, key, bytes))
@@ -173,7 +153,7 @@ internal class WechatImageTransfer(private val client: OkHttpClient, cdnBaseUrl:
         }
         val request = Request.Builder().url(url)
             .post(prepared.encrypted.toRequestBody("application/octet-stream".toMediaType())).build()
-        val downloadParam = awaitWechatResponse(client, request) { uploaded ->
+        val downloadParam = ChannelHttp.await(client, request) { uploaded ->
             if (uploaded.code != 200) throw WechatHttpException(uploaded.code)
             uploaded.header("x-encrypted-param")?.takeIf(String::isNotBlank)
                 ?: throw IOException("WeChat image upload returned no download reference")
@@ -195,27 +175,3 @@ internal class WechatImageTransfer(private val client: OkHttpClient, cdnBaseUrl:
         return url
     }
 }
-
-/** Cancel the HTTP call while connecting or reading its body, and close responses on every path. */
-internal suspend fun <T> awaitWechatResponse(client: OkHttpClient, request: Request, decode: (Response) -> T): T =
-    suspendCancellableCoroutine { continuation ->
-        val call = client.newCall(request)
-        continuation.invokeOnCancellation { call.cancel() }
-        call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                if (continuation.isActive) continuation.resumeWithException(e)
-            }
-
-            override fun onResponse(call: Call, response: Response) {
-                response.use {
-                    if (!continuation.isActive) return
-                    try {
-                        val result = decode(it)
-                        if (continuation.isActive) continuation.resume(result)
-                    } catch (e: Exception) {
-                        if (continuation.isActive) continuation.resumeWithException(e)
-                    }
-                }
-            }
-        })
-    }

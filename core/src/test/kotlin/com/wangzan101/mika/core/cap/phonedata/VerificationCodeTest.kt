@@ -16,6 +16,14 @@ class VerificationCodeTest {
         assertNull(VerificationCode.find("【快递】您的包裹已到 12 号柜，取件请到 3 栋。"))
     }
 
+    /** 数字按本地写法写(阿拉伯-印度数字、波斯数字、全角)的短信一样取得到,取出来是 ASCII 数字。 */
+    @Test
+    fun readsDigitsWrittenInAnyScript() {
+        assertEquals("482910", VerificationCode.find("Your verification code is ٤٨٢٩١٠"))
+        assertEquals("7731", VerificationCode.find("۷۷۳۱ is your OTP"))
+        assertEquals("482913", VerificationCode.find("验证码４８２９１３，用于登录"))
+    }
+
     /** 账户尾号、时间这些别的数字不抢验证码。 */
     @Test
     fun prefersTheNumberByTheKeywordOverOtherNumbers() {

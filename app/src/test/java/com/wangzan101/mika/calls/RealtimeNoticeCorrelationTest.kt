@@ -1,5 +1,6 @@
 package com.wangzan101.mika.calls
 
+import com.wangzan101.mika.voice.model.RealtimeProtocol
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -23,8 +24,8 @@ class RealtimeNoticeCorrelationTest {
 
     private class Connection(val openAi: Boolean = false, timeout: Long = 200) : AutoCloseable {
         val socket = Socket()
-        val session = VolcRealtimeSession(VolcRealtimeConfig(protocol =
-            if (openAi) CallVoiceProtocol.OPENAI_REALTIME else CallVoiceProtocol.VOLC_DUPLEX), 1, timeout)
+        val session = RealtimeDialogueSession(RealtimeSessionConfig(protocol =
+            if (openAi) RealtimeProtocol.OpenAiRealtime else RealtimeProtocol.VolcDuplex), 1, timeout)
         init {
             session.attach(socket)
             session.listener.onOpen(socket, Response.Builder().request(socket.request())

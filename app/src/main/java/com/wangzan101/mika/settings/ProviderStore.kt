@@ -1,5 +1,6 @@
 package com.wangzan101.mika.settings
 
+import com.wangzan101.mika.core.model.redactProviderHeaderErrors
 import android.content.Context
 import com.wangzan101.mika.core.agent.GroupWeights
 import com.wangzan101.mika.core.agent.ModelHealthRegistry
@@ -10,6 +11,7 @@ import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.ClientHeaders
 import com.wangzan101.mika.core.model.ListFailure
+import com.wangzan101.mika.core.model.providerHeadersRedirectInterceptor
 import com.wangzan101.mika.core.model.ModelCatalog
 import com.wangzan101.mika.core.model.ModelEndpoint
 import com.wangzan101.mika.core.model.ModelGroup
@@ -48,8 +50,7 @@ import okhttp3.OkHttpClient
  * (见 [prune];Key 按服务商存,删配置不动 Key)。选具体模型时把对应的能力标记记为 true(见 [choose])。
  *
  * 旧版本的文件:只有模型配置、Key 按配置 id 存的,读入时按 [ProviderConnection.keyOf] 归成服务商,
- * Key 取那组里任一条的,原来按配置 id 存的 Key 清掉(见 [migrate]);用途只记了显式指定的,
- * 读入时把那时实际生效的分配一次写明(见 [migrateRoles])。已迁移好的不再动,重复执行没有副作用。
+ * Key 取那组里任一条的,原来按配置 id 存的 Key 清掉(见 [migrate])。已迁移好的不再动,重复执行没有副作用。
  *
  * 拿来调用的模型只从 [modelFor] 出去,出去前一律套上计量(见 [metered]),每次调用都记到 [usage]:
  * 谁调用、调用几次都不用各自记账。
@@ -90,6 +91,7 @@ class ProviderStore(
     internal val vertexTokens = mutableMapOf<String, CachedVertexTokenProvider>()
     internal val configFile = File(dir, CONFIG_FILE)
     internal val keyFile = File(dir, KEY_FILE)
+    internal val headerFile = File(dir, HEADER_FILE)
     internal val chatGptHostFile = File(dir, CHATGPT_HOST_FILE)
     internal val json = Json { ignoreUnknownKeys = true }
 
@@ -121,9 +123,11 @@ class ProviderStore(
 
     /** 服务商 id → 加密后的 Key。 */
     internal var keys: Map<String, String> = emptyMap()
+    internal val headerSecrets = ProviderHeaderSecrets(headerFile, cipher)
 
     init {
         dir.mkdirs()
+        headerSecrets.load()
         load()
     }
 
@@ -192,25 +196,36 @@ class ProviderStore(
     companion object {
         internal const val CONFIG_FILE = "providers.json"
         internal const val KEY_FILE = "provider-keys.json"
+        internal const val HEADER_FILE = "provider-headers.json"
         internal const val CHATGPT_HOST_FILE = "chatgpt-host.json"
 
-        /** 各家预设沿用的旧上下文默认值;预设改了默认后,存着这个值的配置由 [repairStaleContextDefaults] 跟上去。 */
-        internal const val LEGACY_DEFAULT_CONTEXT_TOKENS = 64_000
-
-        /** `uses` 里每个用途的 `use`:具体模型(另记 `config`)、模型组(另记 `group`)、用主模型、不用。旧版本的文件里只有 `roles`。 */
+        /** `uses` 里每个用途的 `use`:具体模型(另记 `config`)、模型组(另记 `group`)、用主模型、不用。 */
         internal const val USE_MODEL = "model"
         internal const val USE_GROUP = "group"
         internal const val USE_MAIN = "main"
         internal const val USE_NONE = "none"
 
         // 连服务商的客户端都经 NetProxy 建:走设置 › 网络代理,本机、局域网地址(本地模型)直连
-        internal val http by lazy { NetProxy.shared.client(OkHttpClient.Builder().readTimeout(DEFAULT_MODEL_READ_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)) }
+        internal val http by lazy {
+            NetProxy.shared.client(
+                OkHttpClient.Builder()
+                    .readTimeout(DEFAULT_MODEL_READ_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
+                    .addInterceptor { chain -> redactProviderHeaderErrors(chain) }
+                    .addNetworkInterceptor { chain -> providerHeadersRedirectInterceptor(chain) },
+            )
+        }
 
         /** 和对话模型共用的连接池;同一服务商的其他请求(如语音转写)也用它。 */
         val modelHttp: OkHttpClient get() = http
 
         /** 列模型、账号登录换令牌用的:读超时短一些,同样走网络代理。 */
-        internal val shortHttp by lazy { NetProxy.shared.client(OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS)) }
+        internal val shortHttp by lazy {
+            NetProxy.shared.client(
+                OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS)
+                    .addInterceptor { chain -> redactProviderHeaderErrors(chain) }
+                    .addNetworkInterceptor { chain -> providerHeadersRedirectInterceptor(chain) },
+            )
+        }
 
         internal val catalog by lazy { ModelCatalog(shortHttp) }
 

@@ -74,7 +74,7 @@ class MiniAppFinishTest {
 
     @Test fun endNotDoneRightAfterAWriteIsQuestionedOnceAndTheAnswerStands() {
         val app = ledger()
-        val (model, end) = run(add("c1", app), endNotDone("c2", "任务已完成，无需结束失败。"), answerReply("记进账本了：午饭 32 元"))
+        val (model, end) = run(add("c1", app), endNotDone("c2", "任务已完成，无需结束失败。"), answerReply("记进账本了：午饭 32 元"), answerReply("记进账本了：午饭 32 元"))
         assertTrue("提醒了一次", nudged(model, 2))
         assertTrue(end.toString(), end is TaskState.Succeeded)
         assertEquals("记进账本了：午饭 32 元", (end as TaskState.Succeeded).answer)

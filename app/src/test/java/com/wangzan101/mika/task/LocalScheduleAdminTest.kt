@@ -1,6 +1,9 @@
 package com.wangzan101.mika.task
 
 import com.wangzan101.mika.core.trigger.TriggerDefinition
+import com.wangzan101.mika.core.trigger.TriggerEdit
+import com.wangzan101.mika.core.trigger.edited
+import com.wangzan101.mika.core.trigger.spec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,7 +22,7 @@ class LocalScheduleAdminTest {
         changeTime = { id, atMs -> calls += "time:$id:$atMs" },
         executeNow = { id -> calls += "run:$id" },
         editPlan = { thread, id, change -> calls += "edit:$thread:$id";
-            com.wangzan101.mika.core.trigger.EditedSchedule(change(plans.single { it.id == id }), com.wangzan101.mika.core.trigger.Scheduled(true)) },
+            com.wangzan101.mika.core.trigger.EditedSchedule(plans.single { it.id == id }.let { it.edited(change(it), emptyList()) }, com.wangzan101.mika.core.trigger.Scheduled(true)) },
     )
 
     @Test fun listsAllPlansRegardlessOfConversation() {
@@ -67,8 +70,8 @@ class LocalScheduleAdminTest {
 
     @Test fun editUsesThePlansOwnConversation() {
         // 编辑别的对话建的计划时,用计划自己所属的对话去匹配,而不是当前对话
-        assertEquals(null, admin.edit("thread-a", "missing-plan") { it.copy(goal = "changed") })
-        assertEquals(true, admin.edit("thread-a", second.id) { it.copy(goal = "changed") }?.scheduled?.onTime)
+        assertEquals(null, admin.edit("thread-a", "missing-plan") { TriggerEdit(it.spec.copy(goal = "changed")) })
+        assertEquals(true, admin.edit("thread-a", second.id) { TriggerEdit(it.spec.copy(goal = "changed")) }?.scheduled?.onTime)
         assertEquals(listOf("edit:thread-b:plan-b"), calls)
     }
 }

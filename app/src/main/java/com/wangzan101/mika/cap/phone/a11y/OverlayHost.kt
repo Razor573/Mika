@@ -586,6 +586,7 @@ internal class OverlayFrame(context: Context) : FrameLayout(context) {
     }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.isSelfInput()) return true
         if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) {
             val outside = onOutside ?: return false
             outside()

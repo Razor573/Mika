@@ -1,5 +1,6 @@
 package com.wangzan101.mika.cap.sandbox
 
+import com.wangzan101.mika.core.workspace.FileNames
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.core.workspace.SandboxTree
 import android.content.Context
@@ -52,22 +53,10 @@ object Attachments {
     private const val TAG = "MikaAttachments"
 
     /** 去掉路径分隔符、控制字符和格式字符,保留中文与空格,不超过 120 字;什么都不剩时叫 attachment。 */
-    fun safeName(display: String): String {
-        val sb = StringBuilder()
-        var i = 0
-        while (i < display.length) {
-            val cp = display.codePointAt(i)
-            i += Character.charCount(cp)
-            if (cp == '/'.code || cp == '\\'.code || ShareRules.hiddenChar(cp)) continue
-            sb.appendCodePoint(cp)
-        }
-        val name = sb.toString().trim().trimStart('.')
-        // 文件系统按字节算长度:中文名 120 字也可能超过 255 字节;截短时保留扩展名
-        return ShareRules.fitName(name.ifEmpty { "attachment" }, maxChars = MAX_NAME)
-    }
+    fun safeName(display: String): String = FileNames.fit(FileNames.clean(display, "attachment"), maxChars = MAX_NAME)
 
     /** 名字里没有「.」时接上按类型认出的扩展名 [ext];已有扩展名或 [ext] 为空时原样返回。 */
-    fun withExtension(name: String, ext: String?): String = if ('.' in name || ext.isNullOrBlank()) name else "$name.$ext"
+    fun withExtension(name: String, ext: String?): String = FileNames.withExtension(name, ext)
 
     /**
      * 提供方给的类型里能说明文件是什么的那一个(去掉参数、转小写);不带「/」、带通配符、
@@ -81,7 +70,6 @@ object Attachments {
         specificType(runCatching { context.contentResolver.getType(uri) }.getOrNull())?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
 
     /** 已有同名文件时加「 (2)」「 (3)」……,扩展名留在最后。 */
-    fun numbered(name: String, n: Int): String = WorkspaceFileGate.numbered(name, n)
 
     /**
      * 复制到 [workspace] 下的 inbox/,名字没有扩展名时按类型补上(见 [withExtension]);每个文件 ≤ [AttachmentLimits.maxFileBytes](超过的删掉、记进 rejected)。

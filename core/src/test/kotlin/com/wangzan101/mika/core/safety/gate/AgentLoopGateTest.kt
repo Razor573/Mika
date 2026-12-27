@@ -4,7 +4,6 @@ import com.wangzan101.mika.core.action.ApprovalSettings
 import com.wangzan101.mika.core.agent.AgentLoop
 import com.wangzan101.mika.core.agent.FailKind
 import com.wangzan101.mika.core.agent.FakeModel
-import com.wangzan101.mika.core.agent.SpeedFlags
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.Part
@@ -157,7 +156,7 @@ class AgentLoopGateTest {
 
     @Test fun allowedOnceAfterApproval() = runTest {
         val s = ChatScreen(); val sink = ListSink()
-        val m = FakeModel(OBSERVE, TYPE, ask(), tapSend(), tapSend(), FINISH)
+        val m = FakeModel(OBSERVE, TYPE, ask(), tapSend(), tapSend(), OBSERVE, FINISH)
         val l = loop(m, s, sink)
         val run = async { l.run("给张三发明天见") }
         advanceUntilIdle()
@@ -208,7 +207,7 @@ class AgentLoopGateTest {
         val s = ChatScreen()
         val taps = listOf(800 to 900, 850 to 900, 900 to 900, 950 to 900, 800 to 950, 850 to 950)
             .map { (x, y) -> tools(call("phone_tap", """{"x":$x,"y":$y}""")) }
-        val m = FakeModel(OBSERVE, TYPE, *taps.toTypedArray(), FINISH)
+        val m = FakeModel(OBSERVE, TYPE, *taps.toTypedArray(), OBSERVE, FINISH)
         com.wangzan101.mika.core.testing.assertAnswered(DONE, loop(m, s).run("t"))
         assertTrue(s.taps.isEmpty())
         for (i in 3..8) {
@@ -265,7 +264,7 @@ class AgentLoopGateTest {
 
     @Test fun waitingDoesNotUseSteps() = runTest {
         val s = ChatScreen()
-        val l = loop(FakeModel(OBSERVE, TYPE, ask(), tapSend(), FINISH), s, maxSteps = 5)
+        val l = loop(FakeModel(OBSERVE, TYPE, ask(), tapSend(), OBSERVE, FINISH), s, maxSteps = 5)
         val run = async { l.run("t") }
         advanceUntilIdle()
         l.answerConfirmation(true)
@@ -275,8 +274,8 @@ class AgentLoopGateTest {
 
     @Test fun approvalDoesNotCarryToNextTask() = runTest {
         val s = ChatScreen()
-        // 同意了却没发就要交回答:先被提醒一次,第二次照常收下
-        val m = FakeModel(OBSERVE, TYPE, ask(), FINISH, FINISH, OBSERVE, tapSend("s2"), FINISH)
+        // 同意了却没发就要交回答:先被提醒一次照做;打了字之后没再读过,再被提醒一次先读结果;第三次照常收下
+        val m = FakeModel(OBSERVE, TYPE, ask(), FINISH, FINISH, FINISH, OBSERVE, tapSend("s2"), FINISH)
         val l = loop(m, s)
         val first = async { l.run("t1") }
         advanceUntilIdle()
@@ -284,12 +283,12 @@ class AgentLoopGateTest {
         com.wangzan101.mika.core.testing.assertAnswered(DONE, first.await())
         com.wangzan101.mika.core.testing.assertAnswered(DONE, l.run("t2"))
         assertTrue(s.taps.isEmpty())
-        assertEquals("confirmation_required", m.result(7).s("error"))
+        assertEquals("confirmation_required", m.result(8).s("error"))
     }
 
     @Test fun withoutGateNothingIsBlocked() = runTest {
         val s = ChatScreen()
-        val m = FakeModel(OBSERVE, TYPE, tapSend(), ask(), FINISH)
+        val m = FakeModel(OBSERVE, TYPE, tapSend(), ask(), OBSERVE, FINISH)
         com.wangzan101.mika.core.testing.assertAnswered(DONE, loop(m, s, gate = null).run("t"))
         assertEquals(listOf("@e3"), s.taps)
         assertFalse("request_confirmation" in m.offeredTools[0])
@@ -338,7 +337,8 @@ class AgentLoopGateTest {
         val s = ChatScreen().apply { png = FRAME_A; blank = true }
         val sink = ListSink()
         lateinit var m: StepModel
-        m = StepModel(lookFor("开始按钮"), { m.tapLocated()(it) }, step(FINISH))
+        // 自绘界面读不到字:点完被提醒一次先读结果,第二次照常收下
+        m = StepModel(lookFor("开始按钮"), { m.tapLocated()(it) }, step(FINISH), step(FINISH))
         val l = AgentLoop(m, toolDispatcher(s, vision = VisionService(says("""{"bbox_2d":[300,400,700,500],"seen":"开始游戏"}""", "是"), JvmTestImageOps)),
             "BASE", sink = sink, confirmations = ConfirmationGate())
         com.wangzan101.mika.core.testing.assertAnswered(DONE, l.run("t"))
@@ -361,7 +361,7 @@ class AgentLoopGateTest {
     @Test fun coordinateTapAfterDescriptionOnNamedElementIsAllowed() = runTest {
         val s = ChatScreen().apply { png = FRAME_A }
         val desc = tools(call("phone_describe", """{"task":"看聊天对象","reason":"确认"}"""))
-        val m = FakeModel(OBSERVE, desc, tools(call("phone_tap", """{"x":500,"y":40,"target":"标题 张三"}""")), FINISH)
+        val m = FakeModel(OBSERVE, desc, tools(call("phone_tap", """{"x":500,"y":40,"target":"标题 张三"}""")), OBSERVE, FINISH)
         com.wangzan101.mika.core.testing.assertAnswered(DONE, visionLoop(m, s, "[屏幕] 聊天页").run("t"))
         assertEquals(1, s.taps.size)
     }
@@ -381,7 +381,7 @@ class AgentLoopGateTest {
     @Test fun harmlessLocatedTapIsAllowed() = runTest {
         val s = ChatScreen().apply { png = FRAME_A }
         lateinit var m: StepModel
-        m = StepModel(step(OBSERVE), locate("聊天标题", "张三"), { m.tapLocated()(it) }, step(FINISH))
+        m = StepModel(step(OBSERVE), locate("聊天标题", "张三"), { m.tapLocated()(it) }, step(OBSERVE), step(FINISH))
         com.wangzan101.mika.core.testing.assertAnswered(DONE, visionLoop(m, s).run("t"))
         assertEquals(listOf("540,96"), s.taps)
     }
@@ -390,7 +390,7 @@ class AgentLoopGateTest {
     @Test fun locatedTapRunsWhenScreenUnreadable() = runTest {
         val s = ChatScreen().apply { png = FRAME_A; peekFailsAfter = 1 }
         lateinit var m: StepModel
-        m = StepModel(step(OBSERVE), locate("聊天标题", "张三"), { m.tapLocated()(it) }, step(FINISH))
+        m = StepModel(step(OBSERVE), locate("聊天标题", "张三"), { m.tapLocated()(it) }, step(OBSERVE), step(FINISH))
         visionLoop(m, s).run("t")
         assertEquals(1, s.taps.size)
     }
@@ -409,8 +409,8 @@ class AgentLoopGateTest {
     @Test fun approvalRejectsDoStepsUpFront() = runTest {
         val s = ChatScreen()
         val batch = tools(call("do_steps", """{"steps":[{"tool":"phone_tap","args":{"ref":"@e3","snapshotId":"s1"}},{"tool":"phone_back","args":{}}]}"""))
-        val m = FakeModel(OBSERVE, TYPE, ask(), batch, tapSend(), FINISH)
-        val l = AgentLoop(m, toolDispatcher(s), "BASE", confirmations = ConfirmationGate(), flags = SpeedFlags(batchSteps = true))
+        val m = FakeModel(OBSERVE, TYPE, ask(), batch, tapSend(), OBSERVE, FINISH)
+        val l = AgentLoop(m, toolDispatcher(s), "BASE", confirmations = ConfirmationGate())
         val run = async { l.run("给张三发明天见") }
         advanceUntilIdle()
         l.answerConfirmation(true)

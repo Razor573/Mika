@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.remote.TailscaleNode
 import com.wangzan101.mika.core.remote.TokenClients
 import com.wangzan101.mika.diag.MikaLog
@@ -195,7 +196,7 @@ private fun PortDialog(current: Int, onPick: (Int) -> Unit, onDismiss: () -> Uni
                     onClick = { onPick(McpSettings.DEFAULT_PORT) }, first = true)
                 MikaTextField(
                     value = custom,
-                    onValueChange = { custom = it.filter(Char::isDigit).take(5) },
+                    onValueChange = { custom = it.filter(Char::isDigit).takeWhole(5) },
                     singleLine = true,
                     label = { Text(stringResource(R.string.mcp_port_custom)) },
                     isError = custom.isNotEmpty() && value == null,

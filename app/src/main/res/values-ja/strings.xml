@@ -10,7 +10,6 @@
     <string name="takeover_reason_payment">支払い</string>
     <string name="takeover_reason_decision">ご判断</string>
     <string name="takeover_handed_over_hint">アプリをメイン画面に移しました。終わったら「完了」をタップしてください。すべて自分で済ませた場合は「自分でやった」をタップします。</string>
-    <string name="takeover_web_busy">設定でウェブサイトのログインが開いています。先にそちらで「完了」をタップしてから、「自分でやる」をタップしてください。</string>
     <string name="takeover_move_to_main_failed">アプリをメイン画面に移せませんでした。「自分でやる」をタップして、もう一度お試しください。</string>
     <string name="takeover_move_back_failed">アプリを Mika の画面に戻せませんでした。もう一度お試しください。</string>
     <string name="action_take_over">自分でやる</string>

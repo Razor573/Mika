@@ -4,7 +4,6 @@
     <string name="phone_intro">Mika sử dụng các ứng dụng thay bạn trên một màn hình ảo riêng, để bạn vẫn có thể tiếp tục dùng điện thoại. Để làm điều này, Mika mượn tính năng “Gỡ lỗi USB” và “Gỡ lỗi qua Wi-Fi” có sẵn của Android: ghép nối một lần và từ đó Mika tự động kết nối — không cần máy tính. Các tác vụ web và tệp hoạt động mà không cần tính năng này. Đừng thay đổi bất kỳ công tắc nào khác trong Tùy chọn nhà phát triển trừ khi Mika yêu cầu bạn: một số công tắc có thể xóa dữ liệu điện thoại của bạn.</string>
     <string name="phone_later">Để sau</string>
     <string name="phone_bar_title">Điều khiển điện thoại</string>
-    <string name="phone_skip_note">Bạn có thể bỏ qua bước này lúc này và chỉ dùng web, tệp và trò chuyện; Mika sẽ nhắc bạn vào lần đầu tiên cần dùng một ứng dụng.</string>
     <string name="phone_unavailable">Môi trường này không thể thao tác các ứng dụng trên điện thoại của bạn; trò chuyện, web, tệp và tính toán vẫn hoạt động như thường.</string>
     <string name="phone_unavailable_reason">Điều khiển điện thoại cần Tùy chọn nhà phát triển và Gỡ lỗi qua Wi-Fi của Android, và cả hai đều không khả dụng ở đây.</string>
     <string name="phone_step_dev">Bật Tùy chọn nhà phát triển</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">Vài giây không có gì? Vuốt xuống và nhập mã trong “%1$s”</string>
     <string name="phone_turned_on_next">Đã bật, tiếp theo</string>
     <string name="phone_revisit_back">Quay lại chỗ tôi đang làm</string>
-    <string name="phone_revisit_note">Nhấn vào bất kỳ bước nào ở trên để quay lại và làm lại.</string>
     <string name="phone_suspect_dev">Mika đọc “Tùy chọn nhà phát triển” là đang tắt (một số điện thoại báo sai). Hãy quay lại và chắc chắn nó đang bật.</string>
     <string name="phone_suspect_wireless_off">“Gỡ lỗi qua Wi-Fi” dường như đang tắt: Mika đọc nó là đang tắt. Hãy quay lại và chắc chắn nó đang bật và bạn đang kết nối Wi-Fi.</string>
     <string name="phone_suspect_wireless_unreadable">Điện thoại này không cho Mika đọc công tắc “Gỡ lỗi qua Wi-Fi”. Hãy quay lại và chắc chắn nó đang bật và bạn đang kết nối Wi-Fi.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Mở cài đặt Wi-Fi</string>
     <string name="phone_open_wireless">Bật Gỡ lỗi qua Wi-Fi</string>
     <string name="phone_reconnect">Kết nối lại</string>
-    <string name="phone_row_sub">Dùng gỡ lỗi qua Wi-Fi để điều khiển ứng dụng trên màn hình ảo</string>
     <string name="phone_wireless_off">Gỡ lỗi qua Wi-Fi đang tắt</string>
     <string name="phone_connecting">Đang kết nối</string>
     <string name="phone_line_running">Đã kết nối và có thể dùng ứng dụng</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s; %2$s</string>
     <string name="phone_no_wifi_line">Không có Wi-Fi; sẽ tiếp tục ngay khi bạn kết nối bất kỳ mạng Wi-Fi nào</string>
     <string name="phone_wifi_not_allowed_line">Hãy tự bật Gỡ lỗi qua Wi-Fi một lần và đánh dấu “Luôn cho phép trên mạng này”</string>
-    <string name="phone_repair_sub">Nếu nó không kết nối, hoặc sau khi thay đổi cài đặt điện thoại</string>
     <string name="phone_degraded">Điều khiển điện thoại chưa sẵn sàng, vì vậy lần này Mika không thể dùng ứng dụng; web và tệp vẫn hoạt động như thường.</string>
     <string name="phone_channel">Ghép nối</string>
     <string name="phone_notify_enter_title">Nhập mã ghép nối</string>

@@ -10,7 +10,6 @@
     <string name="takeover_reason_payment">Pagamento</string>
     <string name="takeover_reason_decision">Decisão sua</string>
     <string name="takeover_handed_over_hint">O app agora está na sua tela principal. Toque em “Concluir” quando terminar; se você já fez tudo sozinho, toque em “Já fiz sozinho”.</string>
-    <string name="takeover_web_busy">Há um login de site aberto em Configurações. Toque em “Concluir” lá primeiro e depois em “Eu cuido”.</string>
     <string name="takeover_move_to_main_failed">Não foi possível mover o app para a tela principal. Toque em “Eu cuido” para tentar de novo.</string>
     <string name="takeover_move_back_failed">Não foi possível devolver o app para a tela do Mika. Tente de novo.</string>
     <string name="action_take_over">Eu cuido</string>

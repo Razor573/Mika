@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.ui.components.DirectionalIcon
 import android.content.Context
 import android.net.Uri
@@ -189,7 +190,7 @@ internal fun GeneratedAudioCards(audios: List<com.wangzan101.mika.core.agent.Gen
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        a.text?.lineSequence()?.firstOrNull()?.take(80)?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat_audio),
+                        a.text?.lineSequence()?.firstOrNull()?.takeWhole(80)?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat_audio),
                         style = FileName, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
@@ -228,7 +229,7 @@ internal fun GeneratedVideoCards(videos: List<com.wangzan101.mika.core.agent.Gen
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        v.prompt?.lineSequence()?.firstOrNull()?.take(80)?.takeIf { it.isNotBlank() }
+                        v.prompt?.lineSequence()?.firstOrNull()?.takeWhole(80)?.takeIf { it.isNotBlank() }
                             ?: stringResource(R.string.chat_video),
                         style = FileName, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )

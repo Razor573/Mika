@@ -6,7 +6,7 @@ import com.wangzan101.mika.calls.CallTextError
 
 import com.wangzan101.mika.calls.CallPolicy
 import com.wangzan101.mika.calls.CallTaskBrief
-import com.wangzan101.mika.calls.VolcRealtimeEvent
+import com.wangzan101.mika.calls.RealtimeEvent
 
 /** Control is recognized only from a complete current owner turn, never model text. */
 internal object VoiceBriefingAuthorization {
@@ -14,7 +14,7 @@ internal object VoiceBriefingAuthorization {
     private val zhPattern = Regex("我说完了[，,、\\s]*你去打[。.!！]?")
     // 语音识别常在两句之间打句号(I'm done. Make the call.),和中文一样只放过两句之间的空白和标点。
     private val enPattern = Regex("(?i)(?:i['’]?m|i am)?\\s*done[,.!;\\s]+make the call[.!]?")
-    fun matches(event: VolcRealtimeEvent.UserTranscript): Boolean {
+    fun matches(event: RealtimeEvent.UserTranscript): Boolean {
         if (!event.isFinal || !event.isCompleteFinal || !event.isCurrentTurn) return false
         // Ignore only ordinary whitespace and punctuation separating these two exact clauses.
         // Quotes, extra words, negation, conditional statements and quoted examples all fail closed.
@@ -31,7 +31,7 @@ internal class VoiceBriefingConversation(initialBrief: CallTaskBrief?) {
     val ownerTranscript: String get() = turns.joinToString("\n")
 
     /** A null return means keep listening. A snapshot can be returned at most once. */
-    fun accept(event: VolcRealtimeEvent.UserTranscript): CallTaskBrief? {
+    fun accept(event: RealtimeEvent.UserTranscript): CallTaskBrief? {
         if (terminal || !event.isFinal) return null
         if (!event.isCompleteFinal) throw VoiceBriefingFailure(CallMsg.BRIEF_NOT_FULLY_RECOGNIZED())
         // The shared provider event deliberately has no turn identity/sequence. Never reorder

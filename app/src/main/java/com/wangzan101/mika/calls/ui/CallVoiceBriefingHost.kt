@@ -128,14 +128,14 @@ internal fun rememberCallVoiceBriefing(
             } else {
                 starting = true
                 scope.launch {
-                    val credentials = try { withContext(Dispatchers.IO) { runtime.voiceProfiles.credentials(capturedProfile.id) } }
+                    val credentials = try { withContext(Dispatchers.IO) { runtime.briefingCredentials() } }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e }
                     catch (_: Exception) { null }
                     if (token == attempt) starting = false
                     if (valid()) {
                         if (credentials == null) detail = context.getString(R.string.calls_voice_briefing_configure)
                         else controller.start(key, credentials,
-                            VolcRealtimeConfig(protocol = capturedProfile.protocol, speaker = capturedProfile.speaker, model = capturedProfile.model), initial.getOrNull(), valid) { brief ->
+                            RealtimeSessionConfig(protocol = capturedProfile.protocol, speaker = capturedProfile.speaker, model = capturedProfile.model), initial.getOrNull(), valid) { brief ->
                             if (valid()) {
                                 // 口述交代整理出的任务不带类别:沿用套用模板时带上的那个
                                 draft.fill(number, if (brief.scene.isEmpty()) brief.copy(scene = draft.scene) else brief)

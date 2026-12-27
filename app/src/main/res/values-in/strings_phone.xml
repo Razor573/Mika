@@ -4,7 +4,6 @@
     <string name="phone_intro">Mika memakai aplikasi untuk Anda di layar virtual terpisah, jadi Anda tetap bisa memakai ponsel. Untuk itu Mika meminjam fitur bawaan Android “Proses debug USB” dan “Proses debug nirkabel”: pasangkan sekali, lalu Mika tersambung otomatis seterusnya — tanpa komputer. Tugas web dan berkas berjalan tanpa ini. Jangan ubah sakelar lain di Opsi developer kecuali diminta Mika: beberapa bisa menghapus isi ponsel Anda.</string>
     <string name="phone_later">Nanti saja</string>
     <string name="phone_bar_title">Kontrol ponsel</string>
-    <string name="phone_skip_note">Anda boleh melewatinya dulu dan hanya memakai web, berkas, dan obrolan; Mika akan mengingatkan saat pertama kali butuh aplikasi.</string>
     <string name="phone_unavailable">Lingkungan ini tidak bisa mengoperasikan aplikasi di ponsel Anda; obrolan, web, berkas, dan perhitungan tetap bisa dipakai seperti biasa.</string>
     <string name="phone_unavailable_reason">Kontrol ponsel butuh Opsi developer dan Proses debug nirkabel dari Android, dan keduanya tidak ada di sini.</string>
     <string name="phone_step_dev">Aktifkan Opsi developer</string>
@@ -49,7 +48,6 @@
     <string name="phone_auto_read_fallback">Tidak ada apa-apa setelah beberapa detik? Tarik ke bawah dan masukkan kode di “%1$s”</string>
     <string name="phone_turned_on_next">Sudah aktif, lanjut</string>
     <string name="phone_revisit_back">Kembali ke posisi tadi</string>
-    <string name="phone_revisit_note">Ketuk langkah mana pun di atas untuk kembali dan mengulanginya.</string>
     <string name="phone_suspect_dev">Mika membaca “Opsi developer” sebagai nonaktif (beberapa ponsel melaporkannya keliru). Kembali dan pastikan sudah aktif.</string>
     <string name="phone_suspect_wireless_off">“Proses debug nirkabel” tampaknya nonaktif: Mika membacanya sebagai nonaktif. Kembali dan pastikan sudah aktif dan Anda terhubung ke Wi-Fi.</string>
     <string name="phone_suspect_wireless_unreadable">Ponsel ini tidak mengizinkan Mika membaca sakelar “Proses debug nirkabel”. Kembali dan pastikan sudah aktif dan Anda terhubung ke Wi-Fi.</string>
@@ -95,7 +93,6 @@
     <string name="phone_open_wifi">Buka setelan Wi-Fi</string>
     <string name="phone_open_wireless">Aktifkan Proses debug nirkabel</string>
     <string name="phone_reconnect">Sambungkan ulang</string>
-    <string name="phone_row_sub">Memakai proses debug nirkabel untuk mengendalikan aplikasi di layar virtual</string>
     <string name="phone_wireless_off">Proses debug nirkabel nonaktif</string>
     <string name="phone_connecting">Menyambung</string>
     <string name="phone_line_running">Tersambung dan bisa memakai aplikasi</string>
@@ -105,7 +102,6 @@
     <string name="phone_line_joined">%1$s; %2$s</string>
     <string name="phone_no_wifi_line">Tanpa Wi-Fi; berlanjut setelah Anda terhubung ke Wi-Fi mana pun</string>
     <string name="phone_wifi_not_allowed_line">Aktifkan Proses debug nirkabel sendiri sekali dan centang “Selalu izinkan di jaringan ini”</string>
-    <string name="phone_repair_sub">Jika tidak mau tersambung, atau setelah mengubah setelan ponsel</string>
     <string name="phone_degraded">Kontrol ponsel belum siap, jadi kali ini Mika tidak bisa memakai aplikasi; web dan berkas tetap berfungsi seperti biasa.</string>
     <string name="phone_channel">Pemasangan</string>
     <string name="phone_notify_enter_title">Masukkan kode pemasangan</string>

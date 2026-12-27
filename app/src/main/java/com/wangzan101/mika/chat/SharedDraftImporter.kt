@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import com.wangzan101.mika.media.Mimes
 import com.wangzan101.mika.cap.sandbox.AttachmentFailure
 import com.wangzan101.mika.cap.sandbox.AttachmentFailureReason
 import com.wangzan101.mika.cap.sandbox.Attachments
@@ -109,7 +110,7 @@ class SharedDraftImporter(private val context: Context, private val store: Share
             val suffix = sourceName?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.matches(EXTENSION) }
             val mime = listOfNotNull(providerType, declaredType).firstOrNull {
                 it.contains('/') && '*' !in it && it != "application/octet-stream"
-            } ?: suffix?.let { mimeMap.getMimeTypeFromExtension(it) }
+            } ?: suffix?.let { Mimes.ofExtension(it) }
             val photo = mime?.startsWith("image/") == true || declaredType?.startsWith("image/") == true ||
                 providerType?.startsWith("image/") == true
             if (photo && mime != null && !mime.startsWith("image/")) {

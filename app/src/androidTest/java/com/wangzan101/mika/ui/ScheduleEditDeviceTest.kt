@@ -3,7 +3,7 @@ package com.wangzan101.mika.ui
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wangzan101.mika.core.trigger.TriggerDefinition
-import com.wangzan101.mika.core.trigger.editedTrigger
+import com.wangzan101.mika.core.trigger.planEdit
 import com.wangzan101.mika.core.trigger.toPlanDraft
 import com.wangzan101.mika.task.LocalScheduleAdmin
 import com.wangzan101.mika.task.TriggerRuntime
@@ -27,8 +27,7 @@ class ScheduleEditDeviceTest {
             TriggerRuntime.schedule(context, original)
             val admin = LocalScheduleAdmin(context)
             val result = admin.edit(owner, id) { current ->
-                editedTrigger(current.toPlanDraft().copy(content = "new", clock = "08:00,20:00"),
-                    current, id, owner, System.currentTimeMillis())
+                planEdit(current.toPlanDraft().copy(content = "new", clock = "08:00,20:00"), current, System.currentTimeMillis())
             }
             assertNotNull(result)
             val saved = TriggerRuntime.list(context).single { it.id == id }
@@ -40,7 +39,7 @@ class ScheduleEditDeviceTest {
             assertEquals(saved, reopened.get(id))
             val foreign = admin.edit("other", id) { error("must not edit a foreign plan") }
             assertNull(foreign)
-            assertNull(TriggerRuntime.edit(context, owner, id) { it.copy(threadId = "other") })
+            assertNull(TriggerRuntime.edit(context, "other", id) { error("must not edit a foreign plan") })
             assertEquals(saved, TriggerRuntime.list(context).single { it.id == id })
         } finally {
             TriggerRuntime.remove(context, id)

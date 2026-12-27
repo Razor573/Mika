@@ -225,7 +225,6 @@
     <string name="calls_msg_need_call_notifications">Xalighan waqitta bikar qilish yaki ötküzüwëlish üchün AI tëlëfon uqturushini ëchish kërek</string>
     <string name="calls_msg_helper_not_connected">Mukaning ichki yardemchisi ulanmighan</string>
     <string name="calls_msg_voice_config_unavailable_model">Heqiqiy waqitliq awaz seplimisini ishletkili bolmaydu, awaz modëlini tekshürüng</string>
-    <string name="calls_msg_voice_config_unavailable_reselect">Heqiqiy waqitliq awaz seplimisini ishletkili bolmaydu, qayta tallang</string>
     <string name="calls_msg_voice_credentials_unavailable">Heqiqiy waqitliq awaz kimlik uchurini ishletkili bolmaydu, qayta saqlang</string>
     <string name="calls_msg_two_way_audio_unavailable">Bu üskünining qosh yönilishlik sözlishish ünini ishletkili bolmaydu</string>
     <string name="calls_msg_audio_setup_changed_retry">Sözlishish ün tengshiki özgerdi, qayta sinang</string>

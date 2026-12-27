@@ -3,7 +3,6 @@ package com.wangzan101.mika.browser
 import android.app.DownloadManager
 import android.content.ContentResolver
 import android.content.ContentUris
-import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -12,25 +11,26 @@ import android.provider.MediaStore
 import android.provider.MediaStore.MediaColumns
 import com.wangzan101.mika.cap.web.WebTab
 import com.wangzan101.mika.core.net.NetProxy
+import com.wangzan101.mika.media.MediaStoreWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Request
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /** Downloads carrying WebView credentials need control of the headers on each HTTP hop. */
 internal class AuthenticatedBrowserDownloads(context: Context) {
-    private val resolver = context.contentResolver
     private val packageName = context.packageName
     private val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    private val writer = MediaStoreWriter(context, collection, DIRECTORY)
+    private val resolver = writer.resolver
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client = browserDownloadClient(NetProxy.shared.client()) { url ->
         runBlocking(Dispatchers.Main.immediate) { WebTab.cookieManager().getCookie(url) }
@@ -43,20 +43,14 @@ internal class AuthenticatedBrowserDownloads(context: Context) {
     private val transfers = ConcurrentHashMap<Long, Transfer>()
 
     // The first use in this process runs before any transfer creates a pending row.
-    private val cleanInterrupted by lazy {
-        runCatching {
-            resolver.query(collection, arrayOf(MediaColumns._ID), queryArgs(pending = true), null)?.use { cursor ->
-                buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) }
-            }.orEmpty().forEach { delete(ContentUris.withAppendedId(collection, it)) }
-        }
-    }
+    private val cleanInterrupted by lazy { runCatching { writer.cleanPending() } }
 
     fun enqueue(url: String, userAgent: String, name: String, mime: String?): String? = runCatching {
         cleanInterrupted
         val call = client.newCall(Request.Builder().url(url).apply {
             if (userAgent.isNotBlank()) header("User-Agent", userAgent)
         }.build())
-        val uri = create(name, mime) ?: return null
+        val uri = writer.create(name, mime) ?: return null
         // Negative IDs keep MediaStore rows separate from the system download IDs.
         val id = -ContentUris.parseId(uri)
         val initial = BrowserDownload(id, name, DownloadManager.STATUS_RUNNING, 0, -1, mime, 0,
@@ -79,57 +73,21 @@ internal class AuthenticatedBrowserDownloads(context: Context) {
     private suspend fun write(bytes: ByteArray, name: String, mime: String?): String? {
         cleanInterrupted
         val uri = try {
-            create(name, mime)
-        } catch (_: Exception) {
-            null
-        } ?: return null
-        var published = false
-        try {
-            resolver.openOutputStream(uri)?.use { output ->
-                var offset = 0
-                while (offset < bytes.size) {
-                    currentCoroutineContext().ensureActive()
-                    val count = minOf(SAVE_CHUNK, bytes.size - offset)
-                    output.write(bytes, offset, count)
-                    offset += count
-                }
-            } ?: throw IOException("Cannot open download")
-            currentCoroutineContext().ensureActive()
-            if (resolver.update(uri, ContentValues().apply { put(MediaColumns.IS_PENDING, 0) }, null, null) != 1) {
-                throw IOException("Cannot publish download")
-            }
-            published = true
+            writer.copy(ByteArrayInputStream(bytes), name, mime, requirePublished = true).uri
         } catch (e: CancellationException) {
-            // 取消照常往上走;没发布的记录由 finally 删掉
+            // 取消照常往上走;没发布的记录已删掉
             throw e
         } catch (_: Exception) {
             return null
-        } finally {
-            if (!published) delete(uri)
         }
-        return displayName(uri) ?: name
+        return runCatching { writer.displayName(uri) }.getOrNull() ?: name
     }
-
-    /** 这一条在下载目录里的名字(系统可能因重名改过)。 */
-    private fun displayName(uri: Uri): String? = runCatching {
-        resolver.query(uri, arrayOf(MediaColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        }
-    }.getOrNull()
-
-    /** 在下载目录里建一条待发布的记录。 */
-    private fun create(name: String, mime: String?): Uri? = resolver.insert(collection, ContentValues().apply {
-        put(MediaColumns.DISPLAY_NAME, name)
-        put(MediaColumns.RELATIVE_PATH, DIRECTORY)
-        put(MediaColumns.IS_PENDING, 1)
-        mime?.takeIf { it.isNotBlank() }?.let { put(MediaColumns.MIME_TYPE, it) }
-    })
 
     fun list(): List<BrowserDownload> {
         cleanInterrupted
         val active = transfers.values.map { it.item }
         val completed = runCatching {
-            resolver.query(collection, COLUMNS, queryArgs(pending = false), null)?.use { cursor ->
+            resolver.query(collection, COLUMNS, publishedArgs(), null)?.use { cursor ->
                 buildList {
                     while (cursor.moveToNext()) {
                         val bytes = cursor.getLong(2)
@@ -176,8 +134,7 @@ internal class AuthenticatedBrowserDownloads(context: Context) {
             }
             synchronized(transfer) {
                 if (transfer.call.isCanceled()) return
-                val published = resolver.update(transfer.uri, ContentValues().apply { put(MediaColumns.IS_PENDING, 0) }, null, null)
-                if (published != 1) throw IOException("Cannot publish download")
+                if (!writer.publish(transfer.uri)) throw IOException("Cannot publish download")
                 transfers.remove(id, transfer)
             }
         } catch (_: Exception) {
@@ -192,21 +149,17 @@ internal class AuthenticatedBrowserDownloads(context: Context) {
         }
     }
 
-    private fun delete(uri: Uri) {
-        runCatching { resolver.delete(uri, null, null) }
-    }
+    private fun delete(uri: Uri) = writer.discard(uri)
 
-    private fun queryArgs(pending: Boolean) = Bundle().apply {
+    /** 已发布的下载。 */
+    private fun publishedArgs() = Bundle().apply {
         putString(ContentResolver.QUERY_ARG_SQL_SELECTION,
             "${MediaColumns.RELATIVE_PATH}=? AND ${MediaColumns.OWNER_PACKAGE_NAME}=? AND ${MediaColumns.IS_PENDING}=?")
-        putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(DIRECTORY, packageName, if (pending) "1" else "0"))
-        if (pending) putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+        putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(DIRECTORY, packageName, "0"))
     }
 
     private companion object {
         val DIRECTORY = "${Environment.DIRECTORY_DOWNLOADS}/Mika Browser/"
-        /** 写入分块的大小:块与块之间让协程检查取消。 */
-        const val SAVE_CHUNK = 64 * 1024
         val COLUMNS = arrayOf(MediaColumns._ID, MediaColumns.DISPLAY_NAME, MediaColumns.SIZE, MediaColumns.MIME_TYPE, MediaColumns.DATE_ADDED)
     }
 }

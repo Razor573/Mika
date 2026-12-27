@@ -3,7 +3,7 @@
     <string name="backup_title">Zapaslash we sanliq melumat</string>
     <string name="backup_included_label">Qaysi mezmunlarni öz ichige alidu</string>
     <string name="backup_included_body">Mulazimet teminligüchiler we achquchlar, söhbetler, xaraktërler, maharetler, eslimiler, xizmet ëqimliri, wezipe ijra xatiriliri, kichik epler we ularning sanliq melumati hem tengshekliri.</string>
-    <string name="backup_excluded_body">Öz ichige almaydu: simsiz sazlash jüplishi (ekirgendin këyin qayta jüplesh kërek), qolayliq mulazimiti almashturghuchi (Android tengshikidin qayta ëchish kërek), qum sanduqi xizmet rayoni we höjjet ambiridiki qoshumche höjjetler. Awaz bolaqlirining hejmi chong bolghachqa zapaslanmaydu, eslige keltürgendin këyin qayta chüshürülidu. Mushu üskünidiki sözlishish ünliri zapasta yoq. Wezipe ijrasida saqlan\'ghan ëkran kesmiliri we shexsiy halettiki qayta qoyush körünüshlirimu zapaslanmaydu.</string>
+    <string name="backup_excluded_body">Öz ichige almaydu: simsiz sazlash jüplishi (ekirgendin këyin qayta jüplesh kërek), qolayliq mulazimiti almashturghuchi (Android tengshikidin qayta ëchish kërek), qum sanduqi xizmet rayoni we höjjet ambiridiki qoshumche höjjetler. Awaz bolaqlirining hejmi chong bolghachqa zapaslanmaydu, eslige keltürgendin këyin qayta chüshürülidu. Mushu üskünidiki sözlishish ünliri zapasta yoq. Wezipe ijrasida saqlan\'ghan ëkran kesmilirimu zapaslanmaydu.</string>
     <string name="backup_export">Zapasni chiqirish</string>
     <string name="backup_export_sub">Shifirlanmaydu, API achquchlirini öz ichige alidu, hembehirlimeng</string>
     <string name="backup_import">Zapasni ekirish</string>

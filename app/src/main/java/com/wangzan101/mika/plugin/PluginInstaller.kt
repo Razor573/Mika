@@ -17,7 +17,6 @@ class PluginInstallException(
 ) : Exception(message ?: code, cause)
 
 object PluginErrors {
-    const val INVALID_PACKAGE = "invalid_package"
     const val UNSAFE_PATH = "unsafe_path"
     const val TOO_LARGE = "too_large"
     const val MISSING_MANIFEST = "missing_manifest"

@@ -63,6 +63,16 @@ class BackAffordanceTest {
         assertEquals("@e1", BackAffordance.find(list, 1080, 2400)?.ref)
     }
 
+    // 从右往左排的界面:起始侧是右上角,左上角的无名图标不是返回
+    @Test fun unlabeledIconIsLookedForOnTheStartSide() {
+        val left = el("@e1", "", role = "ImageButton", clickable = true, centerX = 40, centerY = 70)
+        val right = el("@e2", "", role = "ImageButton", clickable = true, centerX = 1040, centerY = 70)
+        assertEquals("@e2", BackAffordance.find(listOf(left, right), 1080, 2400, rtl = true)?.ref)
+        assertEquals("@e1", BackAffordance.find(listOf(left, right), 1080, 2400)?.ref)
+        assertNull(BackAffordance.find(listOf(left), 1080, 2400, rtl = true))
+        assertNull(BackAffordance.find(listOf(right), 1080, 2400))
+    }
+
     @Test fun exactLabelPreferredOverContains() {
         val list = listOf(
             el("@e1", "返回首页", role = "Button", clickable = true, centerX = 500, centerY = 500),

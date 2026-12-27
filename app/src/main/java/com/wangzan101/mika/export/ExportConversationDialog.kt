@@ -74,6 +74,7 @@ import com.wangzan101.mika.core.export.ExportProgress
 import com.wangzan101.mika.core.export.ExportRedactor
 import com.wangzan101.mika.core.export.ExportSelection
 import com.wangzan101.mika.core.export.RedactionLevel
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.screen.user.UserScreenMessage
 import com.wangzan101.mika.ui.components.ActivitySizedDialog
 import com.wangzan101.mika.ui.components.ButtonKind
@@ -755,7 +756,7 @@ private fun progressText(progress: ExportProgress?): String = when (progress?.ph
     null -> stringResource(R.string.export_preparing)
 }
 
-private fun preview(text: String): String = ScreenCopy.plain(AttachmentMessage.plain(text)).replace('\n', ' ').trim().take(120)
+private fun preview(text: String): String = ScreenCopy.plain(AttachmentMessage.plain(text)).replace('\n', ' ').trim().takeWhole(120)
 
 private fun suggestedName(title: String, bundle: Boolean, format: String, fallback: String, pii: Boolean): String {
     val level = if (pii) RedactionLevel.SecretsAndPii else RedactionLevel.Secrets
