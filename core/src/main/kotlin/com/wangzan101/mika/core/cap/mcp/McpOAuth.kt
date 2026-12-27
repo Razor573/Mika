@@ -109,7 +109,9 @@ class McpOAuth(
 
     /** 动态注册公开客户端;redirect URI 用本机回调。 */
     suspend fun register(server: McpOAuthServer, redirectUri: String, clientName: String = "Mika"): McpOAuthRegistration {
-        val endpoint = server.registrationEndpoint ?: throw McpOAuthException("oauth_registration_unsupported")
+        val endpoint = server.registrationEndpoint ?: throw McpOAuthException(
+            "oauth_registration_unsupported: OAuth server metadata does not provide a registration_endpoint for dynamic client registration (RFC 7591). Use a personal access token or bearer token instead.",
+        )
         requireSafeEndpoint(endpoint)
         val body = JsonObject(
             mapOf(

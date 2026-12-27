@@ -548,6 +548,10 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             failedTools.takeLast(3).forEach { t ->
                 add("ToolResult step ${t.step} (${t.tool}): ${Redactor.text(t.resultJson).takeWhole(260)}")
             }
+            events.filterIsInstance<RunEvent.State>()
+                .filter { it.name == "tool_schema_excluded" }
+                .takeLast(3)
+                .forEach { s -> add("State(tool_schema_excluded): ${Redactor.text(s.detail)}") }
             runPort.traceErrorSummary(resolvedId).forEach { add(Redactor.text(it)) }
         }.distinct()
 

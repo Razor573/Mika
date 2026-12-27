@@ -194,6 +194,9 @@ class ToolDispatcher internal constructor(
     /** 这个工具做的动作;不认识的名字为 null。 */
     fun verb(name: String?): Verb? = ctx.tools.verb(name)
 
+    /** 这个工具所属的能力 id(如 mcp:github);找不到为 null。 */
+    fun capabilityOf(name: String): String? = registry.declared(name)?.capability
+
     /** 这个工具作用在哪块屏上(屏幕工具的能力 id);不是屏幕工具为 null。 */
     fun surfaceOf(name: String): String? = surfaces.surfaceOf(registry.declared(name))
 

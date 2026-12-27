@@ -391,4 +391,38 @@ class GeminiModelTest {
         assertEquals("string", props.obj("pointer").str("type"))
         assertFalse(props.obj("anything").containsKey("type"))
     }
+
+    @Test fun stripsUnsupportedExtensionKeysAndFormatsForMcpSchemas() = runTest {
+        server.enqueue(ok(cand("""[]""")))
+        val schema = """
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "x-root-ext": "drop",
+              "properties": {
+                "owner": {"type": "string", "description": "Repo owner", "x-mcp-header": "X-Owner"},
+                "url": {"type": "string", "format": "uri"},
+                "createdAt": {"type": "string", "format": "date-time"},
+                "state": {"type": "string", "format": "enum", "enum": ["open", "closed"]},
+                "count": {"type": "integer", "format": "int64"},
+                "ratio": {"type": "number", "format": "double"}
+              },
+              "required": ["owner", "url"]
+            }
+        """.trimIndent()
+        model().complete("s", user, listOf(ToolSpec("mcp_github__create_or_update_file", "d", schema)))
+        val raw = server.takeRequest().body.readUtf8()
+        assertFalse(raw.contains("x-mcp-header"))
+        assertFalse(raw.contains("x-root-ext"))
+        assertFalse(raw.contains("additionalProperties"))
+        assertFalse(raw.contains("\"uri\""))
+        val params = Json.parseToJsonElement(raw).jsonObject.arr("tools")[0].jsonObject.arr("functionDeclarations")[0].jsonObject.obj("parameters")
+        val props = params.obj("properties")
+        assertEquals("Repo owner", props.obj("owner").str("description"))
+        assertFalse(props.obj("url").containsKey("format"))
+        assertEquals("date-time", props.obj("createdAt").str("format"))
+        assertEquals("enum", props.obj("state").str("format"))
+        assertEquals("int64", props.obj("count").str("format"))
+        assertEquals("double", props.obj("ratio").str("format"))
+    }
 }

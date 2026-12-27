@@ -53,8 +53,8 @@ sealed class ModelError(message: String, cause: Throwable? = null) : Exception(m
      * 回复不完整、不能用,重发同一个请求通常就好;和接口配置无关。
      */
     class StreamCut : ModelError("回复还没传完,连接就被断开了")
-    /** [detail] 保住服务商的报错原话:分类归 Server 走切换,原话给连接探测等诊断场景看(MK-1 第 2 批)。 */
-    class Server(val status: Int, val detail: String? = null) : ModelError(
+    /** [detail] 保住服务商的报错原话:分类归 Server 走切换,原话给连接探测等诊断场景看(MK-1 第 2 批);[diagnosticDetail] 保留较长原话供工具声明排错。 */
+    class Server(val status: Int, val detail: String? = null, val diagnosticDetail: String? = null) : ModelError(
         "模型服务出错(HTTP $status)" + (detail?.takeIf { it.isNotBlank() }?.let { ":" + it.takeWhole(200) } ?: ""),
     )
     class ContentRefused : ModelError("模型拒绝处理该内容")

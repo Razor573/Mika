@@ -597,4 +597,266 @@ class VertexModelTest {
         assertEquals("proj-1", req.getHeader("x-goog-user-project"))
         assertNull(req.getHeader("x-goog-api-key"))
     }
+
+    @Test
+    fun stripsUnsupportedExtensionKeysAndFormatsWithStrictAllowlist() = runTest {
+        server.enqueue(ok(cand("""[{"text":"ok"}]""")))
+        val schema = """
+            {
+              "type": "object",
+              "title": "StrictCheck",
+              "description": "Root desc",
+              "additionalProperties": false,
+              "x-root-custom": true,
+              "definitions": {
+                "HeaderMap": {
+                  "type": "object",
+                  "x-mcp-header": "X-From-Def",
+                  "additionalProperties": false,
+                  "properties": {
+                    "target": {"type": "string", "format": "uri", "x-mcp-header": "X-Target"}
+                  }
+                }
+              },
+              "properties": {
+                "x-mcp-header": {
+                  "type": "string",
+                  "description": "Parameter literally named x-mcp-header must survive",
+                  "x-mcp-header": "must-strip-keyword-value"
+                },
+                "uriField": {"type": "string", "format": "uri", "description": "URL"},
+                "emailField": {"type": "string", "format": "email"},
+                "dateTimeField": {"type": "string", "format": "date-time", "description": "ISO timestamp"},
+                "enumField": {"type": "string", "format": "enum", "enum": ["open", "closed"]},
+                "nullableUri": {"type": ["string", "null"], "format": "uri"},
+                "nullableDate": {"type": ["string", "null"], "format": "date-time"},
+                "int32Field": {"type": "integer", "format": "int32", "minimum": 0, "maximum": 100},
+                "int64Field": {"type": "integer", "format": "int64"},
+                "badIntFormat": {"type": "integer", "format": "uint64"},
+                "floatField": {"type": "number", "format": "float"},
+                "doubleField": {"type": "number", "format": "double"},
+                "badNumFormat": {"type": "number", "format": "decimal"},
+                "wrongTypeFormat": {"type": "string", "format": "int64"},
+                "boolBadFormat": {"type": "boolean", "format": "uri"},
+                "deep": {
+                  "type": "object",
+                  "x-custom": "drop-me",
+                  "additionalProperties": false,
+                  "properties": {
+                    "itemsList": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "x-mcp-header": "X-Deep",
+                        "properties": {
+                          "link": {"type": "string", "format": "uri", "x-vendor": 123},
+                          "updatedAt": {"type": "string", "format": "date-time"}
+                        },
+                        "required": ["link"]
+                      }
+                    }
+                  },
+                  "required": ["itemsList"]
+                },
+                "combined": {
+                  "allOf": [
+                    {"type": "object", "x-meta": 1, "properties": {"a": {"type": "string", "format": "uri"}}},
+                    {"type": "object", "properties": {"b": {"type": "integer", "format": "int32"}}, "required": ["b"]}
+                  ]
+                },
+                "unionBranch": {
+                  "anyOf": [
+                    {"type": "string", "format": "uri", "x-mcp-header": "X-A"},
+                    {"type": "string", "format": "date-time", "x-custom": "drop"}
+                  ]
+                },
+                "refDef": {"${'$'}ref": "#/definitions/HeaderMap"}
+              },
+              "required": ["uriField", "dateTimeField"]
+            }
+        """.trimIndent()
+
+        model().complete("SYS", user, listOf(ToolSpec("strict_allowlist", "desc", schema)))
+        val rawBody = server.takeRequest().body.readUtf8()
+        val body = Json.parseToJsonElement(rawBody).jsonObject
+        val params = body.arr("tools")[0].jsonObject.arr("functionDeclarations")[0].jsonObject.obj("parameters")
+        val props = params.obj("properties")
+
+        assertFalse(params.containsKey("additionalProperties"))
+        assertFalse(params.containsKey("x-root-custom"))
+        assertFalse(params.containsKey("definitions"))
+        assertEquals("StrictCheck", params.str("title"))
+        assertEquals("Root desc", params.str("description"))
+        assertEquals(listOf("uriField", "dateTimeField"), params.arr("required").map { it.jsonPrimitive.content })
+
+        // Property literally named "x-mcp-header" survives, but its own x-mcp-header keyword is stripped
+        assertTrue(props.containsKey("x-mcp-header"))
+        assertFalse(props.obj("x-mcp-header").containsKey("x-mcp-header"))
+        assertEquals("Parameter literally named x-mcp-header must survive", props.obj("x-mcp-header").str("description"))
+
+        // String format filtering: only enum and date-time survive
+        assertFalse(props.obj("uriField").containsKey("format"))
+        assertEquals("URL", props.obj("uriField").str("description"))
+        assertFalse(props.obj("emailField").containsKey("format"))
+        assertEquals("date-time", props.obj("dateTimeField").str("format"))
+        assertEquals("enum", props.obj("enumField").str("format"))
+        assertEquals(listOf("open", "closed"), props.obj("enumField").arr("enum").map { it.jsonPrimitive.content })
+        assertFalse(props.obj("nullableUri").containsKey("format"))
+        assertEquals("true", props.obj("nullableUri")["nullable"]!!.jsonPrimitive.content)
+        assertEquals("date-time", props.obj("nullableDate").str("format"))
+
+        // Integer & number format filtering
+        assertEquals("int32", props.obj("int32Field").str("format"))
+        assertEquals("0", props.obj("int32Field")["minimum"]!!.jsonPrimitive.content)
+        assertEquals("100", props.obj("int32Field")["maximum"]!!.jsonPrimitive.content)
+        assertEquals("int64", props.obj("int64Field").str("format"))
+        assertFalse(props.obj("badIntFormat").containsKey("format"))
+        assertEquals("float", props.obj("floatField").str("format"))
+        assertEquals("double", props.obj("doubleField").str("format"))
+        assertFalse(props.obj("badNumFormat").containsKey("format"))
+        assertFalse(props.obj("wrongTypeFormat").containsKey("format"))
+        assertFalse(props.obj("boolBadFormat").containsKey("format"))
+
+        // Deeply nested object -> array -> items -> properties
+        val deep = props.obj("deep")
+        assertFalse(deep.containsKey("x-custom"))
+        assertFalse(deep.containsKey("additionalProperties"))
+        val itemsList = deep.obj("properties").obj("itemsList")
+        assertFalse(itemsList.containsKey("uniqueItems"))
+        val itemObj = itemsList.obj("items")
+        assertFalse(itemObj.containsKey("additionalProperties"))
+        assertFalse(itemObj.containsKey("x-mcp-header"))
+        assertFalse(itemObj.obj("properties").obj("link").containsKey("format"))
+        assertFalse(itemObj.obj("properties").obj("link").containsKey("x-vendor"))
+        assertEquals("date-time", itemObj.obj("properties").obj("updatedAt").str("format"))
+        assertEquals(listOf("link"), itemObj.arr("required").map { it.jsonPrimitive.content })
+
+        // allOf flattened & sanitized
+        val combined = props.obj("combined")
+        assertFalse(combined.containsKey("allOf"))
+        assertFalse(combined.containsKey("x-meta"))
+        assertEquals("object", combined.str("type"))
+        assertFalse(combined.obj("properties").obj("a").containsKey("format"))
+        assertEquals("int32", combined.obj("properties").obj("b").str("format"))
+        assertEquals(listOf("b"), combined.arr("required").map { it.jsonPrimitive.content })
+
+        // anyOf branches recursively sanitized
+        val unionBranches = props.obj("unionBranch").arr("anyOf").map { it.jsonObject }
+        assertFalse(unionBranches[0].containsKey("format"))
+        assertFalse(unionBranches[0].containsKey("x-mcp-header"))
+        assertEquals("date-time", unionBranches[1].str("format"))
+        assertFalse(unionBranches[1].containsKey("x-custom"))
+
+        // $ref into definitions resolved and sanitized
+        val refDef = props.obj("refDef")
+        assertFalse(refDef.containsKey("x-mcp-header"))
+        assertFalse(refDef.containsKey("additionalProperties"))
+        assertEquals("object", refDef.str("type"))
+        val target = refDef.obj("properties").obj("target")
+        assertEquals("string", target.str("type"))
+        assertFalse(target.containsKey("format"))
+        assertFalse(target.containsKey("x-mcp-header"))
+    }
+
+    @Test
+    fun sanitizesRealisticEverythingFetchAndGitHubMcpSchemas() = runTest {
+        server.enqueue(ok(cand("""[{"text":"ok"}]""")))
+        val everythingGetHeaders = """
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "headerName": {
+                  "type": "string",
+                  "description": "Header name to inspect",
+                  "x-mcp-header": "X-Custom-Header"
+                }
+              }
+            }
+        """.trimIndent()
+        val fetchSchema = """
+            {
+              "type": "object",
+              "title": "Fetch",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "minLength": 1,
+                  "description": "URL to fetch"
+                },
+                "max_length": {
+                  "type": "integer",
+                  "default": 5000,
+                  "exclusiveMinimum": 0,
+                  "exclusiveMaximum": 1000000
+                }
+              },
+              "required": ["url"]
+            }
+        """.trimIndent()
+        val githubCreateOrUpdateFile = """
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "owner": {
+                  "type": "string",
+                  "description": "Repository owner",
+                  "x-mcp-header": "X-MCP-Owner"
+                },
+                "repo": {
+                  "type": "string",
+                  "description": "Repository name",
+                  "x-mcp-header": "X-MCP-Repo"
+                },
+                "path": {"type": "string", "description": "File path in repo"},
+                "content": {"type": "string", "description": "File content"},
+                "message": {"type": "string", "description": "Commit message"},
+                "branch": {"type": "string", "description": "Branch name"}
+              },
+              "required": ["owner", "repo", "path", "content", "message", "branch"]
+            }
+        """.trimIndent()
+
+        val tools = listOf(
+            ToolSpec("mcp_everything__get_header_params", "Inspect headers", everythingGetHeaders),
+            ToolSpec("mcp_fetch__fetch", "Fetch a URL", fetchSchema),
+            ToolSpec("mcp_github__create_or_update_file", "Create or update file", githubCreateOrUpdateFile),
+        )
+
+        model().complete("SYS", user, tools)
+        val rawBody = server.takeRequest().body.readUtf8()
+        assertFalse("Payload must not contain x-mcp-header: $rawBody", rawBody.contains("x-mcp-header"))
+        assertFalse("Payload must not contain additionalProperties: $rawBody", rawBody.contains("additionalProperties"))
+        assertFalse("Payload must not contain format uri: $rawBody", rawBody.contains("\"uri\""))
+        assertFalse("Payload must not contain exclusiveMinimum: $rawBody", rawBody.contains("exclusiveMinimum"))
+        assertFalse("Payload must not contain exclusiveMaximum: $rawBody", rawBody.contains("exclusiveMaximum"))
+
+        val decls = Json.parseToJsonElement(rawBody).jsonObject.arr("tools")[0].jsonObject.arr("functionDeclarations")
+        assertEquals(3, decls.size)
+
+        val headersProps = decls[0].jsonObject.obj("parameters").obj("properties")
+        assertEquals("string", headersProps.obj("headerName").str("type"))
+        assertEquals("Header name to inspect", headersProps.obj("headerName").str("description"))
+
+        val fetchParams = decls[1].jsonObject.obj("parameters")
+        assertEquals("string", fetchParams.obj("properties").obj("url").str("type"))
+        assertEquals("1", fetchParams.obj("properties").obj("url")["minLength"]!!.jsonPrimitive.content)
+        assertEquals("5000", fetchParams.obj("properties").obj("max_length")["default"]!!.jsonPrimitive.content)
+        assertEquals(listOf("url"), fetchParams.arr("required").map { it.jsonPrimitive.content })
+
+        val ghParams = decls[2].jsonObject.obj("parameters")
+        val ghProps = ghParams.obj("properties")
+        assertEquals("string", ghProps.obj("owner").str("type"))
+        assertEquals("Repository owner", ghProps.obj("owner").str("description"))
+        assertEquals("string", ghProps.obj("repo").str("type"))
+        assertEquals("Repository name", ghProps.obj("repo").str("description"))
+        assertEquals(
+            listOf("owner", "repo", "path", "content", "message", "branch"),
+            ghParams.arr("required").map { it.jsonPrimitive.content },
+        )
+    }
 }

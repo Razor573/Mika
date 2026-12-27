@@ -111,6 +111,14 @@ object FailureClassifier {
         }
 
         // 3. Authentication / missing or rejected keys / OAuth sign-in.
+        if ("oauth_registration_unsupported" in low || "registration_endpoint" in low) {
+            return Classification(
+                cause = CauseClass.Authentication,
+                confidence = EvidenceConfidence.Confirmed,
+                summary = "OAuth server does not provide a registration_endpoint for dynamic client registration (RFC 7591), which Mika's MCP OAuth flow requires.",
+                manualAction = "Use a personal access token / bearer token instead of OAuth (for GitHub, use the built-in GitHub preset with a PAT).",
+            )
+        }
         if (hasCredential == false || isAuthentication(low, kindLow)) {
             val missing = hasCredential == false || "missing" in low || "not set" in low || "no api key" in low
             val oauth = "oauth" in low || "sign_in" in low || "signinexpired" in low || "needsbinding" in low ||
@@ -159,13 +167,22 @@ object FailureClassifier {
             )
         }
 
-        // 7. Configuration error (invalid URL, model not found, bad effort/tier, invalid header/region).
+        // 7. Configuration error (invalid URL, model not found, bad effort/tier, invalid header/region, tool schema).
         if (isConfiguration(low, kindLow)) {
+            val isSchema = "tool_schema_excluded" in low || "function_declarations" in low || "unknown name" in low || "cannot find field" in low
             return Classification(
                 cause = CauseClass.Configuration,
                 confidence = EvidenceConfidence.Confirmed,
-                summary = "Configuration value is invalid or rejected by the target (URL, model ID, reasoning effort, service tier, region, or required field).",
-                suggestedFix = "Inspect the relevant setting via settings_get and correct it via settings_set.",
+                summary = if (isSchema) {
+                    "An MCP or external tool schema was rejected by the model provider (unsupported JSON Schema field or format)."
+                } else {
+                    "Configuration value is invalid or rejected by the target (URL, model ID, reasoning effort, service tier, region, or required field)."
+                },
+                suggestedFix = if (isSchema) {
+                    "Inspect the offending MCP server via diag_connection or disable/filter it via settings_set."
+                } else {
+                    "Inspect the relevant setting via settings_get and correct it via settings_set."
+                },
             )
         }
 
@@ -258,6 +275,8 @@ object FailureClassifier {
             "illegalheader" in low || "请求头含有无法使用的字符" in low ||
             "contexttoolong" in low || "超出模型上下文" in low ||
             "invalid location" in low || "project_id" in low && "missing" in low ||
+            "tool_schema_excluded" in low || "function_declarations" in low ||
+            ("unknown name" in low && "cannot find field" in low) ||
             kind == "configuration" || kind == "config"
 
     private fun isServerDown(low: String, kind: String): Boolean =

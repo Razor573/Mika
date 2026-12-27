@@ -90,7 +90,7 @@ object ModelHttp {
     /** 各家错误映射认不出具体原因时的收尾:5xx 是服务端错,其余 >= 400 带上错误详情,不是错误码就是回复读不懂。 */
     fun fallback(status: Int, body: String): ModelError = when {
         status in 500..599 -> ModelError.Server(status)
-        status >= 400 -> ModelError.Server(status, ModelAccessErrors.detail(body))
+        status >= 400 -> ModelError.Server(status, ModelAccessErrors.detail(body), ModelAccessErrors.diagnosticDetail(body))
         else -> ModelError.BadResponse("HTTP $status ${body.takeWhole(200)}")
     }
 

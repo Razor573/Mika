@@ -230,5 +230,23 @@ class McpOAuthTest {
         }
     }
 
+    @Test fun missingRegistrationEndpointReportsClearErrorNamingRegistrationEndpoint() = runBlocking {
+        val oauth = McpOAuth(OkHttpClient())
+        val meta = McpOAuthServer(
+            authorizationEndpoint = "https://github.com/login/oauth/authorize".toUrl(),
+            tokenEndpoint = "https://github.com/login/oauth/access_token".toUrl(),
+            registrationEndpoint = null,
+            resource = "https://api.githubcopilot.com/mcp/".toUrl(),
+        )
+        val error = runCatching {
+            oauth.register(meta, "http://127.0.0.1:7777/auth/callback")
+        }.exceptionOrNull()
+        assertTrue(error is McpOAuthException)
+        val msg = error!!.message.orEmpty()
+        assertTrue("Expected error code prefix: $msg", msg.contains("oauth_registration_unsupported"))
+        assertTrue("Expected explicit registration_endpoint mention: $msg", msg.contains("registration_endpoint"))
+        assertTrue("Expected token guidance: $msg", msg.contains("personal access token", ignoreCase = true))
+    }
+
     private fun String.toUrl() = toHttpUrl()
 }
