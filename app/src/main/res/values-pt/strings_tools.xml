@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">Atualizar descrição da pasta</string>
     <string name="tool_search_settings">Pesquisar configurações</string>
     <string name="tool_get_setting">Ler configuração</string>
+    <string name="tool_diag_health">Verificar saúde do Mika</string>
+    <string name="tool_diag_failures">Listar falhas recentes</string>
+    <string name="tool_diag_run">Diagnosticar execução</string>
+    <string name="tool_diag_logs">Pesquisar logs do Mika</string>
+    <string name="tool_diag_connection">Diagnosticar conexão</string>
+    <string name="tool_diag_config_snapshot">Ler instantâneo de configuração</string>
 </resources>

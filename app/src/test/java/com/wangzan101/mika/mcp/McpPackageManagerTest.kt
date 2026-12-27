@@ -265,4 +265,66 @@ class McpPackageManagerTest {
         assertTrue(s.test(config).isSuccess)
         assertEquals(listOf("/opt/mika/mcp-cache/npm-server-filesystem-1.0.0/node_modules/.bin/mcp-server-filesystem"), launchedArgv)
     }
+
+    @Test fun fetchPresetSetsPythonPathAndEverythingDropsLegacyWorkspaceArg() = runBlocking {
+        val fetchPreset = McpPreset(
+            id = "fetch", name = "Fetch", summary = McpCopy(mapOf("en" to "Fetch")),
+            category = "web", transport = "stdio", auth = "none",
+            command = listOf("mcp-server-fetch"),
+            packageSpec = McpPackageSpec("pypi", "mcp-server-fetch", "2026.11.18", "https://pypi.org/project/mcp-server-fetch/"),
+            officialSource = "https://pypi.org/project/mcp-server-fetch/",
+        )
+        // Legacy saved snapshot that still has the buggy /workspace arg on Everything.
+        val legacyEverything = McpPreset(
+            id = "everything", name = "Everything", summary = McpCopy(mapOf("en" to "Everything")),
+            category = "files", transport = "stdio", auth = "none",
+            command = listOf("mcp-server-everything", "/workspace"),
+            packageSpec = McpPackageSpec("npm", "@modelcontextprotocol/server-everything", "2.3.1", "https://www.npmjs.com/package/@modelcontextprotocol/server-everything"),
+            officialSource = "https://www.npmjs.com/package/@modelcontextprotocol/server-everything",
+        )
+        val catalog = McpCatalog(McpCatalog.CurrentFormatVersion, listOf(fetchPreset, legacyEverything))
+        val port = FakePort()
+        var lastArgv: List<String>? = null
+        var lastEnv: Map<String, String>? = null
+        val launcher = McpStdioLauncher { _, argv, env -> lastArgv = argv; lastEnv = env; stdioProcess() }
+        val store = McpServerStore(tmp.root, ReverseCipher(), OkHttpClient(), stdio = launcher, catalog = catalog, packageProvisioner = McpPackageManager(port))
+
+        // Fetch: installs with --no-cache-dir and launches with PYTHONPATH pointing to its local site-packages.
+        val fetchCfg = store.presetConfig("fetch", emptyMap()).getOrThrow()
+        store.add(fetchCfg).getOrThrow()
+        store.acceptPackage(fetchPreset.packageSpec!!)
+        assertTrue(store.test(fetchCfg).isSuccess)
+        assertEquals(
+            "/opt/mika/mcp-cache/pypi-mcp-server-fetch-2026.11.18/lib/python3.12/site-packages",
+            lastEnv?.get("PYTHONPATH"),
+        )
+        assertTrue(port.runs.any { it.firstOrNull() == "python3" && "--no-cache-dir" in it })
+
+        // Everything with legacy /workspace snapshot: launcher sanitizes non-transport arg to `stdio`.
+        val evCfg = store.presetConfig("everything", emptyMap()).getOrThrow()
+        store.add(evCfg).getOrThrow()
+        store.acceptPackage(legacyEverything.packageSpec!!)
+        assertTrue(store.test(evCfg).isSuccess)
+        assertEquals(
+            listOf(
+                "/opt/mika/mcp-cache/npm-_modelcontextprotocol_server-everything-2.3.1/node_modules/.bin/mcp-server-everything",
+                "stdio",
+            ),
+            lastArgv,
+        )
+        assertFalse("must never pass /workspace to everything", lastArgv.orEmpty().contains("/workspace"))
+        assertTrue("npm preset sets NODE_PATH", lastEnv?.get("NODE_PATH")?.endsWith("/node_modules") == true)
+
+        // Edited command on preset-backed server is respected rather than silently overwritten by snapshot.
+        val edited = fetchCfg.copy(command = "mcp-server-fetch --ignore-robots-txt")
+        store.update(edited).getOrThrow()
+        assertTrue(store.test(edited).isSuccess)
+        assertEquals(
+            listOf(
+                "/opt/mika/mcp-cache/pypi-mcp-server-fetch-2026.11.18/bin/mcp-server-fetch",
+                "--ignore-robots-txt",
+            ),
+            lastArgv,
+        )
+    }
 }

@@ -185,6 +185,24 @@ LABELS = {
     "channel": {"en": "Channel", "zh": "频道", "zh-Hant": "頻道", "ar": "القناة", "fa": "کانال",
                 "ja": "チャンネル", "ko": "채널", "es": "Canal", "pt": "Canal", "ru": "Канал",
                 "id": "Kanal", "tr": "Kanal", "vi": "Kênh"},
+    "team_id": {"en": "Team ID", "zh": "团队 ID", "zh-Hant": "團隊 ID", "ar": "معرّف الفريق", "fa": "شناسه تیم",
+                "ja": "チーム ID", "ko": "팀 ID", "es": "ID de equipo", "pt": "ID da equipe", "ru": "ID команды",
+                "id": "ID tim", "tr": "Ekip kimliği", "vi": "ID nhóm"},
+    "host": {"en": "Host", "zh": "主机", "zh-Hant": "主機", "ar": "المضيف", "fa": "میزبان",
+             "ja": "ホスト", "ko": "호스트", "es": "Host", "pt": "Host", "ru": "Хост",
+             "id": "Host", "tr": "Sunucu", "vi": "Máy chủ"},
+    "port": {"en": "Port", "zh": "端口", "zh-Hant": "連接埠", "ar": "المنفذ", "fa": "درگاه",
+             "ja": "ポート", "ko": "포트", "es": "Puerto", "pt": "Porta", "ru": "Порт",
+             "id": "Port", "tr": "Port", "vi": "Cổng"},
+    "username": {"en": "Username", "zh": "用户名", "zh-Hant": "使用者名稱", "ar": "اسم المستخدم", "fa": "نام کاربری",
+                 "ja": "ユーザー名", "ko": "사용자 이름", "es": "Usuario", "pt": "Usuário", "ru": "Имя пользователя",
+                 "id": "Nama pengguna", "tr": "Kullanıcı adı", "vi": "Tên người dùng"},
+    "password": {"en": "Password", "zh": "密码", "zh-Hant": "密碼", "ar": "كلمة المرور", "fa": "گذرواژه",
+                 "ja": "パスワード", "ko": "비밀번호", "es": "Contraseña", "pt": "Senha", "ru": "Пароль",
+                 "id": "Kata sandi", "tr": "Parola", "vi": "Mật khẩu"},
+    "database": {"en": "Database", "zh": "数据库", "zh-Hant": "資料庫", "ar": "قاعدة البيانات", "fa": "پایگاه داده",
+                 "ja": "データベース", "ko": "데이터베이스", "es": "Base de datos", "pt": "Banco de dados", "ru": "База данных",
+                 "id": "Basis data", "tr": "Veritabanı", "vi": "Cơ sở dữ liệu"},
 }
 
 # --- Uyghur (Arabic script, and Latin script / ULY), keyed by the English text ---
@@ -225,6 +243,12 @@ UYGHUR = {
     "Project": ("تۈر", "Tür"),
     "Repository": ("ئامبار", "Ambar"),
     "Channel": ("قانال", "Qanal"),
+    "Team ID": ("گۇرۇپپا ID", "Guruppa ID"),
+    "Host": ("مۇلازىمېتىر", "Mulazimëtir"),
+    "Port": ("ئېغىز", "Ëghiz"),
+    "Username": ("ئىشلەتكۈچى ئىسمى", "Ishletküchi ismi"),
+    "Password": ("پارول", "Parol"),
+    "Database": ("ساندان", "Sandan"),
 }
 for _text in list(SUMMARIES.values()) + list(LABELS.values()):
     _text["ug"], _text["ug-Latn"] = UYGHUR[_text["en"]]
@@ -269,7 +293,7 @@ SERVICES = [
           "npm", "@modelcontextprotocol/server-sequential-thinking", "2.2.0"),
     stdio("everything", "Everything", "files", "mcp-server-everything",
           "https://www.npmjs.com/package/@modelcontextprotocol/server-everything", "files",
-          "npm", "@modelcontextprotocol/server-everything", "2.3.1", args=["/workspace"]),
+          "npm", "@modelcontextprotocol/server-everything", "2.3.1"),
     stdio("postgres", "PostgreSQL", "database", "mcp-server-postgres",
           "https://www.npmjs.com/package/@modelcontextprotocol/server-postgres", "database",
           "npm", "@modelcontextprotocol/server-postgres", "0.6.2", auth="fields",
@@ -291,7 +315,10 @@ SERVICES = [
     stdio("slack", "Slack", "chat", "mcp-server-slack",
           "https://www.npmjs.com/package/@modelcontextprotocol/server-slack", "chat",
           "npm", "@modelcontextprotocol/server-slack", "2025.4.25", auth="fields",
-          fields=[("token", True, True, "env", "SLACK_BOT_TOKEN", "token")]),
+          fields=[
+              ("token", True, True, "env", "SLACK_BOT_TOKEN", "token"),
+              ("team_id", False, True, "env", "SLACK_TEAM_ID", "team_id"),
+          ]),
     stdio("playwright", "Playwright", "browser", "playwright-mcp-server",
           "https://www.npmjs.com/package/@executeautomation/playwright-mcp-server", "browser",
           "npm", "@executeautomation/playwright-mcp-server", "1.0.12"),
@@ -309,7 +336,16 @@ SERVICES = [
           "pypi", "mcp-server-sqlite", "2025.4.25"),
 
     stdio("mariadb", "MariaDB", "database", "mcp-server-mariadb", "https://pypi.org/project/mcp-server-mariadb/", "database", "pypi", "mcp-server-mariadb", "0.1.2"),
-    stdio("mysql", "MySQL", "database", "mcp-server-mysql", "https://pypi.org/project/mcp-server-mysql/", "database", "pypi", "mcp-server-mysql", "0.1.4"),
+    stdio("mysql", "MySQL", "database", "mcp-server-mysql",
+          "https://pypi.org/project/mcp-server-mysql/", "database",
+          "pypi", "mcp-server-mysql", "0.1.4", auth="fields",
+          fields=[
+              ("host", False, True, "env", "MYSQL_HOST", "host"),
+              ("port", False, True, "env", "MYSQL_PORT", "port"),
+              ("user", False, True, "env", "MYSQL_USER", "username"),
+              ("password", True, True, "env", "MYSQL_PASSWORD", "password"),
+              ("database", False, True, "env", "MYSQL_DATABASE", "database"),
+          ]),
     stdio("docker", "Docker", "ci", "mcp-server-docker", "https://pypi.org/project/mcp-server-docker/", "ci", "pypi", "mcp-server-docker", "0.3.0"),
     stdio("kubernetes", "Kubernetes", "cloud", "mcp-server-kubernetes", "https://pypi.org/project/mcp-server-kubernetes/", "cloud", "pypi", "mcp-server-kubernetes", "0.1.6"),
 

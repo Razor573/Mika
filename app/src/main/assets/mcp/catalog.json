@@ -129,8 +129,7 @@
    "auth": "none",
    "officialSource": "https://www.npmjs.com/package/@modelcontextprotocol/server-everything",
    "command": [
-    "mcp-server-everything",
-    "/workspace"
+    "mcp-server-everything"
    ],
    "packageSpec": {
     "ecosystem": "npm",
@@ -444,6 +443,30 @@
      "required": true,
      "target": "env",
      "name": "SLACK_BOT_TOKEN"
+    },
+    {
+     "id": "team_id",
+     "label": {
+      "en": "Team ID",
+      "zh": "团队 ID",
+      "zh-Hant": "團隊 ID",
+      "ar": "معرّف الفريق",
+      "fa": "شناسه تیم",
+      "ja": "チーム ID",
+      "ko": "팀 ID",
+      "es": "ID de equipo",
+      "pt": "ID da equipe",
+      "ru": "ID команды",
+      "id": "ID tim",
+      "tr": "Ekip kimliği",
+      "vi": "ID nhóm",
+      "ug": "گۇرۇپپا ID",
+      "ug-Latn": "Guruppa ID"
+     },
+     "secret": false,
+     "required": true,
+     "target": "env",
+     "name": "SLACK_TEAM_ID"
     }
    ]
   },
@@ -673,7 +696,7 @@
    },
    "category": "database",
    "transport": "stdio",
-   "auth": "none",
+   "auth": "fields",
    "officialSource": "https://pypi.org/project/mcp-server-mysql/",
    "command": [
     "mcp-server-mysql"
@@ -683,7 +706,129 @@
     "name": "mcp-server-mysql",
     "version": "0.1.4",
     "source": "https://pypi.org/project/mcp-server-mysql/"
-   }
+   },
+   "fields": [
+    {
+     "id": "host",
+     "label": {
+      "en": "Host",
+      "zh": "主机",
+      "zh-Hant": "主機",
+      "ar": "المضيف",
+      "fa": "میزبان",
+      "ja": "ホスト",
+      "ko": "호스트",
+      "es": "Host",
+      "pt": "Host",
+      "ru": "Хост",
+      "id": "Host",
+      "tr": "Sunucu",
+      "vi": "Máy chủ",
+      "ug": "مۇلازىمېتىر",
+      "ug-Latn": "Mulazimëtir"
+     },
+     "secret": false,
+     "required": true,
+     "target": "env",
+     "name": "MYSQL_HOST"
+    },
+    {
+     "id": "port",
+     "label": {
+      "en": "Port",
+      "zh": "端口",
+      "zh-Hant": "連接埠",
+      "ar": "المنفذ",
+      "fa": "درگاه",
+      "ja": "ポート",
+      "ko": "포트",
+      "es": "Puerto",
+      "pt": "Porta",
+      "ru": "Порт",
+      "id": "Port",
+      "tr": "Port",
+      "vi": "Cổng",
+      "ug": "ئېغىز",
+      "ug-Latn": "Ëghiz"
+     },
+     "secret": false,
+     "required": true,
+     "target": "env",
+     "name": "MYSQL_PORT"
+    },
+    {
+     "id": "user",
+     "label": {
+      "en": "Username",
+      "zh": "用户名",
+      "zh-Hant": "使用者名稱",
+      "ar": "اسم المستخدم",
+      "fa": "نام کاربری",
+      "ja": "ユーザー名",
+      "ko": "사용자 이름",
+      "es": "Usuario",
+      "pt": "Usuário",
+      "ru": "Имя пользователя",
+      "id": "Nama pengguna",
+      "tr": "Kullanıcı adı",
+      "vi": "Tên người dùng",
+      "ug": "ئىشلەتكۈچى ئىسمى",
+      "ug-Latn": "Ishletküchi ismi"
+     },
+     "secret": false,
+     "required": true,
+     "target": "env",
+     "name": "MYSQL_USER"
+    },
+    {
+     "id": "password",
+     "label": {
+      "en": "Password",
+      "zh": "密码",
+      "zh-Hant": "密碼",
+      "ar": "كلمة المرور",
+      "fa": "گذرواژه",
+      "ja": "パスワード",
+      "ko": "비밀번호",
+      "es": "Contraseña",
+      "pt": "Senha",
+      "ru": "Пароль",
+      "id": "Kata sandi",
+      "tr": "Parola",
+      "vi": "Mật khẩu",
+      "ug": "پارول",
+      "ug-Latn": "Parol"
+     },
+     "secret": true,
+     "required": true,
+     "target": "env",
+     "name": "MYSQL_PASSWORD"
+    },
+    {
+     "id": "database",
+     "label": {
+      "en": "Database",
+      "zh": "数据库",
+      "zh-Hant": "資料庫",
+      "ar": "قاعدة البيانات",
+      "fa": "پایگاه داده",
+      "ja": "データベース",
+      "ko": "데이터베이스",
+      "es": "Base de datos",
+      "pt": "Banco de dados",
+      "ru": "База данных",
+      "id": "Basis data",
+      "tr": "Veritabanı",
+      "vi": "Cơ sở dữ liệu",
+      "ug": "ساندان",
+      "ug-Latn": "Sandan"
+     },
+     "secret": false,
+     "required": true,
+     "target": "env",
+     "name": "MYSQL_DATABASE"
+    }
+   ]
   },
   {
    "id": "docker",

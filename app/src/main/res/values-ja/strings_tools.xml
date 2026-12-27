@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">フォルダの説明を更新</string>
     <string name="tool_search_settings">設定を検索</string>
     <string name="tool_get_setting">設定を確認</string>
+    <string name="tool_diag_health">Mika の状態を確認</string>
+    <string name="tool_diag_failures">最近の失敗を確認</string>
+    <string name="tool_diag_run">実行を診断</string>
+    <string name="tool_diag_logs">Mika ログを検索</string>
+    <string name="tool_diag_connection">接続を診断</string>
+    <string name="tool_diag_config_snapshot">設定スナップショットを取得</string>
 </resources>

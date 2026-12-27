@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.cap.mcp
 
+import com.wangzan101.mika.core.run.record.Redactor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -152,8 +153,9 @@ class StdioMcpEndpoint private constructor(
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             val pending = ConcurrentHashMap<Long, CompletableDeferred<JsonObject>>()
             val link = McpLinkState()
-            scope.launch { readMessages(process.stdout, pending, link) }
-            scope.launch { drainQuietly(process.stderr) }
+            val stderrTail = StderrTail()
+            val stderrJob = scope.launch { drainStderr(process.stderr, stderrTail) }
+            scope.launch { readMessages(process.stdout, pending, link, stderrTail, stderrJob) }
             try {
                 val ids = AtomicLong(0)
                 suspend fun write(text: String) {
@@ -223,10 +225,31 @@ class StdioMcpEndpoint private constructor(
             }
         }
 
+        private const val MAX_STDERR_CHARS = 1600
+
+        /** Bounded, secret-redacted stderr tail kept so startup crashes surface their real error. */
+        private class StderrTail {
+            private val buf = StringBuilder()
+
+            @Synchronized fun appendLine(line: String) {
+                val clean = Redactor.text(line).trim()
+                if (clean.isEmpty()) return
+                if (buf.isNotEmpty()) buf.append('\n')
+                buf.append(clean)
+                if (buf.length > MAX_STDERR_CHARS) {
+                    buf.delete(0, buf.length - MAX_STDERR_CHARS)
+                }
+            }
+
+            @Synchronized fun summary(): String = buf.toString().trim()
+        }
+
         private suspend fun readMessages(
             input: InputStream,
             pending: ConcurrentHashMap<Long, CompletableDeferred<JsonObject>>,
             link: McpLinkState,
+            stderrTail: StderrTail,
+            stderrJob: kotlinx.coroutines.Job,
         ) {
             try {
                 val reader = input.bufferedReader(Charsets.UTF_8)
@@ -239,7 +262,12 @@ class StdioMcpEndpoint private constructor(
                     val id = (message["id"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: continue
                     pending.remove(id)?.complete(message)
                 }
-                throw McpClientException("MCP stdio server closed its output")
+                // Give stderr reader a brief moment to flush crash lines before closing.
+                withTimeoutOrNull(150L) { stderrJob.join() }
+                val detail = stderrTail.summary()
+                val msg = if (detail.isNotEmpty()) "MCP stdio server closed its output: $detail"
+                else "MCP stdio server closed its output"
+                throw McpClientException(msg)
             } catch (e: Throwable) {
                 // 先记「已断」再让挂起中的请求失败:之后的请求不会再挂上去干等
                 link.markLost(e)
@@ -248,10 +276,13 @@ class StdioMcpEndpoint private constructor(
             }
         }
 
-        private suspend fun drainQuietly(input: InputStream) {
+        private suspend fun drainStderr(input: InputStream, tail: StderrTail) {
             runCatching {
                 val reader = input.bufferedReader(Charsets.UTF_8)
-                while (readLine(reader) != null) Unit
+                while (true) {
+                    val line = readLine(reader) ?: break
+                    tail.appendLine(line)
+                }
             }
         }
 

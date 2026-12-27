@@ -5,6 +5,12 @@ import com.wangzan101.mika.core.cap.sandbox.SandboxPort
 import com.wangzan101.mika.core.workspace.SandboxError
 import com.wangzan101.mika.core.workspace.SandboxPaths
 
+/** Prepared stdio package result: executable directory plus runtime environment (e.g. PYTHONPATH / NODE_PATH). */
+data class McpPreparedPackage(
+    val prefix: List<String>,
+    val environment: Map<String, String> = emptyMap(),
+)
+
 /**
  * stdio 包的安装与缓存:安装到工作区受控缓存,返回安装后可执行文件所在目录的 argv 前缀,
  * 不执行 MCP 服务本身。调用方把前缀与预设声明的 argv 拼成最终命令。
@@ -19,6 +25,10 @@ interface McpPackageProvisioner {
      * `mcp_package_consent`;下载/安装失败抛可重试的 `mcp_package_install_failed`。
      */
     suspend fun prepare(workspace: String, spec: McpPackageSpec, confirmed: Boolean): List<String>
+
+    /** Prepare package and also return runtime environment required to import its local modules (e.g. PYTHONPATH). */
+    suspend fun preparePackage(workspace: String, spec: McpPackageSpec, confirmed: Boolean): McpPreparedPackage =
+        McpPreparedPackage(prefix = prepare(workspace, spec, confirmed))
 }
 
 class McpPackageManager(
@@ -49,6 +59,31 @@ class McpPackageManager(
         return prefix(spec, cache)
     }
 
+    override suspend fun preparePackage(workspace: String, spec: McpPackageSpec, confirmed: Boolean): McpPreparedPackage {
+        val binPrefix = prepare(workspace, spec, confirmed)
+        val cache = cacheDir(spec)
+        val env = when (spec.ecosystem) {
+            "pypi" -> mapOf("PYTHONPATH" to pypiSitePackages(workspace, cache))
+            "npm" -> mapOf("NODE_PATH" to "$cache/node_modules")
+            else -> emptyMap()
+        }
+        return McpPreparedPackage(prefix = binPrefix, environment = env)
+    }
+
+    private suspend fun pypiSitePackages(workspace: String, cache: String): String {
+        val script = "for d in \"\$1\"/lib/python*/site-packages \"\$1\"/lib64/python*/site-packages; do [ -d \"\$d\" ] && printf '%s\\n' \"\$d\"; done"
+        val res = runCatching {
+            port.run(workspace, listOf("sh", "-c", script, "_", cache), null, PROBE_TIMEOUT_MS) {}
+        }.getOrNull()
+        val found = res?.takeIf { it.exitCode == 0 }?.output.orEmpty()
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.startsWith("$cache/") }
+            .distinct()
+            .toList()
+        return if (found.isNotEmpty()) found.joinToString(":") else "$cache/lib/$DEFAULT_PYTHON_DIR/site-packages"
+    }
+
     private suspend fun probe(workspace: String, argv: List<String>): Boolean =
         port.run(workspace, argv, null, PROBE_TIMEOUT_MS) {}.exitCode == 0
 
@@ -60,7 +95,7 @@ class McpPackageManager(
 
     private fun installArgv(spec: McpPackageSpec, cache: String): List<String> = when (spec.ecosystem) {
         "npm" -> listOf("npm", "install", "${spec.name}@${spec.version}", "--ignore-scripts", "--no-audit", "--no-fund", "--no-save", "--prefix", cache)
-        "pypi" -> listOf("python3", "-m", "pip", "install", "${spec.name}==${spec.version}", "--only-binary=:all:", "--prefix", cache)
+        "pypi" -> listOf("python3", "-m", "pip", "install", "${spec.name}==${spec.version}", "--no-cache-dir", "--only-binary=:all:", "--prefix", cache)
         else -> emptyList()
     }
 
@@ -82,6 +117,7 @@ class McpPackageManager(
     }
 
     private companion object {
+        const val DEFAULT_PYTHON_DIR = "python3.12"
         const val PROBE_TIMEOUT_MS = 15_000L
         const val CLEANUP_TIMEOUT_MS = 30_000L
         const val INSTALL_TIMEOUT_MS = 5 * 60_000L

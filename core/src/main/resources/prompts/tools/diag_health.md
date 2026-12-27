@@ -1,0 +1,1 @@
+Check Mika's overall health across providers, MCP servers, channels, accessibility and helper, pairing, permissions, schedules, storage, battery, pause state, crashes, and recent failures. Returns green, degraded, or broken per subsystem with evidence. Read-only.

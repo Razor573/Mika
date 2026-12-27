@@ -18,11 +18,18 @@ object Redactor {
 
     private val SK_KEY = Regex("""\bsk-[A-Za-z0-9_\-]{16,}""")
     private val BEARER = Regex("""\bBearer\s+[A-Za-z0-9._~+/=\-]{8,}""")
+    private val BASIC_AUTH = Regex("""\bBasic\s+[A-Za-z0-9+/=]{8,}""")
     private val GOOGLE_KEY = Regex("""\bAIza[0-9A-Za-z_\-]{30,}""")
     /** Google 新格式的认证 Key:`AQ.` 开头,后面一长串 base64url 字符。 */
     private val GOOGLE_AUTH_KEY = Regex("""\bAQ\.[0-9A-Za-z_\-]{20,}""")
     private val GITHUB_TOKEN = Regex("""\bgh[pousr]_[A-Za-z0-9]{20,}""")
+    private val SLACK_TOKEN = Regex("""\b(?:xox[baprs]|xapp)-[A-Za-z0-9\-]{10,}""")
+    private val PYPI_TOKEN = Regex("""\bpypi-Ag[A-Za-z0-9_\-]{20,}""")
     private val PEM_PRIVATE_KEY = Regex("""-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----""")
+    private val URL_CREDS = Regex("""\b(https?|socks5h?|postgresql|postgres|mysql|mariadb|redis|mongodb)://[^\s:@/]+:[^\s@/]+@""", RegexOption.IGNORE_CASE)
+    private val INLINE_SECRET_PAIR = Regex(
+        """(?i)\b(api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|bot[_-]?token|client[_-]?secret|private[_-]?key|x-api-key|database_url)\b(\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|not\s+set|key\s+(?:set|missing|replaced|rejected)|[^\s&,;}\]]+)""",
+    )
 
     /** [secretField]:端口报告这次输入的目标是密码框。 */
     /** [verb]:调用的工具做的动作(不认识的工具为 null)。 */
@@ -97,7 +104,18 @@ object Redactor {
         }
         Verb.HandToUser -> if ("userNote" in content) JsonObject(content + ("userNote" to JsonPrimitive(MASK))) else content
         Verb.PhoneCommand -> if ("output" in content) JsonObject(content + ("output" to JsonPrimitive(MASK))) else content
+        Verb.DiagHealth, Verb.DiagFailures, Verb.DiagRun, Verb.DiagLogs, Verb.DiagConnection, Verb.DiagConfigSnapshot ->
+            redactJsonObject(content)
         else -> content
+    }
+
+    private fun redactJsonObject(o: JsonObject): JsonObject =
+        JsonObject(o.mapValues { (_, v) -> redactJsonElement(v) })
+
+    private fun redactJsonElement(el: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (el) {
+        is JsonPrimitive -> if (el.isString) JsonPrimitive(text(el.content)) else el
+        is JsonObject -> redactJsonObject(el)
+        is JsonArray -> JsonArray(el.map(::redactJsonElement))
     }
 
     private fun noticeOutcomeMasked(o: JsonObject): JsonObject =
@@ -143,10 +161,28 @@ object Redactor {
         }
     }
 
+    private val SAFE_SECRET_STATUS = setOf(
+        "***", "set", "not set", "key set", "key replaced", "missing", "rejected",
+        "key missing", "key rejected", "none", "empty", "true", "false", "null", "configured", "<redacted>",
+    )
+
     fun text(s: String): String {
         var out = PEM_PRIVATE_KEY.replace(s, MASK)
-        for (re in listOf(SK_KEY, GOOGLE_KEY, GOOGLE_AUTH_KEY, GITHUB_TOKEN)) out = re.replace(out, MASK)
-        return BEARER.replace(out, "Bearer $MASK")
+        for (re in listOf(SK_KEY, GOOGLE_KEY, GOOGLE_AUTH_KEY, GITHUB_TOKEN, SLACK_TOKEN, PYPI_TOKEN)) {
+            out = re.replace(out, MASK)
+        }
+        out = BEARER.replace(out, "Bearer $MASK")
+        out = BASIC_AUTH.replace(out, "Basic $MASK")
+        out = URL_CREDS.replace(out) { m -> "${m.groupValues[1]}://$MASK@" }
+        out = INLINE_SECRET_PAIR.replace(out) { m ->
+            val rawVal = m.groupValues[3]
+            val unquoted = rawVal.trim().trim('"', '\'').lowercase()
+            if (unquoted in SAFE_SECRET_STATUS || unquoted.isEmpty() || unquoted.startsWith("$") || unquoted.startsWith("<")) m.value
+            else if (rawVal.startsWith("\"") && rawVal.endsWith("\"")) "${m.groupValues[1]}${m.groupValues[2]}\"$MASK\""
+            else if (rawVal.startsWith("'") && rawVal.endsWith("'")) "${m.groupValues[1]}${m.groupValues[2]}'$MASK'"
+            else "${m.groupValues[1]}${m.groupValues[2]}$MASK"
+        }
+        return out
     }
 
     // ---------- 网页网络数据 ----------

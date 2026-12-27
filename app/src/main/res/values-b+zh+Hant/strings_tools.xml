@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">更新目錄說明</string>
     <string name="tool_search_settings">搜尋設定</string>
     <string name="tool_get_setting">讀取設定</string>
+    <string name="tool_diag_health">檢查運行健康狀態</string>
+    <string name="tool_diag_failures">檢視近期失敗記錄</string>
+    <string name="tool_diag_run">診斷任務運行</string>
+    <string name="tool_diag_logs">檢索 Mika 日誌</string>
+    <string name="tool_diag_connection">診斷連線狀態</string>
+    <string name="tool_diag_config_snapshot">讀取設定快照</string>
 </resources>

@@ -45,9 +45,10 @@ internal fun allowsDeviceFiles(runSpec: RunSpec): Boolean {
 internal fun allowsFolderGrants(status: SandboxStatus, runSpec: RunSpec) =
     status !is SandboxStatus.Unsupported && allowsDeviceFiles(runSpec)
 
-/** Owner-only self-configuration gate: child tasks, non-owner channels, remote MCP, read-only, and condition checks do not get selfConfig. */
+/** Owner-only self-configuration & self-debugging gate: child tasks, guest/non-owner channels, remote MCP, read-only, and condition checks do not get selfConfig/selfDiag. */
 internal fun allowsSelfConfig(runSpec: RunSpec, conditionCheck: Boolean): Boolean =
     !conditionCheck && runSpec.provenance.ownerTask &&
+        !runSpec.guest &&
         runSpec.provenance.origin != RunOrigin.Child &&
         runSpec.provenance.origin != RunOrigin.Mcp &&
         !runSpec.readOnly
@@ -166,6 +167,10 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
             resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
     } else null
+    val ownerSelfConfig = if (allowsSelfConfig(runSpec, conditionCheck)) {
+        com.wangzan101.mika.settings.SelfConfigImpl.full(service, key)
+    } else null
+    val ownerSelfDiag = ownerSelfConfig?.let { com.wangzan101.mika.diag.SelfDiagImpl.full(service, it) }
     val tools = toolDispatcher(accessedPhone, model.capabilities.vision, catalog, recordFrames = true,
         vision = visionService,
         phoneData = (service.application as MikaApp).phoneData.takeIf { !conditionCheck },
@@ -181,8 +186,9 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         phoneCalls = (service.application as MikaApp).callPort.takeIf {
             !conditionCheck && (service.application as MikaApp).calls.settings.state.value.enabled
         },
-        // Full settings registry for owner chat tasks (enforces validation, confirmation, secret redaction, and guardrails).
-        selfConfig = if (allowsSelfConfig(runSpec, conditionCheck)) com.wangzan101.mika.settings.SelfConfigImpl.full(service, key) else null,
+        // Full settings registry and self-debugging diagnostics for owner chat tasks only.
+        selfConfig = ownerSelfConfig,
+        selfDiag = ownerSelfDiag,
         stableRefs = true, inlineScreen = true,
         adaptiveVision = true,
         deepLinks = speed.deepLinks, memory = memory, profile = if (memory != null) memoryRuntime.profile() else null,

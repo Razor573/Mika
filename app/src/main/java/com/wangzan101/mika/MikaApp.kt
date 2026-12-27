@@ -206,6 +206,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
 
     /** Local audit trail of chat self-configuration changes (secrets excluded; Phase 2 diagnostics builds on this). */
     val configAuditLog by lazy { com.wangzan101.mika.settings.SettingsAuditLog.get(this) }
+
+    /** Minimal one-time proactive surfacing state for broken subsystems in owner chat (never auto-modifies settings). */
+    val proactiveHealthNotice = com.wangzan101.mika.core.self.ProactiveHealthNotice()
     override val tabBudget get() = resources.tabBudget
 
     /** 任务结束后留在后台接着运行的那一页;关掉时在来源对话那一轮记下原因(对话页那一轮下面显示「后台网页已关闭」)。 */

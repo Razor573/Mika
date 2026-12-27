@@ -203,17 +203,25 @@ internal suspend fun TaskRun.assemblePrompt(a: RunAssembly, priorTurns: List<Tur
         val owner = (service.application as MikaApp).channels.runtimeFor(peer.channelId)?.isOwnerSender(peer) == true
         SystemPrompt.inGroup(promptWithPersona, owner, peer.peerId)
     } ?: promptWithPersona
-    val basePrompt = SystemPrompt.withLanguage(withGroup, appLang.tag)
-    // 这一轮用了人格:拼出了人格层,或者只改了称呼;两样都没有就不记
-    val personaLabel = if (persona != null && (personaLayer != null || assistant != PersonaPrompt.DEFAULT_NICKNAME)) {
-        Redactor.text("${persona.name} · v${persona.revision}")
-    } else null
-    val runSpec = RunSpec(RunId(key), goal, conversationId,
+    val langPrompt = SystemPrompt.withLanguage(withGroup, appLang.tag)
+    // Minimal one-time proactive broken-subsystem notice for interactive owner chat (never repeats, never auto-fixes).
+    val app = service.application as MikaApp
+    val prelimSpec = RunSpec(RunId(key), goal, conversationId,
         priorTurns,
         provenance, if (conditionCheck) setOf("web", "sandbox") else null, readOnly = conditionCheck,
         preauthorizedCallNumber = preauthorizedCallNumber,
         // 条件检查只读、不装小应用,限定只给写入的那一次
         miniappScope = miniappScope.takeIf { !conditionCheck }, miniappFeed = miniappFeed.takeIf { !conditionCheck },
         guest = guest, replay = !env.evalHooks.skipReplay)
-    return RunPrompt(userScreens, basePrompt, personaLabel, runSpec)
+    val healthNotice = if (allowsSelfConfig(prelimSpec, conditionCheck) &&
+        env.modelFactory === TaskEnvironment.defaultModelFactory
+    ) {
+        runCatching { app.proactiveHealthNotice.consumeNotice(com.wangzan101.mika.diag.SelfDiagImpl.quickBrokenSubsystems(app)) }.getOrNull()
+    } else null
+    val basePrompt = if (healthNotice != null) "$langPrompt\n\n$healthNotice" else langPrompt
+    // 这一轮用了人格:拼出了人格层,或者只改了称呼;两样都没有就不记
+    val personaLabel = if (persona != null && (personaLayer != null || assistant != PersonaPrompt.DEFAULT_NICKNAME)) {
+        Redactor.text("${persona.name} · v${persona.revision}")
+    } else null
+    return RunPrompt(userScreens, basePrompt, personaLabel, prelimSpec)
 }

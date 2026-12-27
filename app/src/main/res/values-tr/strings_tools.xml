@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">Klasör açıklamasını güncelle</string>
     <string name="tool_search_settings">Ayarlarda ara</string>
     <string name="tool_get_setting">Ayarı oku</string>
+    <string name="tool_diag_health">Mika sağlığını kontrol et</string>
+    <string name="tool_diag_failures">Son hataları listele</string>
+    <string name="tool_diag_run">Çalıştırmayı tanıla</string>
+    <string name="tool_diag_logs">Mika günlüklerinde ara</string>
+    <string name="tool_diag_connection">Bağlantıyı tanıla</string>
+    <string name="tool_diag_config_snapshot">Ayar anlık görüntüsünü oku</string>
 </resources>

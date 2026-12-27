@@ -1,0 +1,1 @@
+Return a safe, secret-redacted snapshot of Mika's current configuration relevant to a domain (models, credentials, mcp, channels, schedules, phone, pause, sandbox, network, all) using the settings registry. Read-only; never exposes secret values.

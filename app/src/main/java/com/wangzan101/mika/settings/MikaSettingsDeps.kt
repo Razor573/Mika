@@ -383,12 +383,16 @@ data class MikaSettingsDeps(
                 val st = rt.state.value
                 val bound = isChannelBound(id)
                 val enabled = bound && st !is ChannelConnectionState.Off && st !is ChannelConnectionState.NeedsBinding
+                val statusText = when (st) {
+                    is ChannelConnectionState.Failed -> "Failed: ${com.wangzan101.mika.core.run.record.Redactor.text(st.message)}"
+                    else -> st::class.simpleName ?: "Unknown"
+                }
                 ChannelInfo(
                     id = id,
                     label = label,
                     bound = bound,
                     enabled = enabled,
-                    status = st::class.simpleName ?: "Unknown",
+                    status = statusText,
                     supportsGroups = supportsGroups(id),
                     groupPolicy = groupPolicy(id),
                 )

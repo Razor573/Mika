@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">Munderije chüshendürüshini yëngilash</string>
     <string name="tool_search_settings">Tengshek izdesh</string>
     <string name="tool_get_setting">Tengshekni oqush</string>
+    <string name="tool_diag_health">Mika saghlamliqini tekshürüsh</string>
+    <string name="tool_diag_failures">Yëqinqi meghlubiyetlerni körüsh</string>
+    <string name="tool_diag_run">Ijra qilishni diagnozlash</string>
+    <string name="tool_diag_logs">Mika xatiriliridin izdesh</string>
+    <string name="tool_diag_connection">Ulinishni diagnozlash</string>
+    <string name="tool_diag_config_snapshot">Tengshek körünüshini oqush</string>
 </resources>

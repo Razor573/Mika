@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">تحديث وصف المجلد</string>
     <string name="tool_search_settings">البحث في الإعدادات</string>
     <string name="tool_get_setting">قراءة الإعداد</string>
+    <string name="tool_diag_health">فحص صحة Mika</string>
+    <string name="tool_diag_failures">عرض الإخفاقات الأخيرة</string>
+    <string name="tool_diag_run">تشخيص عملية تشغيل</string>
+    <string name="tool_diag_logs">البحث في سجلات Mika</string>
+    <string name="tool_diag_connection">تشخيص الاتصال</string>
+    <string name="tool_diag_config_snapshot">قراءة لقطة الإعدادات</string>
 </resources>
