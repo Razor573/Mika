@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.self
 
+import com.wangzan101.mika.core.model.takeWhole
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -112,7 +113,7 @@ class ProactiveHealthNotice {
             return null
         }
         val sorted = broken.sortedBy { it.first }
-        val fingerprint = sorted.joinToString("|") { "${it.first}:${it.second.take(80)}" }
+        val fingerprint = sorted.joinToString("|") { "${it.first}:${it.second.takeWhole(80)}" }
         if (fingerprint == lastFingerprint) return null
         lastFingerprint = fingerprint
         val brief = sorted.take(3).joinToString("; ") { "${it.first} (${it.second})" }
