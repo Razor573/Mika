@@ -122,6 +122,8 @@ class ToolLabels(tools: () -> ToolIndex = ::knownTools, legacy: () -> LegacyName
             Verb.MemorySave to R.string.tool_memory_save,
             Verb.MemoryEdit to R.string.tool_memory_edit,
             Verb.SettingsList to R.string.tool_list_settings,
+            Verb.SettingsSearch to R.string.tool_search_settings,
+            Verb.SettingsGet to R.string.tool_get_setting,
             Verb.SettingsSet to R.string.tool_set_setting,
             Verb.SelfStatus to R.string.tool_mika_status,
             Verb.SelfOpenScreen to R.string.tool_mika_open_screen,

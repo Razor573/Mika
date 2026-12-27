@@ -110,4 +110,6 @@
     <string name="tool_task_memory_timeline">Leer los pasos de una tarea anterior</string>
     <string name="tool_task_memory_step">Leer un paso de una tarea anterior</string>
     <string name="tool_update_directory_description">Actualizar descripción de carpeta</string>
+    <string name="tool_search_settings">Buscar ajustes</string>
+    <string name="tool_get_setting">Leer ajuste</string>
 </resources>

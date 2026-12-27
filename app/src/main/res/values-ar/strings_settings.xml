@@ -229,4 +229,17 @@
     <string name="provider_header_invalid_value">أدخل قيمة ASCII غير فارغة دون فواصل أسطر.</string>
     <string name="provider_custom_headers_saved">تم حفظ الترويسات</string>
     <string name="provider_custom_headers_failed">تعذر حفظ الترويسات. حاول مجددًا.</string>
+    <string name="config_audit_title">سجل تغييرات الإعدادات</string>
+    <string name="config_audit_row_sub">سجل التغييرات التي أجرتها Mika من الدردشة</string>
+    <string name="config_audit_sub">سجل محلي لتغييرات الإعدادات المطلوبة في الدردشة. لا يتم حفظ مفاتيح API أو الأسرار هنا أبداً.</string>
+    <string name="config_audit_empty">لم يتم تسجيل أي تغييرات بعد.</string>
+    <string name="config_audit_recent">التغييرات الأخيرة · %1$d</string>
+    <string name="config_audit_clear">مسح السجل</string>
+    <string name="config_audit_clear_title">مسح سجل تغييرات الإعدادات؟</string>
+    <string name="config_audit_clear_body">سيؤدي هذا إلى حذف السجل المحلي فقط دون تغيير إعداداتك الحالية.</string>
+    <string name="config_audit_applied">تم التطبيق</string>
+    <string name="config_audit_confirmed">مؤكد</string>
+    <string name="config_audit_denied">ملغى</string>
+    <string name="config_audit_blocked">محظور</string>
+    <string name="config_audit_rejected">غير صالح</string>
 </resources>

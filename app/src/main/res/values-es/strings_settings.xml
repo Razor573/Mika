@@ -220,4 +220,17 @@
     <string name="provider_header_invalid_value">Introduce un valor ASCII no vacío y sin saltos de línea.</string>
     <string name="provider_custom_headers_saved">Cabeceras guardadas</string>
     <string name="provider_custom_headers_failed">No se pudieron guardar las cabeceras. Inténtalo de nuevo.</string>
+    <string name="config_audit_title">Registro de cambios de ajustes</string>
+    <string name="config_audit_row_sub">Historial de cambios hechos por Mika desde el chat</string>
+    <string name="config_audit_sub">Registro local de cambios de configuración solicitados en el chat. Nunca se guardan claves API ni secretos.</string>
+    <string name="config_audit_empty">Aún no hay cambios registrados.</string>
+    <string name="config_audit_recent">Cambios recientes · %1$d</string>
+    <string name="config_audit_clear">Borrar historial</string>
+    <string name="config_audit_clear_title">¿Borrar el registro de cambios?</string>
+    <string name="config_audit_clear_body">Esto elimina el historial local de cambios. Tus ajustes actuales no se modificarán.</string>
+    <string name="config_audit_applied">Aplicado</string>
+    <string name="config_audit_confirmed">Confirmado</string>
+    <string name="config_audit_denied">Cancelado</string>
+    <string name="config_audit_blocked">Bloqueado</string>
+    <string name="config_audit_rejected">Inválido</string>
 </resources>

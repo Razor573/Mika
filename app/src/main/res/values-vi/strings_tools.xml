@@ -110,4 +110,6 @@
     <string name="tool_task_memory_timeline">Đọc các bước của tác vụ trước đây</string>
     <string name="tool_task_memory_step">Đọc một bước của tác vụ trước đây</string>
     <string name="tool_update_directory_description">Cập nhật mô tả thư mục</string>
+    <string name="tool_search_settings">Tìm kiếm cài đặt</string>
+    <string name="tool_get_setting">Đọc cài đặt</string>
 </resources>

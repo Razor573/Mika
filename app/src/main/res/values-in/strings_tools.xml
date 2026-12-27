@@ -110,4 +110,6 @@
     <string name="tool_task_memory_timeline">Baca langkah tugas sebelumnya</string>
     <string name="tool_task_memory_step">Baca satu langkah tugas sebelumnya</string>
     <string name="tool_update_directory_description">Perbarui deskripsi folder</string>
+    <string name="tool_search_settings">Cari pengaturan</string>
+    <string name="tool_get_setting">Baca pengaturan</string>
 </resources>

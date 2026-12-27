@@ -343,6 +343,8 @@ fun SettingsScreen(
             pluginsCount = pluginRecords.size, onOpenPlugins = { page = SettingsPage.Plugins },
             showRoot = rootState.suPresent, rootCommands = rootState.commands, onOpenRoot = { page = SettingsPage.Root },
             showDeveloper = showDeveloper, onOpenDeveloper = { page = SettingsPage.Developer },
+            configAuditCount = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).configAuditLog.entries }.collectAsState().value.size,
+            onOpenConfigAudit = { page = SettingsPage.ConfigAudit },
             onBack = back,
             scrollState = pageScrolls.of(SettingsPage.Advanced),
         )
@@ -478,6 +480,7 @@ fun SettingsScreen(
         SettingsPage.ProactiveDiag -> com.wangzan101.mika.proactive.ui.ProactiveDiagScreen(onBack = back)
         SettingsPage.Backup -> BackupScreen(onBack = back)
         SettingsPage.Pause -> PauseScreen(onBack = back, onFix = ::fix)
+        SettingsPage.ConfigAudit -> ConfigAuditScreen(onBack = back, scrollState = pageScrolls.of(SettingsPage.ConfigAudit))
     }
     }
     }
@@ -742,6 +745,8 @@ fun AdvancedSettingsContent(
     onOpenRoot: () -> Unit = {},
     showDeveloper: Boolean = false,
     onOpenDeveloper: () -> Unit = {},
+    configAuditCount: Int? = null,
+    onOpenConfigAudit: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
 ) {
     PageScaffold(stringResource(R.string.settings_advanced), onBack, scrollState = scrollState) {
@@ -775,6 +780,12 @@ fun AdvancedSettingsContent(
             proxy?.let {
                 ListRow(MikaIcons.Cloud, NetProxyCopy.TITLE, proxyNote, first = take(), onClick = onOpenProxy) {
                     RowValue(NetProxyCopy.value(it)); RowChevron()
+                }
+            }
+            configAuditCount?.let { count ->
+                ListRow(MikaIcons.Clock, stringResource(R.string.config_audit_title), stringResource(R.string.config_audit_row_sub), first = take(), onClick = onOpenConfigAudit) {
+                    if (count > 0) RowValue(count.toString())
+                    RowChevron()
                 }
             }
             if (showDeveloper) {

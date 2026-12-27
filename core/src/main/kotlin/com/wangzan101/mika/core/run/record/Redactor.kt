@@ -22,11 +22,13 @@ object Redactor {
     /** Google 新格式的认证 Key:`AQ.` 开头,后面一长串 base64url 字符。 */
     private val GOOGLE_AUTH_KEY = Regex("""\bAQ\.[0-9A-Za-z_\-]{20,}""")
     private val GITHUB_TOKEN = Regex("""\bgh[pousr]_[A-Za-z0-9]{20,}""")
+    private val PEM_PRIVATE_KEY = Regex("""-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----""")
 
     /** [secretField]:端口报告这次输入的目标是密码框。 */
     /** [verb]:调用的工具做的动作(不认识的工具为 null)。 */
     fun args(verb: Verb?, argsJson: String, secretField: Boolean): String {
         if (verb == Verb.MemorySave || verb == Verb.MemoryEdit) return maskFields(argsJson, MEMORY_ARGS)
+        if (verb == Verb.SettingsSet) return maskFields(argsJson, setOf("value"))
         if (verb == Verb.Script) return script(argsJson)
         if (verb == Verb.PhoneCommand) return maskFields(argsJson, setOf("command"))
         // 读通知时筛的那段字多半是通知里的人名、会话名:和读到的原文一样不记
@@ -142,7 +144,7 @@ object Redactor {
     }
 
     fun text(s: String): String {
-        var out = s
+        var out = PEM_PRIVATE_KEY.replace(s, MASK)
         for (re in listOf(SK_KEY, GOOGLE_KEY, GOOGLE_AUTH_KEY, GITHUB_TOKEN)) out = re.replace(out, MASK)
         return BEARER.replace(out, "Bearer $MASK")
     }

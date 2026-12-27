@@ -217,4 +217,17 @@
     <string name="provider_header_invalid_value">Satır sonu içermeyen, boş olmayan bir ASCII değeri girin.</string>
     <string name="provider_custom_headers_saved">Başlıklar kaydedildi</string>
     <string name="provider_custom_headers_failed">Başlıklar kaydedilemedi. Tekrar deneyin.</string>
+    <string name="config_audit_title">Ayar değişiklik günlüğü</string>
+    <string name="config_audit_row_sub">Mika’nın sohbetten yaptığı ayar değişiklikleri</string>
+    <string name="config_audit_sub">Sohbette istenen ayar değişikliklerinin yerel kaydı. API anahtarları ve gizli bilgiler burada asla saklanmaz.</string>
+    <string name="config_audit_empty">Henüz kaydedilmiş ayar değişikliği yok.</string>
+    <string name="config_audit_recent">Son değişiklikler · %1$d</string>
+    <string name="config_audit_clear">Geçmişi temizle</string>
+    <string name="config_audit_clear_title">Ayar değişiklik günlüğü temizlensin mi?</string>
+    <string name="config_audit_clear_body">Bu işlem yalnızca yerel geçmişi siler. Mevcut ayarlarınız değişmez.</string>
+    <string name="config_audit_applied">Uygulandı</string>
+    <string name="config_audit_confirmed">Onaylandı</string>
+    <string name="config_audit_denied">İptal edildi</string>
+    <string name="config_audit_blocked">Engellendi</string>
+    <string name="config_audit_rejected">Geçersiz</string>
 </resources>

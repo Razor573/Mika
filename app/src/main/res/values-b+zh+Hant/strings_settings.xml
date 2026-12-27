@@ -214,4 +214,17 @@
     <string name="provider_header_invalid_value">請輸入非空白的 ASCII 值，不能換行。</string>
     <string name="provider_custom_headers_saved">已儲存請求標頭</string>
     <string name="provider_custom_headers_failed">無法儲存請求標頭，請重試。</string>
+    <string name="config_audit_title">設定變更記錄</string>
+    <string name="config_audit_row_sub">Mika 在對話中修改設定的歷史</string>
+    <string name="config_audit_sub">本機記錄你在對話中讓 Mika 修改的設定。API Key 與密鑰絕不會記在這裡。</string>
+    <string name="config_audit_empty">還沒有設定變更記錄。</string>
+    <string name="config_audit_recent">最近變更 · %1$d</string>
+    <string name="config_audit_clear">清空記錄</string>
+    <string name="config_audit_clear_title">清空設定變更記錄？</string>
+    <string name="config_audit_clear_body">這只會刪掉本機變更歷史，不會更動你目前的各項設定。</string>
+    <string name="config_audit_applied">已套用</string>
+    <string name="config_audit_confirmed">已確認</string>
+    <string name="config_audit_denied">已取消</string>
+    <string name="config_audit_blocked">已攔截</string>
+    <string name="config_audit_rejected">無效</string>
 </resources>

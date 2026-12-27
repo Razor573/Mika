@@ -45,6 +45,13 @@ internal fun allowsDeviceFiles(runSpec: RunSpec): Boolean {
 internal fun allowsFolderGrants(status: SandboxStatus, runSpec: RunSpec) =
     status !is SandboxStatus.Unsupported && allowsDeviceFiles(runSpec)
 
+/** Owner-only self-configuration gate: child tasks, non-owner channels, remote MCP, read-only, and condition checks do not get selfConfig. */
+internal fun allowsSelfConfig(runSpec: RunSpec, conditionCheck: Boolean): Boolean =
+    !conditionCheck && runSpec.provenance.ownerTask &&
+        runSpec.provenance.origin != RunOrigin.Child &&
+        runSpec.provenance.origin != RunOrigin.Mcp &&
+        !runSpec.readOnly
+
 // 运行装配:工具分发器
 internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: RunPhone, mem: RunMemory, rec: RunRecord, pr: RunPrompt, web: LazyWebPort?): RunTools {
     var webStack by a::webStack
@@ -174,8 +181,8 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         phoneCalls = (service.application as MikaApp).callPort.takeIf {
             !conditionCheck && (service.application as MikaApp).calls.settings.state.value.enabled
         },
-        // settings_list、settings_set 一直给;能改的只有 SelfConfigImpl 列出的几项可逆偏好
-        selfConfig = com.wangzan101.mika.settings.SelfConfigImpl(FeatureFlags.get(service)),
+        // Full settings registry for owner chat tasks (enforces validation, confirmation, secret redaction, and guardrails).
+        selfConfig = if (allowsSelfConfig(runSpec, conditionCheck)) com.wangzan101.mika.settings.SelfConfigImpl.full(service, key) else null,
         stableRefs = true, inlineScreen = true,
         adaptiveVision = true,
         deepLinks = speed.deepLinks, memory = memory, profile = if (memory != null) memoryRuntime.profile() else null,

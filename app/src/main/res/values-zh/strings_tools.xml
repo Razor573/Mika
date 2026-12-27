@@ -110,4 +110,6 @@
     <string name="tool_task_memory_timeline">查看以前任务的步骤</string>
     <string name="tool_task_memory_step">查看以前任务的一步</string>
     <string name="tool_update_directory_description">更新目录说明</string>
+    <string name="tool_search_settings">搜索设置</string>
+    <string name="tool_get_setting">读取设置</string>
 </resources>

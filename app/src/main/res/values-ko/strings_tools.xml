@@ -110,4 +110,6 @@
     <string name="tool_task_memory_timeline">지난 작업의 단계 읽기</string>
     <string name="tool_task_memory_step">지난 작업의 한 단계 읽기</string>
     <string name="tool_update_directory_description">폴더 설명 업데이트</string>
+    <string name="tool_search_settings">설정 검색</string>
+    <string name="tool_get_setting">설정 읽기</string>
 </resources>

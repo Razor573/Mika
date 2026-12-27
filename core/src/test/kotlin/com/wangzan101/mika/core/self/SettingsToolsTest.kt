@@ -2,37 +2,267 @@ package com.wangzan101.mika.core.self
 
 import com.wangzan101.mika.core.assembly.toolDispatcher
 import com.wangzan101.mika.core.model.Part
+import com.wangzan101.mika.core.run.record.Redactor
+import com.wangzan101.mika.core.tool.ActionPass
+import com.wangzan101.mika.core.tool.AskPort
 import com.wangzan101.mika.core.tool.FakeScreen
-import kotlinx.coroutines.test.runTest
+import com.wangzan101.mika.core.tool.Risk
+import com.wangzan101.mika.core.tool.Verb
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 看设置是只读的一件,改设置是会写的另一件;没给设置入口时两件都不出现。 */
 class SettingsToolsTest {
-    private val values = mutableMapOf("appearance" to "system")
-    private val port = object : SelfConfig {
-        override fun options() = listOf(SelfConfig.Option("appearance", "外观", values.getValue("appearance"), listOf("system", "light", "dark")))
-        override fun set(key: String, value: String): String? {
-            if (key != "appearance" || value !in listOf("system", "light", "dark")) return "no"
-            values[key] = value; return null
+
+    private fun testRegistry(auditOut: MutableList<SettingsAuditEntry> = mutableListOf()): SettingsRegistry {
+        var pace = "standard"
+        var secret = ""
+        var memoryCount = 5
+        var paused = false
+        return SettingsRegistry(
+            entriesProvider = {
+                listOf(
+                    SettingEntry(
+                        definition = SettingDefinition(
+                            id = "phone.operating_pace",
+                            name = "Phone operating pace",
+                            category = "phone",
+                            description = "Speed of taps and gestures",
+                            type = SettingType.Enum,
+                            sensitivity = SettingSensitivity.Normal,
+                            effect = SettingEffect.NextTask,
+                            choices = listOf("fast", "standard", "human"),
+                            aliases = listOf("operating_pace"),
+                        ),
+                        read = { pace },
+                        write = { n -> pace = n; SettingActionResult(pace) },
+                    ),
+                    SettingEntry(
+                        definition = SettingDefinition(
+                            id = "provider.openai.key",
+                            name = "OpenAI API key",
+                            category = "credentials",
+                            description = "Encrypted OpenAI API key",
+                            type = SettingType.Secret,
+                            sensitivity = SettingSensitivity.Sensitive,
+                            effect = SettingEffect.Immediate,
+                        ),
+                        read = { if (secret.isBlank()) "not set" else "set (1 key)" },
+                        write = { n ->
+                            val had = secret.isNotBlank()
+                            secret = n
+                            SettingActionResult(if (had) "key replaced" else "key set", skipReadBack = true)
+                        },
+                    ),
+                    SettingEntry(
+                        definition = SettingDefinition(
+                            id = "memory.clear_all",
+                            name = "Clear all memory",
+                            category = "memory",
+                            description = "Erase all memories",
+                            type = SettingType.Action,
+                            sensitivity = SettingSensitivity.Destructive,
+                            effect = SettingEffect.Immediate,
+                        ),
+                        read = { "$memoryCount memories" },
+                        validate = { _, raw ->
+                            if (raw.trim().equals("clear", ignoreCase = true)) SettingValidation.Ok("clear")
+                            else SettingValidation.Invalid("Pass 'clear' to wipe memory.")
+                        },
+                        confirmationSummary = { cur, _ -> "Permanently wipe $cur." },
+                        write = {
+                            memoryCount = 0
+                            SettingActionResult("cleared", skipReadBack = true)
+                        },
+                    ),
+                    SettingEntry(
+                        definition = SettingDefinition(
+                            id = "mika.paused",
+                            name = "Pause Mika",
+                            category = "pause",
+                            description = "Pause Mika (one-way; cannot unpause)",
+                            type = SettingType.Boolean,
+                            sensitivity = SettingSensitivity.Normal,
+                            effect = SettingEffect.Immediate,
+                            choices = listOf("true"),
+                        ),
+                        read = { if (paused) "paused" else "active" },
+                        validate = { _, raw ->
+                            val b = SettingsRegistry.parseBoolean(raw)
+                                ?: return@SettingEntry SettingValidation.Invalid("Expected boolean.")
+                            if (!b) SettingValidation.Blocked("Mika cannot unpause itself from chat.")
+                            else SettingValidation.Ok("true", displayValue = "paused")
+                        },
+                        write = { paused = true; SettingActionResult("paused") },
+                    ),
+                    SettingEntry(
+                        definition = SettingDefinition(
+                            id = "updates.status",
+                            name = "App version",
+                            category = "updates",
+                            description = "Current version",
+                            type = SettingType.String,
+                            sensitivity = SettingSensitivity.ReadOnly,
+                            effect = SettingEffect.ReadOnly,
+                            readOnlyReason = "Version is immutable.",
+                        ),
+                        read = { "0.1.75 (76)" },
+                    ),
+                )
+            },
+            audit = SettingsAuditSink { auditOut += it },
+            clock = { 1_700_000_000_000L },
+        )
+    }
+
+    private fun askReturning(reply: String?, captured: MutableList<String>? = null): AskPort = object : AskPort {
+        override suspend fun awaitAnswer(question: String, options: List<String>?): String? {
+            captured?.add(question)
+            return reply
         }
     }
 
-    @Test fun notOfferedUnlessTheUserAllowsIt() {
-        val names = toolDispatcher(FakeScreen()).definitions().map { it.name }
-        assertFalse(names.any { it.startsWith("settings_") })
-        val allowed = toolDispatcher(FakeScreen(), selfConfig = port).definitions().map { it.name }
-        assertTrue(SETTINGS_LIST in allowed && SETTINGS_SET in allowed)
+    @Test fun readToolsAreReadAndSetIsWriteAndNoConfirmedParam() = runBlocking {
+        val reg = testRegistry()
+        val tools = toolDispatcher(FakeScreen(), selfConfig = reg)
+        assertEquals(Risk.Read, SettingsList.risk)
+        assertEquals(Risk.Read, SettingsSearch.risk)
+        assertEquals(Risk.Read, SettingsGet.risk)
+        assertEquals(Risk.Write, SettingsSet.risk)
+        assertTrue(SettingsSet.offScreen)
+        // executeRead accepts read tools and rejects settings_set
+        val setViaRead = tools.executeRead(Part.ToolCall("s", SETTINGS_SET, """{"id":"phone.operating_pace","value":"fast"}""")).content.toString()
+        assertTrue(setViaRead, setViaRead.contains("not_a_read"))
+        assertEquals("standard", reg.get("phone.operating_pace")!!.currentValue)
+        // LLM must never have a 'confirmed' parameter on settings_set to bypass confirmation
+        assertFalse("confirmed" in SettingsSet.def.props.keys)
     }
 
-    @Test fun listingIsAReadAndChangingIsNot() = runTest {
-        val d = toolDispatcher(FakeScreen(), selfConfig = port)
-        val list = d.executeRead(Part.ToolCall("l", SETTINGS_LIST, "{}")).content.toString()
-        assertTrue(list, list.contains("\"key\":\"appearance\"") && list.contains("\"dark\""))
-        val set = d.executeRead(Part.ToolCall("s", SETTINGS_SET, """{"key":"appearance","value":"dark"}""")).content.toString()
-        assertTrue(set, set.contains("not_a_read"))
-        assertEquals("system", values["appearance"])
+    @Test fun listSearchGetAndSetFlowWorks() = runBlocking {
+        val audit = mutableListOf<SettingsAuditEntry>()
+        val reg = testRegistry(audit)
+        val tools = toolDispatcher(FakeScreen(), selfConfig = reg)
+
+        val listed = tools.executeRead(Part.ToolCall("1", SETTINGS_LIST, """{"category":"phone"}""")).content
+        assertEquals(1, listed["settings"]!!.jsonArray.size)
+
+        val searched = tools.executeRead(Part.ToolCall("2", SETTINGS_SEARCH, """{"query":"operating pace"}""")).content
+        assertEquals("phone.operating_pace", searched["settings"]!!.jsonArray[0].jsonObject["id"]!!.jsonPrimitive.content)
+
+        val got = tools.executeRead(Part.ToolCall("3", SETTINGS_GET, """{"id":"phone.operating_pace"}""")).content
+        assertEquals("standard", got["value"]!!.jsonPrimitive.content)
+
+        val changed = tools.execute(Part.ToolCall("4", SETTINGS_SET, """{"id":"phone.operating_pace","value":"fast"}"""), ActionPass()).content
+        assertTrue(changed["ok"]!!.jsonPrimitive.boolean)
+        assertEquals("standard", changed["old_value"]!!.jsonPrimitive.content)
+        assertEquals("fast", changed["new_value"]!!.jsonPrimitive.content)
+        assertEquals("next_task", changed["effect"]!!.jsonPrimitive.content)
+        assertEquals(1, audit.size)
+        assertEquals("applied", audit[0].outcome)
+    }
+
+    @Test fun secretIsNeverReturnedEchoedOrLogged() = runBlocking {
+        val audit = mutableListOf<SettingsAuditEntry>()
+        val reg = testRegistry(audit)
+        val tools = toolDispatcher(FakeScreen(), selfConfig = reg)
+        val secret1 = "sk-test-super-secret-value-99999"
+        val secret2 = "sk-test-second-secret-value-88888"
+
+        val r1 = tools.execute(Part.ToolCall("1", SETTINGS_SET, """{"id":"provider.openai.key","value":"$secret1"}"""), ActionPass()).content
+        assertTrue(r1["ok"]!!.jsonPrimitive.boolean)
+        assertEquals("not set", r1["old_value"]!!.jsonPrimitive.content)
+        assertEquals("key set", r1["new_value"]!!.jsonPrimitive.content)
+        assertFalse(r1.toString().contains(secret1))
+        assertFalse(r1.toString().contains("99999"))
+
+        val r2 = tools.execute(Part.ToolCall("2", SETTINGS_SET, """{"id":"provider.openai.key","value":"$secret2"}"""), ActionPass()).content
+        assertTrue(r2["ok"]!!.jsonPrimitive.boolean)
+        assertEquals("key replaced", r2["new_value"]!!.jsonPrimitive.content)
+        assertFalse(r2.toString().contains(secret2))
+        assertFalse(r2.toString().contains("88888"))
+
+        val readBack = tools.executeRead(Part.ToolCall("3", SETTINGS_GET, """{"id":"provider.openai.key"}""")).content
+        assertEquals("set (1 key)", readBack["value"]!!.jsonPrimitive.content)
+        assertFalse(readBack.toString().contains(secret2))
+
+        for (entry in audit) {
+            assertFalse(entry.toString().contains(secret1))
+            assertFalse(entry.toString().contains(secret2))
+        }
+
+        // Redactor must always mask settings_set value args and PEM private keys
+        val redactedArgs = Redactor.args(Verb.SettingsSet, """{"id":"provider.openai.key","value":"my-custom-raw-secret"}""", false)
+        assertFalse(redactedArgs.contains("my-custom-raw-secret"))
+        assertTrue(redactedArgs.contains(Redactor.MASK))
+
+        val pem = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQE\n-----END PRIVATE KEY-----"
+        assertFalse(Redactor.text(pem).contains("MIIEvQ"))
+    }
+
+    @Test fun destructiveChangeRequiresExplicitUserConfirmation() = runBlocking {
+        val audit = mutableListOf<SettingsAuditEntry>()
+        val reg = testRegistry(audit)
+        val tools = toolDispatcher(FakeScreen(), selfConfig = reg)
+
+        // 1. Without AskPort (unattended): blocked, zero state change
+        val unattended = tools.execute(Part.ToolCall("1", SETTINGS_SET, """{"id":"memory.clear_all","value":"clear"}"""), ActionPass()).content
+        assertFalse(unattended["ok"]!!.jsonPrimitive.boolean)
+        assertEquals("confirmation_unavailable", unattended["error"]!!.jsonPrimitive.content)
+        assertEquals("5 memories", reg.get("memory.clear_all")!!.currentValue)
+
+        // 2. User cancels / replies negatively: blocked, zero state change
+        val prompts = mutableListOf<String>()
+        tools.ctx.ask = askReturning("Cancel", prompts)
+        val declined = tools.execute(Part.ToolCall("2", SETTINGS_SET, """{"id":"memory.clear_all","value":"clear"}"""), ActionPass()).content
+        assertFalse(declined["ok"]!!.jsonPrimitive.boolean)
+        assertEquals("confirmation_declined", declined["error"]!!.jsonPrimitive.content)
+        assertEquals("5 memories", reg.get("memory.clear_all")!!.currentValue)
+        assertTrue(prompts.last().contains("Permanently wipe 5 memories"))
+
+        // 3. Ambiguous / negative reply mentioning confirm is NOT accepted
+        tools.ctx.ask = askReturning("no, do not confirm")
+        val ambiguous = tools.execute(Part.ToolCall("3", SETTINGS_SET, """{"id":"memory.clear_all","value":"clear"}"""), ActionPass()).content
+        assertFalse(ambiguous["ok"]!!.jsonPrimitive.boolean)
+        assertEquals("5 memories", reg.get("memory.clear_all")!!.currentValue)
+
+        // 4. Explicit positive confirmation applies the change
+        tools.ctx.ask = askReturning("Confirm")
+        val approved = tools.execute(Part.ToolCall("4", SETTINGS_SET, """{"id":"memory.clear_all","value":"clear"}"""), ActionPass()).content
+        assertTrue(approved["ok"]!!.jsonPrimitive.boolean)
+        assertTrue(approved["confirmed"]!!.jsonPrimitive.boolean)
+        assertEquals("0 memories", reg.get("memory.clear_all")!!.currentValue)
+        assertEquals("confirmed_and_applied", audit.last().outcome)
+    }
+
+    @Test fun pauseCannotBeUnsetAndReadOnlyIsBlocked() = runBlocking {
+        val reg = testRegistry()
+        val tools = toolDispatcher(FakeScreen(), selfConfig = reg)
+
+        val pauseOk = tools.execute(Part.ToolCall("1", SETTINGS_SET, """{"id":"mika.paused","value":"true"}"""), ActionPass()).content
+        assertTrue(pauseOk["ok"]!!.jsonPrimitive.boolean)
+        assertEquals("paused", reg.get("mika.paused")!!.currentValue)
+
+        val unpauseBlocked = tools.execute(Part.ToolCall("2", SETTINGS_SET, """{"id":"mika.paused","value":"false"}"""), ActionPass()).content
+        assertFalse(unpauseBlocked["ok"]!!.jsonPrimitive.boolean)
+        assertEquals("blocked", unpauseBlocked["error"]!!.jsonPrimitive.content)
+        assertEquals("paused", reg.get("mika.paused")!!.currentValue)
+
+        val roBlocked = tools.execute(Part.ToolCall("3", SETTINGS_SET, """{"id":"updates.status","value":"9.9.9"}"""), ActionPass()).content
+        assertFalse(roBlocked["ok"]!!.jsonPrimitive.boolean)
+        assertEquals("blocked", roBlocked["error"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun toolsAreOmittedWhenPortIsNull() {
+        val names = toolDispatcher(FakeScreen(), selfConfig = null).definitions().map { it.name }
+        assertFalse(SETTINGS_LIST in names)
+        assertFalse(SETTINGS_SEARCH in names)
+        assertFalse(SETTINGS_GET in names)
+        assertFalse(SETTINGS_SET in names)
     }
 }

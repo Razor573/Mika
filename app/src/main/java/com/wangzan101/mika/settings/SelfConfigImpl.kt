@@ -1,61 +1,62 @@
 package com.wangzan101.mika.settings
 
-import com.wangzan101.mika.core.cap.phone.OperatingPace
+import android.content.Context
 import com.wangzan101.mika.core.self.SelfConfig
+import com.wangzan101.mika.core.self.SettingEntry
+import com.wangzan101.mika.core.self.SettingSnapshot
+import com.wangzan101.mika.core.self.SettingWriteOutcome
+import com.wangzan101.mika.core.self.SettingsAuditSink
+import com.wangzan101.mika.core.self.SettingsRegistry
 
 /**
- * 模型能改的那几项设置。[FeatureFlags] 是存储,这里只挑可逆的偏好交给模型:
+ * Unified app-side implementation of [SelfConfig] backed by a single [SettingsRegistry].
  *
- * **不给的**:模型与 Key(换掉自己的脑子、花用户的钱)、任何删除数据(清工作区、重置运行环境、删对话)——不可逆。
- * **也不给**:容器的联网与代理——打开后数据可能离开手机,这道线要用户自己在设置里决定。
- * 给的都能随手改回去。
+ * - [SelfConfigImpl.full] wires every audited Mika settings store, provider (including Vertex AI),
+ *   MCP server, scheduled task, Pause Mika state, toggle, channel, voice/call config, and local
+ *   audit log ([SettingsAuditLog]).
+ * - [SelfConfigImpl(flags)] remains available for lightweight unit tests that only need
+ *   [FeatureFlags] settings.
  */
 class SelfConfigImpl(
-    private val flags: FeatureFlags,
+    private val registry: SettingsRegistry,
 ) : SelfConfig {
-    override fun options(): List<SelfConfig.Option> = listOf(
-        SelfConfig.Option(KEY_PACE, "操作节奏", flags.operatingPace().name.lowercase(), listOf("fast", "standard", "human")),
-        SelfConfig.Option(KEY_THEME, "外观", flags.themeMode().name.lowercase(), listOf("system", "light", "dark")),
-        SelfConfig.Option(KEY_ACCENT, "强调色", flags.themeAccent().name.lowercase(), ACCENTS),
-        SelfConfig.Option(KEY_CAPSULE, "悬浮胶囊", flags.capsuleMode().name.lowercase(), listOf("off", "duringtasks", "always")),
-    )
 
-    override fun set(key: String, value: String): String? {
-        val v = value.trim().lowercase()
-        return when (key) {
-            KEY_PACE -> {
-                val pace = OperatingPace.entries.firstOrNull { it.name.equals(v, true) }
-                    ?: return "operating pace is one of fast, standard, human"
-                flags.setOperatingPace(pace)
-                null
-            }
-            KEY_THEME -> {
-                val mode = ThemeMode.entries.firstOrNull { it.name.equals(v, true) }
-                    ?: return "appearance is one of system, light, dark"
-                flags.setThemeMode(mode)
-                null
-            }
-            KEY_ACCENT -> {
-                val accent = ThemeAccent.entries.firstOrNull { it.name.equals(v, true) }
-                    ?: return "accent color is one of ${ACCENTS.joinToString(", ")}"
-                flags.setThemeAccent(accent)
-                null
-            }
-            KEY_CAPSULE -> {
-                val mode = com.wangzan101.mika.capsule.CapsuleMode.entries.firstOrNull { it.name.equals(v, true) }
-                    ?: return "capsule is one of off, duringtasks, always"
-                flags.setCapsuleMode(mode)
-                null
-            }
-            else -> "there is no such setting"
-        }
-    }
+    constructor(
+        deps: MikaSettingsDeps,
+        clock: () -> Long = System::currentTimeMillis,
+    ) : this(buildRegistry(deps, clock))
 
-    private companion object {
-        const val KEY_PACE = "operating_pace"
-        const val KEY_THEME = "appearance"
-        const val KEY_ACCENT = "accent_color"
-        val ACCENTS = ThemeAccent.entries.map { it.name.lowercase() }
-        const val KEY_CAPSULE = "capsule"
+    constructor(
+        flags: FeatureFlags,
+        audit: SettingsAuditSink? = null,
+        clock: () -> Long = System::currentTimeMillis,
+    ) : this(buildRegistry(MikaSettingsDeps(flags = flags, audit = audit), clock))
+
+    override fun categories(): List<String> = registry.categories()
+    override fun list(category: String?): List<SettingSnapshot> = registry.list(category)
+    override fun search(query: String, limit: Int): List<SettingSnapshot> = registry.search(query, limit)
+    override fun get(id: String): SettingSnapshot? = registry.get(id)
+    override fun apply(id: String, value: String, confirmed: Boolean, source: String): SettingWriteOutcome =
+        registry.apply(id, value, confirmed, source)
+    override fun recordConfirmationDenied(id: String, value: String, source: String) =
+        registry.recordConfirmationDenied(id, value, source)
+    override fun options(): List<SelfConfig.Option> = registry.options()
+    override fun set(key: String, value: String): String? = registry.set(key, value)
+
+    companion object {
+        fun buildRegistry(
+            deps: MikaSettingsDeps,
+            clock: () -> Long = System::currentTimeMillis,
+        ): SettingsRegistry = SettingsRegistry(
+            entriesProvider = { allEntries(deps) },
+            audit = deps.audit,
+            clock = clock,
+        )
+
+        fun allEntries(deps: MikaSettingsDeps): List<SettingEntry> =
+            buildModelsAndVoiceEntries(deps) + buildRuntimeEntries(deps)
+
+        fun full(context: Context, currentRunKey: String? = null): SelfConfigImpl =
+            SelfConfigImpl(MikaSettingsDeps.fromApp(context, currentRunKey))
     }
 }

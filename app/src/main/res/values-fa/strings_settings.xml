@@ -228,4 +228,17 @@
     <string name="provider_header_invalid_value">یک مقدار ASCII غیرخالی و بدون شکست خط وارد کنید.</string>
     <string name="provider_custom_headers_saved">سرآیندها ذخیره شدند</string>
     <string name="provider_custom_headers_failed">ذخیرهٔ سرآیندها انجام نشد. دوباره تلاش کنید.</string>
+    <string name="config_audit_title">تاریخچه تغییرات تنظیمات</string>
+    <string name="config_audit_row_sub">سابقه تغییراتی که Mika از طریق گفتگو اعمال کرده است</string>
+    <string name="config_audit_sub">ثبت محلی تغییرات تنظیمات درخواستی در گفتگو. کلیدهای API و اسرار هرگز اینجا ذخیره نمی‌شوند.</string>
+    <string name="config_audit_empty">هنوز تغییری ثبت نشده است.</string>
+    <string name="config_audit_recent">تغییرات اخیر · %1$d</string>
+    <string name="config_audit_clear">پاک کردن تاریخچه</string>
+    <string name="config_audit_clear_title">تاریخچه تغییرات پاک شود؟</string>
+    <string name="config_audit_clear_body">فقط تاریخچه محلی پاک می‌شود و تنظیمات فعلی شما تغییر نمی‌کند.</string>
+    <string name="config_audit_applied">اعمال شد</string>
+    <string name="config_audit_confirmed">تأیید شد</string>
+    <string name="config_audit_denied">لغو شد</string>
+    <string name="config_audit_blocked">مسدود شد</string>
+    <string name="config_audit_rejected">نامعتبر</string>
 </resources>

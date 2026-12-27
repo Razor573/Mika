@@ -123,6 +123,7 @@ internal object SettingsSearchIndex {
         pageItem(SettingsPage.Sandbox, SettingsFocusKey.SANDBOX_RESET, R.string.sandbox_reset, listOf(ADVANCED, R.string.settings_sandbox), SettingsRequirement.Sandbox),
         SettingsSearchEntry("self_check", Page(SettingsPage.SelfCheck), R.string.selfcheck_title, listOf(R.string.settings_phone_ops), SettingsRequirement.Recovery),
         SettingsSearchEntry("developer", Page(SettingsPage.Developer), R.string.settings_developer, listOf(ADVANCED, R.string.settings_advanced_other), SettingsRequirement.Developer),
+        SettingsSearchEntry("config_audit", Page(SettingsPage.ConfigAudit), R.string.config_audit_title, listOf(ADVANCED, R.string.settings_advanced_other)),
         SettingsSearchEntry("run_stats", Page(SettingsPage.RunStats), R.string.metrics_title, listOf(ADVANCED, R.string.settings_developer), SettingsRequirement.Developer),
 
         SettingsSearchEntry("about", SettingsDestination.About, R.string.settings_about, emptyList()),
