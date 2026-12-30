@@ -1,4 +1,4 @@
-package com.wangzan101.mika.localmodel
+package com.wangzan101.mika.localmodel.ui
 
 import android.content.Intent
 import android.net.Uri
@@ -28,10 +28,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
-import com.wangzan101.mika.core.localmodel.DeviceSuitability
-import com.wangzan101.mika.core.localmodel.LocalModelEntry
-import com.wangzan101.mika.core.localmodel.LocalModelRole
+import com.wangzan101.mika.core.model.local.DeviceSuitability
+import com.wangzan101.mika.core.model.local.LocalModelEntry
+import com.wangzan101.mika.core.model.local.LocalModelRole
 import com.wangzan101.mika.diag.MikaLog
+import com.wangzan101.mika.localmodel.LocalDownloadState
+import com.wangzan101.mika.localmodel.LocalModelInstaller
+import com.wangzan101.mika.localmodel.LocalModelStore
 import com.wangzan101.mika.ui.components.ButtonKind
 import com.wangzan101.mika.ui.components.ButtonSize
 import com.wangzan101.mika.ui.components.GroupCard

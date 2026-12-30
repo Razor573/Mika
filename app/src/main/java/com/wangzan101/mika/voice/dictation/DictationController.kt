@@ -18,8 +18,8 @@ import com.wangzan101.mika.core.dictation.DictationEngine
 import com.wangzan101.mika.core.dictation.DictationLadder
 import com.wangzan101.mika.core.dictation.DictationSafetyGates
 import com.wangzan101.mika.core.dictation.DictationTier
-import com.wangzan101.mika.core.localmodel.LocalLightRouter
-import com.wangzan101.mika.core.localmodel.SmallTaskKind
+import com.wangzan101.mika.core.model.local.LocalLightRouter
+import com.wangzan101.mika.core.model.local.SmallTaskKind
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.Message
@@ -350,8 +350,8 @@ class DictationController(
                     ?: throw IllegalStateException("vertex_not_configured")
                 val tokenProvider = store.vertexTokenProviderFor(provider.id)
                 val accessToken = tokenProvider.get(fresh = false)
-                val model = provider.models.firstOrNull { it.id.contains("flash", ignoreCase = true) }?.id
-                    ?: provider.models.firstOrNull()?.id
+                val model = provider.models?.firstOrNull { it.id.contains("flash", ignoreCase = true) }?.id
+                    ?: provider.models?.firstOrNull()?.id
                     ?: "gemini-2.5-flash"
                 val location = VertexEndpoints.normalizeLocation(provider.location)
                 val url = VertexEndpoints.generateContentUrl(
@@ -520,7 +520,7 @@ class DictationController(
                     localModel = { localGemmaModel },
                     cloudModel = { cloudLight },
                 )
-                { system, user ->
+                val cleanupFn: suspend (String, String) -> String = { system, user ->
                     val reply = router.askSmallTask(
                         kind = SmallTaskKind.DictationCleanup,
                         system = system,
@@ -528,6 +528,7 @@ class DictationController(
                     )
                     reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
                 }
+                cleanupFn
             }
             CleanupProvider.Vertex -> {
                 val light = providers?.modelFor(ModelRole.Light)

@@ -1,4 +1,4 @@
-package com.wangzan101.mika.core.localmodel
+package com.wangzan101.mika.core.model.local
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

@@ -5,7 +5,7 @@ import com.wangzan101.mika.calls.CallConfig
 import com.wangzan101.mika.calls.CallPolicy
 import com.wangzan101.mika.calls.CallSettings
 import com.wangzan101.mika.calls.IncomingScope
-import com.wangzan101.mika.core.localmodel.LightProviderMode
+import com.wangzan101.mika.core.model.local.LightProviderMode
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelRole
@@ -2005,13 +2005,25 @@ private fun dictationEntries(dictation: DictationSettings): List<SettingEntry> =
             name = "Dictation cloud timeout (ms)",
             category = "voice",
             description = "Timeout in milliseconds before cloud STT falls back to the next tier (2000..30000).",
-            type = SettingType.Int,
+            type = SettingType.Integer,
             sensitivity = SettingSensitivity.Normal,
             effect = SettingEffect.Immediate,
-            min = DictationConfig.MIN_CLOUD_TIMEOUT_MS.toDouble(),
-            max = DictationConfig.MAX_CLOUD_TIMEOUT_MS.toDouble(),
+            range = "${DictationConfig.MIN_CLOUD_TIMEOUT_MS}..${DictationConfig.MAX_CLOUD_TIMEOUT_MS}",
         ),
         read = { dictation.cloudTimeoutMs.toString() },
+        validate = { _, raw ->
+            val v = raw.trim().toLongOrNull()
+            when {
+                v == null -> SettingValidation.Invalid(
+                    "Expected an integer in ${DictationConfig.MIN_CLOUD_TIMEOUT_MS}..${DictationConfig.MAX_CLOUD_TIMEOUT_MS}.",
+                )
+                v !in DictationConfig.MIN_CLOUD_TIMEOUT_MS..DictationConfig.MAX_CLOUD_TIMEOUT_MS ->
+                    SettingValidation.Invalid(
+                        "Value must be between ${DictationConfig.MIN_CLOUD_TIMEOUT_MS} and ${DictationConfig.MAX_CLOUD_TIMEOUT_MS} ms.",
+                    )
+                else -> SettingValidation.Ok(v.toString())
+            }
+        },
         write = { normalized ->
             val ms = normalized.toLong()
             dictation.cloudTimeoutMs = ms

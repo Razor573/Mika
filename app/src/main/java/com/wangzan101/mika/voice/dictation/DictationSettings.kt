@@ -9,7 +9,7 @@ import com.wangzan101.mika.core.dictation.CleanupProvider
 import com.wangzan101.mika.core.dictation.DictionaryEntry
 import com.wangzan101.mika.core.dictation.EntrySource
 import com.wangzan101.mika.core.dictation.PersonalDictionary
-import com.wangzan101.mika.core.localmodel.LightProviderMode
+import com.wangzan101.mika.core.model.local.LightProviderMode
 import com.wangzan101.mika.core.workspace.AtomicFiles
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.KeystoreKeyCipher

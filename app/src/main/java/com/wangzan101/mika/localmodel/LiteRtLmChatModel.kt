@@ -18,7 +18,7 @@ import java.io.File
  * Intentionally declares `toolCalls = false`, `vision = false`, `reasoning = false` so it can never
  * be selected as the main phone-control model. Loads `com.google.ai.edge.litertlm` reflectively at
  * runtime when present and throws `IllegalStateException("litertlm_runtime_unavailable")` when absent
- * so [com.wangzan101.mika.core.localmodel.LocalLightRouter] cleanly escalates to cloud.
+ * so [com.wangzan101.mika.core.model.local.LocalLightRouter] cleanly escalates to cloud.
  */
 class LiteRtLmChatModel(
     private val modelFile: File,

@@ -41,7 +41,8 @@ class DictationCleanup(
         for (term in dictionaryTerms) {
             val cleanTerm = term.trim()
             if (cleanTerm.isEmpty()) continue
-            val regex = Regex("(?iu)(?<![\\p{L}\\p{N}_])${Regex.escape(cleanTerm)}(?![\\p{L}\\p{N}_])")
+            val expr = "(?iu)(?<![\\p{L}\\p{N}_])" + Regex.escape(cleanTerm) + "(?![\\p{L}\\p{N}_])"
+            val regex = Regex(expr)
             text = regex.replace(text) { cleanTerm }
         }
 

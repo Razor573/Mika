@@ -100,7 +100,8 @@ class DictationSafetyGates {
         NUMBER_REGEX.findAll(text).map { it.value }.toList()
 
     private fun containsWholeWord(text: String, term: String): Boolean {
-        val pattern = Regex("(?iu)(?<![\\p{L}\\p{N}_])${Regex.escape(term)}(?![\\p{L}\\p{N}_])")
+        val expr = "(?iu)(?<![\\p{L}\\p{N}_])" + Regex.escape(term) + "(?![\\p{L}\\p{N}_])"
+        val pattern = Regex(expr)
         return pattern.containsMatchIn(text)
     }
 

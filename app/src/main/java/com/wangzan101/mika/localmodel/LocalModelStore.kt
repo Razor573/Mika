@@ -2,8 +2,8 @@ package com.wangzan101.mika.localmodel
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.wangzan101.mika.core.localmodel.LocalModelCatalog
-import com.wangzan101.mika.core.localmodel.LocalModelEntry
+import com.wangzan101.mika.core.model.local.LocalModelCatalog
+import com.wangzan101.mika.core.model.local.LocalModelEntry
 import com.wangzan101.mika.diag.MikaLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

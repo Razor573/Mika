@@ -1,6 +1,6 @@
 package com.wangzan101.mika.localmodel
 
-import com.wangzan101.mika.core.localmodel.LocalModelEntry
+import com.wangzan101.mika.core.model.local.LocalModelEntry
 import com.wangzan101.mika.diag.MikaLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

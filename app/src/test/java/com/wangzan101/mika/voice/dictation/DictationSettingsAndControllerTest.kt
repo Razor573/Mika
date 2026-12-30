@@ -3,10 +3,10 @@ package com.wangzan101.mika.voice.dictation
 import android.content.SharedPreferences
 import com.wangzan101.mika.core.dictation.DictationEngine
 import com.wangzan101.mika.core.dictation.DictationTier
-import com.wangzan101.mika.core.localmodel.LightProviderMode
-import com.wangzan101.mika.core.localmodel.LocalLightRouter
-import com.wangzan101.mika.core.localmodel.LocalModelCatalog
-import com.wangzan101.mika.core.localmodel.SmallTaskKind
+import com.wangzan101.mika.core.model.local.LightProviderMode
+import com.wangzan101.mika.core.model.local.LocalLightRouter
+import com.wangzan101.mika.core.model.local.LocalModelCatalog
+import com.wangzan101.mika.core.model.local.SmallTaskKind
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel

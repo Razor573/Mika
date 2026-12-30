@@ -1,4 +1,4 @@
-package com.wangzan101.mika.core.localmodel
+package com.wangzan101.mika.core.model.local
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

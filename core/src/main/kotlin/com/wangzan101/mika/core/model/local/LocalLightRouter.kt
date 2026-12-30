@@ -1,4 +1,4 @@
-package com.wangzan101.mika.core.localmodel
+package com.wangzan101.mika.core.model.local
 
 import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.Message

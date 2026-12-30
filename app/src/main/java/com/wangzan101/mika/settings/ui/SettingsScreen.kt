@@ -92,7 +92,7 @@ import com.wangzan101.mika.capsule.ui.CapsuleEntriesScreen
 import com.wangzan101.mika.capsule.ui.CapsuleScreen
 import com.wangzan101.mika.capsule.ui.CapsuleSettingsCopy
 import com.wangzan101.mika.files.ui.DeviceDirectoriesScreen
-import com.wangzan101.mika.localmodel.LocalModelScreen
+import com.wangzan101.mika.localmodel.ui.LocalModelScreen
 import com.wangzan101.mika.mcp.ui.McpScreen
 import com.wangzan101.mika.mcp.ui.McpServersScreen
 import com.wangzan101.mika.memory.ui.Link
