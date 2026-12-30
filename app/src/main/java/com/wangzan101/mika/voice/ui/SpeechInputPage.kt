@@ -143,6 +143,12 @@ internal fun SpeechInputPage(
                 }
             }
         }
+        val installedFamilies = remember(packCards) {
+            packCards.filter { it.status != VoicePackStatus.NotInstalled }
+                .map { it.entry.family }
+                .toSet()
+        }
+        DictationSettingsSection(installedFamilies = installedFamilies)
         MediaAddProvider(Ability.Listen, VendorFilter.Voice, ui.providers, noneConnected = false, onAsk = onAsk)
     }
 }

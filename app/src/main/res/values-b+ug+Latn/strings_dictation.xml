@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">Tazilashtin yéniwélish</string>
+    <string name="dictation_section_title">Awazliq kirgüzüsh</string>
+    <string name="dictation_languages_title">Awazliq kirgüzüsh tilliri</string>
+    <string name="dictation_auto_detect_title">Tilni aptomatik bayqash</string>
+    <string name="dictation_auto_detect_subtitle">Awaz tonushqa mejburiy til körsetmisi héchqachan ewetmeydu.</string>
+    <string name="dictation_auto_detect_on">Aptomatik bayqash oçuq</string>
+    <string name="dictation_auto_detect_off">Aptomatik bayqash étiq</string>
+    <string name="dictation_search_languages">Tillarni izdesh</string>
+    <string name="dictation_no_matching_languages">Mas kélidighan til tépilmidi.</string>
+    <string name="dictation_missing_offline_hint">Torsiz awaz boliki qachilanmighan tillar: %1$s</string>
+    <string name="dictation_none_selected">Yoq</string>
+    <string name="dictation_save">Saqlash</string>
+</resources>

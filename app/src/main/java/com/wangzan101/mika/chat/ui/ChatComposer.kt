@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,9 @@ import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 import com.wangzan101.mika.voice.HoldToTalk
 import com.wangzan101.mika.voice.VoiceSource
+import com.wangzan101.mika.voice.dictation.DictationConfig
+import com.wangzan101.mika.voice.dictation.DictationController
+import com.wangzan101.mika.voice.dictation.DictationSettings
 import com.wangzan101.mika.i18n.trPlural
 import com.wangzan101.mika.voice.ui.VoiceBarCover
 import com.wangzan101.mika.voice.ui.VoiceConverting
@@ -161,8 +165,25 @@ internal fun Composer(
     val field = remember { FocusRequester() }
     val ime = WindowInsets.ime
     val nav = WindowInsets.navigationBars
+    val dictation = remember(context) { runCatching { DictationSettings.get(context) }.getOrNull() }
+    val dictationCfg = dictation?.state?.collectAsState()?.value
+    val dictationController = remember(context) { runCatching { DictationController.shared(context) }.getOrNull() }
+    val dictationUi = dictationController?.uiState?.collectAsState()?.value
+    val tapToTalk = dictationCfg?.inputMode == DictationConfig.INPUT_TAP
+    val allowDirectVoiceSend = dictationCfg == null || (!dictationCfg.reviewBeforeSend && dictationCfg.autoSend)
+    val effectiveVoiceText: (String) -> Unit = if (dictationCfg != null && dictationCfg.autoSend && !dictationCfg.reviewBeforeSend && onVoiceSend != null) {
+        { spoken -> onVoiceSend(spoken) }
+    } else {
+        onVoiceText
+    }
     // 「松开 发送」和发送键一样直接发出
-    val vh = androidx.compose.runtime.key(draftKey) { rememberVoiceHold(voice, onVoiceText, onVoiceSend?.let { send -> { text -> send(text) } }) }
+    val vh = androidx.compose.runtime.key(draftKey) {
+        rememberVoiceHold(
+            voice,
+            effectiveVoiceText,
+            if (allowDirectVoiceSend) onVoiceSend?.let { send -> { spoken -> send(spoken) } } else null,
+        )
+    }
     val vState = voiceState(vh)
     val voiceHolding = vh?.holding == true
     LaunchedEffect(voiceHolding) { onVoiceHolding(voiceHolding) }
@@ -235,6 +256,18 @@ internal fun Composer(
                 else stringResource(R.string.voice_listening)
                 VoiceFloat(vh, vState, title, haze, reduceMotion)
             }
+            if (dictationController != null && dictationUi != null && dictationUi.canUndo && text.isNotEmpty() && text == dictationUi.cleanedText) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextLink(stringResource(R.string.dictation_undo_cleanup)) {
+                        val reverted = dictationController.undo()
+                        onText(reverted.cleanedText)
+                    }
+                }
+            }
             Box(Modifier.fillMaxWidth()) {
             // 实底卡片:半透明玻璃在两行身后衬的底不一致会显出两个色,输入栏不走高斯模糊
             GlassBar(Modifier.fillMaxWidth().keepsKeyboard()) {
@@ -295,11 +328,22 @@ internal fun Composer(
                         // 话筒常驻:按住才听,点一下提示按住(引擎不可用则直接弹说明页);键盘出来以后长按输入框留给系统选字
                         if (vh != null) {
                             val hint = stringResource(R.string.voice_hold_to_talk)
+                            val micModifier = if (tapToTalk) {
+                                Modifier.size(MikaSize.IconButton).clip(CircleShape).testTag("composer-mic")
+                                    .clickable(onClickLabel = hint) {
+                                        if (vh.holding) vh.end()
+                                        else if (vh.engineUsable) vh.begin()
+                                        else vh.explainUnavailable()
+                                    }
+                            } else {
+                                Modifier.size(MikaSize.IconButton).testTag("composer-mic")
+                                    .holdToTalk(vh) { if (vh.engineUsable) vh.toast = hint else vh.explainUnavailable() }
+                            }
                             Box(
-                                Modifier.size(MikaSize.IconButton).testTag("composer-mic").holdToTalk(vh) { if (vh.engineUsable) vh.toast = hint else vh.explainUnavailable() },
+                                micModifier,
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(MikaIcons.Mic, hint, Modifier.size(MikaSize.Icon), tint = c.ink)
+                                Icon(MikaIcons.Mic, hint, Modifier.size(MikaSize.Icon), tint = if (tapToTalk && vh.holding) c.accent else c.ink)
                             }
                         }
                         // 在干活时(任务在跑、Mika 在回话或派出的事在跑)没字就停止;写了字停止让位给发送,发出去的话交给 Mika

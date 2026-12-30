@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">撤销润色</string>
+    <string name="dictation_section_title">听写</string>
+    <string name="dictation_languages_title">听写语言</string>
+    <string name="dictation_auto_detect_title">自动检测语言</string>
+    <string name="dictation_auto_detect_subtitle">不会向语音识别发送强制语言提示。</string>
+    <string name="dictation_auto_detect_on">自动检测已开启</string>
+    <string name="dictation_auto_detect_off">自动检测已关闭</string>
+    <string name="dictation_search_languages">搜索语言</string>
+    <string name="dictation_no_matching_languages">没有匹配的语言。</string>
+    <string name="dictation_missing_offline_hint">尚未安装离线语音包的语言：%1$s</string>
+    <string name="dictation_none_selected">无</string>
+    <string name="dictation_save">保存</string>
+</resources>

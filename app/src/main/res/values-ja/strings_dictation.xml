@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">整形を取り消す</string>
+    <string name="dictation_section_title">音声入力</string>
+    <string name="dictation_languages_title">音声入力の言語</string>
+    <string name="dictation_auto_detect_title">言語を自動検出</string>
+    <string name="dictation_auto_detect_subtitle">音声認識に言語ヒントを強制送信しません。</string>
+    <string name="dictation_auto_detect_on">自動検出オン</string>
+    <string name="dictation_auto_detect_off">自動検出オフ</string>
+    <string name="dictation_search_languages">言語を検索</string>
+    <string name="dictation_no_matching_languages">一致する言語がありません。</string>
+    <string name="dictation_missing_offline_hint">オフライン音声パックが未インストール: %1$s</string>
+    <string name="dictation_none_selected">なし</string>
+    <string name="dictation_save">保存</string>
+</resources>

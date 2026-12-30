@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">بازگردانی ویرایش</string>
+    <string name="dictation_section_title">دیکته صوتی</string>
+    <string name="dictation_languages_title">زبان‌های دیکته</string>
+    <string name="dictation_auto_detect_title">تشخیص خودکار زبان</string>
+    <string name="dictation_auto_detect_subtitle">هرگز راهنمای زبان اجباری به تشخیص گفتار ارسال نمی‌کند.</string>
+    <string name="dictation_auto_detect_on">تشخیص خودکار روشن</string>
+    <string name="dictation_auto_detect_off">تشخیص خودکار خاموش</string>
+    <string name="dictation_search_languages">جستجوی زبان‌ها</string>
+    <string name="dictation_no_matching_languages">زبان منطبقی یافت نشد.</string>
+    <string name="dictation_missing_offline_hint">بسته صوتی آفلاین برای این زبان‌ها نصب نیست: %1$s</string>
+    <string name="dictation_none_selected">هیچ‌کدام</string>
+    <string name="dictation_save">ذخیره</string>
+</resources>

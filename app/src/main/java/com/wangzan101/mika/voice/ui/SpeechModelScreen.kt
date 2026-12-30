@@ -298,6 +298,7 @@ fun SpeechModelContent(
                 testing && rows.isNotEmpty() -> FooterNote(ModelSetupCopy.TESTING, Modifier.testTag("speech-pick-running"))
             }
         }
+        DictationSettingsSection(installedFamilies = emptySet())
         FooterNote(tr(R.string.speech_footer))
     }
 }
