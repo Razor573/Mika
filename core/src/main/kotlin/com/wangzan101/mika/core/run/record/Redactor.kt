@@ -104,7 +104,18 @@ object Redactor {
         }
         Verb.HandToUser -> if ("userNote" in content) JsonObject(content + ("userNote" to JsonPrimitive(MASK))) else content
         Verb.PhoneCommand -> if ("output" in content) JsonObject(content + ("output" to JsonPrimitive(MASK))) else content
+        Verb.DiagHealth, Verb.DiagFailures, Verb.DiagRun, Verb.DiagLogs, Verb.DiagConnection, Verb.DiagConfigSnapshot ->
+            redactJsonObject(content)
         else -> content
+    }
+
+    private fun redactJsonObject(o: JsonObject): JsonObject =
+        JsonObject(o.mapValues { (_, v) -> redactJsonElement(v) })
+
+    private fun redactJsonElement(el: kotlinx.serialization.json.JsonElement): kotlinx.serialization.json.JsonElement = when (el) {
+        is JsonPrimitive -> if (el.isString) JsonPrimitive(text(el.content)) else el
+        is JsonObject -> redactJsonObject(el)
+        is JsonArray -> JsonArray(el.map(::redactJsonElement))
     }
 
     private fun noticeOutcomeMasked(o: JsonObject): JsonObject =

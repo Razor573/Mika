@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">Perbarui deskripsi folder</string>
     <string name="tool_search_settings">Cari pengaturan</string>
     <string name="tool_get_setting">Baca pengaturan</string>
+    <string name="tool_diag_health">Periksa kesehatan Mika</string>
+    <string name="tool_diag_failures">Daftar kegagalan terbaru</string>
+    <string name="tool_diag_run">Diagnosis eksekusi</string>
+    <string name="tool_diag_logs">Cari log Mika</string>
+    <string name="tool_diag_connection">Diagnosis koneksi</string>
+    <string name="tool_diag_config_snapshot">Baca cuplikan pengaturan</string>
 </resources>

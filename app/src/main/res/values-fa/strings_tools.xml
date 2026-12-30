@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">به‌روزرسانی توضیح پوشه</string>
     <string name="tool_search_settings">جستجوی تنظیمات</string>
     <string name="tool_get_setting">خواندن تنظیم</string>
+    <string name="tool_diag_health">بررسی سلامت Mika</string>
+    <string name="tool_diag_failures">فهرست خطاهای اخیر</string>
+    <string name="tool_diag_run">عیب‌یابی اجرا</string>
+    <string name="tool_diag_logs">جست‌وجو در گزارش‌های Mika</string>
+    <string name="tool_diag_connection">عیب‌یابی اتصال</string>
+    <string name="tool_diag_config_snapshot">خواندن نمای تنظیمات</string>
 </resources>

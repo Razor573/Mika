@@ -275,10 +275,24 @@ internal object SettingsSet : AgentTool {
             ?: return fail("missing_value", "Give the new value.")
         val cfg = port(ctx)
         val source = auditSource(ctx)
+        val canonicalId = cfg.get(id)?.definition?.id ?: id
+        if (ctx.fixTracker.fixCount(canonicalId) >= ctx.fixTracker.maxFixAttempts) {
+            return fail(
+                "fix_limit_reached",
+                "Fix attempt limit reached (${ctx.fixTracker.fixCount(canonicalId)}/${ctx.fixTracker.maxFixAttempts}) for '$canonicalId' in this run. " +
+                    "Stop retrying and report honestly what was tried and what remains broken.",
+            )
+        }
 
         return when (val first = cfg.apply(id, value, confirmed = false, source = source)) {
-            is SettingWriteOutcome.Applied -> appliedExecution(first)
-            is SettingWriteOutcome.Invalid -> fail("invalid_value", first.reason)
+            is SettingWriteOutcome.Applied -> {
+                val attempt = ctx.fixTracker.recordFixAttempt(canonicalId, value) as AttemptDecision.Allowed
+                appliedExecution(first, attempt)
+            }
+            is SettingWriteOutcome.Invalid -> {
+                ctx.fixTracker.recordFixAttempt(canonicalId, value)
+                fail("invalid_value", first.reason)
+            }
             is SettingWriteOutcome.Blocked -> fail("blocked", first.reason)
             is SettingWriteOutcome.NotFound ->
                 fail("not_found", "Unknown setting '${first.id}'. Use settings_search or settings_list to find valid setting IDs.")
@@ -307,8 +321,14 @@ internal object SettingsSet : AgentTool {
                     )
                 }
                 when (val second = cfg.apply(id, value, confirmed = true, source = source)) {
-                    is SettingWriteOutcome.Applied -> appliedExecution(second)
-                    is SettingWriteOutcome.Invalid -> fail("invalid_value", second.reason)
+                    is SettingWriteOutcome.Applied -> {
+                        val attempt = ctx.fixTracker.recordFixAttempt(canonicalId, value) as AttemptDecision.Allowed
+                        appliedExecution(second, attempt)
+                    }
+                    is SettingWriteOutcome.Invalid -> {
+                        ctx.fixTracker.recordFixAttempt(canonicalId, value)
+                        fail("invalid_value", second.reason)
+                    }
                     is SettingWriteOutcome.Blocked -> fail("blocked", second.reason)
                     is SettingWriteOutcome.NotFound -> fail("not_found", "Unknown setting '${second.id}'.")
                     is SettingWriteOutcome.ConfirmationRequired ->
@@ -318,7 +338,7 @@ internal object SettingsSet : AgentTool {
         }
     }
 
-    private fun appliedExecution(out: SettingWriteOutcome.Applied): ToolExecution = ok {
+    private fun appliedExecution(out: SettingWriteOutcome.Applied, attempt: AttemptDecision.Allowed): ToolExecution = ok {
         put("id", out.id)
         put("key", out.id)
         put("name", out.name)
@@ -329,6 +349,11 @@ internal object SettingsSet : AgentTool {
         put("value", out.newDisplay)
         put("effect", out.effect.wire)
         put("confirmed", out.confirmed)
+        if (attempt.attempt > 1) {
+            put("attempt", attempt.attempt)
+            put("max_attempts", attempt.maxAttempts)
+            if (attempt.repeatedSameValue) put("repeated_same_value", true)
+        }
         out.note?.takeIf { it.isNotBlank() }?.let { put("note", it) }
     }.committing()
 

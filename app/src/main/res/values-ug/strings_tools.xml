@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">مۇندەرىجە چۈشەندۈرۈشىنى يېڭىلاش</string>
     <string name="tool_search_settings">تەڭشەك ئىزدەش</string>
     <string name="tool_get_setting">تەڭشەكنى ئوقۇش</string>
+    <string name="tool_diag_health">Mika ساغلاملىقىنى تەكشۈرۈش</string>
+    <string name="tool_diag_failures">يېقىنقى مەغلۇبىيەتلەرنى كۆرۈش</string>
+    <string name="tool_diag_run">ئىجرا قىلىشنى دىئاگنوزلاش</string>
+    <string name="tool_diag_logs">Mika خاتىرىلىرىدىن ئىزدەش</string>
+    <string name="tool_diag_connection">ئۇلىنىشنى دىئاگنوزلاش</string>
+    <string name="tool_diag_config_snapshot">تەڭشەك كۆرۈنۈشىنى ئوقۇش</string>
 </resources>

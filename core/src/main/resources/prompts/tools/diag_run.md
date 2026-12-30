@@ -1,0 +1,1 @@
+Diagnose a specific failed run (or the most recent failure when run_id is omitted): returns what was attempted, exact failure point, error details, relevant redacted configuration, correlated settings audit changes around that time, classified cause, and evidence. Read-only.

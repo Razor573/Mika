@@ -15,6 +15,7 @@ import com.wangzan101.mika.core.cap.mcp.McpPackageSpec
 import com.wangzan101.mika.core.cap.mcp.McpPreset
 import com.wangzan101.mika.core.cap.mcp.McpPresetResolver
 import com.wangzan101.mika.core.cap.mcp.McpStdioLauncher
+import com.wangzan101.mika.core.cap.mcp.McpStdioSanitizer
 import com.wangzan101.mika.core.cap.mcp.StdioMcpEndpoint
 import com.wangzan101.mika.core.cap.mcp.parseStdioCommand
 import com.wangzan101.mika.core.cap.mcp.McpClientException
@@ -313,7 +314,7 @@ class McpServerStore(
 
     /** 把 provisioner 返回的可执行目录前缀和预设声明的 argv(首个元素是可执行名)拼成最终 argv。 */
     private fun composeArgv(prefix: List<String>, command: List<String>): List<String> =
-        if (prefix.isEmpty() || command.isEmpty()) command
+        if (prefix.isEmpty() || command.isEmpty() || command.first().startsWith("/")) command
         else listOf(prefix.first() + "/" + command.first()) + command.drop(1)
 
     /** UI 在用户确认下载后调用;绑定包名 + 精确版本 + 来源。 */
@@ -493,17 +494,29 @@ class McpServerStore(
                 val launcher = stdio ?: throw IllegalStateException("stdio MCP servers are not available on this build")
                 val resolved = if (config.presetId != null) resolvedPreset(config) else null
                 val spec = config.presetSnapshot?.packageSpec
-                val argv = if (spec != null) {
+                val snapshotCommand = resolved?.argv?.joinToString(" ")?.trim().orEmpty()
+                val editedCommand = config.command.trim()
+                val isEdited = resolved != null && editedCommand.isNotEmpty() && editedCommand != snapshotCommand
+                val baseArgv = when {
+                    resolved == null -> parseStdioCommand(config.command)
+                    isEdited -> parseStdioCommand(editedCommand)
+                    else -> resolved.argv
+                }
+                val (composedArgv, packageEnv) = if (spec != null) {
                     val provisioner = packageProvisioner
                         ?: throw SandboxError("mcp_package_unavailable", "Package installation is not available on this device.", recoverable = true)
-                    composeArgv(
-                        provisioner.prepare(workspace, spec, packageConsent.accepted(spec)),
-                        resolved?.argv ?: emptyList(),
-                    )
+                    val prepared = provisioner.preparePackage(workspace, spec, packageConsent.accepted(spec))
+                    val finalArgv = if (!isEdited || baseArgv.firstOrNull() == resolved?.argv?.firstOrNull()) {
+                        composeArgv(prepared.prefix, baseArgv)
+                    } else {
+                        baseArgv
+                    }
+                    finalArgv to prepared.environment
                 } else {
-                    resolved?.argv ?: parseStdioCommand(config.command)
+                    baseArgv to emptyMap()
                 }
-                val environment = resolved?.environment ?: emptyMap()
+                val environment = McpStdioSanitizer.mergeEnvironment(packageEnv, resolved?.environment ?: emptyMap())
+                val argv = McpStdioSanitizer.sanitizeArgv(config.presetId, composedArgv, environment)
                 StdioMcpEndpoint.connect(
                     serverId = config.id, command = argv, launcher = launcher, workspace = workspace,
                     environment = environment, timeoutSec = config.timeoutSec,

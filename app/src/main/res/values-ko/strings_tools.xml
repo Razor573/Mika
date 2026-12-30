@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">폴더 설명 업데이트</string>
     <string name="tool_search_settings">설정 검색</string>
     <string name="tool_get_setting">설정 읽기</string>
+    <string name="tool_diag_health">Mika 상태 점검</string>
+    <string name="tool_diag_failures">최근 실패 목록 확인</string>
+    <string name="tool_diag_run">실행 진단</string>
+    <string name="tool_diag_logs">Mika 로그 검색</string>
+    <string name="tool_diag_connection">연결 진단</string>
+    <string name="tool_diag_config_snapshot">설정 스냅샷 읽기</string>
 </resources>

@@ -112,4 +112,10 @@
     <string name="tool_update_directory_description">Cập nhật mô tả thư mục</string>
     <string name="tool_search_settings">Tìm kiếm cài đặt</string>
     <string name="tool_get_setting">Đọc cài đặt</string>
+    <string name="tool_diag_health">Kiểm tra tình trạng Mika</string>
+    <string name="tool_diag_failures">Liệt kê lỗi gần đây</string>
+    <string name="tool_diag_run">Chẩn đoán lượt chạy</string>
+    <string name="tool_diag_logs">Tìm trong nhật ký Mika</string>
+    <string name="tool_diag_connection">Chẩn đoán kết nối</string>
+    <string name="tool_diag_config_snapshot">Đọc bản chụp cấu hình</string>
 </resources>

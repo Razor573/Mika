@@ -10,5 +10,8 @@ internal object GeneralGroup {
         TaskMemorySearch, TaskMemoryTimeline, TaskMemoryStepRead,
         com.wangzan101.mika.core.self.SettingsList, com.wangzan101.mika.core.self.SettingsSearch,
         com.wangzan101.mika.core.self.SettingsGet, com.wangzan101.mika.core.self.SettingsSet,
+        com.wangzan101.mika.core.self.DiagHealth, com.wangzan101.mika.core.self.DiagFailures,
+        com.wangzan101.mika.core.self.DiagRun, com.wangzan101.mika.core.self.DiagLogs,
+        com.wangzan101.mika.core.self.DiagConnection, com.wangzan101.mika.core.self.DiagConfigSnapshot,
     ) + com.wangzan101.mika.core.self.SelfGroup.tools
 }
