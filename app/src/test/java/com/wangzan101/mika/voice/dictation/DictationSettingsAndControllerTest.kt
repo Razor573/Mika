@@ -25,6 +25,7 @@ import com.wangzan101.mika.localmodel.LocalModelStore
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.MikaSettingsDeps
 import com.wangzan101.mika.settings.SelfConfigImpl
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -200,7 +201,7 @@ class DictationSettingsAndControllerTest {
     }
 
     @Test
-    fun liteRtLmChatModelDeclaresLightOnlyCapabilitiesAndEscalatesWhenRuntimeAbsent() = runTest {
+    fun liteRtLmChatModelDeclaresLightOnlyCapabilitiesAndEscalatesWhenRuntimeAbsent() = runBlocking {
         val fakeModelFile = File(tmp.newFolder(), "gemma-3-1b-it-int4.litertlm").apply {
             writeBytes(byteArrayOf(0x01, 0x02))
         }
