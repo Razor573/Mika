@@ -36,6 +36,7 @@ private data class DiscordState(
     val pending: List<PendingChannelMessage> = emptyList(),
     val acknowledgedMessages: List<String> = emptyList(),
     val dmHistoryCursor: String? = null,
+    val pendingHistoryFrom: String? = null,
 ) {
     fun ledger() = ChannelLedger(pending, acknowledgedMessages)
     fun with(ledger: ChannelLedger) = copy(pending = ledger.pending, acknowledgedMessages = ledger.acknowledged)
@@ -116,8 +117,21 @@ class DiscordStore internal constructor(
 
     @Synchronized fun pending(): List<PendingChannelMessage> = state.pending
 
-    /** 主人私信里已落盘的最大消息编号,频道消息不会推进私信补收。 */
-    @Synchronized fun catchUpCursor(): String? = state.dmHistoryCursor
+    /** 未补完时从原位置重试，实时私信仍可推进已落盘的最大消息编号。 */
+    @Synchronized fun catchUpCursor(): String? = state.pendingHistoryFrom ?: state.dmHistoryCursor
+
+    @Synchronized internal fun beginCatchUp(account: DiscordAccount): String? {
+        if (current() != account) return null
+        val after = catchUpCursor() ?: return null
+        if (state.pendingHistoryFrom == null) writeState(state.copy(pendingHistoryFrom = after))
+        return after
+    }
+
+    @Synchronized internal fun completeCatchUp(account: DiscordAccount, after: String) {
+        if (current() == account && state.pendingHistoryFrom == after) {
+            writeState(state.copy(pendingHistoryFrom = null))
+        }
+    }
 
     @Synchronized fun acknowledge(messageId: String, privateMessage: Boolean = false) {
         val dmCursor = if (privateMessage) latestMessageId(state.dmHistoryCursor, messageId) else state.dmHistoryCursor

@@ -9,7 +9,7 @@
     <string name="web_search_sub_ollama">يتطلب مفتاح API (يكفي حساب مجاني)</string>
     <string name="web_search_sub_searxng">نسختك الخاصة مع تفعيل مخرجات JSON</string>
     <string name="web_search_provider">خدمة البحث</string>
-    <string name="web_search_searxng_url">عنوان المثيل</string>
+    <string name="web_search_searxng_url">عنوان النسخة</string>
     <string name="web_search_api_key_required">مفتاح API (مطلوب)</string>
     <string name="web_search_missing_key">يحتاج %1$s إلى مفتاح API ليعمل.</string>
     <string name="web_search_get_key">احصل على مفتاح API</string>

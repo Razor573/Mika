@@ -20,7 +20,7 @@
     <string name="result_effective">تم بنجاح</string>
     <string name="result_unchanged">لم يتغير شيء</string>
     <string name="result_completed">تم</string>
-    <string name="guard_stop">أوقف الحارس</string>
+    <string name="guard_stop">أوقفه الحارس</string>
     <string name="guard_warn">تحذير الحارس</string>
     <string name="guard_with_what">%1$s: %2$s</string>
     <string name="guard_no_progress">الشاشة لا تتغير</string>
@@ -60,7 +60,7 @@
     <plurals name="timeline_total_steps">
         <item quantity="zero">%1$d خطوة</item>
         <item quantity="one">%1$d خطوة</item>
-        <item quantity="two">%1$d خطوتان</item>
+        <item quantity="two">خطوتان</item>
         <item quantity="few">%1$d خطوات</item>
         <item quantity="many">%1$d خطوة</item>
         <item quantity="other">%1$d خطوة</item>
@@ -77,7 +77,7 @@
     <plurals name="times">
         <item quantity="zero">%1$d مرة</item>
         <item quantity="one">%1$d مرة</item>
-        <item quantity="two">%1$d مرتان</item>
+        <item quantity="two">مرتان</item>
         <item quantity="few">%1$d مرات</item>
         <item quantity="many">%1$d مرة</item>
         <item quantity="other">%1$d مرة</item>
@@ -86,7 +86,7 @@
     <plurals name="items">
         <item quantity="zero">%1$d عنصر</item>
         <item quantity="one">%1$d عنصر</item>
-        <item quantity="two">%1$d عنصران</item>
+        <item quantity="two">عنصران</item>
         <item quantity="few">%1$d عناصر</item>
         <item quantity="many">%1$d عنصرًا</item>
         <item quantity="other">%1$d عنصر</item>
@@ -95,7 +95,7 @@
     <plurals name="timeline_viewed_times">
         <item quantity="zero">لم تتم المشاهدة (%1$d مرة)</item>
         <item quantity="one">تمت المشاهدة %1$d مرة</item>
-        <item quantity="two">تمت المشاهدة %1$d مرتين</item>
+        <item quantity="two">تمت المشاهدة مرتين</item>
         <item quantity="few">تمت المشاهدة %1$d مرات</item>
         <item quantity="many">تمت المشاهدة %1$d مرة</item>
         <item quantity="other">تمت المشاهدة %1$d مرة</item>

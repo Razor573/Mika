@@ -92,7 +92,7 @@ class SelfCheckDeviceTest {
     /** 普通任务与自检走同一条建屏路径。任务还没结束时亮屏,焦点也必须回到主屏。 */
     @Test fun taskDisplayRemainsReadableWithoutHoldingFocusAfterWake() = runBlocking<Unit> {
         assumeTrue(InstrumentationRegistry.getArguments().getString("selfcheck.screenOff") == "true")
-        assumeTrue(Build.VERSION.SDK_INT >= 36)
+        assumeTrue(Build.VERSION.SDK_INT >= 34)
         assumeTrue(!context.getSystemService(KeyguardManager::class.java).isDeviceSecure)
         val shell = DeviceSupport.shell()
         DeviceSupport.service()

@@ -78,8 +78,9 @@ file that cannot be decrypted fails the whole export.
 ## Limits
 
 - **128 MB cap.** Export stops with an error once the data would exceed 128 MB, and
-  import refuses a ZIP whose contents are larger than that (the whole backup is read
-  into memory to validate it before anything is written).
+  import refuses a ZIP whose contents are larger than that (entries are unpacked one
+  at a time into a temporary directory and counted as they arrive; nothing is written
+  until the whole backup has been validated).
 - **Newer backups are refused.** A backup exported by a newer Mika than the one
   installed is not imported; the screen asks you to update Mika first. A backup with
   an unknown format version is refused too.

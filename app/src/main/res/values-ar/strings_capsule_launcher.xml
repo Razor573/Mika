@@ -6,7 +6,7 @@
     <string name="capsule_arc_hide">إخفاء</string>
     <string name="capsule_arc_open_shortcuts">فتح الاختصارات</string>
     <string name="capsule_arc_new_chat">محادثة جديدة</string>
-    <string name="capsule_arc_voice_call">مكالمة صوتية</string>
+    <string name="capsule_arc_voice_call">دردشة صوتية</string>
     <string name="capsule_arc_teach">علّم Mika</string>
     <string name="capsule_arc_open_mika">افتح Mika</string>
     <string name="capsule_arc_progress">عرض التقدم · %1$s</string>

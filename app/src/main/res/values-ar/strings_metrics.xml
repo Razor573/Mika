@@ -6,7 +6,7 @@
     <string name="metrics_other">أخرى (انتظار، إعادة المحاولة)</string>
     <string name="metrics_title">إحصاءات التشغيل</string>
     <string name="metrics_empty">لا توجد إحصاءات تشغيل بعد. اطلب من Mika تنفيذ مهمة وستُسجّل هنا.</string>
-    <string name="metrics_note">يُحتسب فقط آخر %1$d عملية تشغيل على هذا الهاتف. يبدأ احتساب الوقت عندما تبدأ Mika العمل؛ وتُسجّل أول استجابة عندما ترى ما تفعله للمرة الأولى.</string>
+    <string name="metrics_note">يُحتسب فقط آخر %1$d عملية تشغيل على هذا الهاتف. يبدأ احتساب الوقت عندما يبدأ Mika العمل؛ وتُسجّل أول استجابة عندما ترى ما يفعله للمرة الأولى.</string>
     <string name="metrics_copy">نسخ JSON</string>
     <string name="metrics_share">مشاركة JSON</string>
     <string name="metrics_last_10">آخر 10</string>
@@ -22,8 +22,8 @@
     <string name="metrics_total">الإجمالي %1$s</string>
     <plurals name="metrics_round_trips">
         <item quantity="zero">%1$d تبادل</item>
-        <item quantity="one">%1$d تبادل واحد</item>
-        <item quantity="two">%1$d تبادلان</item>
+        <item quantity="one">تبادل واحد</item>
+        <item quantity="two">تبادلان</item>
         <item quantity="few">%1$d تبادلات</item>
         <item quantity="many">%1$d تبادلًا</item>
         <item quantity="other">%1$d تبادل</item>
@@ -32,7 +32,7 @@
     <string name="metrics_retry_wait">منها أوقات انتظار إعادة المحاولة</string>
     <string name="metrics_input_tokens">رموز الإدخال</string>
     <string name="metrics_output_tokens">رموز الإخراج</string>
-    <string name="usage_cached">إصابات ذاكرة التخزين المؤقت</string>
+    <string name="usage_cached">المقروء من الذاكرة المؤقتة</string>
     <string name="metrics_no_usage">لم يُبلّغ عن الاستخدام</string>
     <string name="metrics_all_calls">كل استدعاءات النموذج المنطقية</string>
     <string name="metrics_all_http_calls">كل طلبات HTTP</string>
@@ -50,8 +50,8 @@
     <string name="metrics_counted">المحتسب</string>
     <plurals name="metrics_n_runs">
         <item quantity="zero">%1$d عملية تشغيل</item>
-        <item quantity="one">%1$d عملية تشغيل واحدة</item>
-        <item quantity="two">%1$d عمليتا تشغيل</item>
+        <item quantity="one">عملية تشغيل واحدة</item>
+        <item quantity="two">عمليتا تشغيل</item>
         <item quantity="few">%1$d عمليات تشغيل</item>
         <item quantity="many">%1$d عملية تشغيل</item>
         <item quantity="other">%1$d عملية تشغيل</item>
@@ -65,13 +65,13 @@
     <string name="metrics_avg_tokens">متوسط عدد الرموز</string>
     <plurals name="metrics_copied">
         <item quantity="zero">لم يُنسخ ملخص أي عملية تشغيل (%1$d)</item>
-        <item quantity="one">نُسخ ملخص %1$d عملية تشغيل</item>
-        <item quantity="two">نُسخ ملخصا %1$d عمليتي تشغيل</item>
+        <item quantity="one">نُسخ ملخص عملية تشغيل واحدة</item>
+        <item quantity="two">نُسخ ملخصا عمليتي تشغيل</item>
         <item quantity="few">نُسخت ملخصات %1$d عمليات تشغيل</item>
         <item quantity="many">نُسخ ملخص %1$d عملية تشغيل</item>
         <item quantity="other">نُسخ ملخص %1$d عملية تشغيل</item>
     </plurals>
-    <string name="metrics_export_failed">تعذر التصدير؛ قد تكون البيانات كبيرة جداً. جرّب نطاقاً أصغر.</string>
+    <string name="metrics_export_failed">تعذر التصدير؛ قد تكون البيانات كبيرة جدًا. جرّب نطاقًا أصغر.</string>
     <string name="metrics_where_time">اطّلع على كيفية استهلاك الوقت</string>
     <string name="metrics_overview">نظرة عامة</string>
     <string name="metrics_time_split">كيفية استهلاك الوقت</string>
@@ -88,7 +88,7 @@
     <plurals name="chat_steps_n">
         <item quantity="zero">%1$d خطوة</item>
         <item quantity="one">%1$d خطوة</item>
-        <item quantity="two">%1$d خطوتان</item>
+        <item quantity="two">خطوتان</item>
         <item quantity="few">%1$d خطوات</item>
         <item quantity="many">%1$d خطوة</item>
         <item quantity="other">%1$d خطوة</item>

@@ -16,6 +16,9 @@ class LearnTextTest {
             "密碼 abc12345", "パスワード: hunter2x", "비밀번호 1234", "contraseña: abc12345", "senha 482913", "пароль qwerty12",
             "認証コード 482913", "인증번호 482913", "인증 코드: 482913",
             "código de verificación: 482913", "Código de verificação 482913",
+            "Doğrulama kodu: 482913", "güvenlik kodu 482913", "Mã xác minh 482913", "mã xác thực: 482913",
+            "Şifre: Ab12cd34", "parola qwerty12", "Mật khẩu: Ab12cd34", "palavra-passe: Portugal26", "گذرواژه: 12345678", "پارول Uyghur99",
+            "دەلىللەش كودى 482913", "delillesh kodi 482913",
             "Код подтверждения: 482913", "Kode verifikasi 482913", "رمز التحقق 482913", "کد تایید ۴۸۲۹۱۳",
         ).forEach { assertTrue(it, auth(it)) }
     }
@@ -41,6 +44,7 @@ class LearnTextTest {
             "确认码头的 2026 班次", "contraseña nueva enviada", "senha incorreta", "パスワード reset", "密碼已更新",
             // 密码这个词后面的句子里有个数字,不是密码
             "senha alterada em 12 de novembro", "contraseña cambiada el 12 de noviembre", "kata sandi diubah pada 12 November",
+            "şifre sıfırlandı", "parola değişti", "mật khẩu đã đổi",
         ).forEach { assertFalse(it, auth(it)) }
     }
 

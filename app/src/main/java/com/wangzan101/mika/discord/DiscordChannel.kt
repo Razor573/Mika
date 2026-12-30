@@ -100,8 +100,8 @@ class DiscordChannel(
     suspend fun handleIncoming(message: DiscordMessage) {
         val input = sink ?: return
         if (message.author.bot) return
-        // 贴纸不在 attachments 里(协议放在 stickers):「@Mika + 一个贴纸」是带了收不了的东西,不当成只 @ 了一下忽略
-        val stickers = message.stickers.isNotEmpty()
+        // 贴纸在 sticker_items 或旧字段 stickers 里，不能把「@Mika + 贴纸」当成只 @ 了一下。
+        val stickers = message.stickerItems.isNotEmpty() || message.stickers.isNotEmpty()
         val peer: ChannelPeer
         val body: String
         if (message.guildId == null) {
@@ -159,8 +159,12 @@ class DiscordChannel(
     suspend fun catchUp() {
         sink ?: return
         val account = store.current()?.takeIf { it.enabled } ?: return
-        val after = store.catchUpCursor() ?: return
-        for (message in api.messagesAfter(account.botToken, account.dmChannelId, after)) handleIncoming(message)
+        val after = store.beginCatchUp(account) ?: return
+        for (message in api.messagesAfter(account.botToken, account.dmChannelId, after)) {
+            if (store.current() != account || sink == null) return
+            handleIncoming(message)
+        }
+        store.completeCatchUp(account, after)
     }
 
     /** 连上(或续上)网关后,把上次没确认的消息再交一遍。 */

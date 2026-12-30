@@ -50,6 +50,8 @@ dependencies {
     // 测试里的 TLS 1.3 与导出密钥:用和 Android 平台同源的 TLS 实现,只进测试类路径
     testImplementation(libs.conscrypt.openjdk.uber)
     testFixturesImplementation(libs.junit)
+    // 回环地址的假服务器(MockLoopback)微信的测试 core 和 app 都有;扩展的签名里有它的类型,用 api
+    testFixturesApi(libs.okhttp.mockwebserver)
     // 小应用的库在 JVM 上用 sqlite-jdbc 代替安卓的 SQLite;JdbcSqlDb 在 testFixtures 里,app 的测试也能用
     testImplementation(libs.sqlite.jdbc)
     testFixturesImplementation(libs.sqlite.jdbc)

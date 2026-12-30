@@ -10,11 +10,11 @@
     <string name="relay_enable">السماح بالوصول عن بُعد</string>
     <string name="relay_disabled">تم الإقران. الوصول عن بُعد متوقف</string>
     <string name="relay_online">البوابة متصلة. بانتظار طلبات CLI / MCP</string>
-    <string name="relay_connecting">جارٍ الاتصال بالبوابة البعيدة…</string>
+    <string name="relay_connecting">جاري الاتصال بالبوابة البعيدة…</string>
     <string name="relay_offline">انقطع الاتصال. يُعاد الاتصال تلقائيًا</string>
     <string name="relay_unauthorized">انتهت صلاحية الإقران أو أُلغي. أعد إقران البوابة</string>
     <string name="relay_copy_address">نسخ عنوان MCP</string>
-    <string name="relay_client_help">انسخ الإعدادات إلى عميل MCP على الكمبيوتر للاتصال.</string>
+    <string name="relay_client_help">انسخ الإعدادات إلى عميل MCP على الحاسوب للاتصال.</string>
     <string name="relay_unpair">إلغاء إقران البوابة</string>
     <string name="relay_unpair_body">افصل هذا الهاتف عن البوابة. يلزم اتصال بالإنترنت. يظل رمز الوصول إلى الهاتف دون تغيير.</string>
     <string name="relay_failed">تعذّر الإكمال. تحقق من عنوان البوابة واتصال الإنترنت ورمز الإقران. إذا تعذّر إلغاء الإقران، فالوصول متوقف؛ أعد المحاولة أو ألغِ تفويض الهاتف من البوابة.</string>
@@ -26,7 +26,7 @@
     <string name="relay_web_approved">فُوِّض %1$s</string>
     <string name="relay_web_used">استُخدم %1$s</string>
     <string name="relay_web_remove">إزالة</string>
-    <string name="ts_starting">جارٍ الاتصال بـ Tailscale…</string>
+    <string name="ts_starting">جاري الاتصال بـ Tailscale…</string>
     <string name="ts_wait_funnel">تم تسجيل الدخول باسم %1$s، ولم يُفعَّل الوصول العام بعد</string>
     <string name="ts_failed">خطأ في الاتصال، تجري إعادة المحاولة</string>
     <string name="ts_login_title">سجّل الدخول إلى Tailscale</string>

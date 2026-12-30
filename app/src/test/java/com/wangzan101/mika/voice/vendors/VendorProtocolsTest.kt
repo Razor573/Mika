@@ -7,6 +7,7 @@ import com.wangzan101.mika.core.model.Pcm16
 import com.wangzan101.mika.voice.model.VoiceErrorCategory
 import com.wangzan101.mika.voice.model.VoiceFailover
 import com.wangzan101.mika.voice.model.VoiceModelError
+import com.wangzan101.mika.voice.model.VoiceVendors
 import com.wangzan101.mika.voice.vendors.VendorHttp.path
 import com.wangzan101.mika.voice.vendors.VendorHttp.string
 import kotlinx.coroutines.CancellationException
@@ -18,8 +19,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -27,6 +30,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.net.InetAddress
 import java.net.SocketTimeoutException
 import java.util.Base64
 
@@ -199,5 +203,61 @@ class VendorProtocolsTest {
             assertEquals("ok:b", result)
             assertEquals(listOf("a", "b"), tried)
         }
+    }
+
+    /** Speaks two pieces through one ElevenLabs model, with [saved] as the chosen voice, against [voices] as the voice list. */
+    private fun speakElevenLabs(voices: MockResponse, saved: String? = null): Pair<Result<Unit>, List<String>> {
+        val server = MockWebServer()
+        val paths = java.util.concurrent.CopyOnWriteArrayList<String>()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                paths += request.path.orEmpty().substringBefore('?')
+                return if (request.path.orEmpty().startsWith("/v2/voices")) voices else MockResponse().setBody("\u0001\u0002")
+            }
+        }
+        server.start(InetAddress.getByName("127.0.0.1"), 0)
+        try {
+            val vendor = VoiceVendors.byId("elevenlabs")!!.plan(mapOf(VoiceVendors.F_API_KEY to "k"))
+            val binding = vendor.models.firstNotNullOf { it.tts }
+            val piece = VendorTts.elevenLabs("m", "k", base = "http://127.0.0.1:${server.port}")
+            val model = VendorTtsModel("m", TtsCapabilities(), binding.voice, 5, piece)
+            return runCatching { runBlocking { model.synthesize(TtsRequest("One. Two.", voice = saved)) }; Unit } to paths.toList()
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun `a fresh elevenlabs service speaks with a voice the account has`() {
+        val (result, paths) = speakElevenLabs(MockResponse().setBody("""{"voices":[{"voice_id":"mine","name":"Me"},{"voice_id":"other"}]}"""))
+        result.getOrThrow()
+        // 音色只查一次,后面几段接着用
+        assertEquals(listOf("/v2/voices", "/v1/text-to-speech/mine", "/v1/text-to-speech/mine"), paths)
+    }
+
+    @Test fun `without a voice to use elevenlabs asks for a voice id instead of speaking`() {
+        for (voices in listOf(MockResponse().setResponseCode(401), MockResponse().setBody("""{"voices":[]}"""))) {
+            val (result, paths) = speakElevenLabs(voices)
+            val error = VoiceModelError.from(result.exceptionOrNull()!!)
+            assertEquals(VoiceErrorCategory.INCOMPLETE_CONFIG, error.category)
+            assertTrue("a backup voice takes over", VoiceFailover.canTryNext(error))
+            assertTrue(error.detail, "voice ID" in error.detail)
+            assertEquals(listOf("/v2/voices"), paths)
+        }
+    }
+
+    /** 旧版预设写死的音色可能还存在设置里:账号里没有了就换账号的第一个,还有就照用;列不出音色时照旧用它。别的音色不查列表。 */
+    @Test fun `a voice saved from the old elevenlabs preset is checked against the account`() {
+        val old = "EXAVITQu4vr4xnSDxMaL"
+        fun spoken(voices: MockResponse, saved: String): List<String> {
+            val (result, paths) = speakElevenLabs(voices, saved)
+            result.getOrThrow()
+            return paths
+        }
+        fun speech(voice: String) = List(2) { "/v1/text-to-speech/$voice" }
+        val list = listOf("/v2/voices")
+        assertEquals(list + speech("mine"), spoken(MockResponse().setBody("""{"voices":[{"voice_id":"mine"}]}"""), old))
+        assertEquals(list + speech(old), spoken(MockResponse().setBody("""{"voices":[{"voice_id":"mine"},{"voice_id":"$old"}]}"""), old))
+        assertEquals(list + speech(old), spoken(MockResponse().setResponseCode(401), old))
+        assertEquals(speech("cloned"), spoken(MockResponse().setBody("""{"voices":[{"voice_id":"mine"}]}"""), "cloned"))
     }
 }

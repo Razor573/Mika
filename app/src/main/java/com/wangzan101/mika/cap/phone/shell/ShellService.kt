@@ -145,7 +145,7 @@ class ShellService(
 
     /** 用户的主屏亮没亮(不看 Mika 虚拟屏那一组),见 [MainScreen]。 */
     internal val mainScreen by lazy { MainScreen(context) }
-    internal val screenOffFocus by lazy { if (Build.VERSION.SDK_INT >= 36) ScreenOffFocus(this) else null }
+    internal val screenOffFocus by lazy { if (ScreenOffFocus.needed(Build.VERSION.SDK_INT)) ScreenOffFocus(this) else null }
 
     /**
      * 只唤醒 Mika 自己这块虚拟屏所在的组,主屏不动,见 [DisplayWake]。主屏和别人的屏不碰;

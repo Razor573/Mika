@@ -50,13 +50,15 @@ class ProjectDeleter(
         val deletedIds = withContext(io) {
             // 停完任务后重新收集一次成员(期间可能有新落盘的旁文件)，然后删记录与项目定义
             val allMembers = (memberIds + memberConversationIds(projectId)).distinct()
-            for (id in allMembers) {
-                forgetRemoteTasks(id)
-                conversations.delete(id)
+            val removed = projects.deleteWithMembers(projectId) {
+                for (id in allMembers) {
+                    forgetRemoteTasks(id)
+                    conversations.delete(id)
+                }
             }
-            projects.delete(projectId)
+            if (!removed) return@withContext null
             allMembers
-        }
+        } ?: return
         try { deleteProjectWorkspace(projectId) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         try { onDeleted(projectId, deletedIds) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
     }

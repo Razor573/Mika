@@ -3,10 +3,10 @@
     <string name="jev_title">نموذج القرار · Jev</string>
     <string name="jev_enabled">استخدام نموذج القرار</string>
     <string name="jev_privacy">عند التشغيل، يُرسَل طلبك ومحادثتك الأخيرة إلى هذا المزوّد. إذا فشل، يعود Mika إلى النموذج الحالي.</string>
-    <string name="jev_provider">مزود الخدمة</string>
+    <string name="jev_provider">المزوّد</string>
     <string name="jev_endpoint">عنوان الواجهة</string>
     <string name="jev_model">معرّف النموذج</string>
-    <string name="jev_endpoint_note">أدخل عنوان URL الكامل لنقطة الاتصال؛ ‏HTTPS مطلوب إلا للخدمات المحلية.</string>
+    <string name="jev_endpoint_note">أدخل عنوان الواجهة الكامل (URL)؛ ‏HTTPS مطلوب إلا للخدمات المحلية.</string>
     <string name="jev_invalid">أدخل عنوان واجهة ومعرّف نموذج صالحين. يتطلب التفعيل أو الاختبار مفتاح API أيضًا.</string>
     <string name="jev_apply_note">بعد الحفظ، يُطبَّق على المهام الجديدة.</string>
     <string name="jev_test">اختبار الاتصال</string>
@@ -17,5 +17,5 @@
     <string name="jev_saved">تم الحفظ. ستستخدم المهام الجديدة هذه الإعدادات.</string>
     <string name="jev_save_failed">تعذر الحفظ. لم تتغير الإعدادات المحفوظة سابقًا.</string>
     <string name="jev_google_endpoint_note">اترك المفتاح فارغًا لاستخدام مفتاح Gemini من «النموذج». ‏0.10 دولار لكل مليون رمز إدخال؛ والإخراج مجاني.</string>
-    <string name="jev_aiplatform_unsupported">نقاط نهاية Google Cloud AI Platform (aiplatform.googleapis.com) غير مدعومة. استخدم Gemini Developer API (generativelanguage.googleapis.com) مع مفتاح Gemini API.</string>
+    <string name="jev_aiplatform_unsupported">عناوين واجهة Google Cloud AI Platform (aiplatform.googleapis.com) غير مدعومة. استخدم Gemini Developer API (generativelanguage.googleapis.com) مع مفتاح Gemini API.</string>
 </resources>

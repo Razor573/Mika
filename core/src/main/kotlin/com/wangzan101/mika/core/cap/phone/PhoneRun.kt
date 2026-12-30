@@ -59,6 +59,7 @@ internal object PhoneRun : PhoneTool {
         val sub = ctx.sub ?: return failed("actions_unavailable")
         val steps = mutableListOf<JsonObject>()
         var stop: String? = null
+        var typedFieldPicks = 0
         var finalScreen: JsonObject? = null
         for ((index, raw) in commands.withIndex()) {
             val command = raw as? JsonObject ?: throw ArgError("commands[$index]", "must be an object")
@@ -78,6 +79,7 @@ internal object PhoneRun : PhoneTool {
                 }
                 "tap", "type", "clear" -> {
                     val target = select(sub, ctx, index, command, op != "tap")
+                    if (target.typedField) typedFieldPicks++
                     if (target.error != null) {
                         stop = target.error
                         steps += row(index, op, false, stop, executed = false)
@@ -152,11 +154,12 @@ internal object PhoneRun : PhoneTool {
             put("completed", steps.count { it["ok"] == JsonPrimitive(true) })
             put("total", commands.size)
             put("steps", JsonArray(steps))
+            if (typedFieldPicks > 0) put("typedFieldPick", typedFieldPicks)
             finalScreen?.let { put("screen", it) }
         })
     }
 
-    private data class Target(val ref: String? = null, val snapshotId: String? = null, val error: String? = null)
+    private data class Target(val ref: String? = null, val snapshotId: String? = null, val error: String? = null, val typedField: Boolean = false)
 
     private suspend fun select(sub: SubActions, ctx: ToolContext, index: Int, command: JsonObject, editable: Boolean): Target {
         // 复合工具(do_each 的 @item)直接给 ref + snapshotId:跳过按字重找,原样点。
@@ -184,6 +187,13 @@ internal object PhoneRun : PhoneTool {
         val candidates = (exact.takeIf { it.isNotEmpty() } ?: all).let { items ->
             val preferred = items.filter { it[if (editable) "editable" else "clickable"] == JsonPrimitive(true) }
             preferred.takeIf { it.isNotEmpty() } ?: items
+        }
+        // 同名的输入框有多个(例如搜索页里真正的搜索框和背后同名的占位框):这次任务先前用 phone_type_text 打字成功过的那个 resourceId
+        // 恰好只对上一个就用它;对不上照旧 ambiguous_target
+        if (editable && candidates.size > 1 && ctx.typedResourceIds.isNotEmpty()) {
+            val typed = candidates.distinctBy { (it[refKey] ?: it["ref"]).toString() }
+                .filter { (it["resourceId"] as? JsonPrimitive)?.contentOrNull in ctx.typedResourceIds }
+            if (typed.size == 1) return Target(((typed.single()[refKey] ?: typed.single()["ref"]) as JsonPrimitive).content, sid, typedField = true)
         }
         if (candidates.size != 1) return Target(error = if (candidates.isEmpty()) "target_not_found" else "ambiguous_target")
         return Target(((candidates.single()[refKey] ?: candidates.single()["ref"]) as JsonPrimitive).content, sid)

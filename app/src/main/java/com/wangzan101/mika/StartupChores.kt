@@ -56,6 +56,8 @@ internal fun MikaApp.startupChores(): List<StartupChore> {
         StartupChore(io) { File(cacheDir, com.wangzan101.mika.media.AndroidVideoGenerationPort.CACHE_DIR).deleteRecursively() },
         // 上次通话中进程被杀留下的录音临时文件(两路原始音频未加密)
         StartupChore(io) { com.wangzan101.mika.calls.CallRecordings.cleanupTemp(File(filesDir, "call-recordings")) },
+        // 上次导出或导入备份做到一半进程被杀留下的暂存目录(里面是解开的明文:服务商 Key、偏好)
+        StartupChore(io) { com.wangzan101.mika.backup.BackupEngine.cleanStaleSpool(cacheDir) },
         // 更新已经装上后,关于页下好的安装包
         StartupChore(io) { apkUpdater.dropInstalled() },
     )

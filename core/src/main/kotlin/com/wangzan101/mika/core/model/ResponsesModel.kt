@@ -104,7 +104,8 @@ class ResponsesModel(
             var stream = ResponsesStream(onText, ::errorOf)
             val bearer = token.get(fresh)
             // 可选字段被点名的重发在最里面;固定 Key 的换下一把重发包在它外面
-            suspend fun send(key: String?): RawResponse = optional.send(sent) { omit ->
+            suspend fun send(key: String?): RawResponse = optional.send(sent,
+                { OptionalFields.unexplained(it, httpError(it.status, it.retryAfter, it.body, errorBody(it.body))) }) { omit ->
                 stream = ResponsesStream(onText, ::errorOf)
                 HttpSupport.stream(http, request(key, system, messages, tools, omit, single), stream::accept)
             }

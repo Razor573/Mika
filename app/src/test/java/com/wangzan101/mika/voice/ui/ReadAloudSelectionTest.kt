@@ -7,6 +7,7 @@ import com.wangzan101.mika.voice.model.TtsBinding
 import com.wangzan101.mika.voice.model.TtsProtocol
 import com.wangzan101.mika.voice.model.VoiceAccount
 import com.wangzan101.mika.voice.model.VoiceCapability
+import com.wangzan101.mika.voice.model.VoiceCatalogError
 import com.wangzan101.mika.voice.model.VoiceCatalogStore
 import com.wangzan101.mika.voice.model.VoiceModel
 import com.wangzan101.mika.voice.model.VoiceModelRef
@@ -27,6 +28,15 @@ class ReadAloudSelectionTest {
     private val settings = VoiceSettings(FeatureFlagsCapsuleTest.MemoryPrefs())
     private val a = VoiceModelRef("a", "m", VoiceCapability.TTS)
     private val b = VoiceModelRef("b", "m", VoiceCapability.TTS)
+
+    @Test fun readOnlyFallbackModelsDoNotOpenTheSelectionPage() {
+        val ready = catalog.state.value
+        val broken = ready.copy(error = VoiceCatalogError.ReadFailed, projected = true)
+        assertEquals(ReadAloudDestination.Repair, readAloudDestination(broken))
+        assertEquals(ReadAloudDestination.Repair, readAloudDestination(ready.copy(error = VoiceCatalogError.UnsupportedSchema)))
+        assertEquals(ReadAloudDestination.Legacy, readAloudDestination(broken.copy(legacyMigrationComplete = false)))
+        assertEquals(ReadAloudDestination.Models, readAloudDestination(ready))
+    }
 
     @Test fun `picking another model drops the voice chosen for the previous one`() {
         selectReadAloud(environment, settings, a)

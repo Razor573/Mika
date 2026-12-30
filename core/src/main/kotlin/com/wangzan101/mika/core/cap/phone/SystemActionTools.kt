@@ -75,7 +75,7 @@ internal object SetAlarm : PhoneTool {
         val res = ctx.phone.screen.systemAction(SystemAction.SetAlarm(hour, minute, label, days, vibrate))
         return systemResult(ctx, res) {
             put("requested", buildJsonObject {
-                put("time", "%02d:%02d".format(hour, minute))
+                put("time", "%02d:%02d".format(java.util.Locale.ROOT, hour, minute))
                 label?.let { put("label", it) }
                 if (days.isNotEmpty()) put("days", JsonArray(days.map { JsonPrimitive(WEEKDAYS[it - 1]) }))
             })

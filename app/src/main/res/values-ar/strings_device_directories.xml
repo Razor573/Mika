@@ -9,24 +9,24 @@
     <string name="device_dirs_description">وصف المجلد</string>
     <string name="device_dirs_download">قراءة الملفات في مجلد التنزيلات</string>
     <string name="device_dirs_download_note">يمكن لـ Mika قراءة الملفات المحفوظة مباشرة في Download دون المجلدات الفرعية. يتطلب ذلك المساعد المدمج.</string>
-    <string name="device_dirs_disconnected">غير متاح مؤقتًا، اتصل بالمساعد المدمج</string>
+    <string name="device_dirs_disconnected">غير متاح حتى يتصل المساعد المدمج</string>
     <string name="device_dirs_unreadable">تتعذر القراءة</string>
     <string name="device_dirs_repick">اختر مجددًا</string>
     <string name="device_dirs_remove">إزالة</string>
     <string name="device_dirs_save">حفظ</string>
     <string name="device_dirs_cancel">إلغاء</string>
     <string name="device_dirs_footer">يمكن لـ Mika تصفح المجلدات التي تختارها والبحث فيها. ومع إذن الكتابة، يمكنه أيضًا حفظ ملفات نصية فيها.</string>
-    <string name="device_dirs_write_failed">تعذر حفظ إعدادات المجلدات. أعد تشغيل التطبيق وحاول مجدداً.</string>
+    <string name="device_dirs_write_failed">تعذر حفظ إعدادات المجلدات. أعد تشغيل التطبيق وحاول مجددًا.</string>
     <string name="device_dirs_internal">وحدة التخزين الداخلية</string>
     <string name="device_dirs_remove_hint">هل تريد إلغاء وصول Mika إلى هذا المجلد؟ ستظل الملفات المستوردة متاحة.</string>
     <string name="device_dirs_allow_write">السماح بالكتابة</string>
     <string name="device_dirs_provider_read_only">يسمح النظام بقراءة هذا المجلد فقط.</string>
     <plurals name="device_dirs_count">
         <item quantity="zero">%1$d مجلدات</item>
-        <item quantity="one">%1$d مجلدات</item>
-        <item quantity="two">%1$d مجلدات</item>
+        <item quantity="one">مجلد واحد</item>
+        <item quantity="two">مجلدان</item>
         <item quantity="few">%1$d مجلدات</item>
-        <item quantity="many">%1$d مجلدات</item>
-        <item quantity="other">%1$d مجلدات</item>
+        <item quantity="many">%1$d مجلدًا</item>
+        <item quantity="other">%1$d مجلد</item>
     </plurals>
 </resources>

@@ -66,10 +66,12 @@ class TelegramChannel(
         sendImage = { account, image -> sendImage(account, peer, image) },
         sendText = { account, text ->
             val chat = chatOf(peer, account)
+            // 话题群里落回发消息的那个话题(Discord、Slack 留在原串是同一个意思);不是话题群时为 null、不发
+            val topic = topicOf(peer)
             if (delivery is Delivery.Progress) {
-                runCatching { api.sendChatAction(account.botToken, chat, "typing") }
+                runCatching { api.sendChatAction(account.botToken, chat, "typing", topic) }
             }
-            api.sendMessage(account.botToken, chat, text)
+            api.sendMessage(account.botToken, chat, text, topic)
         },
         afterText = { account, sentId ->
             placeholders.sent(delivery, sentId)
@@ -88,7 +90,7 @@ class TelegramChannel(
             return SendOutcome.Failed
         }
         if (!store.accepts(peer, account)) return SendOutcome.Failed
-        api.sendPhoto(account.botToken, chatOf(peer, account), bytes, photoFileName(delivery))
+        api.sendPhoto(account.botToken, chatOf(peer, account), bytes, photoFileName(delivery), messageThreadId = topicOf(peer))
         return SendOutcome.Delivered
     }
 
@@ -199,12 +201,12 @@ class TelegramChannel(
             part.replyToMessage?.userText()?.takeIf { it.isNotBlank() }
         }
         val quotesMessage = parts.any { it.replyToMessage != null }
-        val peer: ChannelPeer
+        val senderPeer: ChannelPeer
         val body: String
         when (first.chat.type) {
             "private" -> {
                 if (sender.id != account.ownerUserId) return true
-                peer = store.messagePeer(account) ?: return false
+                senderPeer = store.messagePeer(account) ?: return false
                 body = userText
             }
             "group", "supergroup" -> {
@@ -214,11 +216,14 @@ class TelegramChannel(
                 if (ChannelGroupMentions.isBareMention(body,
                         hasAttachments = parts.any { directImageOf(it) != null || it.hasNonImageAttachment() },
                         quotesMessage = quotesMessage)) return true
-                peer = store.groups.peer(ID, sender.id.toString(), first.chat.id.toString()) ?: return true
+                senderPeer = store.groups.peer(ID, sender.id.toString(), first.chat.id.toString()) ?: return true
             }
             else -> return true
         }
 
+        // 常规话题也要明确记住；null 留给没有绑定回复位置的计划和旧任务。
+        val topic = parts.firstNotNullOfOrNull { it.topicId }
+        val peer = senderPeer.copy(replyReference = topic?.toString() ?: "general")
         val rawText = composePromptText(body, quotedText)
         val askId = inbox.inputAskId(peer.threadId)
         val directImages = parts.mapNotNull { directImageOf(it) }
@@ -311,6 +316,9 @@ class TelegramChannel(
     }
 
     /** 群里那一轮回到群里,私聊回到主人的私聊。 */
+    private fun topicOf(peer: ChannelPeer): Long? =
+        if (peer.replyReference == null) store.lastTopic(peer) else peer.replyReference?.toLongOrNull()
+
     private fun chatOf(peer: ChannelPeer, account: TelegramAccount): Long = peer.group?.toLong() ?: account.ownerChatId
 
     private fun current(account: TelegramAccount, input: ChannelInputSink) =

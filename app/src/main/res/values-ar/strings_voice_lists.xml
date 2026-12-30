@@ -2,9 +2,9 @@
 <resources>
     <string name="voice_list_title">قائمة النماذج</string>
     <string name="voice_list_idle">جلب كل النماذج المتاحة لهذا الحساب من المزوّد</string>
-    <string name="voice_list_running">جارٍ الجلب…</string>
-    <string name="voice_list_done">تم جلب %1$d نموذج من المزوّد</string>
-    <string name="voice_list_done_voices">تم جلب %1$d نموذج و%2$d صوت من المزوّد</string>
+    <string name="voice_list_running">جاري الجلب…</string>
+    <string name="voice_list_done">النماذج التي تم جلبها من المزوّد: %1$d</string>
+    <string name="voice_list_done_voices">تم الجلب من المزوّد · النماذج: %1$d · الأصوات: %2$d</string>
     <string name="voice_list_failed">تعذّر الجلب: %1$s</string>
     <string name="voice_list_failed_note">النماذج المدمجة أدناه ما زالت تعمل، ويمكنك إضافة نموذج بمعرّفه.</string>
     <string name="voice_list_none">لا توجد لدى هذا المزوّد قائمة نماذج عامة. النماذج المدمجة أدناه، وأضف غيرها بمعرّفها.</string>

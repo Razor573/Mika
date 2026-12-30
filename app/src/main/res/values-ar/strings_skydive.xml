@@ -5,7 +5,7 @@
     <string name="skydive_signin_title">دع ChatGPT يقوم بالأمر نيابة عنك</string>
     <string name="skydive_signin_body">قل جملة ودع Skydive ينقر ويسحب ويكتب على هذه الشاشة</string>
     <string name="skydive_signin_button">تسجيل الدخول باستخدام ChatGPT</string>
-    <string name="skydive_signin_running">جارٍ تسجيل الدخول في المتصفح…</string>
+    <string name="skydive_signin_running">جاري تسجيل الدخول في المتصفح…</string>
     <string name="skydive_signin_note">ليست واجهة API رسمية من OpenAI للأطراف الخارجية؛ قد تتوقف عن العمل في أي وقت</string>
     <string name="skydive_signin_failed">لم يكتمل تسجيل الدخول</string>
     <string name="skydive_noplan_title">لا يمكن لهذا الحساب استخدام Skydive</string>
@@ -13,10 +13,10 @@
     <string name="skydive_switch_account">استخدام حساب آخر</string>
     <string name="skydive_hint">قل أو اكتب شيئًا. يعمل Skydive مباشرة على هذه الشاشة.</string>
     <string name="skydive_input">قل لـ Skydive ما يجب فعله</string>
-    <string name="skydive_connecting">جارٍ الاتصال…</string>
+    <string name="skydive_connecting">جاري الاتصال…</string>
     <string name="skydive_listening">تفضل، أنا أستمع</string>
     <string name="skydive_stop">إيقاف</string>
-    <string name="skydive_give_back">إعادة التسليم</string>
+    <string name="skydive_give_back">إعادة التحكم إلى Skydive</string>
     <string name="skydive_stopped">توقّف · تبقى الشاشة كما هي</string>
     <string name="skydive_done">تم</string>
     <string name="skydive_mine">أنت المتحكم · Skydive في الانتظار</string>
@@ -28,7 +28,7 @@
     <string name="skydive_step_key">يضغط %1$s</string>
     <string name="skydive_step_long">يضغط ضغطًا مطولًا</string>
     <string name="skydive_step_wait">في انتظار الشاشة</string>
-    <string name="skydive_working">جارٍ العمل…</string>
+    <string name="skydive_working">جاري العمل…</string>
     <string name="skydive_failed">انقطع اتصال Skydive: %1$s</string>
     <string name="skydive_reconnect">إعادة الاتصال</string>
     <string name="skydive_no_phone">لم يتم إعداد التحكم بالهاتف، لذا لا يستطيع Mika فتح شاشته الخاصة. أعدّه من الإعدادات › التحكم بالهاتف.</string>

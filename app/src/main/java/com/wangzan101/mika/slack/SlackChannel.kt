@@ -136,7 +136,7 @@ class SlackChannel(
      *   再补查该消息列的 `conversations.replies`(单次重连最多查 [MAX_CATCHUP_THREADS] 个消息列);
      * - 顶层私信与消息列回复合并按 ts 去重并从旧到新交回 [stageIncoming],保持先后顺序与实时事件一致。
      */
-    internal suspend fun catchUp(account: SlackAccount, state: SlackCatchUpState = store.catchUpState(account)) {
+    internal suspend fun catchUp(account: SlackAccount, state: SlackCatchUpState = store.beginCatchUp(account)) {
         val after = state.dmCursor
         val activeAskId = activeAsk(account.dmChannelId)
             ?.takeIf { it.kind == Delivery.Ask.Kind.Input || it.kind == Delivery.Ask.Kind.Confirm }
@@ -198,6 +198,7 @@ class SlackChannel(
         for (message in collected.values.sortedBy { it.ts.toBigDecimalOrNull() }) {
             stageIncoming(message, account)
         }
+        store.completeCatchUp(account, after)
     }
 
     private fun threadOldest(threadTs: String, state: SlackCatchUpState): String {
@@ -249,10 +250,26 @@ class SlackChannel(
                 else store.acknowledge(pending.messageId)
             }
         }
-        for (incoming in store.incoming()) {
+        val queued = store.incoming()
+        val ordered = if (replayPending) orderDirectMessages(queued, account.dmChannelId) else queued
+        for (incoming in ordered) {
             if (!current(account, input)) return@withLock
             finishIncoming(incoming, account, input)
         }
+    }
+
+    /** 补收期间实时私信也在入队。合并后按发送时间投递，频道和没有有效时间的事件留在原位。 */
+    private fun orderDirectMessages(queued: List<SlackIncoming>, dm: String): List<SlackIncoming> {
+        val timed = queued.mapIndexedNotNull { index, entry ->
+            if (entry.message.channelId != dm) null
+            else entry.message.ts.toBigDecimalOrNull()?.let { index to it }
+        }
+        if (timed.size < 2) return queued
+        val ordered = queued.toMutableList()
+        timed.sortedBy { it.second }.forEachIndexed { i, (source, _) ->
+            ordered[timed[i].first] = queued[source]
+        }
+        return ordered
     }
 
     private suspend fun finishIncoming(incoming: SlackIncoming, account: SlackAccount, input: ChannelInputSink) {

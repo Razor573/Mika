@@ -129,4 +129,32 @@ class TelegramApiTest {
         assertEquals(1_000L, telegramRetryDelayMs(0))
         assertEquals(15_000L, telegramRetryDelayMs(999))
     }
+
+    /** 话题群(forum supergroup)里,发送时带上 `message_thread_id` 才落进那个话题;不带就落到「常规」。 */
+    @Test
+    fun `sends carry the forum topic when given and leave it out otherwise`() = runBlocking {
+        fun ok(id: Int) = MockResponse().setBody("""{"ok":true,"result":{"message_id":$id,"chat":{"id":-100,"type":"supergroup"}}}""")
+        val token = "123456:ABCdefGHIjklMNOpqrsTUVwxyz"
+        repeat(4) { server.enqueue(ok(it + 1)) }
+        api.sendMessage(token, -100L, "in the topic", messageThreadId = 77)
+        api.sendMessage(token, -100L, "no topic")
+        api.sendChatAction(token, -100L, "typing", messageThreadId = 77)
+        api.sendPhoto(token, -100L, ByteArray(3), "mika-image.png", messageThreadId = 77)
+        val text = server.takeRequest().body.readUtf8()
+        val plain = server.takeRequest().body.readUtf8()
+        val action = server.takeRequest().body.readUtf8()
+        val photo = server.takeRequest().body.readUtf8()
+        assertTrue(text, text.contains("\"message_thread_id\":77"))
+        assertFalse(plain, plain.contains("message_thread_id"))
+        assertTrue(action, action.contains("\"message_thread_id\":77"))
+        assertTrue(photo, photo.contains("name=\"message_thread_id\""))
+    }
+
+    @Test
+    fun `getUpdates reads which forum topic a message was posted to`() = runBlocking {
+        server.enqueue(MockResponse().setBody(
+            """{"ok":true,"result":[{"update_id":1,"message":{"message_id":5,"chat":{"id":-100,"type":"supergroup"},"message_thread_id":77,"text":"hi"}}]}""",
+        ))
+        assertEquals(77L, api.getUpdatesCancellable("123456:ABCdefGHIjklMNOpqrsTUVwxyz", 0).single().message?.messageThreadId)
+    }
 }

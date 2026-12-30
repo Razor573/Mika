@@ -35,17 +35,30 @@ class SandboxSmokeTest {
         assertEquals("b", r.output.trim())
     }
 
+    /** 关掉 seccomp 加速(加速起不来的手机走这条路,见 [ProotAcceleration]):PRoot 自己回的错误码原样给到程序,不变成「不支持」。 */
+    @Test
+    fun plainPtraceKeepsRealErrors() {
+        val script = "import json, ssl, sqlite3, subprocess, os, errno\n" +
+            "for p in ('/nope/a/b', '/etc/passwd/x', '/proc/self/root/data/data'):\n" +
+            "    try: os.stat(p)\n" +
+            "    except OSError as e: print(errno.errorcode[e.errno])\n" +
+            "print(subprocess.check_output(['echo', 'sub']).decode().strip())"
+        val r = execInRootfs("/usr/bin/python3", "-c", script, env = mapOf("PROOT_NO_SECCOMP" to "1"))
+        assertEquals(r.output, 0, r.exitCode)
+        assertEquals(listOf("ENOENT", "ENOTDIR", "ENOENT", "sub"), r.output.trim().lines())
+    }
+
     private data class Result(val exitCode: Int, val output: String)
 
-    private fun execInRootfs(vararg command: String): Result = exec(
+    private fun execInRootfs(vararg command: String, env: Map<String, String> = emptyMap()): Result = exec(
         listOf(
             lib("libmikarun.so"), "--",
             lib("libproot.so"), "--kill-on-exit", "--link2symlink", "-0",
             "-r", rootfs.absolutePath,
-        ) + ProotDevices.bindArgs() + listOf("-b", "/proc", "-b", "/sys", "-w", "/") + command,
+        ) + ProotDevices.bindArgs() + listOf("-b", "/proc", "-b", "/sys", "-w", "/") + command, env,
     )
 
-    private fun exec(cmd: List<String>): Result {
+    private fun exec(cmd: List<String>, env: Map<String, String> = emptyMap()): Result {
         val pb = ProcessBuilder(cmd).redirectErrorStream(true)
         pb.environment().apply {
             clear()
@@ -55,6 +68,7 @@ class SandboxSmokeTest {
             put("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
             put("LANG", "C.UTF-8")
             put("TMPDIR", "/tmp")
+            putAll(env)
         }
         val p = pb.start()
         // 另起线程读输出,否则命令卡住时 readText 会一直阻塞,超时判断就失效了

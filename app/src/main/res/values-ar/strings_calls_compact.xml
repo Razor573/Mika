@@ -3,7 +3,7 @@
     <string name="calls_auto_standby_short">في الانتظار</string>
     <string name="calls_none_added">لا شيء</string>
     <string name="calls_not_set">غير مُعيَّن</string>
-    <string name="calls_numbers_count">%1$d أرقام</string>
+    <string name="calls_numbers_count">عدد الأرقام: %1$d</string>
     <string name="calls_scope_all_short">كل المكالمات</string>
     <string name="calls_scope_strangers_short">أرقام غير معروفة</string>
     <string name="calls_allowlist_empty_short">القائمة فارغة</string>

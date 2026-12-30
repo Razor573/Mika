@@ -14,7 +14,7 @@
     <string name="export_include_attachments">المرفقات</string>
     <string name="export_include_screens">لقطات الشاشة</string>
     <string name="export_include_timestamps">الوقت</string>
-    <string name="export_include_model">اسم الطراز</string>
+    <string name="export_include_model">اسم النموذج</string>
     <string name="export_redact_pii">إخفاء أرقام الهاتف والبريد والمسارات أيضًا</string>
     <string name="export_bundle_note">تتضمن المرفقات أو لقطات الشاشة، لذا سيكون الملف zip.</string>
     <string name="export_button">تصدير</string>
@@ -22,14 +22,14 @@
     <string name="export_preview_truncated">تم اقتطاع المعاينة؛ الملف المصدَّر يحتوي على المحتوى الكامل.</string>
     <string name="export_cancel">إلغاء</string>
     <string name="export_close">إغلاق</string>
-    <string name="export_preparing">جارٍ التحضير…</string>
-    <string name="export_rendering">جارٍ التصدير…</string>
-    <string name="export_packaging">جارٍ التجميع…</string>
-    <string name="export_delivering">جارٍ الحفظ…</string>
+    <string name="export_preparing">جاري التحضير…</string>
+    <string name="export_rendering">جاري التصدير…</string>
+    <string name="export_packaging">جاري التجميع…</string>
+    <string name="export_delivering">جاري الحفظ…</string>
     <string name="export_done">تم التصدير</string>
     <string name="export_failed">فشل التصدير: %1$s</string>
     <string name="export_no_messages">لا توجد رسائل للتصدير</string>
-    <string name="export_warnings">تعذّر تضمين %1$d عناصر.</string>
+    <string name="export_warnings">عناصر تعذّر تضمينها: %1$d.</string>
     <string name="export_filename_fallback">محادثة Mika</string>
     <string name="export_label_user">المستخدم</string>
     <string name="export_label_mika">Mika</string>
@@ -42,7 +42,7 @@
     <string name="export_label_quote">مقتبس</string>
     <string name="export_label_page">من الصفحة</string>
     <string name="export_label_exported">وقت التصدير</string>
-    <string name="export_label_model">الطراز</string>
+    <string name="export_label_model">النموذج</string>
     <string name="export_label_unknown">غير معروف</string>
     <string name="export_label_warnings">تنبيهات</string>
     <string name="export_label_truncated">مقتطع، الطول الأصلي %1$d</string>

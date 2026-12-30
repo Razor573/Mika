@@ -1,0 +1,25 @@
+Keep the result PRoot chose when the outer seccomp filter traps a
+syscall PRoot itself cancelled.  Without seccomp acceleration
+(PROOT_NO_SECCOMP) the filter sees the avoider number set at the ptrace
+enter stop and raises SIGSYS; proot-0002 then replaced the result, e.g.
+-ENOENT for a path that can't be translated, with -ENOSYS, which
+programs don't expect (Python's import fails on a missing directory).
+
+--- a/src/tracee/event.c
++++ b/src/tracee/event.c
+@@ -431,6 +431,15 @@
+ 	if (status < 0 || siginfo.si_code != SYS_SECCOMP)
+ 		return SIGSYS;
+ 
++	/* PRoot itself cancelled this syscall (PR_void) and the outer
++	 * filter, which is evaluated after the ptrace enter stop on most
++	 * kernels, trapped the number used for that.  The exit stage has
++	 * already set the result PRoot chose: keep it.  This only happens
++	 * without seccomp acceleration (PROOT_NO_SECCOMP).  */
++	if ((word_t) siginfo.si_syscall == SYSCALL_AVOIDER
++	    && peek_reg(tracee, ORIGINAL, SYSARG_NUM) != SYSCALL_AVOIDER)
++		return 0;
++
+ #if defined(ARCH_ARM64)
+ 	if (!is_32on64_mode(tracee)
+ 	    && (word_t) siginfo.si_syscall == detranslate_sysnum(get_abi(tracee), PR_faccessat2)) {

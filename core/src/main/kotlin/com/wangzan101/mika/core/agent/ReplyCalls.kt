@@ -15,6 +15,10 @@ internal val Part.ToolCall.isAction: Boolean get() = name != PROGRESS_CALL
 internal fun List<Part>.actionCalls(): List<Part.ToolCall> =
     filterIsInstance<Part.ToolCall>().filter { it.isAction }
 
+/** 只在当轮按 [ReplyCalls.results] 的顺序匹配结果，同编号的调用逐个取出。 */
+internal fun List<Part>.callsById(): Map<String, ArrayDeque<Part.ToolCall>> =
+    filterIsInstance<Part.ToolCall>().groupBy { it.id }.mapValues { ArrayDeque(it.value) }
+
 /** 保留提供方原有的调用顺序和 ID。误写成调用的进度走文字块的校验。 */
 internal class ReplyCalls(parts: List<Part>, accept: (CompletionPlanBlock.Extracted) -> Boolean) {
     private val calls = parts.filterIsInstance<Part.ToolCall>()

@@ -268,7 +268,7 @@ class RunTraceTest {
                 MockResponse()
                     .setResponseCode(400)
                     .setHeader("Content-Type", "application/json")
-                    .setBody("""{"error":{"message":"Invalid request for PRIVATE_GOAL token=secret_tok sk-1234567890abcdef123456"}}"""),
+                    .setBody("""{"error":{"message":"Invalid request for PRIVATE_GOAL token=secret_tok sk-1234567890abcdef123456","param":"input"}}"""),
             )
             val model = ResponsesModel(
                 server.url("/v1").toString(),

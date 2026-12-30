@@ -29,6 +29,8 @@ private data class TelegramState(
     val recentSources: List<IndexedTelegramMessage> = emptyList(),
     val acknowledgedMessages: List<String> = emptyList(),
     val bufferedAlbumUpdates: List<TelegramUpdate> = emptyList(),
+    /** 群里每个发言人最近一条消息所在的话题(话题群);回复要落回那个话题。键是「发言人:对话」。 */
+    val topics: Map<String, Long> = emptyMap(),
 ) {
     fun ledger() = ChannelLedger(pending, acknowledgedMessages)
     fun with(ledger: ChannelLedger) = copy(pending = ledger.pending, acknowledgedMessages = ledger.acknowledged)
@@ -142,7 +144,13 @@ class TelegramStore(
             (state.recentSources + IndexedTelegramMessage(entry.peer.threadId, entry.messageId, sourceImages))
                 .takeLast(ChannelLedger.MAX_ACKNOWLEDGED)
         }
-        val next = state.copy(recentSources = sources).with(state.ledger().journal(entry, alsoHandled))
+        // 只有真正收下的新消息才更新默认话题，重复投递不能把它切回旧话题。
+        val topics = entry.peer.replyReference?.let { ref ->
+            val key = peerKey(entry.peer)
+            val topic = ref.toLongOrNull()
+            if (topic == null) state.topics - key else state.topics + (key to topic)
+        } ?: state.topics
+        val next = state.copy(recentSources = sources, topics = topics).with(state.ledger().journal(entry, alsoHandled))
         saveState(next)
         state = next
         return true
@@ -152,6 +160,9 @@ class TelegramStore(
         if (!accepts(peer, expectedAccount)) return null
         return state.recentSources.lastOrNull { it.threadId == peer.threadId && it.messageId == messageId }?.images
     }
+
+    /** 这一方最近一条消息所在的话题(话题群);不是话题群、或还没收过时为 null。 */
+    @Synchronized fun lastTopic(peer: ChannelPeer): Long? = state.topics[peerKey(peer)]
 
     @Synchronized fun pending(): List<PendingTelegramMessage> = state.pending
 
@@ -168,6 +179,8 @@ class TelegramStore(
         saveState(next)
         state = next
     }
+
+    private fun peerKey(peer: ChannelPeer) = "${peer.peerId}:${peer.threadId}"
 
     private fun readState(): TelegramState = runCatching {
         files.stateText()?.let { json.decodeFromString(TelegramState.serializer(), it) }

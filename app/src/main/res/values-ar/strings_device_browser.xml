@@ -8,7 +8,7 @@
     <string name="device_browser_cancel">إلغاء</string>
     <string name="device_browser_history">واردات هذه المحادثة</string>
     <string name="device_browser_show_files">تصفح الملفات</string>
-    <string name="device_browser_history_hint">قد تكون النسخ في السجل قد حذفت. افتح مكتبة الملفات لعرضها.</string>
+    <string name="device_browser_history_hint">سجل الاستيراد؛ ربما حُذفت النسخ. افتح مكتبة الملفات لعرض الملفات.</string>
     <string name="device_browser_search">البحث عن الملفات</string>
     <string name="device_browser_truncated">قد تكون النتائج غير مكتملة. للعثور على الملفات السحابية، ابحث داخل المجلد المعني.</string>
     <string name="device_browser_manage">إدارة المجلدات</string>

@@ -4,11 +4,11 @@
     <string name="voice_packs_lead">نزّل حزمة لتحويل الكلام إلى نص دون إنترنت.</string>
     <string name="voice_packs_entry_sub">يعمل دون إنترنت بعد التنزيل</string>
     <string name="voice_pack_recommended">موصى بها</string>
-    <string name="voice_pack_languages_count">%1$d لغة</string>
+    <string name="voice_pack_languages_count">عدد اللغات: %1$d</string>
     <string name="voice_pack_meta">%1$s · %2$s</string>
     <string name="voice_pack_status_not_installed">غير منزّلة</string>
-    <string name="voice_pack_status_downloading">جارٍ التنزيل</string>
-    <string name="voice_pack_status_downloading_percent">جارٍ التنزيل %1$d%%</string>
+    <string name="voice_pack_status_downloading">جاري التنزيل</string>
+    <string name="voice_pack_status_downloading_percent">جاري التنزيل %1$d%%</string>
     <string name="voice_pack_status_corrupt">الملفات تالفة؛ نزّلها مجددًا.</string>
     <string name="voice_pack_download">تنزيل</string>
     <string name="voice_pack_redownload">تنزيل مجددًا</string>
@@ -16,7 +16,7 @@
     <string name="voice_pack_cancel">إلغاء</string>
     <string name="voice_pack_delete">حذف</string>
     <string name="voice_pack_download_failed">تعذّر التنزيل. حاول مرة أخرى.</string>
-    <string name="voice_pack_mirror">التنزيل عبر المرايا</string>
+    <string name="voice_pack_mirror">التنزيل عبر خوادم بديلة</string>
     <string name="voice_pack_mirror_note">فعّله إذا تعذّر الاتصال بـ GitHub</string>
     <string name="voice_pack_download_failed_mirror_off">تعذّر التنزيل. فعّل الخادم البديل أدناه وحاول مجددًا.</string>
     <string name="voice_pack_metered_title">التنزيل عبر بيانات الجوال؟</string>

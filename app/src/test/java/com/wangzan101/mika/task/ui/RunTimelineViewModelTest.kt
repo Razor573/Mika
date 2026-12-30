@@ -217,6 +217,37 @@ class RunTimelineViewModelTest {
         assertEquals(ToolLabels(knownTools()).label("phone_tap"), ui.steps.single().tool)
     }
 
+    @Test fun parallelReadsKeepTheFailedToolAndOnlyItsOwnDetails() {
+        val start = RunEvent.ModelReply(clock, 1, "", "web_search", """{"query":"天气"}""", 30, 10, 0, 100)
+        val search = RunEvent.ToolResult(clock, 1, "web_search", """{"ok":true}""", null, null, 1_000, callId = "a")
+        val read = RunEvent.ToolResult(clock, 1, "read_file", """{"ok":true}""", null, null, 900, callId = "b")
+        val error = """{"ok":false,"error":"server_error"}"""
+        val first = RunTimelineViewModel.steps(listOf(start, search.copy(resultJson = error), read)).single()
+        assertEquals("出错了", first.result)
+        assertEquals("web_search", first.tool)
+        assertEquals("天气", first.detail)
+        assertEquals(1_000L, first.timing.toolMs)
+        assertEquals(1_100L, first.timing.totalMs)
+
+        val second = RunTimelineViewModel.steps(listOf(start, search, read.copy(resultJson = error))) { "工具 $it" }.single()
+        assertEquals("出错了", second.result)
+        assertEquals("工具 read_file", second.tool)
+        assertNull(second.detail)
+        val repeated = RunTimelineViewModel.steps(listOf(start, search, search.copy(callId = "b", resultJson = error))).single()
+        assertNull(repeated.detail)
+    }
+
+    @Test fun successfulParallelReadsShowBothToolsAndDoNotSumOverlappingTimes() {
+        val start = RunEvent.ModelReply(clock, 1, "", "web_search", """{"query":"天气"}""", 30, 10, 0)
+        val search = RunEvent.ToolResult(clock, 1, "web_search", """{"ok":true}""", null, null, 400, callId = "a")
+        val read = RunEvent.ToolResult(clock, 1, "read_file", """{"ok":true,"data":{"ok":false}}""", null, null, 600, callId = "b")
+        val success = RunTimelineViewModel.steps(listOf(start, search, read)).single()
+        assertEquals("完成", success.result)
+        assertEquals("web_search · read_file", success.tool)
+        assertNull(success.detail)
+        assertEquals(600L, success.timing.toolMs)
+    }
+
     @Test fun stepTimingIncludesModelRetryAndToolWithoutCountingBatchChildrenTwice() {
         val id = run("连续操作") {
             event(RunEvent.ModelReply(clock, 1, "", "phone_observe", "{}", null, null, null,

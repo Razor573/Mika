@@ -24,7 +24,7 @@ object ProcRunner {
     private val ENV_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
     /** 基础 allowlist 里由 Mika 自己填的键,解析出的环境不得覆盖。 */
     private val RESERVED_ENV = setOf(
-        "PROOT_LOADER", "PROOT_TMP_DIR", "HOME", "PATH", "LANG", "TMPDIR", "TZ",
+        "PROOT_LOADER", "PROOT_TMP_DIR", "PROOT_NO_SECCOMP", "HOME", "PATH", "LANG", "TMPDIR", "TZ",
         "MIKA_BRIDGE", "MIKA_TOKEN", "MIKA_CONVERSATION", "TERM", "HISTFILE",
         "http_proxy", "https_proxy", "all_proxy", "no_proxy",
         "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
@@ -82,6 +82,7 @@ object ProcRunner {
     ): Map<String, String> = buildMap {
         put("PROOT_LOADER", dirs.lib("libproot_loader.so").path)
         put("PROOT_TMP_DIR", dirs.tmp.path)
+        if (ProotAcceleration.isOff(dirs)) put("PROOT_NO_SECCOMP", "1")
         put("HOME", SandboxPaths.HOME)
         put("PATH", PATH)
         put("LANG", "C.UTF-8")

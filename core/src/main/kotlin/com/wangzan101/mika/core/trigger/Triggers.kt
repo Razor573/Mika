@@ -69,6 +69,8 @@ data class TriggerDefinition(
     val followsDevice: Boolean? = null,
     /** 同上,管自定义执行时段的 [executionWindowZone]。 */
     val executionWindowFollowsDevice: Boolean? = null,
+    /** 日历计划第一次执行不能早于这个瞬间。首次认领后清掉。 */
+    val calendarNotBeforeMs: Long? = null,
 ) {
     init {
         require(id.isNotBlank() && threadId.isNotBlank() && goal.isNotBlank())
@@ -201,7 +203,7 @@ class MemoryTriggerStore(initial: TriggerSnapshot = TriggerSnapshot(emptyList(),
             ledger[window.key] = window
             triggers[t.id] = when {
                 t.calendarTime != null -> t.copy(nextAtMs = nextCalendarAt(t.calendarClocks(), t.calendarZone!!,
-                    t.calendarDays, nowMs))
+                    t.calendarDays, nowMs), calendarNotBeforeMs = null)
                 interval != null -> t.copy(nextAtMs = t.nextAtMs + (missed + 1) * interval)
                 else -> t.copy(enabled = false)
             }
@@ -305,7 +307,8 @@ fun TriggerDefinition.rescheduleEdit(nextAtMs: Long): TriggerEdit {
     } ?: clocks.singleOrNull()
     val times = if (calendarTime == null) emptyList()
         else normalizedCalendarTimes(listOfNotNull(local) + (clocks - setOfNotNull(moved)))
-    return TriggerEdit(spec.copy(calendarTime = times.firstOrNull(), calendarTimes = times), startAtMs = nextAtMs)
+    return TriggerEdit(spec.copy(calendarTime = times.firstOrNull(), calendarTimes = times), startAtMs = nextAtMs,
+        calendarNotBeforeMs = nextAtMs.takeIf { calendarTime != null })
 }
 
 /** 改时间后的计划;开关的规则和其他编辑一样,见 [edited]。保存与预览共用这份转换。 */
@@ -320,7 +323,8 @@ fun upcoming(def: TriggerDefinition, afterMs: Long, count: Int): List<Long> {
     when {
         def.calendarTime != null -> {
             var at = if (!constrained && def.nextAtMs < afterMs)
-                nextCalendarAt(def.calendarClocks(), def.calendarZone!!, def.calendarDays, afterMs)
+                // nextCalendarAt 严格晚于起点，预览的第一项要包含起点本身。
+                nextCalendarAt(def.calendarClocks(), def.calendarZone!!, def.calendarDays, afterMs - 1)
             else def.nextAtMs
             repeat(count) {
                 val earliest = if (out.isEmpty()) maxOf(at, afterMs) else at
@@ -405,8 +409,17 @@ class TriggerEngine(private val store: TriggerStore, private val scheduleAlarm: 
                 executionWindowZone = if (windowFollows == true) toZone.id else spec.executionWindowZone,
                 executionWindowFollowsDevice = windowFollows,
             )
-            if (moved != spec) store.upsert(t.edited(TriggerEdit(moved, startAtMs =
-                if (moveCalendar) nextCalendarAt(t.calendarClocks(), toZone.id, t.calendarDays, nowMs) else null), store.windows()))
+            if (moved == spec) return@forEach
+            val edit = if (moveCalendar) {
+                val clocks = t.calendarClocks()
+                // 旧记录没存首次下限。原计划跳过了本应到来的钟点时，保守地沿用已排好的时间。
+                val floor = t.calendarNotBeforeMs ?: t.nextAtMs.takeIf {
+                    it > nextCalendarAt(clocks, t.calendarZone!!, t.calendarDays, nowMs)
+                }
+                val after = maxOf(nowMs, (floor ?: 0L) - 1)
+                TriggerEdit(moved, nextCalendarAt(clocks, toZone.id, t.calendarDays, after), calendarNotBeforeMs = floor)
+            } else TriggerEdit(moved)
+            store.upsert(t.edited(edit, store.windows()))
         }
         rearm(nowMs)
     }

@@ -85,6 +85,28 @@ class RetiredVoiceModelsTest {
     }
 
     @Test
+    fun `catalog load drops the old ElevenLabs preset voices and keeps lists fetched from the account`() {
+        val backend = memoryBackend()
+        val store = VoiceCatalogStore(backend)
+        store.upsertService(VoiceService("elevenlabs", "ElevenLabs", VoiceAccount.VoiceOwned("preset:elevenlabs")))
+        val old = listOf("21m00Tcm4TlvDq8ikWAM", "EXAVITQu4vr4xnSDxMaL", "pNInz6obpgDQGcFmaJgB", "ErXwobaYiN019PkySvjV")
+        val fetched = TtsBinding(TtsProtocol.ElevenLabsSpeech, voice = old[1], voices = listOf(old[1], "mine"), voiceNames = mapOf("mine" to "Me"))
+        store.upsertModel(VoiceModel("elevenlabs", "eleven_multilingual_v2", "Multilingual v2",
+            tts = TtsBinding(TtsProtocol.ElevenLabsSpeech, voice = old.first(), voices = old)))
+        store.upsertModel(VoiceModel("elevenlabs", "eleven_flash_v2_5", "Flash v2.5", tts = fetched))
+        val picked = VoiceModelRef("elevenlabs", "eleven_multilingual_v2", VoiceCapability.TTS)
+        store.setTtsSelection(picked)
+
+        store.retireModels({ null })
+
+        // 重新打开也是清掉以后的样子
+        for (state in listOf(store.state.value, VoiceCatalogStore(backend).state.value)) {
+            assertEquals(listOf(TtsBinding(TtsProtocol.ElevenLabsSpeech), fetched), state.models.map { it.tts })
+            assertEquals(picked, state.selections.tts)
+        }
+    }
+
+    @Test
     fun `saved OpenAI speech models move to realtime read-aloud and merge into an existing realtime model`() {
         val backend = memoryBackend()
         val store = VoiceCatalogStore(backend)

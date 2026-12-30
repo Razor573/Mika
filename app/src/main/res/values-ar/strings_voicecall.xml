@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voicecall_see_task_page">يتطلب الأمر تدخلك — افتح صفحة المهمة</string>
-    <string name="voicecall_task_running">جارٍ العمل</string>
+    <string name="voicecall_task_running">جاري العمل</string>
     <string name="voicecall_task_done">اكتمل</string>
     <string name="voicecall_task_open">عرض سير المهمة</string>
     <string name="voicecall_task_screen">عرض الشاشة</string>
     <string name="voicecall_screen_close">إغلاق الشاشة</string>
-    <string name="voicecall_task_failed">لم تنجح</string>
+    <string name="voicecall_task_failed">تعذّر إتمام المهمة</string>
     <string name="voicecall_task_cancelled">أُلغي</string>
-    <string name="voicecall_notification_channel">مكالمة صوتية</string>
-    <string name="voicecall_notification_ongoing">مكالمة صوتية جارية</string>
+    <string name="voicecall_notification_channel">دردشة صوتية</string>
+    <string name="voicecall_notification_ongoing">دردشة صوتية جارية</string>
     <string name="voicecall_hangup">إنهاء المكالمة</string>
     <string name="voicecall_menu">دردشة صوتية</string>
     <string name="voicecall_greeting">مرحبًا، أنا أستمع — تفضل.</string>
     <string name="voicecall_collapse">تصغير</string>
-    <string name="voicecall_status_connecting">جارٍ الاتصال…</string>
-    <string name="voicecall_status_mic_check">جارٍ فحص الميكروفون…</string>
+    <string name="voicecall_status_connecting">جاري الاتصال…</string>
+    <string name="voicecall_status_mic_check">جاري فحص الميكروفون…</string>
     <string name="voicecall_status_active">متصل</string>
     <string name="voicecall_ended_hangup">انتهت المكالمة</string>
     <string name="voicecall_ended_notification">أُنهيت من الإشعار</string>
@@ -43,12 +43,12 @@
     <string name="voicecall_setup_title">جهّز الصوت الفوري أولًا</string>
     <string name="voicecall_setup_body">الدردشة الصوتية تعمل عبر خدمة الصوت الفوري (نفس إعداد مكالمات الذكاء الاصطناعي). أضف بيانات الاعتماد للبدء.</string>
     <string name="voicecall_go_setup">الذهاب إلى الإعداد</string>
-    <string name="voicecall_protocol_title">المكالمة الصوتية تحتاج إعدادًا متوافقًا</string>
-    <string name="voicecall_protocol_body">المكالمة الصوتية تعمل فقط مع إعداد صوت فوري ثنائي الاتجاه. الإعداد المحدد يستخدم بروتوكولًا آخر — أضف إعدادًا متوافقًا للبدء.</string>
+    <string name="voicecall_protocol_title">الدردشة الصوتية تحتاج إعدادًا متوافقًا</string>
+    <string name="voicecall_protocol_body">الدردشة الصوتية تعمل فقط مع إعداد صوت فوري ثنائي الاتجاه. الإعداد المحدد يستخدم بروتوكولًا آخر — أضف إعدادًا متوافقًا للبدء.</string>
     <string name="voicecall_title">في مكالمة مع Mika</string>
     <string name="voicecall_status_listening">أستمع</string>
     <string name="voicecall_status_thinking">أفكّر…</string>
-    <string name="voicecall_status_speaking">Mika تتحدث</string>
+    <string name="voicecall_status_speaking">Mika يتحدث</string>
     <string name="voicecall_status_working">أعمل على ذلك · يمكنك متابعة الحديث</string>
     <string name="voicecall_status_muted">الميكروفون مكتوم</string>
     <string name="voicecall_mute">كتم</string>
@@ -58,10 +58,10 @@
     <string name="voicecall_ended_after">%1$s · %2$s</string>
     <string name="voicecall_back_to_chat">العودة إلى المحادثة</string>
     <string name="voicecall_desk_report">بخصوص %1$s: %2$s</string>
-    <string name="voicecall_log_start">مكالمة صوتية · %1$s</string>
+    <string name="voicecall_log_start">دردشة صوتية · %1$s</string>
     <string name="voicecall_log_end">انتهت المكالمة · %1$s</string>
     <string name="voicecall_log_end_idle">انتهت المكالمة · %1$s · صمت طويل</string>
-    <string name="voicecall_log_silent">مكالمة صوتية · %1$s · لم يُقل شيء</string>
+    <string name="voicecall_log_silent">دردشة صوتية · %1$s · لم يُقل شيء</string>
     <string name="voicecall_log_live">في مكالمة</string>
     <string name="voicecall_records">سجل الدردشة الصوتية</string>
     <string name="voicecall_records_hint">اضغط على مكالمة لرؤيتها في الدردشة</string>

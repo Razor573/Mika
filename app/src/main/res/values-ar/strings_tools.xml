@@ -24,7 +24,7 @@
     <string name="tool_copy_device_file">نسخ ملف من الجهاز</string>
     <string name="tool_copy_media">نسخ الصور والملفات</string>
     <string name="tool_process_files">العمل مع الملفات</string>
-    <string name="tool_run_script">تشغيل نص برمجي مضمّن</string>
+    <string name="tool_run_script">تشغيل نص برمجي مدمج</string>
     <string name="tool_read_file">قراءة ملف</string>
     <string name="tool_view_image">عرض الصورة</string>
     <string name="tool_write_file">كتابة ملف</string>
@@ -46,7 +46,7 @@
     <string name="tool_wait_page">انتظار تغيّر الصفحة</string>
     <string name="tool_read_script">قراءة بيانات الصفحة</string>
     <string name="tool_site_command">تشغيل أمر الموقع</string>
-    <string name="tool_upload">تحميل ملف</string>
+    <string name="tool_upload">رفع ملف</string>
     <string name="tool_obstacle">مواجهة عائق</string>
     <string name="tool_find_knowledge">البحث عن معلومات التطبيق/الموقع</string>
     <string name="tool_find_skill">البحث عن المهارات</string>
@@ -82,11 +82,11 @@
     <string name="tool_mika_copy">نسخ النص</string>
     <string name="tool_mika_open_in_browser">فتح في متصفحك</string>
     <string name="tool_mika_search_in_browser">البحث في متصفحك</string>
-    <string name="tool_mika_sites">التحقق من تسجيل الدخول</string>
+    <string name="tool_mika_sites">التحقق من تسجيل الدخول إلى المواقع</string>
     <string name="tool_mika_user_page">التحقق من الصفحة المعروضة</string>
     <string name="tool_mika_login_site">تسجيل الدخول إلى موقع</string>
     <string name="tool_mika_confirm_login">تأكيد تسجيل الدخول</string>
-    <string name="tool_mika_favorites">المواقع المتكررة</string>
+    <string name="tool_mika_favorites">المواقع الأكثر استخدامًا</string>
     <string name="tool_channel_owner">إرسال إلى دردشتي</string>
     <string name="tool_phone_data_read">قراءة بيانات الهاتف</string>
     <string name="tool_phone_data_write">تعديل بيانات الهاتف</string>
@@ -96,7 +96,7 @@
     <string name="tool_open_link">فتح رابط</string>
     <string name="tool_spawn_agent">بدء مهمة فرعية للبحث</string>
     <string name="tool_schedule_task">إدارة المهام المجدولة</string>
-    <string name="tool_profile_edit">تعديل «عنّك»</string>
+    <string name="tool_profile_edit">تعديل «عنك»</string>
     <string name="tool_do_each">التكرار لكل عنصر</string>
     <string name="tool_history_read">مراجعة هذه المحادثة</string>
     <string name="tool_notices_read">قراءة الإشعارات</string>

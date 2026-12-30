@@ -3,7 +3,7 @@
     <string name="miniapp_flag_title">التطبيقات المصغّرة</string>
     <string name="dev_miniapp_selftest">فحص ذاتي للتطبيقات المصغّرة</string>
     <string name="dev_miniapp_selftest_sub">قاعدة البيانات وتجربة الواجهة</string>
-    <string name="dev_miniapp_selftest_running">جارٍ الفحص…</string>
+    <string name="dev_miniapp_selftest_running">جاري الفحص…</string>
     <string name="dev_miniapp_selftest_passed">نجحت كل الفحوص</string>
     <string name="dev_miniapp_selftest_failed">فشل %1$d: %2$s</string>
     <string name="tool_miniapp_open">فتح تطبيق مصغّر</string>
@@ -111,7 +111,7 @@
     <string name="miniapp_export_data_title">تضمين البيانات؟</string>
     <string name="miniapp_export_data_body">سيحتوي الملف على كل سجلات هذا التطبيق المصغّر (%1$d) مع أي روابط فيها (مثل روابط المنتجات). يستطيع أي شخص يصله الملف قراءتها.</string>
     <string name="miniapp_export_data_confirm">تصدير مع البيانات</string>
-    <string name="miniapp_export_too_large">أكبر من أن يُصدَّر: الحزمة لا تتجاوز 5 ميغابايت و200 ملف.</string>
+    <string name="miniapp_export_too_large">أكبر من أن يُصدَّر: الحزمة لا تتجاوز 5 ميجابايت و200 ملف.</string>
     <string name="miniapp_export_failed">تعذّر التصدير</string>
     <string name="miniapp_import_title">إضافة تطبيق مصغّر</string>
     <string name="miniapp_import_nothing">لا يوجد تطبيق مصغّر لإضافته.</string>
@@ -131,7 +131,7 @@
     <string name="miniapp_import_section_goals">ما يطلبه من Mika</string>
     <string name="miniapp_import_section_package">الحزمة</string>
     <string name="miniapp_import_size">الحجم: %1$s</string>
-    <string name="miniapp_import_data_rows">يتضمن %1$d سجلًا</string>
+    <string name="miniapp_import_data_rows">عدد السجلات المضمّنة: %1$d</string>
     <string name="miniapp_import_data_none">لا يتضمن بيانات</string>
     <string name="miniapp_import_data_unusable">لا يمكن استخدام البيانات المرفقة (%1$s). ستتم إضافة التطبيق المصغّر فارغًا.</string>
     <string name="miniapp_import_done">تمت إضافة «%1$s»</string>
@@ -149,12 +149,12 @@
     <string name="miniapp_market_apps">التطبيقات المصغّرة</string>
     <string name="miniapp_market_empty">هذا الدليل فارغ.</string>
     <string name="miniapp_market_failed">تعذّر تحميل الدليل. تحقّق من المستودع والشبكة ثم أعد المحاولة.</string>
-    <string name="miniapp_market_get">الحصول</string>
+    <string name="miniapp_market_get">تنزيل</string>
     <string name="miniapp_market_download_failed">تعذّر التنزيل، أو أنه لا يطابق الدليل.</string>
     <string name="miniapp_market_note">يُفتح التطبيق المصغّر الذي تنزّله أولًا في صفحة الإضافة، ولا يُضاف شيء حتى تنقر «إضافة».</string>
     <!-- Why a package or its data can't be imported (filled into miniapp_import_unreadable / _data_unusable / _done_data_failed). -->
     <string name="miniapp_import_why_invalid">ليس حزمة تطبيق مصغّر صالحة</string>
-    <string name="miniapp_import_why_too_large">حجمه أكبر من 5 ميغابايت</string>
+    <string name="miniapp_import_why_too_large">حجمه أكبر من 5 ميجابايت</string>
     <string name="miniapp_import_why_newer">صُنع بإصدار أحدث من Mika؛ حدّث Mika لإضافته</string>
     <string name="miniapp_import_why_not_allowed">لا يمكن فتحه من هنا</string>
     <string name="miniapp_import_why_read_failed">تعذّرت قراءة الملف</string>

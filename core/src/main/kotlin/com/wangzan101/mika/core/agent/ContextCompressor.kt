@@ -254,13 +254,14 @@ class ContextCompressor(
 
     /** 这一轮的结果里有没有屏幕:observe/list_elements 的完整元素列表或 screen.full 为真算全量,其余 screen 算差异。 */
     private fun screenKind(round: List<Message>): ScreenKind {
-        val verbs = round.flatMap { it.parts }.filterIsInstance<Part.ToolCall>().associate { it.id to tools.verb(it.name) }
+        val calls = round.first().parts.callsById()
         var kind = ScreenKind.NONE
         for (r in round.flatMap { it.parts }.filterIsInstance<Part.ToolResult>()) {
+            val verb = tools.verb(calls[r.callId]?.removeFirstOrNull()?.name)
             val obj = (if ("\"elements\":[" in r.content || "\"${ScreenElementTable.KEY}\":[" in r.content || "\"screen\":{" in r.content) parse(r.content) else null) ?: continue
             val screen = obj["screen"] as? JsonObject
             when {
-                verbs[r.callId] in OBSERVATIONS && ScreenElementTable.hasRows(obj) -> return ScreenKind.FULL
+                verb in OBSERVATIONS && ScreenElementTable.hasRows(obj) -> return ScreenKind.FULL
                 screen != null && screen["full"] == JsonPrimitive(true) -> return ScreenKind.FULL
                 screen != null -> kind = ScreenKind.DIFF
             }

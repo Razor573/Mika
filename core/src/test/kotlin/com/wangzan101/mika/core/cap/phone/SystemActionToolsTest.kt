@@ -57,6 +57,19 @@ class SystemActionToolsTest {
         assertNull(r["hint"])
     }
 
+    /** 交给模型的时间不随界面语言变:波斯语下 `String.format` 的数字是 ۰۱۲…,这里要还是 ASCII。 */
+    @Test fun requestedAlarmTimeKeepsAsciiDigitsUnderAPersianLocale() = runTest {
+        val before = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("fa-IR"))
+            val screen = SystemScreen { SystemActionResult(ActionResult.Ok(), "com.example.clock", alarmReadable = true, nextAlarmAfter = at(9, 40, 1)) }
+            val r = toolDispatcher(screen).execute(call("phone_set_alarm", """{"hour":8,"minute":5}""")).content
+            assertEquals("08:05", r["requested"]!!.jsonObject.s("time"))
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
+
     @Test fun earlierAlarmHidesTheNewOne() = runTest {
         // 一分钟后就有一个闹钟;要设的是两小时后的
         val earlier = System.currentTimeMillis() + 60_000

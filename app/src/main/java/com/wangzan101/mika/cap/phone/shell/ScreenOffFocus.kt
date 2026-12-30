@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Display
 import android.view.WindowManager
+import androidx.annotation.ChecksSdkIntAtLeast
 import com.wangzan101.mika.BuildConfig
 import com.wangzan101.mika.diag.MikaLog
 
@@ -20,7 +21,7 @@ private const val FOCUS_DISPLAY = "mika-screen-off-focus"
 class ScreenOffFocusActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT < 36 || display?.name != FOCUS_DISPLAY) {
+        if (!ScreenOffFocus.needed(Build.VERSION.SDK_INT) || display?.name != FOCUS_DISPLAY) {
             finishAndRemoveTask()
             return
         }
@@ -30,32 +31,40 @@ class ScreenOffFocusActivity : Activity() {
 }
 
 /**
- * Android 16 主屏熄灭后可能没有焦点窗口。AOSP AccessibilityController 此时会跳过所有屏的窗口更新。
+ * 主屏熄灭后可能没有顶层焦点窗口。AOSP AccessibilityController 此时会跳过所有屏的窗口更新(安卓 13 到 16 的源码都是这样)。
  * 任务屏不能抢焦点(用户亮屏后还要继续工作),因此熄屏期间用一块临时小屏提供焦点窗口。
  * 所有任务共用,主屏亮起或最后一个任务屏关闭即销毁。状态变化在助手主线程串行处理。
+ *
+ * 主屏亮灭由这里每 [POLL_MS] 查一次,不用 [com.wangzan101.mika.device.MainScreen.watch]:安卓 14 起系统把显示事件
+ * 压着不发给缓存状态的 uid,助手跑在 shell(uid 2000)下,通常正是这个状态,主屏灭了、亮了都可能等不到通知。
  */
 internal class ScreenOffFocus(private val shell: ShellService) {
     private val main = Handler(Looper.getMainLooper())
     private val active = mutableSetOf<Int>()
-    private var unwatch: (() -> Unit)? = null
     private var focus: AutoCloseable? = null
+    /** 上次处理时主屏亮没亮;只在变了时再处理,临时屏开不出来也不会反复试。 */
+    private var mainOn = true
+    private val poll = object : Runnable {
+        override fun run() {
+            if (shell.mainScreen.on != mainOn) update()
+            if (active.isNotEmpty()) main.postDelayed(this, POLL_MS)
+        }
+    }
 
     fun add(id: Int) = main.post {
         if (!shell.ownDisplay(id)) return@post
         active.add(id)
-        if (unwatch == null) unwatch = shell.mainScreen.watch(::update)
         update()
+        main.removeCallbacks(poll)
+        main.postDelayed(poll, POLL_MS)
     }
 
     fun remove(id: Int) = main.post { if (active.remove(id)) update() }
     fun clear() = main.post { active.clear(); update() }
 
     private fun update() {
-        if (active.isEmpty()) {
-            unwatch?.invoke()
-            unwatch = null
-        }
-        if (active.isEmpty() || shell.mainScreen.on) {
+        mainOn = shell.mainScreen.on
+        if (active.isEmpty() || mainOn) {
             val old = focus
             focus = null
             old?.close()
@@ -87,5 +96,13 @@ internal class ScreenOffFocus(private val shell: ShellService) {
             reader.close()
             throw t
         }
+    }
+
+    companion object {
+        private const val POLL_MS = 300L
+
+        /** 安卓 14 起任务屏带 STEAL_TOP_FOCUS_DISABLED(见 [ShellService.displayFlags]),熄屏后补不上顶层焦点;更早的任务屏自己就能拿到。 */
+        @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        fun needed(sdk: Int): Boolean = sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
     }
 }

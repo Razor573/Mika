@@ -4,6 +4,9 @@ import com.wangzan101.mika.core.model.KeyLedger
 import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.Usage
 import com.wangzan101.mika.core.model.usage.RunUsageTally
+import com.wangzan101.mika.core.net.MOCK_LOOPBACK
+import com.wangzan101.mika.core.net.loopbackUrl
+import com.wangzan101.mika.core.net.startOnLoopback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -41,7 +44,7 @@ class SystemOneDecisionModelTest {
     private val state = Json.parseToJsonElement("""{"request":"Open settings","context":[]}""")
     private val key = "test-private-api-key"
 
-    @Before fun start() { server.start() }
+    @Before fun start() { server.startOnLoopback() }
     @After fun stop() {
         clients.forEach { it.dispatcher.executorService.shutdownNow(); it.connectionPool.evictAll() }
         server.shutdown()
@@ -49,7 +52,7 @@ class SystemOneDecisionModelTest {
 
     private fun model(path: String = "/v1/systemone", model: String = "jev-1.14.0", http: OkHttpClient = OkHttpClient()): SystemOneDecisionModel {
         clients += http
-        return SystemOneDecisionModel(server.url(path).toString(), key, model, http)
+        return SystemOneDecisionModel(server.loopbackUrl(path).toString(), key, model, http)
     }
 
     private fun response(extra: String = "", applicability: String = "") = """{
@@ -167,7 +170,7 @@ class SystemOneDecisionModelTest {
     }
 
     @Test fun doesNotFollowRedirectsWithCredentials() = runBlocking {
-        server.enqueue(MockResponse().setResponseCode(307).addHeader("Location", server.url("/unexpected")))
+        server.enqueue(MockResponse().setResponseCode(307).addHeader("Location", server.loopbackUrl("/unexpected")))
         val error = failure { model().choose(state, "Choose", options, null) }
         assertEquals(307, (error as DecisionError.Http).status)
         assertEquals(1, server.requestCount)
@@ -175,7 +178,7 @@ class SystemOneDecisionModelTest {
 
     @Test fun preservesTheConfiguredHttpProxy() = runBlocking {
         enqueue(response())
-        val http = OkHttpClient.Builder().proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(server.hostName, server.port)))
+        val http = OkHttpClient.Builder().proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(MOCK_LOOPBACK, server.port)))
             .build().also(clients::add)
         val endpoint = "http://127.0.0.2:8123/v1/systemone"
         val decision = SystemOneDecisionModel(endpoint, key, "jev-1.14.0", http)
@@ -227,7 +230,7 @@ class SystemOneDecisionModelTest {
     @Test fun usageCallbackReceivesReportedTokensAndCannotBreakTheDecision() = runBlocking {
         val received = mutableListOf<Pair<Usage?, Int>>()
         val http = OkHttpClient().also(clients::add)
-        val decision = SystemOneDecisionModel(server.url("/v1/systemone").toString(), key, "jev-1.14.0", http) { usage, attempts ->
+        val decision = SystemOneDecisionModel(server.loopbackUrl("/v1/systemone").toString(), key, "jev-1.14.0", http) { usage, attempts ->
             received += usage to attempts
             throw IllegalStateException("Usage store unavailable")
         }
@@ -239,7 +242,7 @@ class SystemOneDecisionModelTest {
     @Test fun invalidConfigurationDoesNotEchoKeysOrSendARequest() = runBlocking {
         val invalid = listOf(key + "\nX-Header: private-request-body", "")
         invalid.forEach { value ->
-            val error = failure { SystemOneDecisionModel(server.url("/").toString(), value, "jev-1.14.0") }
+            val error = failure { SystemOneDecisionModel(server.loopbackUrl("/").toString(), value, "jev-1.14.0") }
             assertTrue(error is DecisionError.InvalidRequest)
             noSecrets(error)
             assertNull(error.cause)
@@ -257,7 +260,7 @@ class SystemOneDecisionModelTest {
         val keys = ArrayDeque(listOf("k1", "k2", "k3"))
         val outcomes = mutableListOf<String>()
         val http = OkHttpClient().also(clients::add)
-        val decision = SystemOneDecisionModel(server.url("/v1/systemone").toString(), key, "jev-1.14.0", http,
+        val decision = SystemOneDecisionModel(server.loopbackUrl("/v1/systemone").toString(), key, "jev-1.14.0", http,
             keySupplier = keys::removeFirstOrNull,
             keyLedger = object : KeyLedger {
                 override fun rejected(key: String, retryAfterMs: Long?, status: Int) { outcomes += "$key:$status" }

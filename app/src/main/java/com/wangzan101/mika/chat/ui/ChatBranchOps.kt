@@ -121,7 +121,10 @@ internal class ChatBranchOps(private val vm: ChatViewModel, private val session:
                 branchWorkspace?.copyInboxForRetry(sourceId, targetId, retryPaths) ?: failed
             } catch (e: CancellationException) { throw e } catch (e: Exception) { failed }
             onRetryCopied(if (results.map { it.path } == retryPaths) results else failed)
-            null
+            val hasMedia = ui.exchanges.take(turn).any { it.audios.isNotEmpty() || it.photos.isNotEmpty() || it.videos.isNotEmpty() }
+            if (hasMedia) {
+                try { branchWorkspace?.copyGeneratedMedia(sourceId, targetId) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            } else null
         } else {
             try { branchWorkspace?.copyInbox(sourceId, targetId) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
         }

@@ -1061,6 +1061,18 @@ class BackupEngineTest {
         assertEquals(listOf("release", "restored"), calls)
     }
 
+    @Test fun importScratchNamesCannotOverwriteRealFiles() {
+        val source = tmp.newFolder("names-source")
+        val names = listOf("note", "note.import-old", "note.import-tmp")
+        names.forEach { source.write(it, "new $it") }
+        val zip = exportBytes(source, tmp.newFolder("names-source-prefs"))
+        val dest = tmp.newFolder("names-target")
+        names.forEach { dest.write(it, "old $it") }
+        engine(dest, tmp.newFolder("names-target-prefs"), importCipher).import(zip.inputStream(), replace = true)
+        assertEquals(names.toSet(), dest.list().orEmpty().toSet())
+        names.forEach { assertEquals("new $it", File(dest, it).readText()) }
+    }
+
     /** 换文件换到一半失败:已经换上的新文件撤掉、旧文件原样回来,还没轮到的也不动;排除障碍后再导入照常成功,不留暂存和留底文件。 */
     @Test fun replaceFailureRestoresTheFilesAlreadyReplaced() {
         val srcFiles = tmp.newFolder("undo-src-files")
@@ -1076,7 +1088,7 @@ class BackupEngineTest {
         dstFiles.write("local-only.json", "OLD ONLY")
         dstFiles.write("stuck/inner", "x")
         fun leftovers() = dstFiles.walkTopDown()
-            .filter { it.isFile && (it.name.endsWith(".import-tmp") || it.name.endsWith(".import-old")) }.toList()
+            .filter { it.isFile && (it.name.endsWith(".import-tmp") || it.name.endsWith(".import-old") || it.name.endsWith(".tmp")) }.toList()
         try {
             engine(dstFiles, dstPrefs, importCipher).import(ByteArrayInputStream(zip), replace = true)
             fail("a target that cannot be replaced must fail the import")
@@ -1156,6 +1168,20 @@ class BackupEngineTest {
         assertEquals(emptyList<BackupManifest>(), reported)
     }
 
+    /** 上次导出或导入做到一半进程被杀:暂存目录(里面是解开的明文)留在盘上——启动时清一次,不必等下次进备份页;别的目录不动。 */
+    @Test fun staleSpoolLeftByAKilledProcessIsRemovedAtStartup() {
+        val cache = tmp.newFolder("cache")
+        val stale = File(cache, "mika-backup-123").apply { mkdir() }
+        File(stale, BackupEngine.PROVIDER_KEYS_PATH).apply { parentFile.mkdirs() }.writeText("{}")
+        val kept = File(cache, "other-cache").apply { mkdir() }.resolve("keep.bin").apply { writeText("x") }
+        BackupEngine.cleanStaleSpool(cache)
+        assertFalse(stale.exists())
+        assertTrue(kept.exists())
+        // 没有残留、或目录还不存在时不出错
+        BackupEngine.cleanStaleSpool(cache)
+        BackupEngine.cleanStaleSpool(File(cache, "missing"))
+    }
+
     /** 导入边解压边查累计大小:一个解开后超限的条目(压缩包本身很小)解到上限就停,盘上的数据不动,暂存目录不留东西。 */
     @Test fun importStopsUnpackingAtTheLimitAndLeavesNoSpool() {
         val srcFiles = tmp.newFolder("bomb-src-files")
@@ -1194,6 +1220,29 @@ class BackupEngineTest {
         engineWithSpool(dstFiles, dstPrefs, importCipher).import(ByteArrayInputStream(good), replace = true)
         assertTrue(File(dstFiles, "settings/providers.json").isFile)
         assertEquals(emptyList<String>(), spool.list()!!.toList())
+    }
+
+    @Test fun overlappingExportsAndStartupCleanupLeaveActiveEntriesIntact() {
+        val cache = tmp.newFolder("shared-cache")
+        val prefs = tmp.newFolder("shared-prefs")
+        fun exporting(name: String): BackupEngine {
+            val files = tmp.newFolder(name)
+            files.write("note", name)
+            return BackupEngine(files, prefs, { exportCipher }, spoolRoot = cache)
+        }
+        val first = ByteArrayOutputStream()
+        val second = ByteArrayOutputStream()
+        exporting("first").export {
+            // 已暂存完毕，尚未写入 ZIP，此时第二次导出和启动清理都能看到暂存目录。
+            exporting("second").export {
+                BackupEngine.cleanStaleSpool(cache)
+                second
+            }
+            first
+        }
+        assertEquals("first", readZip(first.toByteArray()).getValue("files/note").decodeToString())
+        assertEquals("second", readZip(second.toByteArray()).getValue("files/note").decodeToString())
+        assertTrue(cache.list()!!.isEmpty())
     }
 
     private fun readZip(zip: ByteArray): Map<String, ByteArray> {

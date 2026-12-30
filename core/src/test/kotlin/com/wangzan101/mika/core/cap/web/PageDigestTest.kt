@@ -153,6 +153,18 @@ class PageDigestTest {
         assertNull(DeclaredTime.read("Oct 20, 2026"))
     }
 
+    /** 交给模型的时间不随界面语言变:波斯语下 `String.format` 的数字是 ۰۱۲…,读出来得还是 ISO-8601。 */
+    @Test fun declaredTimesKeepAsciiDigitsUnderAPersianLocale() {
+        val before = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("fa-IR"))
+            assertEquals("2026-03-04T10:20:05+01:00", DeclaredTime.read("2026-03-04T10:20:05+01:00"))
+            assertEquals("2026-03-04T10:20:05Z", DeclaredTime.read("2026-03-04T10:20:05+00:00"))
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
+
     @Test fun openDialogComesFirst() {
         val (r, q) = read("""
             {"url":"https://news.example.com/a","title":"A","parts":["$prose"],"links":[],"images":[],

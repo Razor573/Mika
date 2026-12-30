@@ -306,7 +306,7 @@ REST 和长连接都经 `NetProxy`。
 - **后台结果分类**:回答送达后,`TaskRun.settleOutcome` 在后台用 `OutcomeJudge`(`core/agent/OutcomeJudge.kt`,优先用轻量模型,30 秒超时)把这次运行分成 `RunOutcome` 的 Done / Partial / NotPossible / Unknown。
   它不改回答,结果写进运行记录和对话记录;定时任务据此标记这一次是否失败。
   学习与回放只认 Done:准入只有一处判断 `LearnGate.done`(`core/agent/LearnGate.kt`):交出了回答、判下来是 Done(旧版本核对过却没对上的回答照样挡住;现在的循环不再核对,交出的回答不带这类标记)。
-  个人技能和 App 知识的起草、试用转正式、经验路线的记录和成功计数都只问它(见 §9、§11);记不记路线由 `LearnGate.shouldSaveRoute` 一处判断(开着路线、办成、有运行编号、目标不带用户屏幕)。
+  个人技能和 App 知识的起草、试用转正式、经验路线的记录和成功计数都只问它(见 §9、§11);记不记路线由 `LearnGate.shouldSaveRoute` 一处判断(办成、有运行编号、目标不带用户屏幕)。
 - **回答交出前不另作核查**:不带调用的回复原样交给用户(`AgentLoopFinish.conclude`),只由代码从证据账本里找来源(`AnswerSources`)。最近一次改了状态的动作之后没有重新读过就要回答时,循环提醒模型一次先读结果。独立的核查模型(`Verifier`)和收尾的退回、「未确认」标注已删(2026-12);`core/safety/verify/` 里留着证据账本 `EvidenceLedger` 和字面核对 `Grounding`(回答里的数字、编号、引文在读过的内容里有没有,算式对不对),来源和评测的 `answer_grounded` 用它。旧运行记录、旧对话里的核查事件(`answer_check`、`verifier`、`unconfirmed`)和「未核实 / 未确认」标记照样读得出、显示得出。学习看的是结局判定。
 - **模型给的名字一律过 `ModelName`**(`core/model/ModelName.kt`):对话标题、前台派出去的事的名字都是模型起的,统一收:取第一行、去掉引号前缀和结尾标点,超过上限(标题中日韩文 16 字、其余 40;任务名 24 / 60)就不收,绝不截一段凑数。模型有时不起名字而是回答、解释或拒绝那句话(「抱歉，我无法……」),截下来的半句回答会一直挂在列表和卡片上。不收时各自退回:起标题换下一个模型、都不行就不记(界面用第一句话);任务名退回用户的原话。新加由模型起名字的地方照这条走。
 - **一件事的名字只有一份**:派单时定下的名字记成那件事对话的标题(`DeskTaskPort.named`),卡片、汇报、重开对话后接回都用它,不在别处另起或从目标里截。模型起的标题和用户改的名字分开记(`ConversationStore.titleByModel`),以后要整理模型起的标题时不碰用户改的。
@@ -447,6 +447,7 @@ REST 和长连接都经 `NetProxy`。
   开机、改时间、改时区、精确闹钟权限变化时重新布置(`app/setup/BootRestoreReceiver.kt`),App 启动时也会。
   设备时区记在 `triggers` 里(`TriggerRuntime.syncTimeZone`):改时区时、App 启动时(关着时改了时区也补上;第一次只记下当前的)和记下的比,变了就把跟随旧设备时区的当地时间计划改到新时区重算(`TriggerEngine.rezone`),明确钉了别的时区的不动。跟不跟设备存在计划上(`followsDevice`、`executionWindowFollowsDevice`,落在 sidecar):定下或改动时区时判一次(等于设备当时的时区才算跟随),之后以存的为准;旧数据没存过的,第一次时区变化时按「时区等于旧设备时区」定一次。
   计划的字段分三类(`TriggerSpec.kt`):归属、用户配置 `TriggerSpec`、运行状态 `TriggerState`(下次时间、开关、检查结果)。编辑只产出 `TriggerEdit`(新配置,加上这次有没有明确定下次时间),由存储套到最新的计划上(`edited`),运行状态不经过表单;落盘格式不变。
+- **结果写在哪**:每一次的结果记进计划所在的对话。在聊天里建的计划挂在前台派出的子对话下,子对话不进列表、搜不到,所以结果、提醒、未能启动和结果待确认另在它所属的那条聊天里写一行汇报(`reportScheduled`,`status = desk_report`);任务仍在子对话里跑,工作区和上文不变。小应用数据来源的结果只进小应用,前台正跟着的那次运行由前台汇报,都不另写。
 - **小应用数据来源**:定时、网页条件类的数据来源打开时排一条普通计划(`MiniAppFeeds`),`TriggerDefinition` 的 `miniappId`、`miniappFeed` 记下是哪个小应用的哪条数据来源;关掉数据来源、删除小应用、换了版本时按这两项撤掉或重排。通知类不排计划,由通知分发写进小应用。计划文件和小应用登记在同一份备份里,恢复后编号仍对得上。
 - **结果回原对话**:到点的任务就在创建它的对话里运行,结果、提醒和失败说明都写回那个对话,通知点开就是它。
 - **运行时长与连续失败**:定时任务不限运行时长(Mika 内部定的,设置里不放出来)。
@@ -619,7 +620,7 @@ REST 和长连接都经 `NetProxy`。
   有的服务商要求每段对话带一个固定的会话号(据此路由、复用提示词缓存,不带就拒绝):预设用 `ProviderPreset.sessionHeader` 声明头名(「OpenCode Go」的 `x-opencode-session`、xAI 的 `x-grok-conv-id`),连上时记在服务商上(`Provider.sessionHeader`,存在 `providers.json` 的 `services[].sessionHeader`;旧版本存下的没有这一项,读入时按地址对得上的预设补上)。
   没声明的服务商不在头里发会话号,代码里不按服务商名字判断。
   会话号是 `ModelSession.of(对话 id)`(UUID v3,不可逆,不把对话 id 本身发出去):`TaskEnvironment` 的三个模型工厂多一个 `ModelSession` 参数,`TaskRun` 按自己的对话建出主、轻量、看图模型,结局判定、停止后的交代都用这几个,`TaskService` 起对话标题时也按同一个对话 id 取;同一段对话里每次运行、每个旁路调用的会话号都一样,换一段对话就不同。
-  会话号另外不论服务商声没声明都写进请求体:Chat Completions 和 Responses 发 `prompt_cache_key`(`ClientSetup.promptCacheKey`)。OpenAI 一系按提示词开头加这个键路由,Mika 所有用户的系统提示词和工具都一样,不带键时同一段对话的各步落在不同机器上,缓存几乎不中(#1500)。不认这个字段的服务端回 400(Chat Completions 也认 422)点了名时去掉再发,这个模型之后不带,和 `parallel_tool_calls` 同一套。
+  会话号另外不论服务商声没声明都写进请求体:Chat Completions 和 Responses 发 `prompt_cache_key`(`ClientSetup.promptCacheKey`)。OpenAI 一系按提示词开头加这个键路由,Mika 所有用户的系统提示词和工具都一样,不带键时同一段对话的各步落在不同机器上,缓存几乎不中(#1500)。不认这个字段的服务端回 400 或 422、点了名时去掉再发,这个模型之后不带,和 `parallel_tool_calls` 同一套(`OptionalFields`,四种协议共用)。报错认不出原因、也没说是哪个字段时(#1616),把还没被接受过的可选字段全去掉再发一次:仍失败就报最初的错、什么都不记;成了之后每次请求试着加回一个,只有真不认的那个一直不带。
   不属于任何对话的请求(列模型、连接测试)每次用 `ModelSession.fresh()` 的新号。
 - **明文 http**(`res/xml/network_security_config.xml`,清单里 `networkSecurityConfig` 引用):用户自己在本机、局域网跑的模型服务多半只有 http,所以整个 App 允许明文(`base-config cleartextTrafficPermitted="true"`),证书信系统的和用户自己装的(企业内网自签的模型服务要靠它)。
   代码里没有别处拒绝 http:`ModelCatalog` 和适配器只要求是合法的 http(s) 地址,添加表单只要求以 `http://` 或 `https://` 开头。
@@ -723,7 +724,7 @@ REST 和长连接都经 `NetProxy`。
 - 总时长到结局事件(没结束的到最后一个事件,结局记 unfinished);结局另带失败类别(结局事件的 `kind`,即 `FailKind` 的小写名)和交出回答后判的结局。办成 = 报了成功(含没能核实的),且没被判成只办了一部分或办不到。
 - **第一次反馈**:开始到用户第一次看到这次运行的实际进展——最早一条真执行了的模型回复到手的时刻(回复事件的 `repliedAtMs`;带调用的回复执行完才记,所以另记到手时刻),这时界面显示它的进度说明、要做的事或回答;或最早一条活动(回放不经模型时第一步做完)。改派掉的轻量模型回复不算;回答逐段显示时第一段字更早,没有记录,不算。
 - **和模型来回**:模型回复事件数(主循环的请求,含改派掉的轻量模型回复);token 是这些回复的用量之和,没报用量的另计次数。旁路调用(看图、压缩)和失败重试不发回复事件:运行把 `RunUsageTally` 放进自己的协程上下文,`metered` 套上的模型每次请求顺手加一笔,收尾时记成一条 `RunEvent.ModelCalls`(全部请求、没报用量的次数和 token)。交出回答后的结局判定、记忆提取在这个上下文之外,只进 Token 用量页。
-- **时间去向**:模型思考是各回复的请求耗时之和(重试前失败的请求和退避另记);读屏 / 操作是顶层工具调用(模型调的、回放的)的执行耗时,按唯一执行入口给活动定的种类分(工具声明的风险是只读的算读,其余算操作),没有新加计时点。一批动作、页面脚本的外层调用耗时已含子步:子步里的读计入读,余下算操作,不重复计;等待、问用户、请确认、交给用户这类控制调用不算读也不算操作。其他 = 总时长减这三项:等用户、重试退避、控制调用、核查和其余开销。
+- **时间去向**:模型思考是各回复的请求耗时之和(重试前失败的请求和退避另记);读屏 / 操作是顶层工具调用(模型调的、回放的)的执行耗时,按唯一执行入口给活动定的种类分(工具声明的风险是只读的算读,其余算操作),没有新加计时点。一批动作、页面脚本的外层调用耗时已含子步:子步里的读计入读,余下算操作,不重复计;等待、问用户、请确认、交给用户这类控制调用不算读也不算操作。其他 = 总时长减这三项:等用户、重试退避、控制调用和其余开销。
 - **一步慢在哪**:执行入口(`ActionExecutor`)每次调用在协程上下文里装一个 `core/tool/StepTimer.kt`,`ScreenSession.withScreen` 等界面稳定、手机端口的 `EventClock.awaitQuiet` / `awaitChange`、网页端口的 `waitStable` 往里记等界面的时间(层层套的等待只量最外层),`TextInput` 一段一段打字记打字时间;手机端口的读屏(`snapshot` / `peek`)、截图(`screenshotPng`)、认字(`readVisibleText`)和动作本身(`verified` 里注入手势、按键那一下)也各记一项;连同为节奏停的(`waitMs`)记成 `tool_result.timing`(`StepTiming`:`settleMs` / `typeMs` / `paceMs` / `readMs` / `shotMs` / `ocrMs` / `gestureMs`,全是 0 不记)。
   各项互不重叠(套在另一项里的只算最外层,比如等界面里的读屏只算等界面),都含在那次调用的耗时里,减下来剩的是找控件、核对、拼结果;脚本、一批里的子步各装各的,不进外层。
   小结把各步的逐项加起来,评测汇总多「其中等界面稳定 / 节奏停留 / 打字占比」和「其中读控件树 / 截图 / 认屏上文字 / 动作本身占比」几行。
@@ -743,7 +744,7 @@ REST 和长连接都经 `NetProxy`。
 
 ## 14. 提示词
 
-模型看到的固定文字都在 `core/src/main/resources/prompts/`,分层与规则见那里的 `README.md`:`system/`(身份与通用准则)、`capabilities/`(每种能力一段,只在那组工具展开后拼进去)、`tools/`(每个工具的说明)、`entries/`(入口工具在那一组收着时的短说明)、`feedback/`(工具结果与主循环的反馈)、`roles/`(核查、结局判定、记忆提取、技能草稿等内部角色)。
+模型看到的固定文字都在 `core/src/main/resources/prompts/`,分层与规则见那里的 `README.md`:`system/`(身份与通用准则)、`capabilities/`(每种能力一段,只在那组工具展开后拼进去)、`tools/`(每个工具的说明)、`entries/`(入口工具在那一组收着时的短说明)、`feedback/`(工具结果与主循环的反馈)、`roles/`(结局判定、记忆提取、技能草稿等内部角色)。
 系统提示词由 `SystemPrompt`(`core/agent/SystemPrompt.kt`)在任务开始时拼好,只在展开一组工具时重拼(段落按固定的先后);全部文字有金样测试,收着、只开手机、只开网页、全开四种情形的全貌和大小在 `prompt-surface/layers/`。
 
 ## 15. 界面与可见性
@@ -810,7 +811,7 @@ REST 和长连接都经 `NetProxy`。
 - **归纳**(`NoticeLearn`):待归纳的通知先攒在 `LearnBuffer`,按 App 一批归纳成话题(`TopicPool`)和联系人(`ContactPool`);分段归纳和当日、周、月归纳在 `DigestPool`。都不存通知原文。
 - **选哪些 App**:每个 App 一个勾,勾上的读通知也归纳(`NoticeAllowStore`)。用户没改过名单时,打开主动能力先选上默认短信 App,之后收到消息类通知(`CATEGORY_MESSAGE` 或会话样式)的 App 自动勾上(`AppAutoPick`),用户一改就停。
 - **任务里用**:主动能力开着时,任务里能用 `notices_read` 查收到过的通知和各级归纳(通知原文加密存在本机最多两天)。不再自动把当日归纳带进任务开局(以前的「自动把今天的消息带进任务」已去掉),要用时由模型自己查。
-- **设置页**(`ProactiveScreen`):只放总开关和状态(没授权时一个「授权」按钮,内置助手能用就由它授权,不行打开系统页)、值得提醒(有没看的才出现)、读哪些 App、页尾一句。打开就用模型页选好的模型,不另外确认(`ProactiveRuntime` 开着时按当前模型生成 `TriageConsent`,请求回来对不上就不用);归纳出的话题、联系人和各级归纳不在界面上,由判定和 `notices_read` 用;关掉开关时 `LearnRunner.clearAll` 一起删。没有管理页:单删、合并、改关系、手动「归纳到现在」这些操作已删,代码里只留着旧版本记下、还没落盘的删除在读出来时补做(`LearnTopicOps.kt`)。敏感类推断不做;每日 Token 上限由 Mika 定(`ProactiveBudget.DEFAULT_DAILY_LIMIT`,以前改过的也按默认);诊断在开发者选项(`ProactiveDiagScreen`)。
+- **设置页**(`ProactiveScreen`):只放总开关和状态(没授权时一个「授权」按钮,内置助手能用就由它授权,不行打开系统页)、值得提醒(有没看的才出现)、读哪些 App、页尾一句。打开就用模型页选好的模型,不另外确认(`ProactiveRuntime` 开着时按当前模型生成 `TriageConsent`,请求回来对不上就不用);归纳出的话题、联系人和各级归纳不在界面上,由判定和 `notices_read` 用;关掉开关时 `LearnRunner.clearAll` 一起删。没有管理页:单删、合并、改关系、手动「归纳到现在」这些操作已删,代码里只留着旧版本记下、还没落盘的删除和合并在读出来时补做(`LearnTopicOps.kt`)。敏感类推断不做;每日 Token 上限由 Mika 定(`ProactiveBudget.DEFAULT_DAILY_LIMIT`,以前改过的也按默认);诊断在开发者选项(`ProactiveDiagScreen`)。
 
 ## 22. 插件
 

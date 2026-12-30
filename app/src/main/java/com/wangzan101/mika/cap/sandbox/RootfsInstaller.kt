@@ -355,6 +355,7 @@ class RootfsInstaller(
         private suspend fun launchApk(dirs: SandboxDirs, network: Boolean, proxy: String, args: List<String>): Pair<Int, String> {
             val ws = File(dirs.tmp, "apk-restore")
             dirs.ensureBindSources(ws)
+            ProotAcceleration.settle(dirs, network)
             val cmd = ProcRunner.argv(
                 dirs, ws, "", RESTORE_TIMEOUT_SEC, network, dirs.procStandIns.list()?.sorted().orEmpty(),
                 listOf("/bin/sh", "-c", "exec apk \"\$@\"", "sh") + args,

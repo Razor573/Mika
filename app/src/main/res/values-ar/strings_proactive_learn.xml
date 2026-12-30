@@ -3,7 +3,7 @@
     <string name="proactive_learn_state">قيد الانتظار %1$d · في الذاكرة %2$d</string>
     <string name="proactive_learn_state_budget">نفدت ميزانية قراءة الإشعارات لليوم. يُستأنف التعلّم غدًا.</string>
     <string name="proactive_learn_state_store">لا يمكن فتح مخزن المواضيع الآن. ستُعاد المحاولة لاحقًا.</string>
-    <string name="proactive_learn_state_sending">جارٍ إرسال دفعة</string>
+    <string name="proactive_learn_state_sending">جاري إرسال دفعة</string>
     <string name="proactive_learn_last">آخر تعلّم %1$s</string>
     <string name="proactive_learn_never">لم يُتعلَّم شيء بعد</string>
     <string name="proactive_learn_apps">التطبيقات التي يُتعلَّم منها</string>

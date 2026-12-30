@@ -76,11 +76,25 @@ class ProjectStore(
         next
     }
 
+    fun delete(id: String): Boolean =
+        runCatchingLogged("project delete write") { deleteWithMembers(id) {} }.getOrDefault(false)
+
+    /** 索引写不进去时不能先删对话。成员删除失败时恢复项目定义，让剩下的成员仍可重试。 */
     @Synchronized
-    fun delete(id: String): Boolean {
+    internal fun deleteWithMembers(id: String, deleteMembers: () -> Unit): Boolean {
         val existing = get(id) ?: return false
-        val next = _projects.value.filterNot { it.id == existing.id }
-        return runCatchingLogged("project delete write") { save(next); _deletions.tryEmit(existing.id); true }.getOrDefault(false)
+        val previous = _projects.value
+        val next = previous.filterNot { it.id == existing.id }
+        persist(next)
+        try {
+            deleteMembers()
+        } catch (e: Exception) {
+            runCatching { persist(previous) }.exceptionOrNull()?.let(e::addSuppressed)
+            throw e
+        }
+        _projects.value = next
+        _deletions.tryEmit(existing.id)
+        return true
     }
 
     private fun normalizeName(raw: String): String = raw.trim().also {
@@ -96,10 +110,14 @@ class ProjectStore(
 
     @Synchronized
     private fun save(list: List<Project>) {
+        persist(list)
+        _projects.value = list
+    }
+
+    private fun persist(list: List<Project>) {
         dir.mkdirs()
         val text = json.encodeToString(ProjectFile(projects = list))
         AtomicFiles.write(file, text, durable = false, move = AtomicFiles.Move.AtomicThenRename, fallback = AtomicFiles.Fallback.WriteDirect)
-        _projects.value = list
     }
 
     private fun load(): List<Project> {

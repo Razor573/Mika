@@ -101,6 +101,9 @@ internal class ToolContext(
     var refusedPay: ConfirmationRequest? = null
     /** 本次任务有没有成功打开过 App。 */
     var appOpened = false
+
+    /** 本次任务里 phone_type_text 用 ref 打字成功过的输入框 resourceId(phone_run 遇到同名的多个输入框时认这个)。 */
+    val typedResourceIds = LinkedHashSet<String>()
     /** 本次调用的编号;页面脚本里的动作按它编号。 */
     var callId = ""
     /** 这次调用走到了哪个外部 MCP 连接器(配置里的名字);只在分发进入 MCP 操作期间非空,进运行记录。 */

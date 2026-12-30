@@ -161,6 +161,56 @@ class PhoneAutomationToolsTest {
         assertEquals(500, scrollCalls.last()["y"]!!.jsonPrimitive.content.toInt())
     }
 
+    private fun pagedSub(pages: List<List<String>>): SubActions {
+        var reads = 0
+        return SubActions { call ->
+            if (call.name == "phone_scroll") ToolExecution(buildJsonObject { put("ok", true) })
+            else {
+                val names = pages[minOf(reads++, pages.size - 1)].mapIndexed { index, name -> buildJsonObject {
+                    put("name", name)
+                    put("center", buildJsonObject { put("x", 500); put("y", 145 + index * 100) })
+                    put("size", JsonArray(listOf(999, 90).map(::JsonPrimitive)))
+                } }
+                ToolExecution(buildJsonObject {
+                    put("ok", true); put("currentApp", "com.example.app"); put("snapshotId", "p$reads")
+                    put("elements", JsonArray(names))
+                })
+            }
+        }
+    }
+
+    @Test fun collectExplainsPageLimitWhenLastPageStillHadNewRows() = runTest {
+        val dispatcher = toolDispatcher(FakeScreen())
+        dispatcher.ctx.sub = pagedSub(listOf(listOf("甲", "乙"), listOf("乙", "丙")))
+        val args = Args(PhoneCollect.def, Json.parseToJsonElement("""{"direction":"down","pages":2,"fromY":100,"toY":900}""").jsonObject)
+        val result = PhoneCollect.execute(args, dispatcher.ctx).content
+
+        assertEquals("page_limit", result["stoppedBecause"]!!.jsonPrimitive.content)
+        assertTrue(result["pageLimitNote"]!!.jsonPrimitive.content.contains("pages limit"))
+    }
+
+    /** 读到条数上限才停:停下的那一屏刚加进来新行,列表同样多半没到底,#1631 只给页数上限加了说明。 */
+    @Test fun collectExplainsItemLimitWhenTheListIsCutByMaxItems() = runTest {
+        val dispatcher = toolDispatcher(FakeScreen())
+        dispatcher.ctx.sub = pagedSub(listOf(listOf("甲", "乙", "丙", "丁", "戊"), listOf("己")))
+        val args = Args(PhoneCollect.def, Json.parseToJsonElement("""{"direction":"down","pages":3,"maxItems":4,"fromY":100,"toY":900}""").jsonObject)
+        val result = PhoneCollect.execute(args, dispatcher.ctx).content
+
+        assertEquals("item_limit", result["stoppedBecause"]!!.jsonPrimitive.content)
+        assertEquals(4, result["items"]!!.jsonPrimitive.content.toInt())
+        assertTrue(result["itemLimitNote"]!!.jsonPrimitive.content.contains("maxItems limit"))
+    }
+
+    @Test fun collectHasNoPageLimitNoteWhenListStoppedChanging() = runTest {
+        val dispatcher = toolDispatcher(FakeScreen())
+        dispatcher.ctx.sub = pagedSub(listOf(listOf("甲", "乙"), listOf("甲", "乙"), listOf("甲", "乙")))
+        val args = Args(PhoneCollect.def, Json.parseToJsonElement("""{"direction":"down","pages":5,"fromY":100,"toY":900}""").jsonObject)
+        val result = PhoneCollect.execute(args, dispatcher.ctx).content
+
+        assertEquals("no_new_content", result["stoppedBecause"]!!.jsonPrimitive.content)
+        assertFalse("pageLimitNote" in result)
+    }
+
     @Test fun collectInterleavesOcrOnlyLinesInVisualOrder() = runTest {
         val dispatcher = toolDispatcher(FakeScreen())
         dispatcher.ctx.sub = SubActions {
@@ -257,6 +307,38 @@ class PhoneAutomationToolsTest {
         assertEquals(2, result["completed"]!!.jsonPrimitive.content.toInt())
         assertEquals(2, calls.count { it == "phone_tap" })
         assertEquals(3, calls.count { it == "phone_query" })
+    }
+
+    /** 同名的两个输入框:先前打字成功过的 resourceId 只对上一个 → 打到那个;没打过字照旧 ambiguous_target。 */
+    @Test fun runTypesIntoTheFieldTypedBeforeWhenNamesCollide() = runTest {
+        fun dispatcherWith(typed: Set<String>, typedInto: MutableList<String>) = toolDispatcher(FakeScreen()).also { d ->
+            d.ctx.typedResourceIds += typed
+            d.ctx.sub = SubActions { call ->
+                when (call.name) {
+                    "phone_query" -> ToolExecution(buildJsonObject {
+                        put("ok", true); put("snapshotId", "p1")
+                        put("matches", JsonArray(listOf("@e1" to "id/search_edit", "@e2" to "id/search_placeholder").map { (ref, id) ->
+                            buildJsonObject { put("ref", ref); put("name", "搜索邮件"); put("editable", true); put("resourceId", id) }
+                        }))
+                    })
+                    "phone_type_text" -> {
+                        typedInto += Json.parseToJsonElement(call.argsJson).jsonObject["ref"]!!.jsonPrimitive.content
+                        ToolExecution(buildJsonObject { put("ok", true) })
+                    }
+                    else -> ToolExecution(buildJsonObject { put("ok", true); put("snapshotId", "p-final") })
+                }
+            }
+        }
+        val json = Json.parseToJsonElement("""{"commands":[{"op":"type","targetText":"搜索邮件","text":"发票"}]}""").jsonObject
+        val typedInto = mutableListOf<String>()
+        val picked = PhoneRun.execute(Args(PhoneRun.def, json), dispatcherWith(setOf("id/search_edit"), typedInto).ctx).content
+        assertEquals("true", picked["ok"]!!.jsonPrimitive.content)
+        assertEquals(listOf("@e1"), typedInto)
+        assertEquals(1, picked["typedFieldPick"]!!.jsonPrimitive.content.toInt())
+        val untouched = mutableListOf<String>()
+        val ambiguous = PhoneRun.execute(Args(PhoneRun.def, json), dispatcherWith(emptySet(), untouched).ctx).content
+        assertEquals("ambiguous_target", ambiguous["reason"]!!.jsonPrimitive.content)
+        assertTrue(untouched.isEmpty())
     }
 
     @Test fun runTapsDirectRefWithoutQuery() = runTest {

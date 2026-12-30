@@ -11,12 +11,12 @@
     <string name="model_context_save_failed">تعذّر حفظ هذه الإعدادات. أعد فتح النموذج وحاول مجددًا.</string>
     <string name="models_providers">المزوّدون</string>
     <plurals name="models_providers_count">
-        <item quantity="zero">%1$d موفّر</item>
-        <item quantity="one">موفّر واحد</item>
-        <item quantity="two">موفّران</item>
-        <item quantity="few">%1$d موفّرين</item>
-        <item quantity="many">%1$d موفّرًا</item>
-        <item quantity="other">%1$d موفّر</item>
+        <item quantity="zero">%1$d مزوّد</item>
+        <item quantity="one">مزوّد واحد</item>
+        <item quantity="two">مزوّدان</item>
+        <item quantity="few">%1$d مزوّدين</item>
+        <item quantity="many">%1$d مزوّدًا</item>
+        <item quantity="other">%1$d مزوّد</item>
     </plurals>
     <string name="models_add_provider">إضافة مزوّد</string>
     <string name="models_key_note">تُخزَّن مفاتيح API على هذا الهاتف فقط، مع تشفيرها.</string>
@@ -35,7 +35,7 @@
     <string name="models_use">استخدام</string>
     <string name="models_role_empty">لا توجد نماذج للاختيار منها بعد. أضف مزوّدًا أولًا.</string>
     <string name="models_picker_note">تأتي الوسوم من المزوّد وهي للإشارة فقط؛ والاختيار لك.</string>
-    <string name="models_listing">جارٍ سرد النماذج…</string>
+    <string name="models_listing">جاري سرد النماذج…</string>
     <string name="models_connection">الاتصال</string>
     <string name="models_status">الحالة</string>
     <string name="models_list_failed">تعذّر سرد النماذج</string>
@@ -90,12 +90,12 @@
     </plurals>
     <string name="models_all_title">%1$s · كل النماذج</string>
     <plurals name="models_all_note">
-        <item quantity="zero">لا توجد نماذج في الإجمالي؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليمين لإعادة جلب القائمة (%1$d).</item>
-        <item quantity="one">نموذج واحد إجمالًا؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليمين لإعادة جلب القائمة (%1$d).</item>
-        <item quantity="two">نموذجان إجمالًا؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليمين لإعادة جلب القائمة (%1$d).</item>
-        <item quantity="few">%1$d نماذج إجمالًا؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليمين لإعادة جلب القائمة.</item>
-        <item quantity="many">%1$d نموذجًا إجمالًا؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليمين لإعادة جلب القائمة.</item>
-        <item quantity="other">%1$d نموذج إجمالًا؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليمين لإعادة جلب القائمة.</item>
+        <item quantity="zero">لا توجد نماذج في الإجمالي؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليسار لإعادة جلب القائمة (%1$d).</item>
+        <item quantity="one">نموذج واحد إجمالًا؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليسار لإعادة جلب القائمة (%1$d).</item>
+        <item quantity="two">نموذجان إجمالًا؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليسار لإعادة جلب القائمة (%1$d).</item>
+        <item quantity="few">%1$d نماذج إجمالًا؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليسار لإعادة جلب القائمة.</item>
+        <item quantity="many">%1$d نموذجًا إجمالًا؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليسار لإعادة جلب القائمة.</item>
+        <item quantity="other">%1$d نموذج إجمالًا؛ تظهر النماذج المستخدمة أولًا. حدّث من أعلى اليسار لإعادة جلب القائمة.</item>
     </plurals>
     <string name="models_use_as">%1$s · استخدام بصفته</string>
     <string name="models_openai_compat">متوافق مع OpenAI</string>
@@ -103,7 +103,7 @@
     <plurals name="models_count">
         <item quantity="zero">%1$d نموذج</item>
         <item quantity="one">%1$d نموذج</item>
-        <item quantity="two">%1$d نموذجان</item>
+        <item quantity="two">نموذجان</item>
         <item quantity="few">%1$d نماذج</item>
         <item quantity="many">%1$d نموذجًا</item>
         <item quantity="other">%1$d نموذج</item>
@@ -137,7 +137,7 @@
     <string name="chatgpt_fail_network">تعذّر الاتصال بـ ChatGPT. تحقق من شبكتك وحاول مجددًا.</string>
     <string name="chatgpt_page_title">Mika</string>
     <string name="chatgpt_page_done">تم تسجيل الدخول. عُد إلى Mika.</string>
-    <string name="chatgpt_signin_notif_title">جارٍ تسجيل الدخول إلى ChatGPT</string>
+    <string name="chatgpt_signin_notif_title">جاري تسجيل الدخول إلى ChatGPT</string>
     <string name="chatgpt_signin_notif_body">بانتظار تسجيل دخولك إلى ChatGPT في المتصفح</string>
     <string name="chatgpt_page_back">العودة إلى Mika</string>
     <string name="chatgpt_no_browser">لم يُعثر على متصفح لتسجيل الدخول.</string>
@@ -149,7 +149,7 @@
     <string name="models_retest_confirm_body">سيرسل Mika طلبًا تجريبيًا واحدًا لاستدعاء أداة إلى النموذج %1$s لدى المزوّد %2$s.</string>
 
     <string name="account_signin_copied">نُسخ</string>
-    <string name="account_signin_notif_title">جارٍ تسجيل الدخول إلى حسابك</string>
+    <string name="account_signin_notif_title">جاري تسجيل الدخول إلى حسابك</string>
     <string name="account_signin_notif_body">بانتظار إكمال تسجيل الدخول في المتصفح</string>
     <string name="account_fail_denied">أُلغِي تسجيل الدخول.</string>
     <string name="account_fail_expired">انتهت صلاحية رمز تسجيل الدخول أو سبق استخدامه. يُرجى المحاولة مجددًا.</string>
@@ -158,20 +158,20 @@
     <string name="account_fail_no_sub">ليس لهذا الحساب اشتراك xAI صالح للاستخدام.</string>
     <string name="account_fail_network">تعذّر الوصول إلى خدمة تسجيل الدخول. تحقق من الشبكة وحاول مجددًا.</string>
     <string name="account_fail_issuer">لم يُسمح بعنوان تسجيل الدخول، لذا لم يُرسل شيء.</string>
-    <string name="account_signed_in_note_xai">تُتقاسم الحصة مع العملاء الآخرين على هذا الحساب.</string>
+    <string name="account_signed_in_note_xai">تُتقاسم الحصة مع التطبيقات الأخرى التي تستخدم هذا الحساب.</string>
     <string name="account_signed_out_note">لإلغاء الإذن على xAI أيضًا، افصله من إعدادات حساب xAI.</string>
     <string name="account_manage_xai">فتح حساب xAI</string>
     <string name="signin_row_chatgpt">يستخدم خطة Go / Plus / Pro / Business الخاصة بك</string>
     <string name="signin_row_xai">يستخدم اشتراك SuperGrok أو X Premium+ الخاص بك</string>
     <string name="signin_row_openrouter">حساب واحد لمئات النماذج، والدفع من رصيدك الخاص</string>
-    <string name="signin_running">جارٍ تسجيل الدخول…</string>
+    <string name="signin_running">جاري تسجيل الدخول…</string>
     <string name="signin_continue">متابعة</string>
     <string name="signin_use_key">استخدام مفتاح API بدلًا من ذلك</string>
     <string name="signin_stored_note">تُخزّن تفاصيل تسجيل الدخول مشفّرة على هذا الهاتف فقط، ولا تُكتب مطلقًا في السجلات.</string>
     <string name="signin_xai_title">تسجيل الدخول باستخدام xAI</string>
     <string name="signin_xai_body">لا حاجة لشراء رصيد API منفصل. تذهب الطلبات مباشرة إلى xAI.</string>
     <string name="signin_xai_risk">يستعير هذا مدخل تسجيل الدخول لأداة سطر أوامر xAI، وقد تقيّده xAI. إذا ظهر 403 فاستخدم مفتاح API بدلًا منه.</string>
-    <string name="signin_xai_starting">جارٍ فتح صفحة تأكيد xAI…</string>
+    <string name="signin_xai_starting">جاري فتح صفحة تأكيد xAI…</string>
     <string name="signin_xai_code_title">أكّد في متصفحك</string>
     <string name="signin_xai_code_body">صفحة تأكيد xAI مفتوحة. تحقق من تطابق الرمز الظاهر فيها مع الرمز أدناه، ثم وافق.</string>
     <string name="signin_xai_code_valid">صالح لمدة %1$d دقيقة</string>
@@ -180,13 +180,13 @@
     <string name="signin_xai_403_note">إذا فشلت الاستدعاءات بالخطأ 403، فهذا يعني أن مستوى اشتراكك لا يتيح استخدام هذه الواجهة البرمجية. استخدم مفتاح xAI API بدلًا من ذلك.</string>
     <string name="signin_xai_403_link">يظهر 403؟</string>
     <string name="signin_openrouter_title">تسجيل الدخول باستخدام OpenRouter</string>
-    <string name="signin_openrouter_body">وافق على OpenRouter؛ يُخصم الاستخدام من رصيدك في OpenRouter.</string>
+    <string name="signin_openrouter_body">وافق في صفحة OpenRouter؛ يُخصم الاستخدام من رصيدك في OpenRouter.</string>
     <string name="signin_openrouter_note">يُخزَّن المفتاح مشفّرًا على هذا الهاتف فقط.</string>
     <string name="signin_openrouter_authorize">التفويض لدى OpenRouter</string>
     <string name="signin_openrouter_waiting">وافق في المتصفح، ثم عُد إلى Mika.</string>
     <string name="signin_openrouter_manage">فتح صفحة المفاتيح لدى OpenRouter</string>
     <string name="signin_openrouter_signed_in_note">يُخصم الاستخدام من رصيدك في OpenRouter.</string>
-    <string name="signin_openrouter_signed_out_note">ما زال هذا المفتاح موجودًا على OpenRouter؛ يمكنك حذفه من صفحة Keys.</string>
+    <string name="signin_openrouter_signed_out_note">ما زال هذا المفتاح موجودًا على OpenRouter؛ يمكنك حذفه من صفحة المفاتيح.</string>
     <string name="signin_set_main">تعيينه نموذجًا رئيسيًا</string>
     <string name="signin_set_main_note">يستخدمه Mika لإنجاز المهام</string>
     <string name="signin_sign_out_note">يمحو تسجيل الدخول على هذا الهاتف فقط</string>
@@ -234,15 +234,15 @@
     <string name="voice_system_tts">تحويل النص إلى كلام في النظام</string>
     <string name="voice_speak_tool_note">يتحدث Mika بنفسه عندما يرى ذلك ضروريًا</string>
     <string name="read_aloud_when">متى تتم القراءة</string>
-    <string name="voice_try_reading">جارٍ القراءة…</string>
+    <string name="voice_try_reading">جاري القراءة…</string>
     <string name="voice_test">قل جملة تجريبية</string>
-    <string name="voice_testing">جارٍ إنشاء الجملة التجريبية…</string>
-    <string name="voice_test_ok">جارٍ تشغيل الجملة التجريبية.</string>
+    <string name="voice_testing">جاري إنشاء الجملة التجريبية…</string>
+    <string name="voice_test_ok">جاري تشغيل الجملة التجريبية.</string>
     <string name="voice_test_failed">فشل الاختبار: %1$s</string>
     <string name="voice_footer">عند قراءتها، تُرسل الردود إلى خدمة الكلام. القراءة التلقائية والتحدث من تلقاء النفس متوقفان افتراضيًا.</string>
     <string name="tool_speak">تكلم</string>
     <string name="voice_playing">يتكلم…</string>
-    <string name="voice_loading">جارٍ تجهيز الصوت…</string>
+    <string name="voice_loading">جاري تجهيز الصوت…</string>
     <string name="voice_play_failed">تعذّر تشغيل الصوت: %1$s</string>
     <string name="tool_audio_generate">إنشاء كلام</string>
     <string name="tool_audio_save">حفظ الصوت</string>
@@ -279,9 +279,9 @@
     <string name="models_group_strategy_cost">الأرخص</string>
     <string name="models_group_strategy_cost_note">فضّل العضو الأرخص. يتطلب ترتيب تكلفة لكل عضو.</string>
     <string name="models_group_sticky">نموذج واحد لكل محادثة</string>
-    <string name="models_group_sticky_note">يتجنب تغيير بادئة الطلب ويحمي التخزين المؤقت؛ لا يبدّل إلا عند الفشل.</string>
+    <string name="models_group_sticky_note">يتجنب تغيير بادئة الطلب؛ لا يبدّل إلا عند الفشل.</string>
     <string name="models_group_members">الأعضاء</string>
-    <string name="models_group_member_count">%1$d نماذج</string>
+    <string name="models_group_member_count">عدد النماذج: %1$d</string>
     <string name="models_group_no_members">لا يوجد أعضاء بعد. أضف نموذجًا واحدًا على الأقل.</string>
     <string name="models_group_all_members_added">جميع النماذج المتاحة موجودة بالفعل في هذه المجموعة.</string>
     <string name="models_group_priority">الأولوية %1$d</string>
@@ -299,7 +299,7 @@
     <string name="models_group_delete_body">ستعود الأدوار التي تستخدمها إلى غير محدد أو بلا أو النموذج الرئيسي.</string>
     <string name="models_group_used_by">يُستخدم كـ %1$s</string>
     <string name="models_group_member_context">السياق</string>
-    <string name="model_not_chat_capable">لا يمكن لمايكا استخدام هذا النموذج للدردشة.</string>
+    <string name="model_not_chat_capable">لا يمكن لـ Mika استخدام هذا النموذج للدردشة.</string>
     <string name="tool_video_frames">مشاهدة الفيديو</string>
     <string name="tool_video_info">معلومات الفيديو</string>
     <string name="tool_video_save">حفظ الفيديو</string>
@@ -310,9 +310,9 @@
     <string name="video_none_sub">لن ينشئ Mika مقاطع فيديو</string>
     <string name="video_service_delete">حذف خدمة الفيديو هذه</string>
     <string name="video_test_failed">فشل الاختبار: %1$s</string>
-    <string name="video_test_no_key">لا يوجد API Key صالح</string>
+    <string name="video_test_no_key">لا يوجد مفتاح API صالح</string>
     <string name="video_test_note">ينشئ فعليًا أقصر فيديو ممكن؛ تحتسب الخدمة رسومه وقد يستغرق بضع دقائق.</string>
-    <string name="video_choice_stale">لم تعد الخدمة التي اخترتها سابقًا قادرة على إنشاء الفيديو (حُذفت أو تغيّر عنوانها). اختر خدمة أخرى أدناه؛ وحتى ذلك الحين لن تنشئ Mika مقاطع فيديو.</string>
+    <string name="video_choice_stale">لم تعد الخدمة التي اخترتها سابقًا قادرة على إنشاء الفيديو (حُذفت أو تغيّر عنوانها). اختر خدمة أخرى أدناه؛ وحتى ذلك الحين لن ينشئ Mika مقاطع فيديو.</string>
     <string name="tool_video_generate">إنشاء فيديو</string>
     <string name="provider_nickname_label">اسم مستعار للحساب</string>
     <string name="provider_rename_title">إعادة تسمية الحساب</string>
@@ -325,7 +325,7 @@
     <string name="provider_edit_url_title">تعديل عنوان URL الأساسي</string>
     <string name="provider_url_edit_hint">مثال: http://machine.local:11434/v1</string>
     <string name="provider_url_invalid">أدخل عنوان http:// أو https:// صالحًا</string>
-    <string name="provider_url_duplicate">يوجد موفر بهذا العنوان بالفعل</string>
+    <string name="provider_url_duplicate">يوجد مزوّد بهذا العنوان بالفعل</string>
     <string name="provider_url_save_failed">تعذّر حفظ عنوان URL، يرجى المحاولة مرة أخرى</string>
     <string name="models_group_generate">التوليد</string>
     <string name="models_decision">نموذج القرار</string>

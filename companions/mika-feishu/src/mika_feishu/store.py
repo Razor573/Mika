@@ -18,6 +18,8 @@ class Store:
           CREATE TABLE IF NOT EXISTS inbox(id TEXT PRIMARY KEY, payload TEXT NOT NULL, state TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS sessions(peer TEXT PRIMARY KEY, conversation TEXT, task_id TEXT,
             uncertain INTEGER NOT NULL DEFAULT 0, notice TEXT NOT NULL DEFAULT '');
+          CREATE TABLE IF NOT EXISTS pending_results(peer TEXT NOT NULL, task_id TEXT NOT NULL,
+            body TEXT NOT NULL, PRIMARY KEY(peer, task_id));
           CREATE TABLE IF NOT EXISTS questions(peer TEXT PRIMARY KEY, task_id TEXT NOT NULL,
             notice TEXT NOT NULL, message_ids TEXT NOT NULL, shown_at_ms INTEGER);
         """)
@@ -58,6 +60,17 @@ class Store:
         self.session(peer)
         self.execute("UPDATE sessions SET " + ",".join(k + "=?" for k in values) + " WHERE peer=?",
                      (*values.values(), peer))
+
+    def replace_task(self, peer, task_id, conversation, pending=None, *, reset=False):
+        # A task switch and the handoff of its undelivered result must commit together.
+        with self.lock, self.db:
+            if reset:
+                self.db.execute("DELETE FROM pending_results WHERE peer=?", (peer,))
+            elif pending is not None:
+                self.db.execute("INSERT OR IGNORE INTO pending_results(peer,task_id,body) VALUES(?,?,?)",
+                                (peer, *pending))
+            self.db.execute("UPDATE sessions SET task_id=?, conversation=?, uncertain=0, notice='' WHERE peer=?",
+                            (task_id, conversation, peer))
 
     def question(self, peer, task_id, notice):
         rows = self.execute("SELECT message_ids, shown_at_ms FROM questions WHERE peer=? AND task_id=? AND notice=?",

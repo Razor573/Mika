@@ -187,6 +187,11 @@ internal fun TaskService.recordTurn(store: ConversationStore, run: TaskRun, end:
         // 这一轮留下了一页:记下站点(已经关了的连同原因),对话页那一轮下面据此显示
         .let { t -> keeper.recordFor(runId)?.let { (host, closed) -> t.copy(keptPage = host, keptPageClosed = closed) } ?: t }
     // 带上创建时的对话代次:对话在收尾前被删了的话,这一轮写不回去(不会把已删的对话写回来)
-    runCatching { store.append(run.conversationId, turn, files, runEpoch = run.conversationEpoch) }
+    runCatching {
+        val saved = store.append(run.conversationId, turn, files, runEpoch = run.conversationEpoch)
+        // 定时跑的,用户打开的那条聊天里也要有;前台正跟着这次运行时由它汇报,数据来源的结果写进小应用、不进聊天
+        if (saved && run.triggerWindowKey != null && run.miniappFeed == null &&
+            !(application as com.wangzan101.mika.MikaApp).deskReportsEnding(run.key, end)) reportScheduled(store, run.conversationId, turn, files, run.key)
+    }
         .onFailure { MikaLog.w(TAG, "could not save conversation turn", it) }
 }

@@ -128,8 +128,9 @@ class ModelSetupNetworkTest {
             "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n",
     )
 
+    /** 点了 model 的名:和可选字段无关,不会去掉它们再试。 */
     private fun rejected(): MockResponse = MockResponse().setResponseCode(400)
-        .setHeader("Content-Type", "application/json").setBody("""{"error":{"message":"bad request"}}""")
+        .setHeader("Content-Type", "application/json").setBody("""{"error":{"message":"bad request","param":"model"}}""")
 
     private fun ModelSetupViewModel.pickAndWait(role: ModelRole, providerId: String, model: String) = runBlocking {
         pick(role, providerId, model)

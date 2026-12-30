@@ -91,6 +91,19 @@ class SensitiveFilterTest {
         assertNull(SensitiveFilter.hit("My password can't be reset online")) // 缩写里的撇号不算密码里的符号
     }
 
+    /** 「密码」在别的语言里的说法(词库里登记的 11 种语言):关键词后面紧跟、或只隔着冒号、等号、空格的写法都拦,首字母大写也拦;
+     * 关键词后面隔着一个词再出现数字的不拦;「parole」不算。 */
+    @Test fun passwordWordsInOtherLanguagesHit() {
+        for (text in listOf(
+            "Senha: casa2024", "la contraseña = Tx77kk", "Пароль: qwerty12", "Şifre: Ank12345", "Mật khẩu: Ab12cd34",
+            "パスワード: Ab12cd34", "비밀번호 1234", "كلمة المرور: 123456", "kata sandi: Akujuga123",
+            "palavra-passe: Portugal26", "پارول Uyghur99",
+        )) assertEquals(text, "password", SensitiveFilter.hit(text))
+        for (text in listOf(
+            "o usuário esqueceu a senha", "la contraseña se cambió el 12 de noviembre", "parole hearing 2026",
+        )) assertNull(text, SensitiveFilter.hit(text))
+    }
+
     // 以下三条是通用规则,不是个案:改宽、改窄正则时,任何一种写法坏了都会报出来
 
     /** 带符号的密码包在哪种引号里、关键词在前在后、中文英文,都要拦;引号种类不该决定拦不拦。 */

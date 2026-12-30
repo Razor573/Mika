@@ -46,6 +46,13 @@ interface BranchWorkspace {
         maxBytes: Long = DEFAULT_MAX_BYTES,
     ): BranchCopyResult?
 
+    /** 重新问已单独处理附件时，只复制生成的音频、图片和视频，目录上限同 [copyInbox]。 */
+    suspend fun copyGeneratedMedia(
+        sourceId: String,
+        targetId: String,
+        maxBytes: Long = DEFAULT_MAX_BYTES,
+    ): BranchCopyResult? = null
+
     /** 复制一次 inbox，按输入顺序返回每个沙箱路径的结果；只有本次实际提交的文件才是 COPIED。 */
     suspend fun copyInboxForRetry(
         sourceId: String,
@@ -72,6 +79,12 @@ class AndroidBranchWorkspace(
     constructor(context: Context) : this(SandboxDirs(context), WorkspaceResolver.resolver(context))
 
     override suspend fun copyInbox(sourceId: String, targetId: String, maxBytes: Long): BranchCopyResult? =
+        copyBranchFiles(sourceId, targetId, maxBytes, includeInbox = true)
+
+    override suspend fun copyGeneratedMedia(sourceId: String, targetId: String, maxBytes: Long): BranchCopyResult? =
+        copyBranchFiles(sourceId, targetId, maxBytes, includeInbox = false)
+
+    private suspend fun copyBranchFiles(sourceId: String, targetId: String, maxBytes: Long, includeInbox: Boolean): BranchCopyResult? =
         dirs.tree.shared {
             withContext(Dispatchers.IO) {
                 val src = resolveWorkspace(sourceId)
@@ -79,9 +92,9 @@ class AndroidBranchWorkspace(
                 if (src == dst) return@withContext null
                 val srcDir = dirs.workspace(src)
                 val dstDir = dirs.workspace(dst)
-                // 四个目录各自复制:源没有或复制失败的那个返回 null,不影响其余几个
+                // 各目录独立复制，重新问时不重复处理 inbox。
                 val results = listOfNotNull(
-                    copyInboxTree(srcDir, dstDir, maxBytes),
+                    if (includeInbox) copyInboxTree(srcDir, dstDir, maxBytes) else null,
                     copyGeneratedAudioTree(srcDir, dstDir, maxBytes),
                     copyGeneratedImagesTree(srcDir, dstDir, maxBytes),
                     copyGeneratedVideoTree(srcDir, dstDir, maxBytes),

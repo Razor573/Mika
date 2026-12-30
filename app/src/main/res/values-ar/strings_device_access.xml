@@ -14,7 +14,7 @@
     <string name="device_access_password_hint">استخدم كلمة المرور الحالية المكوّنة من 4–64 محرفًا: حروف إنجليزية وأرقام ومسافات ورموز ASCII الشائعة. المحارف الأخرى وقفل النمط غير مدعومين.</string>
     <string name="device_access_save_failed">تعذّر الحفظ. تحقّق من مساحة تخزين الهاتف وحاول مرة أخرى.</string>
     <string name="device_local_title">إيقاظ الهاتف وفتح قفله</string>
-    <string name="device_local_sub">عندما يكون الهاتف مقفلًا، تواصل مهام Mika ومهام تطبيقات الدردشة وأجهزة الكمبيوتر عملها</string>
+    <string name="device_local_sub">عندما يكون الهاتف مقفلًا، تواصل مهام Mika ومهام تطبيقات الدردشة وأجهزة الحاسوب عملها</string>
     <string name="device_virtual_display_title">العمل على الشاشة الافتراضية أثناء القفل</string>
     <string name="device_virtual_display_sub">تواصل المهام استخدام التطبيقات على شاشة Mika المخفية، دون إيقاظ الهاتف أو فتح قفله</string>
     <string name="device_local_credential_missing">لم تُحفظ كلمة مرور قفل الشاشة بعد. اضغط لحفظها</string>

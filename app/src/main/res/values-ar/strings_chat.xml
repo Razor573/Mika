@@ -7,7 +7,7 @@
     <string name="chat_greeting_afternoon">مساء الخير</string>
     <string name="chat_greeting_evening">مساء الخير</string>
     <string name="chat_greeting_night">ما زلت مستيقظًا؟</string>
-    <string name="chat_empty_prompt">ما الذي تريد من Mika أن تفعله؟</string>
+    <string name="chat_empty_prompt">ما الذي تريد من Mika أن يفعله؟</string>
     <string name="chat_example_github_star">افتح https://github.com/wangzan101/mika وأضف نجمة إلى المشروع.</string>
     <string name="chat_example_follow">افتح X وابحث عن Wang Zan (@wangzan101)، ثم تابع الحساب.</string>
     <string name="chat_example_group_summary">افتح WhatsApp ولخّص رسائل اليوم غير المقروءة، مع إبراز كل ما يحتاج إلى ردي.</string>
@@ -17,7 +17,7 @@
     <string name="chat_example_replace_action">استبدال المسودة</string>
     <string name="recommendations_title">المهام المحفوظة</string>
     <string name="recommendations_drag">اسحب لتغيير الترتيب</string>
-    <string name="recommendations_drag_hint">اسحب المقبض على اليمين لإعادة الترتيب، واضغط علامة الطرح على اليسار للحذف.</string>
+    <string name="recommendations_drag_hint">اسحب المقبض على اليسار لإعادة الترتيب، واضغط علامة الطرح على اليمين للحذف.</string>
     <string name="recommendations_move_up">نقل لأعلى</string>
     <string name="recommendations_move_down">نقل لأسفل</string>
     <string name="recommendations_add">إضافة مهمة</string>
@@ -27,7 +27,7 @@
     <string name="recommendations_prompt_label">النص</string>
     <string name="recommendations_delete">حذف</string>
     <string name="recommendations_delete_title">حذف هذه المهمة المحفوظة؟</string>
-    <string name="recommendations_delete_body">لن تظهر بعد ذلك في الشاشة الرئيسية.</string>
+    <string name="recommendations_delete_body">ستُزال من الشاشة الرئيسية ومن المهام المحفوظة.</string>
     <string name="recommendations_save_failed">تعذر الحفظ. حاول مرة أخرى.</string>
     <string name="recommendations_title_required">أدخل عنوانًا</string>
     <string name="recommendations_prompt_required">أدخل النص</string>
@@ -38,8 +38,8 @@
     <string name="recommendations_reset_body">سيُستبدل الملف غير المقروء بقائمة فارغة.</string>
     <string name="recommendations_footer">اضغط على مهمة لفتح محادثة جديدة وهي في خانة الكتابة، ثم أرسلها عندما تكون جاهزًا. للتعديل أو الحذف أو إعادة الترتيب، اضغط «تعديل».</string>
     <string name="share_draft_replace_body">سيستبدل المحتوى المشارَك المسودة الحالية.</string>
-    <string name="chat_working_on">جارٍ العمل على %1$s</string>
-    <string name="chat_working">جارٍ العمل</string>
+    <string name="chat_working_on">جاري العمل في %1$s</string>
+    <string name="chat_working">جاري العمل</string>
     <string name="share_draft_failed">تعذّرت إضافة المحتوى المشارَك إلى المحادثة</string>
     <string name="chat_wait_unlock">بانتظار إلغاء قفل الهاتف</string>
     <string name="chat_waiting_for_you">بانتظارك</string>
@@ -55,7 +55,7 @@
     <string name="personal_history_title">المساعد الشخصي</string>
     <string name="chat_new">محادثة جديدة</string>
     <string name="chat_view_process">عرض ما حدث</string>
-    <string name="chat_unlock_body">هاتفك مقفل. ستتابع Mika العمل بعد إلغاء قفله.</string>
+    <string name="chat_unlock_body">هاتفك مقفل. سيتابع Mika العمل بعد إلغاء قفله.</string>
     <string name="chat_refuse">رفض</string>
     <string name="chat_allow_once">السماح هذه المرة</string>
     <string name="chat_continue">متابعة</string>
@@ -92,8 +92,8 @@
     </plurals>
     <plurals name="drawer_delete_children">
         <item quantity="zero">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
-        <item quantity="one">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
-        <item quantity="two">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="one">ستبقى محادثة واحدة (%1$d) فتحتها هذه المحادثة لتنفيذ المهام وستظهر في الشريط الجانبي.</item>
+        <item quantity="two">ستبقى محادثتان (%1$d) فتحتهما هذه المحادثة لتنفيذ المهام وستظهران في الشريط الجانبي.</item>
         <item quantity="few">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
         <item quantity="many">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
         <item quantity="other">ستبقى المحادثات التي فتحتها هذه المحادثة لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
@@ -111,7 +111,7 @@
         <item quantity="many">ستُحذف %1$d محادثة والملفات الموجودة فيها.</item>
         <item quantity="other">ستُحذف %1$d محادثة والملفات الموجودة فيها.</item>
     </plurals>
-    <string name="drawer_delete_many_project_files_kept">في المحادثات داخل مشروع يُحذف المحادثة فقط؛ وتبقى ملفات المشروع.</string>
+    <string name="drawer_delete_many_project_files_kept">في المحادثات داخل مشروع تُحذف المحادثة فقط؛ وتبقى ملفات المشروع.</string>
     <plurals name="drawer_delete_many_running">
         <item quantity="zero">لن يتم إيقاف أي مهمة قيد التشغيل (%1$d).</item>
         <item quantity="one">سيتم إيقاف مهمة واحدة قيد التشغيل (%1$d).</item>
@@ -130,19 +130,19 @@
     </plurals>
     <plurals name="drawer_delete_many_children">
         <item quantity="zero">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
-        <item quantity="one">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
-        <item quantity="two">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
+        <item quantity="one">ستبقى محادثة واحدة (%1$d) فتحتها هذه المحادثات لتنفيذ المهام وستظهر في الشريط الجانبي.</item>
+        <item quantity="two">ستبقى محادثتان (%1$d) فتحتهما هذه المحادثات لتنفيذ المهام وستظهران في الشريط الجانبي.</item>
         <item quantity="few">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
         <item quantity="many">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
         <item quantity="other">ستبقى المحادثات التي فتحتها هذه المحادثات لتنفيذ المهام (%1$d) وستظهر في الشريط الجانبي.</item>
     </plurals>
     <plurals name="drawer_delete_progress">
-        <item quantity="zero">جارٍ حذف %1$d محادثة…</item>
-        <item quantity="one">جارٍ حذف محادثة واحدة (%1$d)…</item>
-        <item quantity="two">جارٍ حذف محادثتين (%1$d)…</item>
-        <item quantity="few">جارٍ حذف %1$d محادثات…</item>
-        <item quantity="many">جارٍ حذف %1$d محادثة…</item>
-        <item quantity="other">جارٍ حذف %1$d محادثة…</item>
+        <item quantity="zero">جاري حذف %1$d محادثة…</item>
+        <item quantity="one">جاري حذف محادثة واحدة (%1$d)…</item>
+        <item quantity="two">جاري حذف محادثتين (%1$d)…</item>
+        <item quantity="few">جاري حذف %1$d محادثات…</item>
+        <item quantity="many">جاري حذف %1$d محادثة…</item>
+        <item quantity="other">جاري حذف %1$d محادثة…</item>
     </plurals>
     <plurals name="drawer_delete_done">
         <item quantity="zero">تم حذف %1$d محادثة.</item>
@@ -190,7 +190,7 @@
     <string name="drawer_search_results">نتائج البحث</string>
     <string name="drawer_search_empty">لا توجد محادثات تطابق «%1$s»</string>
     <string name="drawer_search_empty_hint">يبحث في العناوين ونص المحادثة فقط</string>
-    <string name="drawer_searching">جارٍ البحث…</string>
+    <string name="drawer_searching">جاري البحث…</string>
     <string name="drawer_search_clear">مسح البحث</string>
     <string name="drawer_search_truncated">يتم عرض أول %1$d نتيجة</string>
     <string name="settings_title">الإعدادات</string>
@@ -201,7 +201,7 @@
     <string name="chat_wait_approval">بانتظار موافقتك</string>
     <string name="steer_received">تم الاستلام — ستعدّل الخطوة التالية المهمة الحالية</string>
     <string name="steer_joined">أُضيفت إلى المهمة الحالية</string>
-    <string name="steer_interrupted_reply">قوطعت رسالتك</string>
+    <string name="steer_interrupted_reply">قوطع الرد برسالتك</string>
     <string name="steer_next">انتهت المهمة الحالية؛ أُضيفت إلى قائمة الانتظار كمهمة تالية</string>
     <string name="steer_cancelled">أُلغيت</string>
     <string name="step_viewed">تم عرض %1$s</string>
@@ -214,7 +214,7 @@
     <string name="step_number">الخطوة %1$d</string>
     <string name="source_label">المصدر</string>
     <string name="attach_add">إضافة مرفق</string>
-    <string name="attach_blocked_running">لا يمكن إضافة مرفقات أثناء تشغيل المهمة — بدّل إلى وضع الانتظار أولاً</string>
+    <string name="attach_blocked_running">لا يمكن إضافة مرفقات أثناء تشغيل المهمة — بدّل إلى وضع الانتظار أولًا</string>
     <string name="attach_camera">الكاميرا</string>
     <string name="attach_album">الصور</string>
     <string name="attach_files">الملفات</string>
@@ -227,13 +227,13 @@
     <string name="attach_need_access">لاختيار الصور هنا، اسمح لـ Mika بالوصول إلى صورك</string>
     <string name="attach_grant">السماح بالوصول إلى الصور</string>
     <string name="attach_grant_hint">يمكنك أيضًا النقر على «الصور» أعلاه لاستخدام منتقي الصور في النظام</string>
-    <string name="attach_full">يمكنك إرفاق %1$d مرفقًا كحد أقصى في المرة الواحدة</string>
+    <string name="attach_full">يمكنك إرفاق %1$d مرفقات كحد أقصى في المرة الواحدة</string>
     <string name="attach_no_camera">لا يتوفر تطبيق للكاميرا</string>
     <string name="attach_camera_denied">تم رفض الوصول إلى الكاميرا، لذلك تعذّر التقاط الصورة</string>
     <string name="attach_gone">لم يعد هذا المرفق موجودًا</string>
-    <string name="attach_importing">جارٍ إضافة المرفقات…</string>
+    <string name="attach_importing">جاري إضافة المرفقات…</string>
     <string name="attach_remove">إزالة %1$s</string>
-    <string name="attach_over_limit">يمكنك إرفاق %1$d مرفقًا كحد أقصى في المرة الواحدة؛ تعذّرت إضافة %2$d أخرى</string>
+    <string name="attach_over_limit">يمكنك إرفاق %1$d مرفقات كحد أقصى في المرة الواحدة؛ تعذّرت إضافة %2$d أخرى</string>
     <string name="attach_deselect">إلغاء التحديد</string>
     <string name="attach_select">تحديد</string>
     <string name="attach_view_large">عرض بالحجم الكامل</string>
@@ -268,7 +268,7 @@
     <string name="chat_branch_done">تم إنشاء الفرع</string>
     <string name="chat_branch_failed">تعذّر إنشاء الفرع</string>
     <string name="chat_branch_title_suffix">" · فرع"</string>
-    <string name="chat_branch_origin">تم إنشاء فرع من محادثة أخرى</string>
+    <string name="chat_branch_origin">متفرّعة من محادثة أخرى</string>
     <string name="chat_branch_attachments_skipped">لم تُنسخ كل المرفقات</string>
     <string name="chat_branch_retry">اسأل مجددًا من هنا</string>
     <string name="chat_branch_attachments_readd">أعد إضافة المرفقات التي تريد تضمينها</string>
@@ -297,7 +297,7 @@
     <string name="pip_back">الرجوع على الشاشة الافتراضية</string>
     <string name="pip_reopen">عرض الشاشة</string>
     <string name="pip_closed_needs_you">تتطلب تدخّلك</string>
-    <string name="pip_closed_hint">أُغلقت لهذه المهمة. انقر على «عرض الشاشة» أسفل اليمين لرؤيتها مجددًا.</string>
+    <string name="pip_closed_hint">أُغلقت لهذه المهمة. انقر على «عرض الشاشة» لرؤيتها مجددًا.</string>
     <string name="chat_task_cost_estimate">حوالي %1$s</string>
     <string name="chat_task_cost_partial">%1$s (جزئيًا)</string>
     <string name="follow_up_steer">توجيه</string>
@@ -333,15 +333,15 @@
     <string name="chat_example_alarms_title">اضبط بعض المنبّهات</string>
     <string name="chat_example_pdf_title">لخّص ملف PDF</string>
     <string name="chat_example_schedule_title">اضبط تذكيرًا يوميًا</string>
-    <string name="chat_example_pdf">لخّص ملف PDF الذي سأرسله في ملخص قصير</string>
-    <string name="chat_example_schedule">كل صباح في الثامنة، ذكّرني بمراجعة الطقس</string>
+    <string name="chat_example_pdf">لخّص ملف PDF الذي سأرسله في ملخص قصير.</string>
+    <string name="chat_example_schedule">كل صباح في الثامنة، ذكّرني بمراجعة الطقس.</string>
     <string name="saved_task_save">حفظ كمهمة</string>
     <string name="task_field_add">فراغ تملؤه في كل مرة</string>
-    <string name="task_field_hint">مثلاً «المدينة»: في كل مرة تستخدم هذه المهمة تُسأل أولاً عمّا تملؤه.</string>
+    <string name="task_field_hint">مثلًا «المدينة»: في كل مرة تستخدم فيها هذه المهمة، تُسأل أولًا عمّا تملؤه.</string>
     <string name="task_field_name">اسم الحقل</string>
     <string name="task_field_name_invalid">استخدم من 1 إلى 40 حرفًا دون أقواس معقوفة أو أسطر جديدة.</string>
     <string name="task_field_insert">إدراج</string>
-    <string name="task_fields_too_many">استخدم %1$d حقول مختلفة كحد أقصى.</string>
+    <string name="task_fields_too_many">استخدم %1$d حقلًا مختلفًا كحد أقصى.</string>
     <string name="task_fill_apply">ملء مربع الإدخال</string>
     <string name="chat_audio">الصوت</string>
     <string name="chat_audio_play">تشغيل</string>
@@ -352,7 +352,7 @@
     <string name="chat_auto_read_off">إيقاف</string>
     <string name="chat_stop_reading">إيقاف القراءة</string>
     <string name="plus_clipboard">الحافظة</string>
-    <string name="plus_sub_teach">أظهرها مرة واحدة ليتعلّمها Mika</string>
+    <string name="plus_sub_teach">أرِ Mika الطريقة مرة واحدة ليتعلّمها</string>
     <string name="plus_skills_empty">لا توجد مهارات شخصية بعد. المهارات التي يتعلّمها Mika من المهام المكتملة ستظهر هنا.</string>
     <string name="plus_clipboard_empty">لا يوجد نص للصقه من الحافظة</string>
     <string name="plus_skill_directive">استخدم مهارة «%1$s»: </string>
@@ -369,14 +369,14 @@
     <string name="chat_idea_meeting">أضف اجتماعًا غدًا الساعة 3 مساءً</string>
     <!-- 空对话推广卡上的一句话说明;完整提示词点了才填进输入框 -->
     <string name="chat_example_share_title">شارك Mika مع صديق</string>
-    <string name="chat_example_share">شارك رابط مشروع Mika https://github.com/wangzan101/mika مع صديق، وأخبره أنه يستطيع تشغيل الهاتف نيابةً عنه.</string>
+    <string name="chat_example_share">شارك رابط مشروع Mika https://github.com/wangzan101/mika مع صديق، وأخبره أن Mika يستطيع التحكم بالهاتف نيابةً عنه.</string>
     <string name="chat_video">فيديو</string>
     <string name="chat_video_play">تشغيل</string>
-    <string name="chat_editing_message">جارٍ تعديل الرسالة</string>
+    <string name="chat_editing_message">جاري تعديل الرسالة</string>
     <string name="chat_edit_cancel">إلغاء التعديل</string>
     <string name="chat_edit_save_title">حفظ الرسالة المعدّلة</string>
-    <string name="chat_edit_resend_warning_later">سيؤدي إعادة الإرسال إلى إزالة هذا الرد وجميع الرسائل اللاحقة في المحادثة.</string>
-    <string name="chat_edit_resend_warning_reply">سيؤدي إعادة الإرسال إلى استبدال الرد الحالي.</string>
+    <string name="chat_edit_resend_warning_later">ستؤدي إعادة الإرسال إلى إزالة هذا الرد وجميع الرسائل اللاحقة في المحادثة.</string>
+    <string name="chat_edit_resend_warning_reply">ستؤدي إعادة الإرسال إلى استبدال الرد الحالي.</string>
     <string name="chat_edit_save_and_resend">حفظ وإعادة الإرسال</string>
     <string name="chat_edit_save_only">حفظ فقط</string>
     <string name="chat_edited_badge">تم التعديل</string>
@@ -384,10 +384,10 @@
     <string name="chat_resend_edited_title">إعادة إرسال الرسالة المعدّلة</string>
     <string name="chat_hide_edits">إخفاء التعديلات</string>
     <string name="recommendations_edit_list">تعديل</string>
-    <string name="drawer_nav_drag_hint">اضغط مطولاً لإعادة الترتيب</string>
+    <string name="drawer_nav_drag_hint">اضغط مطولًا لإعادة الترتيب</string>
     <string name="drawer_update">تحديث</string>
     <string name="plus_no_attach">لا يمكن لهذا الهاتف إرسال الصور والملفات: بيئة التشغيل التي يستخدمها Mika للملفات تدعم هواتف ARM بمعمارية 64 بت فقط.</string>
-    <string name="chat_source_mcp">من الكمبيوتر</string>
+    <string name="chat_source_mcp">من الحاسوب</string>
     <string name="chat_source_via">عبر %1$s</string>
     <string name="chat_source_channel">من قناة مراسلة</string>
     <string name="chat_source_trigger">مهمة مجدولة</string>

@@ -39,8 +39,8 @@
     <string name="voice_catalog_try_tts">معاينة</string>
     <string name="voice_catalog_test_realtime">اختبار الاتصال</string>
     <string name="voice_catalog_verified">تم التحقق</string>
-    <string name="voice_catalog_unverified">غير مُتحقق</string>
-    <string name="voice_catalog_testing">جارٍ الاختبار…</string>
+    <string name="voice_catalog_unverified">لم يُتحقق منه</string>
+    <string name="voice_catalog_testing">جاري الاختبار…</string>
     <string name="voice_catalog_listening">أستمع، قُل شيئًا…</string>
     <string name="voice_catalog_no_speech">لم يتم اكتشاف أي كلام</string>
     <string name="voice_catalog_protocol_stt_android_system">نظام Android</string>
@@ -57,8 +57,8 @@
     <string name="voice_catalog_protocol_tts_gemini_tts">Gemini TTS</string>
     <string name="voice_catalog_protocol_tts_chat_completions_audio">صوت Chat Completions</string>
     <string name="voice_catalog_protocol_realtime_volc_duplex">Volc ثنائي</string>
-    <string name="voice_catalog_protocol_realtime_openai_realtime">OpenAI في الوقت الفعلي</string>
-    <string name="voice_catalog_protocol_realtime_gemini_live">Gemini مباشر</string>
+    <string name="voice_catalog_protocol_realtime_openai_realtime">OpenAI Realtime</string>
+    <string name="voice_catalog_protocol_realtime_gemini_live">Gemini Live</string>
     <string name="voice_catalog_tts_sample">مرحبًا، هذا اختبار صوتي.</string>
     <string name="voice_catalog_provider_id_placeholder">مثل openai-main</string>
     <string name="voice_catalog_account_owned_placeholder">مثل صوت Volc المباشر</string>
@@ -72,5 +72,5 @@
     <string name="voice_catalog_account_name_required">أدخل اسم الحساب.</string>
     <string name="voice_catalog_service_name_required">أدخل اسم الخدمة.</string>
     <string name="voice_catalog_model_id_required">أدخل معرّف النموذج.</string>
-    <string name="voice_catalog_delete_model_body">ستُحذف «%1$s» وجميع قدراتها من هذا الجهاز، ولا يمكن التراجع عن ذلك.</string>
+    <string name="voice_catalog_delete_model_body">سيُحذف «%1$s» وجميع قدراته من هذا الجهاز، ولا يمكن التراجع عن ذلك.</string>
 </resources>

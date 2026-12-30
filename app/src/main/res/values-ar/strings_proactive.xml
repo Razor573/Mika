@@ -13,7 +13,7 @@
     <string name="proactive_history_more">+%1$d أقدم</string>
     <string name="proactive_triage_no_model">لم يُضبط أي نموذج. اختر واحدًا أولًا من الإعدادات › النموذج.</string>
     <string name="proactive_triage_counts">قيد الانتظار %1$d · مفروزة %2$d · فاشلة %3$d · مؤجلة %4$d</string>
-    <string name="proactive_triage_sending">جارٍ إرسال دفعة</string>
+    <string name="proactive_triage_sending">جاري إرسال دفعة</string>
     <string name="proactive_triage_state_tokens">نفدت حصة الفرز من الرموز اليوم. يُستأنف الفرز غدًا.</string>
     <string name="proactive_triage_state_calls">نفدت حصة الفرز من الطلبات اليوم. يُستأنف الفرز غدًا.</string>
     <string name="proactive_triage_state_busy">بانتظار انتهاء المهمة الجارية</string>
@@ -45,8 +45,8 @@
     <string name="proactive_apps_search">ابحث في التطبيقات</string>
     <string name="proactive_apps_reading">تُقرأ · %1$d</string>
     <string name="proactive_apps_others">تطبيقات أخرى · %1$d</string>
-    <string name="proactive_apps_none">إلغاء الكل</string>
-    <string name="proactive_apps_none_body">ستُحذف أيضًا المواضيع وجهات الاتصال التي تعلّمتها من إشعاراتها.</string>
+    <string name="proactive_apps_none">إلغاء تحديد الكل</string>
+    <string name="proactive_apps_none_body">ستُحذف أيضًا المواضيع وجهات الاتصال التي تعلّمها Mika من إشعاراتها.</string>
     <plurals name="proactive_apps_count">
         <item quantity="zero">لا تطبيقات (%1$d)</item>
         <item quantity="one">تطبيق واحد (%1$d)</item>

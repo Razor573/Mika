@@ -43,6 +43,20 @@ object RetiredVoiceModels {
         }
     }
 
+    /**
+     * 0.1.74 及以前的 ElevenLabs 预设写死的音色:有的已经下线,有的 2026-12-31 到期,都没有对所有账号可用的替代
+     * (https://github.com/wangzan101/Mika/issues/1657)。目录里还原样存着这份列表的清掉([withoutPresetVoices]);
+     * 用户单独选过其中一个的,合成前看账号里还有没有(VendorTts.elevenLabs)。
+     */
+    val ELEVENLABS_PRESET_VOICES = listOf("21m00Tcm4TlvDq8ikWAM", "EXAVITQu4vr4xnSDxMaL", "pNInz6obpgDQGcFmaJgB", "ErXwobaYiN019PkySvjV")
+
+    /** 音色还是旧预设那一份的模型去掉音色;从账号拉过列表的以账号为准,原样返回。 */
+    fun withoutPresetVoices(model: VoiceModel): VoiceModel {
+        val tts = model.tts ?: return model
+        if (tts.protocol != TtsProtocol.ElevenLabsSpeech || tts.voices != ELEVENLABS_PRESET_VOICES) return model
+        return model.copy(tts = tts.copy(voice = tts.voice.takeUnless { it in ELEVENLABS_PRESET_VOICES }.orEmpty(), voices = emptyList()))
+    }
+
     /** 现在没有到期停用、又没有替代的模型;以后有了往这里加。 */
     val shutdowns: List<Shutdown> = emptyList()
 

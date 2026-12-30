@@ -5,8 +5,8 @@
     <string name="persona_default_sub">نبرة Mika المعتادة</string>
     <string name="persona_prompt">التعليمات</string>
     <string name="persona_prompt_hint">النبرة، الطول، الصياغة، التنسيق…</string>
-    <string name="persona_counter">%1$d حرفًا</string>
-    <string name="persona_prompt_too_long">التعليمات طويلة جدًا (الحد الأقصى %1$d حرفًا).</string>
+    <string name="persona_counter">عدد الأحرف: %1$d</string>
+    <string name="persona_prompt_too_long">التعليمات طويلة جدًا (الحد الأقصى لعدد الأحرف: %1$d).</string>
     <string name="persona_save_failed">تعذّر حفظ الشخصية.</string>
     <string name="persona_style_base">الأسلوب والنبرة الأساسيان</string>
     <string name="persona_base_crisp">موجز</string>

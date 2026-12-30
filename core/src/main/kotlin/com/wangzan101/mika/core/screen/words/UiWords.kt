@@ -465,5 +465,6 @@ object UiWords {
         Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL,
     )
 
-    private fun unspaced(word: String) = word.any { Character.UnicodeScript.of(it.code) in UNSPACED }
+    /** [word] 是不是不分词的文字(中日韩):这种文字里包含就算,别的前后不能接着字母。 */
+    internal fun unspaced(word: String) = word.any { Character.UnicodeScript.of(it.code) in UNSPACED }
 }

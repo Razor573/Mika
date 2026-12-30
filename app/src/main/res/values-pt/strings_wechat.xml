@@ -40,7 +40,7 @@
     <string name="wechat_capabilities">Primeira versão</string>
     <string name="wechat_capability_text">Texto e imagens privados e tarefas reais</string>
     <string name="wechat_capability_replies">Perguntas, resultados e avisos do Mika</string>
-    <string name="wechat_capability_phone">Confirmações de pagamento e controle do telefone</string>
+    <string name="wechat_capability_phone">Confirmações de pagamento e controle do celular</string>
     <string name="wechat_capability_later">Voz, arquivos, grupos e várias contas</string>
     <string name="wechat_supported">Compatível</string>
     <string name="wechat_phone_only">Telefone</string>

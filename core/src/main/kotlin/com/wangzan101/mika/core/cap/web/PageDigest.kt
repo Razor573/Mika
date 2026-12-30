@@ -423,7 +423,7 @@ object DeclaredTime {
         }
         if (sc.peek() == '.' || sc.peek() == ',') { sc.i++; sc.digits() }
         val time = runCatching { LocalTime.of(hour, minute, second) }.getOrNull() ?: return null
-        val local = "$date" + "T" + "%02d:%02d:%02d".format(time.hour, time.minute, time.second)
+        val local = "$date" + "T" + "%02d:%02d:%02d".format(java.util.Locale.ROOT, time.hour, time.minute, time.second)
         return local + (zone(sc) ?: "")
     }
 
@@ -445,6 +445,6 @@ object DeclaredTime {
         val m = mm.toIntOrNull() ?: return null
         if (h > 14 || m > 59) return null
         if (h == 0 && m == 0) return "Z"
-        return "%c%02d:%02d".format(c, h, m)
+        return "%c%02d:%02d".format(java.util.Locale.ROOT, c, h, m)
     }
 }

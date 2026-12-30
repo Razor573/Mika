@@ -82,7 +82,8 @@ class GeminiModel(
     }
 
     private suspend fun withoutRejectedFields(send: suspend (omit: Set<String>) -> RawResponse): RawResponse =
-        optional.send(if (maxOutputTokens != null) listOf(MAX_OUTPUT) else emptyList(), send)
+        optional.send(if (maxOutputTokens != null) listOf(MAX_OUTPUT) else emptyList(),
+            { OptionalFields.unexplained(it, mapError(it.status, it.retryAfter, it.body)) }, send)
 
     private suspend fun request(
         system: String, messages: List<Message>, tools: List<ToolSpec>, stream: Boolean, omit: Set<String> = emptySet(), key: String = resolveKey(),

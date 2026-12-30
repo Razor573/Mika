@@ -321,6 +321,47 @@ class BridgeTests(unittest.TestCase):
             self.deliver("/answer Beijing", "fresh")
         self.assertEqual(self.api.writes[-1], ("answer", "Beijing"))
 
+    def test_next_task_keeps_unsent_result_across_restart_and_send_failure(self):
+        self.deliver("first", "i1")
+        self.api.status.update(status="done", answer="first result")
+        with patch.object(self.api, "start", return_value={
+                "task_id": "task_2", "conversation": "mcp-test", "status": "running"}):
+            self.deliver("second", "i2")
+        self.api.status.update(task_id="task_2", status="done", answer="second result")
+        self.store.db.close()
+        self.store = Store(Path(self.tmp.name) / "state.db")
+        self.bridge = Bridge(self.api, self.store, self.send, ["ou_owner"])
+        self.failures = 1
+        self.bridge.poll_once()
+        self.bridge.poll_once()
+        self.bridge.poll_once()
+        for text in ("first result", "second result"):
+            self.assertEqual(1, sum(text in msg[1] for msg in self.sent))
+
+    def test_new_conversation_keeps_unsent_result_but_not_one_shown_by_status(self):
+        self.deliver()
+        self.api.status.update(status="done", answer="old result")
+        self.deliver("/new", "i2")
+        self.bridge.poll_once()
+        self.assertEqual(1, sum("old result" in msg[1] for msg in self.sent))
+
+        self.api.status.update(task_id="task_2", status="running")
+        self.deliver("next", "i3")
+        self.api.status.update(status="done", answer="seen result")
+        self.deliver("/status", "i4")
+        self.deliver("/new", "i5")
+        self.bridge.poll_once()
+        self.assertEqual(1, sum("seen result" in msg[1] for msg in self.sent))
+
+    def test_explicit_reset_clears_pending_results(self):
+        self.deliver()
+        self.api.status.update(status="done", answer="old result")
+        self.deliver("/new", "i2")
+        self.deliver("/reset checked", "i3")
+        self.bridge.poll_once()
+        self.assertFalse(any("old result" in msg[1] for msg in self.sent))
+        self.assertEqual([], self.store.execute("SELECT * FROM pending_results"))
+
     def test_terminal_notifications_sent_once_and_resume_same_conversation(self):
         self.deliver()
         self.api.status.update(status="done", answer="今天晴天")

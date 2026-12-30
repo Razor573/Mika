@@ -8,7 +8,7 @@
     <string name="trace_partial">سجل جزئي</string>
     <string name="trace_recorded">سُجّل على هذا الجهاز</string>
     <string name="trace_unknown">غير مُبلّغ عنه</string>
-    <string name="trace_ok">موافق</string>
+    <string name="trace_ok">ناجح</string>
     <string name="trace_error">خطأ</string>
     <string name="trace_cancelled">أُلغي</string>
     <string name="trace_attempt">الخطوة %1$d · المحاولة %2$d · %3$s</string>
@@ -30,7 +30,7 @@
     <string name="trace_header_value">قيمة ترويسة المصادقة (اختياري)</string>
     <string name="trace_sent">قُبل التتبّع</string>
     <string name="trace_sent_warning">قُبل التتبّع مع تحذير من جهة الاستقبال</string>
-    <string name="trace_rejected">رفضت جهة الاستقبال %1$d مقطعًا</string>
+    <string name="trace_rejected">المقاطع التي رفضتها جهة الاستقبال: %1$d</string>
     <string name="trace_http_error">أعادت جهة الاستقبال HTTP %1$d</string>
     <string name="trace_send_failed">تعذّر إرسال التتبّع</string>
 </resources>

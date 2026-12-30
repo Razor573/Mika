@@ -5,7 +5,7 @@
     <string name="chat_model_sheet_note">يُطبَّق على المهمة التالية في هذه المحادثة. المهمة الجارية تحتفظ بنموذجها.</string>
     <string name="chat_model_follow_note">النموذج الرئيسي: %1$s</string>
     <string name="chat_model_follow_none">لم يُحدَّد نموذج رئيسي</string>
-    <string name="chat_model_group_members">%1$d أعضاء</string>
+    <string name="chat_model_group_members">عدد الأعضاء: %1$d</string>
     <string name="chat_model_more">المزيد من النماذج</string>
     <string name="chat_model_unavailable">هذا الخيار لم يعد متاحًا؛ ستتّبع المهمة التالية الإعدادات.</string>
     <string name="chat_model_switch">تغيير النموذج الرئيسي</string>

@@ -2,7 +2,7 @@
 <resources>
     <string name="welcome_title">مرحبًا، أنا Mika</string>
     <string name="welcome_lead">مساعدك الشخصي على هاتفك.\nأخبرني بما تريد وسأنجزه في الخلفية.</string>
-    <string name="welcome_note">قبل البدء: أعد إعداد نموذج وفعّل التحكم بالهاتف. يستغرق ذلك نحو 3 دقائق.</string>
+    <string name="welcome_note">قبل البدء: أعِدّ نموذجًا وفعّل التحكم بالهاتف. يستغرق ذلك نحو 3 دقائق.</string>
     <string name="welcome_start">ابدأ</string>
     <string name="welcome_apps">استخدام التطبيقات</string>
     <string name="welcome_apps_body">ينقر ويكتب ويمرر على شاشة تعمل في الخلفية، تاركًا شاشتك متاحة لك</string>
@@ -16,7 +16,7 @@
     <string name="hide">إخفاء</string>
     <string name="show">إظهار</string>
     <string name="model_setup_title">إعداد نموذج</string>
-    <string name="model_setup_lead">يفكر Mika بخدمة النماذج الخاصة بك. ابدأ بتوصيل مزوّد، وبعد توصيله يُختار النموذج الرئيسي تلقائيًا.</string>
+    <string name="model_setup_lead">يفكر Mika باستخدام خدمة النماذج الخاصة بك. ابدأ بتوصيل مزوّد، وبعد توصيله يُختار النموذج الرئيسي تلقائيًا.</string>
     <string name="model_setup_onboarding_note">النموذج الرئيسي وحده مطلوب؛ يمكن تأجيل نموذج الرؤية.</string>
     <string name="model_kind">نوع واجهة API</string>
     <string name="model_base_url">عنوان URL الأساسي</string>
@@ -30,7 +30,7 @@
     <string name="model_key_illegal_chars">يحتوي المفتاح على محارف لا يمكن استخدامها. الصق المفتاح نفسه فقط.</string>
     <string name="model_key_website">احصل على مفتاح API</string>
     <string name="model_test_save">اختبار وحفظ</string>
-    <string name="model_testing">جارٍ الاختبار…</string>
+    <string name="model_testing">جاري الاختبار…</string>
     <string name="next">التالي</string>
     <string name="model_failed">فشل الاتصال: %1$s</string>
     <string name="model_list_fail_auth">مفتاح API غير صالح أو لا يملك صلاحية</string>
@@ -54,7 +54,7 @@
     <string name="model_url_unencrypted">هذا العنوان غير مشفّر؛ قد يرى الآخرون على الشبكة مفتاح API ومحادثاتك.</string>
     <string name="model_probe_failed">فشل طلب استدعاء أداة اختبار من %1$s: %2$s</string>
     <string name="model_probe_timeout">لم يجب %1$s عن استدعاء أداة اختبار خلال %2$d ثانية</string>
-    <string name="model_self_hosted_note">إذا كان الخادم على حاسوبك، فاستخدم عنوان الحاسوب على الشبكة المحلية واجعل الخادم يقبل اتصالات الشبكة.</string>
+    <string name="model_self_hosted_note">إذا كان الخادم على الحاسوب، فاستخدم عنوانه على الشبكة المحلية واجعل الخادم يقبل اتصالات الشبكة.</string>
     <string name="preset_custom">مخصص</string>
     <string name="model_manual_name">اسم النموذج</string>
     <string name="model_no_catalog_note">لم يُرجع المزوّد أي نماذج. أدخل معرّف نموذج واختر الحفظ دون اختبار، ثم حدّد دوره في تفاصيل المزوّد.</string>
@@ -77,7 +77,7 @@
     <string name="model_preset_match">هذا هو العنوان الرسمي لـ %1$s. يملأ إعداده المسبق العنوان ونوع الواجهة نيابة عنك.</string>
     <string name="model_preset_kind_mismatch">نوع الواجهة غير مطابق أيضًا: يستخدم %1$s واجهة %2$s، لكن المحدد هو %3$s.</string>
     <string name="model_use_preset">استخدام الإعداد المسبق لـ %1$s</string>
-    <string name="model_probe_not_available">لم يفعّل هذا الحساب «%1$s» أو لا يملك صلاحية الوصول إليه (يقول المزوّد: %2$s). اختر نموذجًا آخر، أو فعّله من وحدة تحكم المزوّد.</string>
+    <string name="model_probe_not_available">لم يفعّل هذا الحساب «%1$s» أو لا يملك صلاحية الوصول إليه (يقول المزوّد: %2$s). اختر نموذجًا آخر، أو فعّله من لوحة تحكم المزوّد.</string>
     <string name="model_saved_no_main">حُفظ المزوّد، لكن لم يُعيَّن نموذج رئيسي: %1$s</string>
     <string name="model_pick_main">اختيار النموذج الرئيسي</string>
     <string name="model_fallback_remove_title">إزالة النموذج الاحتياطي؟</string>
@@ -90,7 +90,7 @@
     <string name="model_fallback_backup_badge">احتياطي #%1$d</string>
     <string name="model_fallback_add_first">إضافة نموذج احتياطي</string>
     <string name="model_fallback_add_another">إضافة نموذج احتياطي آخر (%1$d/%2$d)</string>
-    <string name="model_fallback_footer_note">إذا وصل %1$s إلى حد المعدل أو الحصة، ينتقل Mika تلقائياً عبر السلسلة لإنهاء المهام دون انقطاع.</string>
+    <string name="model_fallback_footer_note">إذا وصل %1$s إلى حد المعدل أو الحصة، ينتقل Mika تلقائيًا عبر السلسلة لإنهاء المهام دون انقطاع.</string>
     <string name="model_fallback_collapse_hint">سلسلة نشطة · انقر للطي</string>
     <string name="model_keys_title">مفاتيح API</string>
     <string name="model_keys_pool_one">مجموعة مفاتيح API · مفتاح واحد</string>
@@ -131,7 +131,7 @@
         <item quantity="one">✓ مجموعة المفاتيح: تم اكتشاف مفتاح API واحد (تبديل تلقائي عند 429 أو انتهاء المهلة)</item>
         <item quantity="two">✓ مجموعة المفاتيح: تم اكتشاف مفتاحَي API (تبديل تلقائي عند 429 أو انتهاء المهلة)</item>
         <item quantity="few">✓ مجموعة المفاتيح: تم اكتشاف %1$d مفاتيح API (تبديل تلقائي عند 429 أو انتهاء المهلة)</item>
-        <item quantity="many">✓ مجموعة المفاتيح: تم اكتشاف %1$d مفتاحًا API (تبديل تلقائي عند 429 أو انتهاء المهلة)</item>
+        <item quantity="many">✓ مجموعة المفاتيح: تم اكتشاف %1$d مفتاح API (تبديل تلقائي عند 429 أو انتهاء المهلة)</item>
         <item quantity="other">✓ مجموعة المفاتيح: تم اكتشاف %1$d مفتاح API (تبديل تلقائي عند 429 أو انتهاء المهلة)</item>
     </plurals>
     <plurals name="model_key_add_count">

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="mcp_title">استخدام Mika من ذكاء اصطناعي آخر</string>
-    <string name="mcp_starting">جارٍ البدء…</string>
+    <string name="mcp_starting">جاري البدء…</string>
     <string name="mcp_failed">تعذّر البدء: %1$s</string>
     <string name="mcp_no_address">غير متصل حاليًا بشبكة Wi-Fi أو شبكة خاصة</string>
     <string name="mcp_token">رمز الوصول</string>
@@ -17,12 +17,12 @@
     <string name="mcp_port_custom">المنفذ</string>
     <string name="mcp_port_invalid">أدخل رقمًا صحيحًا من 1024 إلى 65535.</string>
     <string name="mcp_port_apply">تطبيق</string>
-    <string name="mcp_cli_install_prompt">اتبع https://github.com/wangzan101/Mika/blob/main/docs/agent-quickstart.en.md لتوصيل هذا الكمبيوتر بـ Mika على هاتفي: إن كان بإمكانك إضافة خوادم MCP فأضف Mika كخادم MCP وفق قسم MCP، وإلا فثبّت Skill إن كنت تدعم Skills، أو Mika CLI إن كان بإمكانك تشغيل الأوامر. إذا كان الهاتف موصولاً بكابل فاستخدم ADB المصرّح به، وإلا فاستخدم عنوان HTTP لشبكة Wi-Fi/VPN الخاصة وملف رمز خاص. تحقّق بعرض أدوات MCP (أو بالأمر connect). بعد ذلك، حين أطلب من Mika شيئاً، مرّر كلماتي كما هي عبر mika_send وأرِني ردود Mika كما هي. لا ترسل أي شيء إلى Mika أثناء الاتصال ولا تعرض الرموز في المحادثة.</string>
-    <string name="progress_calling_mcp">جارٍ استدعاء %1$s عبر MCP…</string>
+    <string name="mcp_cli_install_prompt">اتبع https://github.com/wangzan101/Mika/blob/main/docs/agent-quickstart.en.md لتوصيل هذا الحاسوب بـ Mika على هاتفي: إن كان بإمكانك إضافة خوادم MCP فأضف Mika كخادم MCP وفق قسم MCP، وإلا فثبّت Skill إن كنت تدعم Skills، أو Mika CLI إن كان بإمكانك تشغيل الأوامر. إذا كان الهاتف موصولًا بكابل فاستخدم ADB المصرّح به، وإلا فاستخدم عنوان HTTP لشبكة Wi-Fi/VPN الخاصة وملف رمز خاص. تحقّق بعرض أدوات MCP (أو بالأمر connect). بعد ذلك، حين أطلب من Mika شيئًا، مرّر كلماتي كما هي عبر mika_send وأرِني ردود Mika كما هي. لا ترسل أي شيء إلى Mika أثناء الاتصال ولا تعرض الرموز في المحادثة.</string>
+    <string name="progress_calling_mcp">جاري استدعاء %1$s عبر MCP…</string>
     <string name="progress_called_mcp">تم استدعاء %1$s عبر MCP</string>
     <string name="mcp_change_port">تغيير المنفذ</string>
-    <string name="mcp_usb_sub">كمبيوتر موصول بكابل مع تفعيل تصحيح أخطاء USB</string>
-    <string name="mcp_wifi_sub">أجهزة الكمبيوتر على شبكة Wi-Fi نفسها أو VPN الخاصة نفسها، مع رمز</string>
+    <string name="mcp_usb_sub">حاسوب موصول بكابل مع تفعيل تصحيح أخطاء USB</string>
+    <string name="mcp_wifi_sub">أجهزة الحاسوب على شبكة Wi-Fi نفسها أو VPN الخاصة نفسها، مع رمز</string>
     <string name="mcp_wifi_foot">اتصال Wi-Fi غير مشفّر. فعّله فقط على شبكات تثق بها، مثل شبكة المنزل أو نقطة الاتصال الخاصة بك.</string>
     <string name="mcp_relay_row">الاتصال عن بُعد</string>
     <string name="mcp_cli_remote_hint">الاتصال عن بُعد مفعّل. اتصل بهذا الهاتف عن بُعد، لا عبر كابل USB: %1$s (لـ MCP: %1$s/mcp)، ورمز الوصول %2$s. احفظ الرمز في ملف رمز خاص؛ لا تعرضه ولا تلصقه في المحادثة.</string>
@@ -47,20 +47,20 @@
     <string name="connect_local_title">متاح من قرب فقط</string>
     <string name="connect_intro_title">اربط الذكاء الاصطناعي الذي تستخدمه</string>
     <string name="connect_intro_body">يمكن لأدوات ذكاء اصطناعي مثل Claude Code وclaude.ai وManus وToday أن تُسند المهام إلى Mika على هذا الهاتف وتتابع التقدم وتحصل على النتائج. شغّل الاتصال عن بُعد أولًا: بحسابك المجاني في Tailscale يمكن الوصول إلى Mika من أي مكان.</string>
-    <string name="connect_intro_body_gateway">يمكن لأدوات ذكاء اصطناعي مثل Claude Code وclaude.ai وManus وToday أن تُسند المهام إلى Mika على هذا الهاتف وتتابع التقدم وتحصل على النتائج. اضبط الاتصال عن بُعد أولًا عبر بوابتك الخاصة ليصلوا إلى Mika من أي مكان.</string>
+    <string name="connect_intro_body_gateway">يمكن لأدوات ذكاء اصطناعي مثل Claude Code وclaude.ai وManus وToday أن تُسند المهام إلى Mika على هذا الهاتف وتتابع التقدم وتحصل على النتائج. اضبط الاتصال عن بُعد أولًا عبر بوابتك الخاصة لتصل إلى Mika من أي مكان.</string>
     <string name="connect_setup_remote">إعداد الاتصال عن بُعد</string>
     <string name="connect_ais_empty">لا يوجد بعد. أضِف واحدًا من «ربط ذكاء اصطناعي جديد».</string>
     <string name="connect_way_config_field">إعدادات MCP ‏(JSON)</string>
     <string name="connect_need_remote">شغّل الاتصال عن بُعد أولًا</string>
     <string name="connect_go_open">تشغيل</string>
-    <string name="connect_near_group">الحاسوب قريب</string>
+    <string name="connect_near_group">حاسوب قريب</string>
     <string name="connect_far_group">عن بُعد دون Tailscale</string>
     <string name="connect_gateway">بوابة خاصة</string>
     <string name="connect_gateway_sub">بدلًا من Tailscale إن كان لديك خادم</string>
     <string name="connect_in_use">قيد الاستخدام</string>
     <string name="connect_cli">سطر الأوامر وSkill</string>
-    <string name="connect_cli_sub">دون MCP: تُسند السكربتات المهام مباشرة</string>
-    <string name="connect_cli_body">يُسند أمر mika على الحاسوب المهام إلى الهاتف مباشرة ويتحقق من حالتها ويجلب النتائج، ويناسب السكربتات. الوكلاء الذين لا يضيفون MCP لكن يشغّلون الأوامر يستخدمونه عبر Skill. لا يمر بالاستقبال ولا يدخل محادثة؛ استخدم MCP متى استطعت.</string>
+    <string name="connect_cli_sub">دون MCP: تُسند النصوص البرمجية المهام مباشرة</string>
+    <string name="connect_cli_body">يُسند أمر mika على الحاسوب المهام إلى الهاتف مباشرة ويتحقق من حالتها ويجلب النتائج، ويناسب النصوص البرمجية. الوكلاء الذين لا يضيفون MCP لكن يشغّلون الأوامر يستخدمونه عبر Skill. لا يمر بمرحلة الرد الأولي في Mika ولا يدخل محادثة؛ استخدم MCP متى استطعت.</string>
     <string name="connect_cli_docs">وثائق التثبيت والأوامر</string>
     <string name="connect_gateway_logout_first">الاتصال عن بُعد يستخدم Tailscale الآن. للتحويل إلى بوابة خاصة، سجّل الخروج من Tailscale في «الاتصال عن بُعد» أولًا.</string>
     <string name="connect_list_sep">"، "</string>
@@ -101,12 +101,12 @@
     <string name="connect_ai_convs">محادثاته</string>
     <string name="connect_ai_no_convs">لا توجد محادثات بعد.</string>
     <string name="connect_ai_remove">إزالة %1$s</string>
-    <string name="connect_remove_foot">بعد الإزالة لا يمكنه استخدام Mika فورًا. تبقى محادثاته.</string>
+    <string name="connect_remove_foot">بعد الإزالة لن يتمكن من استخدام Mika بعد الآن. تبقى محادثاته.</string>
     <string name="connect_usb_unplug">متصل بكابل USB؛ افصل الكابل لقطع الاتصال.</string>
     <string name="connect_shared_body">يستخدم الرمز المشترك القديم نفسه مع %1$s، فستنفصل هي أيضًا. لمتابعة استخدامها، أعد توصيلها.</string>
     <string name="connect_just_now">قبل لحظات</string>
-    <string name="connect_add_intro">يمكن لـ claude.ai, Claude Desktop, Today, Manus, Claude Code, Codex, WorkBuddy وDoubao وغيرها من أدوات الذكاء الاصطناعي الاتصال بـ Mika وإسناد المهام إلى الهاتف. انظر ما يطلبه منك، واختر إحدى هذه الطرق الثلاث.</string>
-    <string name="connect_way_header">أدخل العنوان والرمز المميز</string>
+    <string name="connect_add_intro">يمكن لـ claude.ai، Claude Desktop، Today، Manus، Claude Code، Codex، WorkBuddy وDoubao وغيرها من أدوات الذكاء الاصطناعي الاتصال بـ Mika وإسناد المهام إلى الهاتف. انظر ما يطلبه منك، واختر إحدى هذه الطرق الثلاث.</string>
+    <string name="connect_way_header">أدخل العنوان ورمز الوصول</string>
     <string name="connect_way_url">العنوان فقط، ثم رمز في صفحة التفويض</string>
     <string name="connect_way_text">أرسل له رسالة ليتصل بنفسه</string>
     <string name="connect_or">أو</string>

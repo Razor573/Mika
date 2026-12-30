@@ -56,6 +56,7 @@ import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
 import com.wangzan101.mika.core.screen.uistate.UiElement
 import com.wangzan101.mika.core.screen.uistate.UiTreeNode
+import com.wangzan101.mika.core.workspace.SandboxError
 import com.wangzan101.mika.settings.AccessibilityState
 import com.wangzan101.mika.settings.SystemStatus
 import com.wangzan101.mika.shell.IMikaShell
@@ -688,7 +689,8 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
                 val output = if (ok) "" else SelfCheckDiagnostics.tail(it.output)?.let { o -> ", output: $o" } ?: ", no output"
                 head + output
             },
-            { "error ${it.javaClass.simpleName}" },
+            // 沙箱报的错带着启动器的原话,起不来的原因全靠它
+            { e -> if (e is SandboxError) "${e.code}, ${SelfCheckDiagnostics.tail(e.message)}" else "error ${e.javaClass.simpleName}" },
         )
         val detail = "echo ${if (echoOk) "ok" else "failed"} (${what(echo, echoOk)}), python3 ${if (pyOk) "ok" else "failed"} (${what(py, pyOk)})"
         return when {

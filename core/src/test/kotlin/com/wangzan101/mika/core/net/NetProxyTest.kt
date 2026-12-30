@@ -32,7 +32,7 @@ import java.net.URI
 class NetProxyTest {
     private lateinit var server: MockWebServer
 
-    @Before fun setUp() { server = MockWebServer().also { it.start() } }
+    @Before fun setUp() { server = MockWebServer().also { it.startOnLoopback() } }
     @After fun tearDown() { server.shutdown() }
 
     /** 一个肯定连不上的本机端口。 */
@@ -91,7 +91,7 @@ class NetProxyTest {
     }
 
     @Test fun requestsGoThroughHttpProxyWithCredentialsOnChallenge() = runTest {
-        val net = NetProxy { "http://alice:s3cret@${server.hostName}:${server.port}" }
+        val net = NetProxy { "http://alice:s3cret@$MOCK_LOOPBACK:${server.port}" }
         server.enqueue(MockResponse().setResponseCode(407).setHeader("Proxy-Authenticate", "Basic realm=\"proxy\""))
         server.enqueue(MockResponse().setBody("""{"ok":true}"""))
         val http = net.client()
@@ -107,7 +107,7 @@ class NetProxyTest {
     }
 
     @Test fun streamingThroughTheProxyStillArrivesEventByEvent() = runTest {
-        val net = NetProxy { "http://${server.hostName}:${server.port}" }
+        val net = NetProxy { "http://$MOCK_LOOPBACK:${server.port}" }
         server.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody("data: a\n\ndata: b\n\n"))
         val events = mutableListOf<String>()
         HttpSupport.stream(net.client(), Request.Builder().url("http://api.example.test/v1/chat").build()) { event ->
@@ -122,7 +122,7 @@ class NetProxyTest {
         // 代理指向连不上的端口;本机的服务照样连得上
         val net = NetProxy { "http://alice:pw@127.0.0.1:${closedPort()}" }
         server.enqueue(MockResponse().setBody("ok"))
-        val raw = HttpSupport.execute(net.client(), Request.Builder().url(server.url("/v1/models")).build())
+        val raw = HttpSupport.execute(net.client(), Request.Builder().url(server.loopbackUrl("/v1/models")).build())
         assertEquals("ok", raw.body)
         val recorded = server.takeRequest()
         assertEquals("GET /v1/models HTTP/1.1", recorded.requestLine)
@@ -130,7 +130,7 @@ class NetProxyTest {
     }
 
     @Test fun rejectedCredentialsAreAProxyAuthFailure() = runTest {
-        val net = NetProxy { "http://alice:wrong@${server.hostName}:${server.port}" }
+        val net = NetProxy { "http://alice:wrong@$MOCK_LOOPBACK:${server.port}" }
         repeat(3) { server.enqueue(MockResponse().setResponseCode(407).setHeader("Proxy-Authenticate", "Basic realm=\"proxy\"")) }
         try {
             HttpSupport.execute(net.client(), Request.Builder().url("http://api.example.test/v1/models").build())

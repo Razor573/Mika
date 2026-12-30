@@ -395,7 +395,8 @@ class VoiceCatalogStore(
      * [VoiceCatalogSnapshot.shutDownNotice] 提示一次。
      * 请求发往哪台主机:绑定里填的接口地址;没填时借用聊天账号的([providerBaseUrl] 按账号 id 查),
      * 实时模型退回协议默认地址。替代走另一个朗读接口的,朗读配置换成新接口(声音新接口没有的换默认)。
-     * 同一服务里已有替代 id 时并进那一条,各项能力取原有的、缺的补上。没有要换的不写。
+     * 同一服务里已有替代 id 时并进那一条,各项能力取原有的、缺的补上。
+     * 旧预设写死、已经失效的音色也在这里清掉([RetiredVoiceModels.withoutPresetVoices])。没有要换的不写。
      */
     @Synchronized
     fun retireModels(
@@ -409,13 +410,14 @@ class VoiceCatalogStore(
         commit { next }
     }
 
-    /** [retireModels] 要把 [current] 换成什么;没有要换的为 null。只算,不写。 */
+    /** [retireModels] 要把 [saved] 换成什么;没有要换的为 null。只算,不写。 */
     private fun retired(
-        current: VoiceCatalogSnapshot,
+        saved: VoiceCatalogSnapshot,
         providerBaseUrl: (String) -> String?,
         today: LocalDate,
         shutdowns: List<RetiredVoiceModels.Shutdown>,
     ): VoiceCatalogSnapshot? {
+        val current = saved.copy(models = saved.models.map(RetiredVoiceModels::withoutPresetVoices))
         val services = current.services.associateBy { it.id }
         val retirements = HashMap<Pair<String, String>, RetiredVoiceModels.Retirement>()
         val stops = HashMap<Pair<String, String>, Set<VoiceCapability>>()
@@ -429,7 +431,7 @@ class VoiceCatalogStore(
             listed.filter { RetiredVoiceModels.shutDown(hosts[it], it, model.id, today, shutdowns) }.toSet()
                 .takeIf { it.isNotEmpty() }?.let { stops[model.serviceId to model.id] = it }
         }
-        if (retirements.isEmpty() && stops.isEmpty()) return null
+        if (retirements.isEmpty() && stops.isEmpty()) return current.takeIf { it != saved }
         val renames = retirements.mapValues { it.value.to }
         fun VoiceModelRef.renamed() = renames[serviceId to modelId]?.let { copy(modelId = it) } ?: this
         fun VoiceModelRef.stopped() = stops[serviceId to modelId]?.contains(capability) == true

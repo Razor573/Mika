@@ -7,7 +7,7 @@
     <string name="card_screen">شاشة في الخلفية، انقر لتكبيرها</string>
     <string name="card_screen_label">الخلفية</string>
     <string name="card_zoomed">شاشة الخلفية مكبّرة، انقر للإغلاق</string>
-    <string name="card_zoom_hint">تعمل Mika في الخلفية · انقر للإغلاق</string>
+    <string name="card_zoom_hint">يعمل Mika في الخلفية · انقر للإغلاق</string>
     <string name="card_continuing">متابعة «%1$s»</string>
     <string name="card_queued_ahead">أكمل المهمة الأخرى أولًا، ثم هذه المهمة</string>
     <string name="card_hint_answer">أجب Mika…</string>
@@ -22,7 +22,7 @@
     </plurals>
     <string name="capsule_hold">معلّقة</string>
     <string name="capsule_handed_over">تولّيت المهمة</string>
-    <string name="capsule_running">جارٍ العمل</string>
+    <string name="capsule_running">جاري العمل</string>
     <string name="capsule_done">تم</string>
     <string name="capsule_failed">لم تنجح</string>
     <string name="capsule_stopped">متوقفة</string>
@@ -30,9 +30,9 @@
     <string name="capsule_expand">توسيع هذه المهمة</string>
     <string name="capsule_swap_side">النقل إلى الجانب الآخر</string>
     <string name="capsule_desc_needs">%1$s، انقر للمعالجة</string>
-    <string name="capsule_desc_running">تعمل Mika: %1$s، انقر للتفاصيل</string>
+    <string name="capsule_desc_running">يعمل Mika: %1$s، انقر للتفاصيل</string>
     <string name="capsule_desc_other">Mika: %1$s، انقر للتفاصيل</string>
-    <string name="capsule_then_tap_right">عند الانتهاء، انقر على الجانب الأيمن</string>
+    <string name="capsule_then_tap_right">عند الانتهاء، انقر على الجانب الأيسر</string>
     <string name="capsule_need_of_total">%1$d تتطلب تدخّلك · المجموع %2$d</string>
     <string name="capsule_of_total">%1$s · المجموع %2$d</string>
     <string name="capsule_done_tap">اكتملت · انقر لعرض النتيجة</string>
@@ -40,12 +40,12 @@
     <string name="capsule_needs_you">تتطلب تدخّلك: %1$s</string>
     <string name="capsule_handle_it">ألقِ نظرة</string>
     <string name="capsule_needs_ok">تتطلب موافقتك: %1$s</string>
-    <string name="capsule_asks">تسأل Mika: %1$s</string>
+    <string name="capsule_asks">يسأل Mika: %1$s</string>
     <string name="capsule_hold_why">معلّقة: %1$s</string>
     <string name="capsule_you_handle">حان دورك</string>
-    <string name="capsule_thinking">جارٍ التفكير في الخطوة التالية</string>
-    <string name="capsule_continuing">جارٍ المتابعة</string>
-    <string name="capsule_replay">جارٍ اتباع مسار %1$d/%2$d</string>
+    <string name="capsule_thinking">جاري التفكير في الخطوة التالية</string>
+    <string name="capsule_continuing">جاري المتابعة</string>
+    <string name="capsule_replay">جاري اتباع مسار %1$d/%2$d</string>
     <plurals name="capsule_batch">
         <item quantity="zero">لا توجد خطوات في المرة (%1$d)</item>
         <item quantity="one">خطوة واحدة في المرة (%1$d)</item>
@@ -56,13 +56,13 @@
     </plurals>
     <string name="and_more">" والمزيد"</string>
     <string name="capsule_hide">إيقاف الكبسولة العائمة</string>
-    <string name="capsule_hidden_hint">تم إيقاف الكبسولة العائمة. يمكنك إعادة تشغيلها من «%1$s › %2$s»</string>
-    <string name="capsule_hidden_hint_tile">تم إيقاف الكبسولة العائمة. يمكنك إعادة تشغيلها من «%1$s › %2$s» أو بالضغط على مربع «%3$s» في الإعدادات السريعة</string>
+    <string name="capsule_hidden_hint">تم إيقاف الكبسولة العائمة. يمكنك إعادة تشغيلها من «%1$s › %2$s».</string>
+    <string name="capsule_hidden_hint_tile">تم إيقاف الكبسولة العائمة. يمكنك إعادة تشغيلها من «%1$s › %2$s» أو بالضغط على مربع «%3$s» في الإعدادات السريعة.</string>
     <string name="region_capture_action">التقاط منطقة</string>
     <string name="region_capture_cancel">إلغاء</string>
     <string name="region_capture_undo">تراجع</string>
     <string name="region_capture_done">تم</string>
-    <string name="region_capture_redraw">إعادة</string>
+    <string name="region_capture_redraw">إعادة الرسم</string>
     <string name="region_capture_edit">تعديل</string>
     <string name="region_capture_mosaic">تمويه</string>
     <string name="region_capture_mark">علامة</string>

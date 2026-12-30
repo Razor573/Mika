@@ -634,4 +634,64 @@ class TelegramStoreAndChannelTest {
         assertTrue(longPollBody, longPollBody.contains("\"timeout\":30"))
         reg.close()
     }
+
+    /** 话题群(forum supergroup)里 @Mika:输入状态、结果都回到发消息的那个话题,不落到「常规」;记在账本里,重开之后还记得。 */
+    @Test
+    fun `replies in a forum topic go back to that topic`() = runBlocking {
+        store.saveAccount(testAccount)
+        store.setEnabled(true)
+        store.groups.set(ChannelGroupPolicy(allowGroupMentions = true, allowAnyone = true))
+        val received = mutableListOf<ChannelInput.Text>()
+        val reg = channel.start(ChannelInputSink { if (it is ChannelInput.Text) received += it })
+        fun update(id: Int, chat: Long, extra: String, text: String) =
+            """{"update_id":$id,"message":{"message_id":$id,"from":{"id":999,"is_bot":false},"chat":{"id":$chat,"type":"supergroup"}$extra,"text":"$text"}}"""
+        fun sent(id: Int) = MockResponse().setBody("""{"ok":true,"result":{"message_id":$id,"chat":{"id":-100,"type":"supergroup"}}}""")
+
+        server.enqueue(MockResponse().setBody(updatesBody(update(60, -100, ",\"message_thread_id\":77,\"is_topic_message\":true", "@mika_test_bot hi"))))
+        channel.pollOnce()
+        // 先取走 pollOnce 自己发的那次长轮询,后面取到的才是发送请求
+        assertTrue(server.takeRequest().path!!.endsWith("/getUpdates"))
+        val peer = received.single().peer
+        // 进展 = 输入状态 + 文字,结果另发一条:三个请求都要带话题号
+        repeat(3) { server.enqueue(sent(70 + it)) }
+        assertEquals(SendOutcome.Delivered, channel.send(peer, Delivery.Progress("p1", peer.threadId, "Thinking")))
+        assertEquals(SendOutcome.Delivered, channel.send(peer, Delivery.Result("r1", peer.threadId, "Hello")))
+        val bodies = List(3) { server.takeRequest().body.readUtf8() }
+        assertTrue(bodies.toString(), bodies.all { it.contains("\"message_thread_id\":77") })
+
+        // 没有指定回复位置的投递仍可从账本恢复最近的话题
+        assertEquals(77L, TelegramStore(tmp.root.resolve("tg"), passThroughCipher).lastTopic(peer))
+
+        // 普通超级群(没有话题)里的回复串:也有消息串编号,但不是话题,回复不带
+        server.enqueue(MockResponse().setBody(updatesBody(update(61, -200, ",\"message_thread_id\":55", "@mika_test_bot again"))))
+        channel.pollOnce()
+        assertTrue(server.takeRequest().path!!.endsWith("/getUpdates"))
+        val plain = received.last().peer
+        assertEquals("-200", plain.group)
+        server.enqueue(sent(80))
+        assertEquals(SendOutcome.Delivered, channel.send(plain, Delivery.Result("r2", plain.threadId, "Hi")))
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body, body.contains("\"chat_id\":-200"))
+        assertFalse(body, body.contains("message_thread_id"))
+
+        // 同一人在同一群里又到常规和另一个话题发言，先前的任务重投时仍回原处。
+        server.enqueue(MockResponse().setBody(updatesBody(
+            update(62, -100, "", "@mika_test_bot general"),
+            update(63, -100, ",\"message_thread_id\":88,\"is_topic_message\":true", "@mika_test_bot next"),
+        )))
+        channel.pollOnce()
+        server.takeRequest()
+        val pending = TelegramStore(tmp.root.resolve("tg"), passThroughCipher).pending()
+        val original = pending.single { it.messageId == "tg--100-60" }.peer
+        val general = pending.single { it.messageId == "tg--100-62" }.peer
+        suspend fun reply(target: ChannelPeer, id: Int): String {
+            server.enqueue(sent(id))
+            assertEquals(SendOutcome.Delivered, channel.send(target, Delivery.Result("r$id", target.threadId, "answer")))
+            return server.takeRequest().body.readUtf8()
+        }
+        assertTrue(reply(original, 81).contains("\"message_thread_id\":77"))
+        assertFalse(reply(general, 82).contains("message_thread_id"))
+        assertTrue(reply(original.withoutReplyReference(), 83).contains("\"message_thread_id\":88"))
+        reg.close()
+    }
 }

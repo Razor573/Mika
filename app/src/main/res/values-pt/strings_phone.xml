@@ -172,11 +172,11 @@
     <string name="phone_root_entry_on">Início automático do assistente; comandos root ativados</string>
     <string name="phone_root_entry_off">Início automático do assistente; comandos root desativados</string>
     <string name="fail_shizuku_not_installed">O Shizuku não está instalado</string>
-    <string name="fail_shizuku_not_installed_body">Instale e inicie o Shizuku, conceda permissão ao Mika ou volte para a depuração sem fio em Controle do telefone.</string>
+    <string name="fail_shizuku_not_installed_body">Instale e inicie o Shizuku, conceda permissão ao Mika ou volte para a depuração sem fio em Controle do celular.</string>
     <string name="fail_shizuku_not_running">O Shizuku não está em execução</string>
-    <string name="fail_shizuku_not_running_body">O Shizuku está instalado, mas seu serviço não está em execução (por exemplo, após reiniciar o telefone). Abra o Shizuku para iniciá-lo e toque em Tentar novamente, ou emparelhe a depuração sem fio em Controle do telefone.</string>
+    <string name="fail_shizuku_not_running_body">O Shizuku está instalado, mas seu serviço não está em execução (por exemplo, após reiniciar o telefone). Abra o Shizuku para iniciá-lo e toque em Tentar novamente, ou emparelhe a depuração sem fio em Controle do celular.</string>
     <string name="fail_shizuku_permission">É necessária permissão do Shizuku</string>
-    <string name="fail_shizuku_permission_body">O Shizuku está em execução, mas o Mika ainda não tem permissão. Abra o Controle do telefone para conceder permissão ao Shizuku ou mude para a depuração sem fio.</string>
+    <string name="fail_shizuku_permission_body">O Shizuku está em execução, mas o Mika ainda não tem permissão. Abra o Controle do celular para conceder permissão ao Shizuku ou mude para a depuração sem fio.</string>
     <string name="fail_shizuku_bind_failed">Não foi possível iniciar o auxiliar via Shizuku</string>
     <string name="fail_shizuku_bind_failed_body">O Shizuku está em execução e permitido, mas o auxiliar do telefone não se conectou. Toque em Tentar novamente ou reinicie o Shizuku e tente de novo.</string>
     <string name="phone_shizuku_line_starting">O auxiliar do telefone não está em execução; iniciando-o via Shizuku…</string>

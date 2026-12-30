@@ -13,7 +13,6 @@ import com.wangzan101.mika.core.trigger.TriggerSnapshot
 import com.wangzan101.mika.core.trigger.TriggerSource
 import com.wangzan101.mika.core.trigger.TriggerWindowState
 import com.wangzan101.mika.core.trigger.editedTrigger
-import com.wangzan101.mika.core.trigger.rescheduledTo
 import com.wangzan101.mika.core.trigger.toPlanDraft
 import com.wangzan101.mika.core.trigger.upcoming
 import kotlinx.serialization.decodeFromString
@@ -179,6 +178,30 @@ class FileTriggerStoreTest {
         executionWindow = PlanExecutionWindow.Custom, windowStart = "09:00", windowEnd = "10:00")
     private val anytimeTask = PlanDraft("old goal", repeat = PlanRepeat.Daily, firstAt = "", clock = "08:00", zone = "UTC")
 
+    @Test fun rescheduleInvalidatesAnOldCheckButLetsAnAlreadyStartedActionFinish() {
+        for (started in listOf(false, true)) {
+            val file = Files.createTempDirectory("trigger-move").resolve("triggers.json").toFile()
+            val store = FileTriggerStore(file)
+            store.upsert(TriggerDefinition("t", "thread", "notify", 1000, conditionGoal = "rain"))
+            val key = store.claimDue(1000).single().key
+            store.mark(key, TriggerWindowState.Dispatched)
+            if (started) store.mark(key, TriggerWindowState.ActionDispatched)
+
+            store.reschedule("t", 10000)
+            val reopened = FileTriggerStore(file)
+            if (started) {
+                assertEquals(TriggerWindowState.ActionDispatched, reopened.windows().single().state)
+                assertTrue(reopened.mark(key, TriggerWindowState.Delivered))
+            } else {
+                assertEquals(TriggerWindowState.Skipped, reopened.windows().single().state)
+                assertEquals(false, reopened.mark(key, TriggerWindowState.ActionDispatched))
+            }
+            assertTrue(reopened.claimDue(9999).isEmpty())
+            assertEquals(10000L, reopened.claimDue(10000).single().dueAtMs)
+            assertTrue(reopened.claimDue(10000).isEmpty())
+        }
+    }
+
     @Test fun savingAnOpenCalendarEditorKeepsTheChatRescheduleUnlessTheClockWasEdited() {
         val openedAt = Instant.parse("2026-12-14T08:00:00Z").toEpochMilli()
         val movedTo = Instant.parse("2026-12-14T09:00:00Z").toEpochMilli()
@@ -196,8 +219,7 @@ class FileTriggerStoreTest {
 
             // 聊天先改日期，重复钟点仍为 09:00；设置里的表单仍拿着打开时的计划。
             val chatStore = FileTriggerStore(file)
-            val current = chatStore.get(opened.id)!!
-            chatStore.upsert(current.rescheduledTo(movedTo, chatStore.windows()))
+            chatStore.reschedule(opened.id, movedTo)
 
             val savedAt = openedAt + 60_000
             FileTriggerStore(file).saveForm(draft, opened, savedAt)
@@ -341,6 +363,17 @@ class FileTriggerStoreTest {
         store.replace(edited)
         assertEquals(primary, file.readText())
         assertEquals(edited, FileTriggerStore(file).get(original.id))
+    }
+
+    @Test fun calendarLowerBoundSurvivesReopenUntilClaimWithoutChangingLegacySchema() {
+        val file = Files.createTempDirectory("trigger-start").resolve("triggers.json").toFile()
+        FileTriggerStore(file).upsert(TriggerDefinition("t", "thread", "do", 5000,
+            calendarTime = "09:00", calendarZone = "UTC", calendarNotBeforeMs = 4000))
+        assertEquals(false, file.readText().contains("calendarNotBeforeMs"))
+        val reopened = FileTriggerStore(file)
+        assertEquals(4000L, reopened.get("t")!!.calendarNotBeforeMs)
+        reopened.claimDue(5000)
+        assertEquals(null, FileTriggerStore(file).get("t")!!.calendarNotBeforeMs)
     }
 
     @Test fun multipleClocksSurviveClaimsAndReopenWithoutChangingLegacySchema() {

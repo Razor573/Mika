@@ -9,11 +9,11 @@
     <string name="calls_background_not_running">متوقف · يعمل الرد التلقائي فقط عندما يكون التطبيق ظاهرًا والهاتف غير مقفل</string>
     <string name="calls_background_running">قيد التشغيل</string>
     <string name="calls_background_service">انتظار المكالمات الواردة</string>
-    <string name="calls_background_settings">الخلفية وشاشة القفل</string>
+    <string name="calls_background_settings">العمل في الخلفية وشاشة القفل</string>
     <string name="calls_background_start">بدء الانتظار في الخلفية</string>
-    <string name="calls_background_starting">جارٍ البدء…</string>
+    <string name="calls_background_starting">جاري البدء…</string>
     <string name="calls_device_locked_dial_pending">الاتصال بعد القفل</string>
     <string name="calls_device_locked_dial_remaining">اقفل الهاتف خلال %1$d ثانية</string>
-    <string name="calls_device_locked_dial_preparing">جارٍ تحضير المكالمة والهاتف مقفل</string>
+    <string name="calls_device_locked_dial_preparing">جاري تحضير المكالمة والهاتف مقفل</string>
     <string name="calls_device_locked_dial_cancel">إلغاء</string>
 </resources>

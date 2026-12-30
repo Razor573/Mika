@@ -190,7 +190,7 @@ class Bridge:
         if command == "/reset":
             if arg != "checked":
                 return self.reply(e, "This clears local tracking, not phone tasks. Check the phone first, then send /reset checked.")
-            self.store.update(peer, task_id=None, conversation=None, uncertain=0, notice="")
+            self.store.replace_task(peer, None, None, reset=True)
             return self.reply(e, "Local tracking cleared. Phone tasks were not cancelled; do not duplicate a task that is still running.")
         if command == "/status":
             if not session["task_id"]:
@@ -210,10 +210,13 @@ class Bridge:
             return self.reply(e, "An operation is uncertain. New writes are blocked. Check the phone or task desk, then send /reset checked.")
         task = self.api.task(session["task_id"]) if session["task_id"] else None
         active = task and task["status"] not in TERMINAL
+        pending = None
+        if task and not active and not session["notice"].startswith("terminal:"):
+            pending = (session["task_id"], describe(task))
         if command == "/new":
             if active:
                 return self.reply(e, "A task is still active. Wait or use /cancel; no new conversation was created.")
-            self.store.update(peer, conversation=None, task_id=None, notice="")
+            self.store.replace_task(peer, None, None, pending)
             return self.reply(e, "Your next message will create a new conversation.")
         if command in {"/answer", "/steer", "/cancel"}:
             if not active:
@@ -251,7 +254,7 @@ class Bridge:
         if not result.get("task_id") or not result.get("conversation") or not result.get("status"):
             raise ApiError("incompatible_task_response", uncertain=True)
         self.api.safe_id(result["task_id"])
-        self.store.update(peer, task_id=result["task_id"], conversation=result["conversation"], uncertain=0, notice="")
+        self.store.replace_task(peer, result["task_id"], result["conversation"], pending)
         self.reply(e, "Task submitted to the phone.\nTask: " + result["task_id"] + "\nUse /status to check or /cancel to request cancellation.")
 
     def _send_notice(self, chat, text, key):
@@ -263,7 +266,27 @@ class Bridge:
             logging.error("Status notification failed (%s)", type(exc).__name__)
             return _UNDELIVERED
 
+    def _send_result(self, chat, task_id, text, notice):
+        key = hashlib.sha256((task_id + notice).encode()).hexdigest()
+        return self._send_notice(chat, text, key)
+
     def poll_once(self):
+        for row in self.store.execute("SELECT peer, task_id FROM pending_results ORDER BY rowid"):
+            peer, task_id = row
+            chat, user = peer.split(":", 1)
+            with self.session_lock:
+                if user not in self.owners():
+                    continue
+                # /reset may have removed the result while we waited for the worker.
+                args = (peer, task_id)
+                pending = self.store.execute("SELECT body FROM pending_results WHERE peer=? AND task_id=?", args)
+                if not pending:
+                    continue
+                text = pending[0]["body"]
+                notice = hashlib.sha256(text.encode()).hexdigest()
+                if self._send_result(chat, task_id, text, notice) is not _UNDELIVERED:
+                    self.store.execute("DELETE FROM pending_results WHERE peer=? AND task_id=?", args)
+
         for row in self.store.execute("SELECT * FROM sessions WHERE task_id IS NOT NULL"):
             s = dict(row)
             if s["notice"].startswith("terminal:"):
@@ -286,7 +309,7 @@ class Bridge:
                     if saved_notice == current["notice"] and (status != "waiting_for_answer" or
                             self.store.question(s["peer"], s["task_id"], notice) is not None):
                         continue
-                    sent = self._send_notice(chat, text, hashlib.sha256((s["task_id"] + notice).encode()).hexdigest())
+                    sent = self._send_result(chat, s["task_id"], text, notice)
                     if sent is _UNDELIVERED:
                         continue
                     if status == "waiting_for_answer":

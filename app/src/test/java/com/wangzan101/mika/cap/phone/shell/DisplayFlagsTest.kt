@@ -40,6 +40,14 @@ class DisplayFlagsTest {
         assertTrue(focus and ownFocus != 0)
     }
 
+    /** 任务屏不抢顶层焦点的版本,主屏一熄就可能没有顶层焦点窗口:这些版本都要有临时焦点屏,别的版本不需要。 */
+    @Test fun screenOffFocusCoversEveryVersionWhoseTaskDisplayRefusesTopFocus() {
+        for (sdk in 29..37) {
+            val refuses = ShellService.displayFlags(sdk, trusted = true) and stealTopFocusDisabled != 0
+            assertEquals("sdk $sdk", refuses, ScreenOffFocus.needed(sdk))
+        }
+    }
+
     @Test fun untrustedFlagsOnAndroid14DropOnlyTheTrustedOnes() {
         val flags = ShellService.displayFlags(sdk = 34, trusted = false)
         assertEquals(base or touchFeedbackDisabled, flags)

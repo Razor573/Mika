@@ -79,6 +79,7 @@ data class DiscordMessage(
     /** 贴纸不在 [attachments] 里(协议单独放一个数组);只看有没有,内容不进任务。 */
     val stickers: List<JsonElement> = emptyList(),
     @SerialName("referenced_message") val referencedMessage: DiscordReferencedMessage? = null,
+    @SerialName("sticker_items") val stickerItems: List<JsonElement> = emptyList(),
 )
 
 @Serializable

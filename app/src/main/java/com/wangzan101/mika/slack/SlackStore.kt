@@ -56,6 +56,8 @@ private data class SlackState(
     val seenTs: List<String> = emptyList(),
     /** conversations.history 只补主人的顶层私信,游标也只跟这些消息走。 */
     val dmHistoryCursor: String? = null,
+    /** 已开始但尚未完整补收的顶层私信起点，实时消息只推进 dmHistoryCursor。 */
+    val pendingHistoryFrom: String? = null,
     /** 私信里各个消息列收过的最大回复 ts:重连补收 replies 时只取这之后的,避免反复拉旧回复。 */
     val dmThreadCursors: Map<String, String> = emptyMap(),
     /** 私信里最近发出追问的编号和所在消息列(顶层追问记它自己的 ts),断线补收据此追回列里的回复。 */
@@ -153,13 +155,28 @@ class SlackStore internal constructor(
     }
 
     /** 离线补收从这条之后开始;还没收过消息(刚配对)时为空,不补。 */
-    @Synchronized internal fun catchUpCursor(): String? = state.dmHistoryCursor
+    @Synchronized internal fun catchUpCursor(): String? = state.pendingHistoryFrom ?: state.dmHistoryCursor
+
+    /** 先存起点再接 Socket，失败、取消或进程重启时从同一位置补收。 */
+    @Synchronized internal fun beginCatchUp(account: SlackAccount): SlackCatchUpState {
+        val snapshot = catchUpState(account)
+        if (current() == account && snapshot.dmCursor != state.pendingHistoryFrom) {
+            writeState(state.copy(pendingHistoryFrom = snapshot.dmCursor))
+        }
+        return snapshot
+    }
+
+    @Synchronized internal fun completeCatchUp(account: SlackAccount, from: String?) {
+        if (from != null && current() == account && state.pendingHistoryFrom == from) {
+            writeState(state.copy(pendingHistoryFrom = null))
+        }
+    }
 
     /** 重连前拍下补收起点(顶层游标、各消息列游标、最近私信列和当前追问列),避免刚连上时的实时事件盖掉漏收窗口。 */
     @Synchronized internal fun catchUpState(account: SlackAccount? = _account.value): SlackCatchUpState {
         val lastThread = account?.let { state.recentThreads[peerKey(ChannelPeer(SlackChannel.ID, it.ownerUserId, it.dmChannelId))] }
         return SlackCatchUpState(
-            dmCursor = state.dmHistoryCursor,
+            dmCursor = catchUpCursor(),
             threadCursors = state.dmThreadCursors,
             lastDmThread = lastThread,
             activeAskId = state.activeAskId,

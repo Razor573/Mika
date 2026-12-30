@@ -122,7 +122,7 @@ class OpenAiCompatModel(
         if (status !in 200..299) {
             // 不支持流式传输的兼容端点仍可按原接口完成任务;但已经因为非流式缺 tool_calls 改用流式的端点
             // 两条路都不成,直接报错,别在两者之间来回重发
-            if (status == 400 && text.contains("stream", ignoreCase = true) && !streamForToolCalls.get()) {
+            if (refusesStream(status, text)) {
                 return whole(send(system, messages, tools), onText)
             }
             throw mapError(status, retryAfter, text)
@@ -139,7 +139,14 @@ class OpenAiCompatModel(
         PARALLEL_TOOL_CALLS.takeIf { single && tools.isNotEmpty() },
         PROMPT_CACHE_KEY.takeIf { promptCacheKey != null },
         STREAM_OPTIONS.takeIf { stream },
-    ).map { OptionalFields.Field(it) }, send)
+    ).map { OptionalFields.Field(it) }, {
+        // 说的是不支持流式的,交给 [sendStreaming] 改走非流式,不先去掉字段再流一次
+        !(stream && refusesStream(it.status, it.body)) && OptionalFields.unexplained(it, mapError(it.status, it.retryAfter, it.body))
+    }, send)
+
+    /** 流式请求被拒、报错提到 stream:改走非流式。已经因为非流式缺 tool_calls 改用流式的端点不算,没有别的路可走。 */
+    private fun refusesStream(status: Int, body: String): Boolean =
+        status == 400 && body.contains("stream", ignoreCase = true) && !streamForToolCalls.get()
 
     private suspend fun request(
         system: String, messages: List<Message>, tools: List<ToolSpec>, stream: Boolean,

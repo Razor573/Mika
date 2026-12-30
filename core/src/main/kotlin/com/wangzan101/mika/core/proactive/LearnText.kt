@@ -64,10 +64,13 @@ internal object LearnText {
             "c[oó]digo de (?:verificaci[oó]n|verificação|seguridad|segurança|confirmaci[oó]n|confirmação|acceso|acesso)|" +
             "код (?:подтверждения|проверки|доступа|авторизации|для входа)|проверочный код|" +
             "kode (?:verifikasi|otp|keamanan|konfirmasi|login|masuk)|" +
+            "doğrulama kodu|güvenlik kodu|mã xác minh|mã xác thực|" +
+            "دەلىللەش كودى|delillesh kodi|" +
             "رمز التحقق|رمز التأكيد|رمز الدخول|کد تایید|کد تأیید|کد ورود"
     // 「密码」在 [SensitiveFilter] 不认的写法和语言里的说法
     private const val PASSWORD_WORDS =
-        "密碼|ワンタイムパスワード|パスワード|パスコード|비밀번호|contraseña|senha|пароль|kata sandi|كلمة المرور|رمز عبور"
+        "密碼|ワンタイムパスワード|パスワード|パスコード|비밀번호|contraseña|senha|пароль|kata sandi|كلمة المرور|رمز عبور|" +
+            "şifre|parola|mật khẩu|palavra-passe|گذرواژه|پارول|parol"
     private val AUTH_THEN_CODE = Regex("(?:$AUTH_WORDS)$GAP(?:$CODE)")
     private val PASSWORD_THEN_SECRET = Regex("(?:$PASSWORD_WORDS)$GAP$SECRET")
     private val CODE_THEN_AUTH =

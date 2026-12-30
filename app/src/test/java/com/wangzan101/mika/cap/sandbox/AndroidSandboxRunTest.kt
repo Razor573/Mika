@@ -94,13 +94,69 @@ class AndroidSandboxRunTest {
         assertFalse(sb.launcherTimedOut(1, 60_000, 60))
     }
 
-    /** 255 且无输出 = 启动器没能把命令跑起来(见 #1429);命令自己 exit 255 但带输出、或别的退出码都不算。 */
-    @Test fun exit255WithNoOutputIsLauncherFailure() {
-        assertTrue(sb.launcherFailedToStart(255, ""))
-        assertTrue(sb.launcherFailedToStart(255, "\n"))
-        assertFalse(sb.launcherFailedToStart(255, "proot error: something"))
-        assertFalse(sb.launcherFailedToStart(1, ""))
-        assertFalse(sb.launcherFailedToStart(0, ""))
+    /** 用脚本冒充启动器跑一条命令;[launcher] 里 `$last` 是命令行最后一个参数。 */
+    private fun runWith(launcher: String, network: Boolean = false) = runBlocking {
+        val root = Files.createTempDirectory(tmp.toPath(), "launch").toFile()
+        val dirs = SandboxDirs(File(root, "files/sandbox"), File(root, "cache"), File(root, "lib"), JVM_GATE, SandboxTree())
+        dirs.lib("libmikarun.so").apply {
+            parentFile!!.mkdirs()
+            writeText("#!/bin/sh\nfor last; do :; done\n$launcher\n")
+            setExecutable(true)
+        }
+        AndroidSandbox(dirs, { SandboxStatus.Ready(network) }, { emptyList() }).run("c1", listOf("/bin/sh", "-lc", "job"), null, 5_000) {}
+    }
+
+    @Test fun bothAccelerationProbesUseTheCommandsNetworkSetting() {
+        val launcher = """
+            while [ "$#" -gt 0 ] && [ "$1" != --net ]; do shift; done
+            echo "$2" >> "$0.net"
+            if [ "${'$'}last" = job ]; then cat "$0.net"; exit 0; fi
+            [ -z "${'$'}PROOT_NO_SECCOMP" ] && exit 1
+            exec /bin/sh -c "${'$'}last"
+        """.trimIndent()
+        for (network in listOf(false, true)) {
+            val result = runWith(launcher, network)
+            // 加速探测、关闭加速再探测、实际命令，三次启动应使用同一个联网设置。
+            val flag = if (network) "on" else "off"
+            assertEquals(listOf(flag, flag, flag), result.output.trim().lines())
+        }
+    }
+
+    /** 命令根本没跑起来:不管启动器用哪个退出码、有没有输出(#1429 无输出、#1602 报错退 1、#1612 只有警告退 255),都报启动失败并带上原话。 */
+    @Test fun launcherThatStartsNothingIsReportedWhateverItPrints() {
+        for ((out, code) in listOf(
+            "" to 255,
+            "proot error: execve(\"/bin/sh\"): Function not implemented" to 1,
+            "proot warning: can't sanitize binding \"/dev/pts\": Permission denied" to 255,
+        )) {
+            try {
+                val r = runWith("printf '%s' '${out.replace("'", "'\\''")}'; exit $code")
+                fail("exit $code [$out] was returned as a command result: ${r.exitCode}")
+            } catch (e: SandboxError) {
+                assertEquals(out, "sandbox_launcher_failed", e.code)
+                assertTrue(e.message, out in e.message!!)
+            }
+        }
+    }
+
+    /** 加速方式起不来、关掉加速起得来:命令照样跑成,不管加速失败时是哪种样子(#1429、#1602)。加速能用时不关。 */
+    @Test fun fallsBackToPlainPtraceWhenAccelerationCannotStart() {
+        for (failure in listOf("exit 255", "echo 'proot error: execve(\"/bin/sh\"): Function not implemented'; exit 1")) {
+            val r = runWith("[ -z \"\$PROOT_NO_SECCOMP\" ] && { $failure; }\n[ \"\$last\" = job ] && { echo done; exit 0; }\nexec /bin/sh -c \"\$last\"")
+            assertEquals(0, r.exitCode)
+            assertEquals("done", r.output.trim())
+        }
+        val r = runWith("[ \"\$last\" = job ] && { echo \"off=\$PROOT_NO_SECCOMP\"; exit 0; }\nexec /bin/sh -c \"\$last\"")
+        assertEquals("off=", r.output.trim())
+    }
+
+    /** 同样的退出码和输出,但别的命令跑得起来:是这条命令自己失败,原样交回。 */
+    @Test fun commandFailuresStayCommandResultsWhenTheLauncherWorks() {
+        for ((out, code) in listOf("" to 255, "proot error: no such program" to 1, "proot warning: x" to 255)) {
+            val r = runWith("if [ \"\$last\" = job ]; then printf '%s' '$out'; exit $code; fi; exec /bin/sh -c \"\$last\"")
+            assertEquals(code, r.exitCode)
+            assertEquals(out, r.output)
+        }
     }
 
     /** 工作区上限默认 4 GB(与设置默认档一致),注入档位后逐次现取。 */

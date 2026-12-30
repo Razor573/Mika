@@ -27,14 +27,14 @@
     <string name="browser_today_at">اليوم %1$s</string>
     <string name="browser_not_logged_in">يبدو أنك لم تسجّل الدخول إلى الصفحة بعد. سجّل الدخول، ثم انقر على «تم تسجيل الدخول».</string>
     <string name="browser_external_link">يفتح هذا الرابط تطبيقًا آخر، لذا لن يفتحه المتصفح.</string>
-    <string name="browser_bad_scheme">تعذّر فتح هذا العنوان: يفتح المتصفح صفحات الويب فقط (http, https).</string>
+    <string name="browser_bad_scheme">تعذّر فتح هذا العنوان: يفتح المتصفح صفحات الويب فقط (http وhttps).</string>
     <string name="browser_blocked_app_link">حُظر رابط يفتح تطبيقًا آخر.</string>
     <string name="browser_downloads">التنزيلات</string>
-    <string name="browser_download_started">جارٍ تنزيل %1$s</string>
+    <string name="browser_download_started">جاري تنزيل %1$s</string>
     <string name="browser_download_failed_start">تعذّر تنزيل هذا الملف</string>
     <string name="browser_download_too_large">هذا الملف كبير جدًا بحيث يتعذّر تنزيله</string>
     <string name="browser_download_empty">لا توجد تنزيلات بعد</string>
-    <string name="browser_download_running">جارٍ التنزيل…</string>
+    <string name="browser_download_running">جاري التنزيل…</string>
     <string name="browser_download_done">تم التنزيل</string>
     <string name="browser_download_failed">فشل التنزيل</string>
     <string name="browser_download_cancel">إلغاء التنزيل</string>
@@ -59,7 +59,7 @@
     <string name="browser_home">صفحة البدء</string>
     <string name="share">مشاركة</string>
     <string name="more">المزيد</string>
-    <string name="browser_login_for_mika">تسجيل الدخول إلى Mika</string>
+    <string name="browser_login_for_mika">تسجيل الدخول من أجل Mika</string>
     <string name="browser_login_for_mika_sub">" · يفتح إصدار %1$s الذي يستخدمه Mika للمهام؛ وبعد تسجيل الدخول، يمكن لـMika استخدامه أيضًا"</string>
     <string name="browser_mobile">الهاتف</string>
     <string name="browser_copy_link">نسخ الرابط</string>
@@ -88,7 +88,7 @@
     <string name="browser_login_legend">تم تسجيل الدخول — يمكن لـMika استخدامه مباشرةً للمهام</string>
     <string name="browser_add_hint">افتح موقعًا، ثم انقر على «إضافة إلى المفضلة» ضمن «المزيد»</string>
     <string name="browser_edit_favorites">تعديل المفضلة</string>
-    <string name="browser_tap_x">انقر على × في أعلى اليسار للإزالة</string>
+    <string name="browser_tap_x">انقر على × في أعلى اليمين للإزالة</string>
     <string name="browser_long_press">يمكنك أيضًا الضغط مطولًا على موقع لتعديله</string>
     <string name="browser_favorites">المفضلة</string>
     <string name="browser_edit">تعديل</string>
@@ -115,7 +115,7 @@
     <string name="browser_find_no_matches">لا توجد نتائج مطابقة</string>
     <string name="browser_clear_data">مسح بيانات التصفح</string>
     <string name="browser_clear_site_data">ملفات تعريف الارتباط وبيانات المواقع</string>
-    <string name="browser_clear_site_data_sub">يؤدي هذا إلى تسجيل الخروج من كل المواقع، بما فيها المواقع التي تستخدمها Mika للمهام</string>
+    <string name="browser_clear_site_data_sub">يؤدي هذا إلى تسجيل الخروج من كل المواقع، بما فيها المواقع التي يستخدمها Mika للمهام</string>
     <string name="browser_clear_cache">الملفات المخزّنة مؤقتًا</string>
     <string name="browser_data_cleared">تم مسح بيانات التصفح</string>
     <string name="browser_clear_input">مسح</string>

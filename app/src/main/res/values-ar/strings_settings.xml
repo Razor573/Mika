@@ -8,13 +8,13 @@
     <string name="settings_phone_ops">التحكم بالهاتف</string>
     <string name="settings_advanced">متقدم</string>
     <string name="settings_sandbox">بيئة التشغيل</string>
-    <string name="settings_developer">خيارات المطوّر</string>
+    <string name="settings_developer">خيارات المطورين</string>
     <string name="settings_about">حول Mika</string>
     <string name="pill_unsupported">غير مدعوم</string>
     <string name="pill_available">جاهز</string>
     <string name="pill_needs_attention">يتطلب الانتباه</string>
     <string name="sandbox_ready">جاهز</string>
-    <string name="sandbox_preparing">جارٍ التحضير</string>
+    <string name="sandbox_preparing">جاري التحضير</string>
     <string name="sandbox_not_prepared">غير مُعدّ</string>
     <string name="settings_a11y">خدمة تسهيل الاستخدام</string>
     <string name="settings_pace">سرعة التشغيل</string>
@@ -47,7 +47,7 @@
     <string name="capsule_card_size_normal">عادي</string>
     <string name="capsule_card_size_large">كبير</string>
     <string name="capsule_card_size_xlarge">كبير جدًا</string>
-    <string name="loading">جارٍ التحميل</string>
+    <string name="loading">جاري التحميل</string>
     <string name="clear">مسح</string>
     <string name="net_proxy">وكيل الشبكة</string>
     <string name="net_proxy_hint">يُستخدم لطلبات نماذج Mika (المحادثة وقوائم النماذج وتسجيل الدخول إلى الحساب)، وتنزيل تحديثات التطبيق، ومتصفحه، والأوامر في «بيئة التشغيل» عند تفعيل الوصول إلى الشبكة هناك. تتصل العناوين على هذا الهاتف أو شبكتك المحلية (localhost و192.168.x.x و10.x.x.x والأسماء المنتهية بـ .local) مباشرةً دائمًا، لذلك تظل النماذج المحلية تعمل. يمكن أن يتضمن العنوان user:password@، ويُخزّن مشفرًا على هذا الهاتف. اتركه فارغًا للاتصال المباشر.</string>
@@ -106,17 +106,17 @@
     <string name="mcp_servers_url">عنوان URL للخادم</string>
     <string name="mcp_servers_token">رمز الوصول (اختياري)</string>
     <string name="mcp_servers_allow_local_http">السماح بـ HTTP للخوادم المحلية/الخاصة</string>
-    <string name="mcp_servers_trust_annotations">الوثوق بتعليقات الخادم للقراءة فقط</string>
+    <string name="mcp_servers_trust_annotations">الوثوق بتصنيف الخادم لأدواته على أنها «للقراءة فقط»</string>
     <string name="mcp_servers_save">حفظ</string>
     <string name="mcp_servers_save_test">حفظ واختبار</string>
-    <string name="mcp_servers_testing">جارٍ الاختبار…</string>
-    <string name="mcp_servers_count">%1$d خوادم</string>
+    <string name="mcp_servers_testing">جاري الاختبار…</string>
+    <string name="mcp_servers_count">عدد الخوادم: %1$d</string>
     <string name="mcp_servers_delete">حذف</string>
     <string name="mcp_servers_transport_http">HTTP</string>
     <string name="mcp_servers_transport_sse">SSE</string>
     <string name="mcp_servers_transport_stdio">عملية محلية</string>
     <string name="mcp_servers_command">الأمر (الملف التنفيذي والوسائط)</string>
-    <string name="mcp_servers_stdio_help">يعمل داخل صندوق حماية Linux. ثبّت الخادم هناك أولًا.</string>
+    <string name="mcp_servers_stdio_help">يعمل داخل بيئة اختبار Linux. ثبّت الخادم هناك أولًا.</string>
     <string name="mcp_servers_use_oauth">استخدام تسجيل الدخول عبر OAuth 2.1</string>
     <string name="mcp_servers_sign_in">تسجيل الدخول</string>
     <string name="mcp_servers_signing_in">بانتظار تسجيل الدخول من المتصفح…</string>
@@ -125,7 +125,7 @@
     <string name="mcp_oauth_page_ok">اكتمل تسجيل الدخول. يمكنك العودة إلى Mika.</string>
     <string name="mcp_oauth_page_failed">فشل تسجيل الدخول. عُد إلى Mika وحاول مرة أخرى.</string>
     <string name="mcp_servers_run_failed">خوادم MCP غير متاحة: %1$s</string>
-    <string name="mcp_servers_status_ok">متاح · %1$d أدوات</string>
+    <string name="mcp_servers_status_ok">متاح · عدد الأدوات: %1$d</string>
     <string name="mcp_servers_status_fail">فشل الاتصال: %1$s</string>
     <string name="mcp_servers_allowlist">الأدوات المسموح بها (مفصولة بفواصل، فارغ = الكل)</string>
     <string name="mcp_category_all">الكل</string>
@@ -150,11 +150,11 @@
     <string name="mcp_connect_auth_stdio">يعمل على هذا الجهاز</string>
     <string name="mcp_connect_authorize">سجّل الدخول واتصل</string>
     <string name="mcp_connect_connect">اتصال</string>
-    <string name="mcp_connect_connecting">جارٍ الاتصال…</string>
+    <string name="mcp_connect_connecting">جاري الاتصال…</string>
     <string name="mcp_connect_cancel">إلغاء</string>
     <string name="mcp_connect_retry">إعادة المحاولة</string>
     <string name="mcp_connect_success_title">متصل</string>
-    <string name="mcp_connect_success_tools">%1$d أداة متاحة</string>
+    <string name="mcp_connect_success_tools">الأدوات المتاحة: %1$d</string>
     <string name="mcp_connect_done">تم</string>
     <string name="mcp_connect_view_tools">عرض الأدوات</string>
     <string name="mcp_connect_data_note">تُرسل طلباتك وبياناتك إلى هذه الخدمة.</string>
@@ -187,12 +187,12 @@
     <string name="settings_advanced_other">أخرى</string>
 
     <plurals name="settings_attachment_file_limit_mb_n">
-        <item quantity="zero">%1$d MB</item>
-        <item quantity="one">%1$d MB</item>
-        <item quantity="two">%1$d MB</item>
-        <item quantity="few">%1$d MB</item>
-        <item quantity="many">%1$d MB</item>
-        <item quantity="other">%1$d MB</item>
+        <item quantity="zero">%1$d ميجابايت</item>
+        <item quantity="one">%1$d ميجابايت</item>
+        <item quantity="two">%1$d ميجابايت</item>
+        <item quantity="few">%1$d ميجابايت</item>
+        <item quantity="many">%1$d ميجابايت</item>
+        <item quantity="other">%1$d ميجابايت</item>
     </plurals>
     <string name="settings_search_hint">ابحث في الإعدادات</string>
     <string name="settings_search_empty">لا توجد إعدادات مطابقة</string>

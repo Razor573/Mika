@@ -125,7 +125,8 @@ class AnthropicModel(
      * [send] 收到的是这次发不发它。
      */
     private suspend fun withoutRejectedParallel(single: Boolean, send: suspend (serial: Boolean) -> RawResponse): RawResponse =
-        optional.send(if (single) listOf(PARALLEL) else emptyList()) { omit -> send(single && DISABLE_PARALLEL !in omit) }
+        optional.send(if (single) listOf(PARALLEL) else emptyList(),
+            { OptionalFields.unexplained(it, mapError(it.status, it.retryAfter, it.body)) }) { omit -> send(single && DISABLE_PARALLEL !in omit) }
 
     /** 这一块回不回传:关掉思考时不带;别的地址收到的不带(签名只有发它的服务认);被拒的那次请求带过的不带([staleThinking])。 */
     private fun replays(p: Part.Thinking): Boolean {

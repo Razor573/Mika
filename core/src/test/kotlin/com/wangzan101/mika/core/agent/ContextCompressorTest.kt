@@ -412,6 +412,37 @@ class ContextCompressorTest {
         assertTrue(ContextCompressor(TOOLS).compress(h, context, fixedOverhead = 100).foldedSteps > 0)
     }
 
+    @Test fun repeatedTapIdsKeepTheFullScreenNeededByLaterDiffs() {
+        val id = "gemini-0-phone_tap"
+        val history = head + (0..2).flatMap { i ->
+            val screen = if (i == 0) """{"snapshotId":"s0","full":true,"elements":[{"ref":"@e1"}]}"""
+                else """{"snapshotId":"s$i","base":"s${i - 1}","full":false,"changed":[]}"""
+            listOf(
+                Message(Role.Assistant, listOf(Part.ToolCall(id, "phone_tap", "{}")), Author.Mika),
+                Message(Role.Tool, listOf(Part.ToolResult(id, """{"ok":true,"screen":$screen}""", false)), Author.Mika),
+            )
+        }
+        val compressed = ContextCompressor(TOOLS, keepRecent = 2, diffScreens = true)
+            .compress(history, contextTokens = 64_000, currentTokens = 100_000)
+        assertTrue(compressed.rewritten)
+        assertEquals(history, compressed.messages)
+    }
+
+    @Test fun repeatedIdsInOneReplyMatchObservationBeforeSkippedCall() {
+        val full = listOf(
+            Message(Role.Assistant, listOf(Part.ToolCall("same", "phone_observe", "{}"),
+                Part.ToolCall("same", "phone_tap", "{}")), Author.Mika),
+            Message(Role.Tool, listOf(
+                Part.ToolResult("same", """{"ok":true,"snapshotId":"base","elements":[{"ref":"@e1"}]}""", false),
+                Part.ToolResult("same", """{"ok":false,"error":"parallel_tool_call_skipped"}""", true)), Author.Mika),
+        )
+        val diff = round("phone_tap", result = """{"ok":true,"screen":{"snapshotId":"s2","base":"base","full":false}}""")
+        val history = head + taps(30) + full + taps(5) + diff + taps(11)
+        val compressed = ContextCompressor(TOOLS, diffScreens = true).compress(history, contextTokens = 10_000)
+        assertTrue(compressed.foldedSteps > 0)
+        assertTrue(compressed.messages.containsAll(full))
+    }
+
     @Test fun keepsLatestFullReadAndDiffChain() {
         val full = round("phone_observe", "{}", """{"ok":true,"snapshotId":"s1","elements":[{"ref":"@e1"}],"pad":"$pad"}""")
         val diffs = (2..3).flatMap { round("phone_back", "{}", """{"ok":true,"screen":{"snapshotId":"s$it","full":false,"added":[]},"pad":"$pad"}""") }

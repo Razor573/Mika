@@ -133,7 +133,7 @@ class Client:
                     message = error["message"]
                 if isinstance(error, dict) and isinstance(error.get("code"), str):
                     code = error["code"]
-            except (ValueError, OSError, AttributeError):
+            except (ValueError, OSError, AttributeError, http.client.HTTPException):
                 pass
             finally:
                 exc.close()

@@ -15,6 +15,7 @@ import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.Base64
@@ -144,6 +145,17 @@ class BackupEngine(
         const val MAX_BACKUP_BYTES: Long = 128L * 1024 * 1024
         private const val MANIFEST_PATH = "manifest.json"
         private const val SPOOL_PREFIX = "mika-backup-"
+
+        // 各备份实例和启动清理共用，建目录和登记必须在同一个锁内完成。
+        private val activeSpools = mutableSetOf<File>()
+
+        /** [root] 里上次导出或导入做到一半进程被杀留下的暂存目录(里面是解开的明文)都删掉;启动时清一次,不必等下次进备份页。 */
+        internal fun cleanStaleSpool(root: File) {
+            val stale = synchronized(activeSpools) {
+                root.listFiles { f -> f.name.startsWith(SPOOL_PREFIX) && f.absoluteFile !in activeSpools }.orEmpty()
+            }
+            stale.forEach { it.deleteRecursively() }
+        }
         internal const val PROVIDER_KEYS_PATH = "settings/provider-keys.json"
         internal const val PROVIDER_HEADERS_PATH = "settings/provider-headers.json"
         internal const val PROVIDER_KEYS_ALIAS = "mika-provider-keys"
@@ -343,14 +355,21 @@ class BackupEngine(
 
     /** 建一个临时目录给 [block] 暂存条目，出来就删（里面是解开的明文）。 */
     private fun <T> withSpool(block: (File) -> T): T {
-        // 上次做到一半进程被杀留下的暂存先清掉
-        spoolRoot?.listFiles { f -> f.name.startsWith(SPOOL_PREFIX) }?.forEach { it.deleteRecursively() }
-        val spool = (spoolRoot?.also { it.mkdirs() }?.let { Files.createTempDirectory(it.toPath(), SPOOL_PREFIX) }
-            ?: Files.createTempDirectory(SPOOL_PREFIX)).toFile()
+        // 上次做到一半进程被杀留下的暂存先清掉(启动时也清一次,见 [cleanStaleSpool])
+        spoolRoot?.let(::cleanStaleSpool)
+        val spool = synchronized(activeSpools) {
+            val path = spoolRoot?.also { it.mkdirs() }?.let { Files.createTempDirectory(it.toPath(), SPOOL_PREFIX) }
+                ?: Files.createTempDirectory(SPOOL_PREFIX)
+            path.toFile().absoluteFile.also { activeSpools.add(it) }
+        }
         try {
             return block(spool)
         } finally {
-            spool.deleteRecursively()
+            try {
+                spool.deleteRecursively()
+            } finally {
+                synchronized(activeSpools) { activeSpools.remove(spool) }
+            }
         }
     }
 
@@ -443,16 +462,22 @@ class BackupEngine(
                         else -> bytes
                     }
                     target.parentFile?.mkdirs()
-                    val tmp = File(target.parentFile, "${target.name}.import-tmp")
-                    tmp.writeBytes(out)
+                    // 同目录下的任意后缀都可能是真实数据。暂存和留底都独占新文件，不占用用户文件名。
+                    val tmp = Files.createTempFile(target.parentFile!!.toPath(), "mika-import-", ".tmp").toFile()
                     staged += tmp to target
+                    tmp.writeBytes(out)
                 }
                 released = true
                 beforeReplace()
                 // 旧文件先改名留底,新的全部就位、过时的也都挪开之后才删;中途失败就把已就位的撤掉、留底的改回原名
                 fun setAside(file: File, failure: String) {
-                    val kept = File(file.parentFile, "${file.name}.import-old")
-                    if (!file.renameTo(kept)) throw BackupException("$failure ${file.name}")
+                    val kept = Files.createTempFile(file.parentFile!!.toPath(), "mika-old-", ".tmp").toFile()
+                    try {
+                        Files.move(file.toPath(), kept.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    } catch (e: java.io.IOException) {
+                        kept.delete()
+                        throw BackupException("$failure ${file.name}: ${e.message}")
+                    }
                     aside += kept to file
                 }
                 staged.forEach { (tmp, target) ->

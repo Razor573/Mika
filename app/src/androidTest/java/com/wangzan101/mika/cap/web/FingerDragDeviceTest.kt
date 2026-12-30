@@ -91,10 +91,17 @@ class FingerDragDeviceTest {
         kotlinx.coroutines.delay(500)
     }
 
-    private suspend fun touch(down: Long, action: Int, x: Float, y: Float) = withContext(Dispatchers.Main) {
-        val props = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER }
-        val coords = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f }
-        val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, arrayOf(props), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+    private suspend fun touch(down: Long, action: Int, x: Float, y: Float) =
+        touch(down, action, y, 0 to x)
+
+    private suspend fun touch(down: Long, action: Int, y: Float, vararg fingers: Pair<Int, Float>) = withContext(Dispatchers.Main) {
+        val props = fingers.map { (pointerId, _) ->
+            MotionEvent.PointerProperties().apply { id = pointerId; toolType = MotionEvent.TOOL_TYPE_FINGER }
+        }.toTypedArray()
+        val coords = fingers.map { (_, px) ->
+            MotionEvent.PointerCoords().apply { x = px; this.y = y; pressure = 1f; size = 1f }
+        }.toTypedArray()
+        val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, fingers.size, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
         try {
             tab.view.dispatchTouchEvent(e)
         } finally {
@@ -111,6 +118,31 @@ class FingerDragDeviceTest {
         val slid = js("window.slideX").toDouble()
         assertTrue("slider moved $slid css px", slid in 250.0..350.0)
         assertEquals("true", js("window.slideDone"))
+    }
+
+    @Test
+    fun secondFingerCannotTakeOverAnActiveMouseDrag() {
+        open()
+        val (x, y, k) = knob()
+        runBlocking {
+            val down = SystemClock.uptimeMillis()
+            touch(down, MotionEvent.ACTION_DOWN, y, 3 to x)
+            kotlinx.coroutines.delay(150)
+            touch(down, MotionEvent.ACTION_MOVE, y, 3 to x + 120 * k)
+            // 后按下的手指排在索引 0，原来拖动的手指移到索引 1，随后先抬起。
+            val other = 5 to x + 390 * k
+            touch(down, MotionEvent.ACTION_POINTER_DOWN, y, other, 3 to x + 120 * k)
+            touch(down, MotionEvent.ACTION_MOVE, y, other, 3 to x + 160 * k)
+            val up = MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+            touch(down, up, y, other, 3 to x + 180 * k)
+            touch(down, MotionEvent.ACTION_MOVE, y, 5 to x + 420 * k)
+            touch(down, MotionEvent.ACTION_UP, y, 5 to x + 420 * k)
+            kotlinx.coroutines.delay(500)
+        }
+        val slid = js("window.slideX").toDouble()
+        assertTrue("slider moved $slid css px", slid in 170.0..190.0)
+        assertEquals("true", js("window.slideDone"))
+        assertEquals("1", js("window.mouseDowns"))
     }
 
     @Test

@@ -82,6 +82,7 @@ data class TriggerState(
     val baselineValue: String? = null,
     val baselineAtMs: Long? = null,
     val lastFiredAtMs: Long? = null,
+    val calendarNotBeforeMs: Long? = null,
 ) {
     fun withoutConditionHistory(): TriggerState = copy(
         lastConditionMet = null, lastValue = null, baselineValue = null, baselineAtMs = null, lastFiredAtMs = null,
@@ -100,7 +101,7 @@ val TriggerDefinition.spec: TriggerSpec
     )
 
 val TriggerDefinition.state: TriggerState
-    get() = TriggerState(nextAtMs, enabled, lastConditionMet, lastValue, baselineValue, baselineAtMs, lastFiredAtMs)
+    get() = TriggerState(nextAtMs, enabled, lastConditionMet, lastValue, baselineValue, baselineAtMs, lastFiredAtMs, calendarNotBeforeMs)
 
 fun TriggerDefinition.withSpec(spec: TriggerSpec): TriggerDefinition = copy(
     goal = spec.goal, conditionGoal = spec.conditionGoal, reminderText = spec.reminderText, idleOnly = spec.idleOnly,
@@ -115,7 +116,7 @@ fun TriggerDefinition.withSpec(spec: TriggerSpec): TriggerDefinition = copy(
 fun TriggerDefinition.withState(state: TriggerState): TriggerDefinition = copy(
     nextAtMs = state.nextAtMs, enabled = state.enabled, lastConditionMet = state.lastConditionMet,
     lastValue = state.lastValue, baselineValue = state.baselineValue, baselineAtMs = state.baselineAtMs,
-    lastFiredAtMs = state.lastFiredAtMs,
+    lastFiredAtMs = state.lastFiredAtMs, calendarNotBeforeMs = state.calendarNotBeforeMs,
 )
 
 /**
@@ -123,7 +124,10 @@ fun TriggerDefinition.withState(state: TriggerState): TriggerDefinition = copy(
  * [startAtMs] 非空表示这次编辑定了下次时间(用户改了时间,或排期规则换了要重算);空表示没碰,存储里的下次时间原样保留。
  * [keepsSchedule] 表示编辑没碰排期规则:保存时沿用存储里现有的规则,编辑器开着期间别处改的排期不会被旧表单盖回去。
  */
-data class TriggerEdit(val spec: TriggerSpec, val startAtMs: Long? = null, val keepsSchedule: Boolean = false)
+data class TriggerEdit(
+    val spec: TriggerSpec, val startAtMs: Long? = null, val keepsSchedule: Boolean = false,
+    val calendarNotBeforeMs: Long? = null,
+)
 
 /**
  * 所有编辑的唯一落点,在存储里最新的计划上调用:配置换成新的,运行状态原样保留。状态只在这三条上变:
@@ -137,7 +141,8 @@ fun TriggerDefinition.edited(edit: TriggerEdit, windows: List<TriggerWindow>): T
     val next = if (edit.keepsSchedule) edit.spec.withSchedule(current.schedule) else edit.spec
     var state = state
     edit.startAtMs?.let { at ->
-        state = state.copy(nextAtMs = at, enabled = state.enabled || (at != state.nextAtMs && slotTaken(windows)))
+        state = state.copy(nextAtMs = at, calendarNotBeforeMs = edit.calendarNotBeforeMs,
+            enabled = state.enabled || (at != state.nextAtMs && slotTaken(windows)))
     }
     if (!next.sameCheckAs(current)) state = state.withoutConditionHistory()
     return withSpec(next).withState(state)

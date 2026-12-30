@@ -21,6 +21,20 @@ class MultiTimePlanTest {
         assertEquals(1, store.claimDue(at("2026-11-10T12:00:00Z")).size)
     }
 
+    @Test fun previewIncludesTheBoundaryOnceWhenCatchingUpAnExpiredCursor() {
+        val now = at("2026-11-09T07:00:00Z")
+        val plan = editedTrigger(newPlanDraft(now).copy(content = "check", repeat = PlanRepeat.Daily,
+            clock = "08:00,20:00", zone = "UTC"), null, "p", "t", now)
+        val morning = at("2026-11-10T08:00:00Z")
+        val evening = at("2026-11-10T20:00:00Z")
+        val tomorrow = at("2026-11-11T08:00:00Z")
+        assertTrue(plan.nextAtMs < morning - 1)
+        assertEquals(listOf(morning, evening), upcoming(plan, morning - 1, 2))
+        assertEquals(listOf(morning, evening, tomorrow), upcoming(plan, morning, 3))
+        assertEquals(listOf(evening, tomorrow), upcoming(plan, morning + 1, 2))
+        assertEquals(listOf(evening, tomorrow), upcoming(plan.copy(nextAtMs = evening), morning, 2))
+    }
+
     @Test fun daylightSavingGapDoesNotDispatchTheSameInstantTwice() {
         val now = at("2026-03-08T06:00:00Z")
         val clocks = listOf("02:30", "03:30")

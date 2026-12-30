@@ -14,6 +14,9 @@ import com.wangzan101.mika.core.learn.replay.RouteChoice
 import com.wangzan101.mika.core.learn.replay.RouteMatcher
 import com.wangzan101.mika.core.learn.replay.RouteStore
 import com.wangzan101.mika.core.model.usage.RunUsageTally
+import com.wangzan101.mika.core.net.MOCK_LOOPBACK
+import com.wangzan101.mika.core.net.loopbackUrl
+import com.wangzan101.mika.core.net.startOnLoopback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -57,7 +60,7 @@ class GoogleDecisionModelTest {
     private val key = "AIzaSy-test-google-decision-key"
 
     @Before fun start() {
-        server.start()
+        server.startOnLoopback()
     }
 
     @After fun stop() {
@@ -75,7 +78,7 @@ class GoogleDecisionModelTest {
         onUsage: (Usage?, Int) -> Unit = { _, _ -> },
     ): GoogleDecisionModel {
         clients += http
-        return GoogleDecisionModel(server.url(path).toString(), key, model, http, onUsage)
+        return GoogleDecisionModel(server.loopbackUrl(path).toString(), key, model, http, onUsage)
     }
 
     private fun choiceResponse(extra: String = "", applicability: String = "") = """{
@@ -286,11 +289,11 @@ class GoogleDecisionModelTest {
             noSecrets(error)
         }
         for (badKey in listOf("", "   ", "$key\nX-Injected: private-request-body", "bad key")) {
-            val error = failure { GoogleDecisionModel(server.url("/v1beta/decisions").toString(), badKey) }
+            val error = failure { GoogleDecisionModel(server.loopbackUrl("/v1beta/decisions").toString(), badKey) }
             assertTrue(error is DecisionError.InvalidRequest)
             noSecrets(error)
         }
-        val blankModelError = failure { GoogleDecisionModel(server.url("/v1beta/decisions").toString(), key, " ") }
+        val blankModelError = failure { GoogleDecisionModel(server.loopbackUrl("/v1beta/decisions").toString(), key, " ") }
         assertTrue(blankModelError is DecisionError.InvalidRequest)
         assertEquals(0, server.requestCount)
     }
@@ -308,7 +311,7 @@ class GoogleDecisionModelTest {
             }
             noSecrets(error)
         }
-        server.enqueue(MockResponse().setResponseCode(307).addHeader("Location", server.url("/redirected")))
+        server.enqueue(MockResponse().setResponseCode(307).addHeader("Location", server.loopbackUrl("/redirected")))
         val redirectError = failure { decision.choose(state, "Choose", options, null) }
         assertEquals(307, (redirectError as DecisionError.Http).status)
         assertEquals(7, server.requestCount)
@@ -337,7 +340,7 @@ class GoogleDecisionModelTest {
         val rejected = mutableListOf<Pair<String, Int>>()
         val client = OkHttpClient().also { clients += it }
         val decision = GoogleDecisionModel(
-            server.url("/v1beta/decisions").toString(), key, DecisionConfig.GOOGLE_MODEL, client,
+            server.loopbackUrl("/v1beta/decisions").toString(), key, DecisionConfig.GOOGLE_MODEL, client,
             keySupplier = { if (seen++ == 0) "AIza-bad" else "AIza-good" },
             keyLedger = { bad, _, status -> rejected += bad to status },
         )
@@ -361,7 +364,7 @@ class GoogleDecisionModelTest {
         var seen = 0
         val client = OkHttpClient().also { clients += it }
         return GoogleDecisionModel(
-            server.url("/v1beta/decisions").toString(), key, DecisionConfig.GOOGLE_MODEL, client,
+            server.loopbackUrl("/v1beta/decisions").toString(), key, DecisionConfig.GOOGLE_MODEL, client,
             keySupplier = { if (seen++ == 0) "AIza-first" else "AIza-second" },
             keyLedger = { bad, _, status -> rejected += bad to status },
         )
@@ -455,7 +458,7 @@ class GoogleDecisionModelTest {
     @Test fun preservesHttpProxyBoundsTimeoutAndPropagatesCancellation() = runBlocking {
         enqueue(choiceResponse())
         val proxyHttp = OkHttpClient.Builder()
-            .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(server.hostName, server.port)))
+            .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(MOCK_LOOPBACK, server.port)))
             .build().also(clients::add)
         val proxied = GoogleDecisionModel("http://127.0.0.2:8123/v1beta/decisions", key, DecisionConfig.GOOGLE_MODEL, proxyHttp)
         assertEquals("open", proxied.choose(state, "Choose", options, null).choice)

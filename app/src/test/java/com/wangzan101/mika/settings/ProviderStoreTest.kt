@@ -1637,10 +1637,12 @@ class ProviderStoreTest {
             assertTrue(body, body.contains("\"tools\"") && body.contains("get_time"))
             assertFalse("Chat Completions 不给回复上限", body.contains("max_tokens"))
 
+            // 没说是哪个字段:去掉可选字段再试一次,仍失败就报最初的错
             server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(400).setBody("""{"error":{"type":"MissingSessionID"}}"""))
+            server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(400).setBody("""{"error":{"type":"Other"}}"""))
             val e = s.probe(ProviderConfig.Kind.OpenAiCompat, url, "sk", null, "m", null, none) as ProbeResult.Failed
             assertTrue(e.error.message.orEmpty(), e.error.message.orEmpty().contains("MissingSessionID"))
-            assertNull(server.takeRequest().getHeader("x-test-session"))
+            repeat(2) { assertNull(server.takeRequest().getHeader("x-test-session")) }
 
             // Responses 不给回复上限;回了函数调用就算通过
             server.enqueue(okhttp3.mockwebserver.MockResponse().setHeader("Content-Type", "text/event-stream").setBody(

@@ -205,6 +205,30 @@ class TriggerEngineTest {
         assertEquals("2026-03-08T13:00:00Z", Instant.ofEpochMilli(second).toString())
     }
 
+    @Test fun rezoneDoesNotPullAnExistingDeferredCalendarPlanForwardByWeeks() {
+        val store = MemoryTriggerStore()
+        val first = Instant.parse("2027-02-01T01:00:00Z").toEpochMilli()
+        val now = Instant.parse("2027-01-01T02:00:00Z").toEpochMilli()
+        store.upsert(TriggerDefinition("local", "t", "do", first,
+            calendarTime = "09:00", calendarZone = "Asia/Shanghai"))
+        TriggerEngine(store, {}) { _, _ -> }.rezone(now, "Asia/Shanghai", ZoneId.of("Asia/Tokyo"))
+        assertEquals(Instant.parse("2027-02-02T00:00:00Z").toEpochMilli(), store.get("local")!!.nextAtMs)
+    }
+
+    @Test fun repeatedZoneChangesUseTheOriginalLowerBoundIncludingAnExactMatch() {
+        val now = Instant.parse("2027-01-01T02:00:00Z").toEpochMilli()
+        val first = Instant.parse("2027-02-01T00:00:00Z").toEpochMilli()
+        val store = MemoryTriggerStore()
+        store.upsert(TriggerDefinition("local", "t", "do", first + 3_600_000,
+            calendarTime = "09:00", calendarZone = "Asia/Shanghai", calendarNotBeforeMs = first))
+        val engine = TriggerEngine(store, {}) { _, _ -> }
+        engine.rezone(now, "Asia/Shanghai", ZoneId.of("America/New_York"))
+        engine.rezone(now, "America/New_York", ZoneId.of("Asia/Tokyo"))
+        assertEquals(first, store.get("local")!!.nextAtMs)
+        store.claimDue(first)
+        assertEquals(null, store.get("local")!!.calendarNotBeforeMs)
+    }
+
     @Test fun rezoneMovesFollowingLocalTimePlansToTheNewZone() {
         val store = MemoryTriggerStore()
         val created = Instant.parse("2026-11-01T01:00:00Z").toEpochMilli()

@@ -18,7 +18,7 @@
     <string name="task_fail_illegal_header">يحتوي مفتاح API على أحرف غير صالحة. في الإعدادات › النموذج، الصق المفتاح وحده دون ملاحظات أو أسطر جديدة أو رموز تعبيرية.</string>
     <string name="task_fail_quota">نفدت حصة حساب النموذج. تحقق من رصيد حسابك لدى المزوّد أو من خطتك.</string>
     <string name="task_fail_proactive_budget">بلغت قراءة الإشعارات ميزانية اليوم. تُستعاد تلقائيًا عند تغيّر التاريخ المحلي.</string>
-    <string name="task_fail_check_generic">تحقق من اسم النموذج و Base URL في الإعدادات › النموذج.</string>
+    <string name="task_fail_check_generic">تحقق من اسم النموذج وعنوان URL الأساسي في الإعدادات › النموذج.</string>
     <string name="task_fail_check_named">في الإعدادات › النموذج، تحقق من اسم النموذج (استخدم المعرّف الكامل؛ في Gemini يشبه gemini-flash-latest) أو انتقل إلى الإعداد المسبق المطابق.</string>
     <string name="task_fail_not_found_said_named">عند استدعاء النموذج «%1$s» ردّ الخادم: %2$s. قد يكون اسم النموذج خاطئًا أو الخدمة غير متاحة مؤقتًا. %3$s</string>
     <string name="task_fail_not_found_said">ردّ الخادم: %1$s. قد يكون اسم النموذج خاطئًا أو الخدمة غير متاحة مؤقتًا. %2$s</string>
@@ -32,7 +32,7 @@
     <string name="task_fail_effort_rejected">لا يقبل النموذج مستوى التفكير المحدد. ردّ الخادم: %1$s. في الإعدادات › النموذج، اجعل مستوى التفكير افتراضيًا أو مستوى يدعمه الخادم.</string>
     <string name="task_fail_tier_rejected">لا تقبل OpenAI سرعة الاستجابة المحددة. في الإعدادات › النموذج، افتح هذا النموذج واجعل سرعة الاستجابة افتراضية أو مستوى متاحًا آخر.</string>
     <string name="task_fail_tier_rejected_detail">لا تقبل OpenAI سرعة الاستجابة المحددة. ردّ الخادم: %1$s. في الإعدادات › النموذج، افتح هذا النموذج واجعل سرعة الاستجابة افتراضية أو مستوى متاحًا آخر.</string>
-    <string name="task_fail_network">تعذّر الاتصال بخدمة النموذج حتى بعد إعادة المحاولة. تحقق من الشبكة و Base URL.</string>
+    <string name="task_fail_network">تعذّر الاتصال بخدمة النموذج حتى بعد إعادة المحاولة. تحقق من الشبكة وعنوان URL الأساسي.</string>
     <string name="task_fail_proxy_unreachable">تعذّر الوصول إلى وكيل الشبكة، أو لم يمرّر الوكيل هذا الطلب، حتى بعد إعادة المحاولة. تحقق من أن الوكيل يعمل وأن العنوان والمنفذ في الإعدادات › متقدم › وكيل الشبكة صحيحان؛ وامسحه إن لم تكن بحاجة إليه.</string>
     <string name="task_fail_proxy_auth">رفض وكيل الشبكة اسم المستخدم أو كلمة المرور (HTTP 407). تحقق من اسم المستخدم وكلمة المرور في عنوان الوكيل ضمن الإعدادات › متقدم › وكيل الشبكة.</string>
     <string name="task_fail_server">حدث خطأ في خدمة النموذج (HTTP %1$d). حاول مجددًا لاحقًا.</string>
@@ -41,7 +41,7 @@
     <string name="task_fail_bad_response_head">أعاد النموذج محتوى تعذّر تحليله</string>
     <string name="task_fail_bad_response_head_detail">أعاد النموذج محتوى تعذّر تحليله: %1$s</string>
     <string name="task_fail_bad_response_stream">%1$s. حدث هذا في منتصف الرد المتدفق للنموذج واستمر بعد إعادة المحاولة؛ على الأرجح لدى الوسيط أو المزوّد مشكلة مؤقتة. حاول لاحقًا أو استخدم نموذجًا آخر.</string>
-    <string name="task_fail_bad_response_config">%1$s. تحقق من تطابق Base URL ونوع الواجهة.</string>
+    <string name="task_fail_bad_response_config">%1$s. تحقق من تطابق عنوان URL الأساسي ونوع الواجهة.</string>
     <string name="task_fail_chatgpt_limit">نفد حد استخدام ChatGPT؛ حاول لاحقًا. يمكنك رؤية الاستخدام في إعدادات ChatGPT / الاستخدام (chatgpt.com/settings/usage). حصة Plus لكل 5 ساعات مشتركة مع التطبيقات الأخرى التي سُجّل الدخول إليها بـ ChatGPT. يمكنك أيضًا التبديل إلى نموذج آخر مؤقتًا.</string>
     <string name="task_fail_chatgpt_not_eligible">لا يمكن لهذا الحساب استخدام حصة ChatGPT في تطبيقات أخرى (يلزم Go / Plus / Pro / Business، ويجب أن تسمح منطقتك وإعدادات الحساب بذلك). يمكنك استخدام نموذج آخر. في ChatGPT Business يجب أيضًا أن يسمح مسؤول مساحة العمل باستخدام الخطة في التطبيقات الأخرى (لوحة الإدارة › External access).</string>
     <string name="task_fail_chatgpt_not_eligible_detail">لا يمكن لهذا الحساب استخدام حصة ChatGPT في تطبيقات أخرى (يلزم Go / Plus / Pro / Business، ويجب أن تسمح منطقتك وإعدادات الحساب بذلك). أفاد الخادم: %1$s. يمكنك استخدام نموذج آخر. في ChatGPT Business يجب أيضًا أن يسمح مسؤول مساحة العمل باستخدام الخطة في التطبيقات الأخرى (لوحة الإدارة › External access).</string>
@@ -50,8 +50,8 @@
     <string name="task_fail_plan_not_allowed_detail">لا تسمح خطة اشتراكك في %1$s باستخدام هذه الواجهة (HTTP 403). أفاد الخادم: %2$s. استخدم مفتاح API من %1$s، أو اختر نموذجًا آخر في الإعدادات › النموذج.</string>
     <string name="task_fail_chain">%1$s جرّبت هذه المهمة كل النماذج في سلسلة الاحتياط وفشلت جميعها: %2$s.</string>
     <string name="task_fail_chain_link">«%1$s» %2$s</string>
-    <string name="task_fail_group_unavailable">لا يوجد نموذج متاح في مجموعة النماذج «%1$s». تحقق في الإعدادات › النموذج من تفعيل الأعضاء وملاءمة قدراتهم، أو حاول لاحقًا.</string>
-    <string name="task_fail_group_unavailable_detail">لا يوجد نموذج متاح في مجموعة النماذج «%1$s» (%2$s). تحقق في الإعدادات › النموذج من تفعيل الأعضاء وملاءمة قدراتهم، أو حاول لاحقًا.</string>
+    <string name="task_fail_group_unavailable">لا يوجد نموذج متاح في مجموعة النماذج «%1$s». تحقق في الإعدادات › النموذج من تفعيل نماذج المجموعة وملاءمة قدراتها، أو حاول لاحقًا.</string>
+    <string name="task_fail_group_unavailable_detail">لا يوجد نموذج متاح في مجموعة النماذج «%1$s» (%2$s). تحقق في الإعدادات › النموذج من تفعيل نماذج المجموعة وملاءمة قدراتها، أو حاول لاحقًا.</string>
     <string name="task_fail_group_exhausted">بلغت كل نماذج المجموعة «%1$s» حدودها. حاول لاحقًا أو عدّل إعدادات المجموعة.</string>
     <string name="task_fail_group_exhausted_detail">بلغت كل نماذج المجموعة «%1$s» حدودها (%2$s). حاول لاحقًا أو عدّل إعدادات المجموعة.</string>
     <string name="task_fail_cancelled">أُلغيت</string>

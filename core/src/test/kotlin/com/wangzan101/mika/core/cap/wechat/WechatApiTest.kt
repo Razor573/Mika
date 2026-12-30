@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.cap.wechat
 
+import com.wangzan101.mika.core.net.loopbackUrl
+import com.wangzan101.mika.core.net.startOnLoopback
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -9,14 +11,13 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
-import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 class WechatApiTest {
     private fun server(block: (MockWebServer, WechatApi) -> Unit) {
         MockWebServer().use { server ->
-            server.start(InetAddress.getByName("127.0.0.1"), 0)
-            val api = WechatApi(OkHttpClient(), "0.1.35", server.url("/").toString())
+            server.startOnLoopback()
+            val api = WechatApi(OkHttpClient(), "0.1.35", server.loopbackUrl("/").toString())
             block(server, api)
         }
     }
@@ -43,7 +44,7 @@ class WechatApiTest {
               "context_token":"context","item_list":[{"type":1,"text_item":{"text":"打开浏览器"}}]},
               {"message_id":"other","from_user_id":"owner","message_type":1,"item_list":[{"type":3}]}]
         }"""))
-        val updates = api.updates(WechatAccount("token", server.url("/").toString(), "bot", "owner"), "old")
+        val updates = api.updates(WechatAccount("token", server.loopbackUrl("/").toString(), "bot", "owner"), "old")
         assertEquals("next", updates.cursor)
         assertEquals("123456", updates.msgs[0].messageId)
         assertEquals("打开浏览器", updates.msgs[0].userText())
@@ -55,7 +56,7 @@ class WechatApiTest {
 
     @Test fun sendTextUsesDeliveryIdAndContextToken() = server { server, api ->
         server.enqueue(response("""{"ret":0}"""))
-        api.sendText(WechatAccount("token", server.url("/").toString(), "bot", "owner"),
+        api.sendText(WechatAccount("token", server.loopbackUrl("/").toString(), "bot", "owner"),
             "owner", "result:run-1", "完成了", "context")
         val request = server.takeRequest(1, TimeUnit.SECONDS)
         val body = Json.parseToJsonElement(request?.body?.readUtf8().orEmpty()).jsonObject

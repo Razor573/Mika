@@ -37,10 +37,12 @@ val DEEPSEEK_OFF_PEAK_WINDOWS = listOf(
 )
 const val DEEPSEEK_OFF_PEAK_ZONE = "UTC"
 
-private fun localMinuteAt(date: LocalDate, minute: Int, zone: ZoneId): Long = when (minute) {
-    0 -> date.atStartOfDay(zone).toInstant().toEpochMilli()
-    24 * 60 -> date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-    else -> date.atTime(LocalTime.of(minute / 60, minute % 60)).atZone(zone).toInstant().toEpochMilli()
+private fun localMinuteAt(date: LocalDate, minute: Int, zone: ZoneId): Long {
+    val local = date.atStartOfDay().plusMinutes(minute.toLong())
+    // 跳时缺口里的边界取跳时瞬间。直接 atZone 会把缺口里的分钟平移到窗口外。
+    val transition = zone.rules.getTransition(local)
+    if (transition != null && transition.isGap) return transition.instant.toEpochMilli()
+    return local.atZone(zone).toInstant().toEpochMilli()
 }
 
 /** [atMs] 已在窗口内就原样返回，否则返回下一次开窗；开始日属于前一天时也计入跨午夜窗口。 */
@@ -49,7 +51,8 @@ fun nextExecutionWindowAt(windows: List<ExecutionWindow>, zone: String, atMs: Lo
     val zoneId = ZoneId.of(zone)
     val firstDate = Instant.ofEpochMilli(atMs).atZone(zoneId).toLocalDate().minusDays(1)
     var best: Long? = null
-    repeat(11) { offset ->
+    // 从昨天算起，若下一个指定星期的窗口整个被跳过，还要覆盖再下一周。
+    repeat(16) { offset ->
         val openingDate = firstDate.plusDays(offset.toLong())
         for (window in windows) {
             if (window.days.isNotEmpty() && openingDate.dayOfWeek.value !in window.days) continue

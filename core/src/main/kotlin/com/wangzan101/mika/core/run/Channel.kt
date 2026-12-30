@@ -15,7 +15,7 @@ data class ChannelPeer(
     val threadId: String,
     val group: String? = null,
     /**
-     * 群消息触发任务时确定的回复位置:Slack 消息列 ts 或 Discord 原消息 id。只属于这一次回复,不是「对方是谁」的一部分:
+     * 消息触发任务时确定的回复位置:Slack 消息列 ts、Discord 原消息 id 或 Telegram 话题。只属于这一次回复,不是「对方是谁」的一部分:
      * 长期记下、以后反复用的地方(定时计划等)存 [withoutReplyReference],不然以后每次都回到当初那条消息下面。
      */
     val replyReference: String? = null,

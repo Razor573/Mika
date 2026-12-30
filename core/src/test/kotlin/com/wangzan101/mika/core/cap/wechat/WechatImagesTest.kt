@@ -1,5 +1,7 @@
 package com.wangzan101.mika.core.cap.wechat
 
+import com.wangzan101.mika.core.net.loopbackUrl
+import com.wangzan101.mika.core.net.startOnLoopback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -24,7 +26,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
-import java.net.InetAddress
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
@@ -39,12 +40,12 @@ class WechatImagesTest {
 
     private fun server(block: suspend (MockWebServer, WechatApi) -> Unit) = runBlocking {
         MockWebServer().use { server ->
-            server.start(InetAddress.getByName("127.0.0.1"), 0)
-            block(server, WechatApi(OkHttpClient(), "0.1.38", cdnBaseUrl = server.url("/c2c").toString()))
+            server.startOnLoopback()
+            block(server, WechatApi(OkHttpClient(), "0.1.38", cdnBaseUrl = server.loopbackUrl("/c2c").toString()))
         }
     }
 
-    private fun account(server: MockWebServer) = WechatAccount("bot-secret", server.url("/").toString(), "bot", "owner")
+    private fun account(server: MockWebServer) = WechatAccount("bot-secret", server.loopbackUrl("/").toString(), "bot", "owner")
     private fun response(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
     private fun image(key: String? = null, fullUrl: String? = null, hex: String? = null) =
         WechatImage(WechatCdnMedia("download+/=&", key, fullUrl = fullUrl), aesKey = hex)
@@ -120,7 +121,7 @@ class WechatImagesTest {
 
     @Test fun fullUrlWinsAndPlainImagesAreAcceptedBySignature() = server { server, api ->
         server.enqueue(MockResponse().setHeader("Content-Type", "application/octet-stream").setBody(Buffer().write(png)))
-        val downloaded = api.downloadImage(image(fullUrl = server.url("/actual-image?reference=1").toString()))
+        val downloaded = api.downloadImage(image(fullUrl = server.loopbackUrl("/actual-image?reference=1").toString()))
         assertArrayEquals(png, downloaded.bytes)
         assertEquals("/actual-image?reference=1", server.takeRequest(1, TimeUnit.SECONDS)!!.path)
     }
@@ -174,7 +175,7 @@ class WechatImagesTest {
     }
 
     @Test fun uploadUsesTrustedFullUrlAndRequiresDownloadHeader() = server { server, api ->
-        val url = server.url("/direct-upload").toString()
+        val url = server.loopbackUrl("/direct-upload").toString()
         server.enqueue(response("""{"upload_full_url":"$url","upload_param":"ignored"}"""))
         server.enqueue(MockResponse())
         assertEquals("WeChat image upload returned no download reference", expectIo { api.uploadImage(account(server), "owner", png) }.message)
@@ -186,7 +187,7 @@ class WechatImagesTest {
     @Test fun rejectsUntrustedUrlsBeforeAccessingThem() = server { server, api ->
         val urls = listOf("https://evil.example/image", "http://novac2c.cdn.weixin.qq.com/c2c/image",
             "http://127.0.0.1:9/image", "file:///tmp/image",
-            server.url("/image").newBuilder().username("user").build().toString(), server.url("/image#fragment").toString())
+            server.loopbackUrl("/image").newBuilder().username("user").build().toString(), server.loopbackUrl("/image#fragment").toString())
         for (url in urls) expectIo { api.downloadImage(image(fullUrl = url)) }
         assertEquals(0, server.requestCount)
         server.enqueue(response("""{"upload_full_url":"https://evil.example/upload"}"""))
@@ -196,10 +197,10 @@ class WechatImagesTest {
 
     @Test fun neverFollowsCdnOrAuthenticatedUploadRedirects() = server { server, api ->
         MockWebServer().use { destination ->
-            destination.start(InetAddress.getByName("127.0.0.1"), 0)
-            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", destination.url("/stolen")))
+            destination.startOnLoopback()
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", destination.loopbackUrl("/stolen")))
             assertEquals(302, (expectIo { api.downloadImage(image()) } as WechatHttpException).httpCode)
-            server.enqueue(MockResponse().setResponseCode(307).setHeader("Location", destination.url("/stolen")))
+            server.enqueue(MockResponse().setResponseCode(307).setHeader("Location", destination.loopbackUrl("/stolen")))
             assertEquals(307, (expectIo { api.uploadImage(account(server), "owner", png) } as WechatHttpException).httpCode)
             assertEquals(0, destination.requestCount)
         }
@@ -231,9 +232,9 @@ class WechatImagesTest {
 
     @Test fun cancellationStopsDownloadWhileReadingBody() = runBlocking {
         MockWebServer().use { server ->
-            server.start(InetAddress.getByName("127.0.0.1"), 0)
+            server.startOnLoopback()
             val http = OkHttpClient()
-            val api = WechatApi(http, "0.1.38", cdnBaseUrl = server.url("/c2c").toString())
+            val api = WechatApi(http, "0.1.38", cdnBaseUrl = server.loopbackUrl("/c2c").toString())
             server.enqueue(MockResponse().setBody(Buffer().write(png)).throttleBody(1, 1, TimeUnit.SECONDS))
             val work = async(Dispatchers.Default) { api.downloadImage(image()) }
             assertNotNull(server.takeRequest(2, TimeUnit.SECONDS))
@@ -247,9 +248,9 @@ class WechatImagesTest {
 
     @Test fun cancellationStopsUploadReservationWithoutSendingImage() = runBlocking {
         MockWebServer().use { server ->
-            server.start(InetAddress.getByName("127.0.0.1"), 0)
+            server.startOnLoopback()
             val http = OkHttpClient()
-            val api = WechatApi(http, "0.1.38", cdnBaseUrl = server.url("/c2c").toString())
+            val api = WechatApi(http, "0.1.38", cdnBaseUrl = server.loopbackUrl("/c2c").toString())
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val work = async(Dispatchers.Default) { api.uploadImage(account(server), "owner", png) }
             assertNotNull(server.takeRequest(2, TimeUnit.SECONDS))
@@ -264,9 +265,9 @@ class WechatImagesTest {
 
     @Test fun cancellationStopsCdnUploadAfterReservation() = runBlocking {
         MockWebServer().use { server ->
-            server.start(InetAddress.getByName("127.0.0.1"), 0)
+            server.startOnLoopback()
             val http = OkHttpClient()
-            val api = WechatApi(http, "0.1.38", cdnBaseUrl = server.url("/c2c").toString())
+            val api = WechatApi(http, "0.1.38", cdnBaseUrl = server.loopbackUrl("/c2c").toString())
             server.enqueue(response("""{"upload_param":"reserved"}"""))
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
             val work = async(Dispatchers.Default) { api.uploadImage(account(server), "owner", png) }

@@ -91,19 +91,68 @@ internal object PhoneAutomationEngine {
     }
 
     /** 重叠区域按整段顺序合并,同文的两条独立消息仍可保留。 */
-    fun appendPage(accumulated: List<String>, page: List<String>): List<String> {
+    fun appendPage(accumulated: List<String>, page: List<String>, sticky: Set<String> = emptySet()): List<String> {
         if (page.isEmpty()) return accumulated
         val overlap = (minOf(accumulated.size, page.size) downTo 1).firstOrNull { n -> accumulated.takeLast(n) == page.take(n) } ?: 0
-        if (overlap == 0) contentOverlapAppend(accumulated, page)?.let { return it }
+        if (overlap == 0) contentOverlapAppend(accumulated, page, sticky)?.let { return it }
+        if (overlap == 0 && stalled(accumulated.takeLast(page.size + 2), page)) return accumulated
         return accumulated + page.drop(overlap)
     }
 
-    fun prependPage(accumulated: List<String>, page: List<String>): List<String> {
+    fun prependPage(accumulated: List<String>, page: List<String>, sticky: Set<String> = emptySet()): List<String> {
         if (page.isEmpty()) return accumulated
         val overlap = (minOf(accumulated.size, page.size) downTo 1).firstOrNull { n -> page.takeLast(n) == accumulated.take(n) } ?: 0
-        if (overlap == 0) contentOverlapPrepend(accumulated, page)?.let { return it }
+        if (overlap == 0) contentOverlapPrepend(accumulated, page, sticky)?.let { return it }
+        if (overlap == 0 && stalled(accumulated.take(page.size + 2), page)) return accumulated
         return page.dropLast(overlap) + accumulated
     }
+
+    /**
+     * 顶端 / 底端吸附的提示条每屏都在、屏幕位置不变,按位置排进内容行后每屏落在不同行 → 两屏内容行凑不到连续 2 行,整屏重复接上。
+     * 吸附行 = 真的滚动过的每一屏都有、且每屏都在同一高度(差 [STICKY_TOL] 以内)、每屏只出现一次的同文字行。比对重叠时按状态行跳过。
+     * - 只看滚动过的屏:第一屏,加上相对前一屏有别的内容换了位置或进来新内容的屏;这样的屏不到 2 屏(列表短、滚不动、撞底)不认任何吸附行,
+     *   否则两屏同位置的每一行(重复的时间、「已读」、同文字消息)都会被当成吸附行删掉
+     * - 同一屏里出现 2 次以上的文字不算;认出来超过 [MAX_STICKY] 行也不认(吸附条不会这么多)
+     * 只出现在部分屏、或位置跟着滚动走的同文字消息不算。[pages] 每屏一个「文字 → 出现的 top 集合」。
+     */
+    fun stickyLines(pages: List<Map<String, Set<Int>>>): Set<String> {
+        if (pages.size < 2) return emptySet()
+        val loose = fixedLines(pages)
+        val scrolled = pages.filterIndexed { i, p -> i == 0 || moved(pages[i - 1], p, loose) }
+        if (scrolled.size < 2) return emptySet()
+        return fixedLines(scrolled).takeIf { it.size <= MAX_STICKY }.orEmpty()
+    }
+
+    /** 每屏都有、每屏只出现一次、每屏同一高度的文字。 */
+    private fun fixedLines(pages: List<Map<String, Set<Int>>>): Set<String> {
+        val first = pages.first()
+        return first.keys.filterTo(HashSet()) { text ->
+            pages.all { p -> p[text]?.size == 1 } &&
+                first.getValue(text).any { y0 -> pages.all { p -> p[text]?.any { kotlin.math.abs(it - y0) <= STICKY_TOL } == true } }
+        }
+    }
+
+    /** 这一屏相对前一屏有没有往前:除了 [fixed] 以外,有文字是新进来的,或位置跟前一屏不同。 */
+    private fun moved(prev: Map<String, Set<Int>>, page: Map<String, Set<Int>>, fixed: Set<String>): Boolean =
+        page.any { (text, tops) ->
+            text !in fixed && (prev[text]?.let { before -> tops.all { y -> before.any { kotlin.math.abs(it - y) <= STICKY_TOL } } && tops.size == before.size } != true)
+        }
+
+    /** 收完的输出里吸附行只留第一次出现的那一行,后面每屏带进来的同一行去掉。 */
+    fun keepStickyOnce(lines: List<String>, sticky: Set<String>): List<String> {
+        if (sticky.isEmpty()) return lines
+        val seen = HashSet<String>()
+        return lines.filter { l -> val t = l.trim(); t !in sticky || seen.add(t) }
+    }
+
+    private fun status(sticky: Set<String>): (String) -> Boolean = { s -> statusLine(s) || s.trim() in sticky }
+
+    // 页面顶端的大标题栏滚动时收起 / 展开,展开那次列表被往下推:这一屏整屏就是上一屏范围里连续的一段(比如上一屏少了最后一行),
+    // 画面其实没往前。首尾对不上,原规则会把整屏再接一次、内容重复。
+    // 只在上一屏范围([recent]:已收内容靠这一侧的 page.size + 2 行)里找,整屏逐行相同、且非状态行至少 [MIN_STALLED_LINES] 行 → 不加行;
+    // 不在整份已收内容里找(「好的 / 已读 / 10:01」这种短段常撞到很早以前的旧段)。连续没有新内容照旧由「没有新内容」停下。
+    private fun stalled(recent: List<String>, page: List<String>): Boolean =
+        page.count { !statusLine(it) } >= MIN_STALLED_LINES && java.util.Collections.indexOfSubList(recent, page) >= 0
 
     // 聊天室里同一条气泡的「已读」和时间,两屏读出来的先后可能不一样(按纵坐标排,气泡挪了位置就换序),
     // 整行比对找不到重叠 → 第二屏整段接上,中间一段消息出现两次,数条数、找最后一条都会错。
@@ -113,29 +162,34 @@ internal object PhoneAutomationEngine {
         return t.length <= 2 || CLOCK.matches(t)
     }
 
-    private fun contentOverlapAppend(accumulated: List<String>, page: List<String>): List<String>? {
-        val acc = accumulated.filterNot(::statusLine)
-        val idx = page.indices.filterNot { statusLine(page[it]) }
+    private fun contentOverlapAppend(accumulated: List<String>, page: List<String>, sticky: Set<String>): List<String>? {
+        val st = status(sticky)
+        val acc = accumulated.filterNot(st)
+        val idx = page.indices.filterNot { st(page[it]) }
         val keys = idx.map { page[it] }
         val n = (minOf(acc.size, keys.size) downTo MIN_CONTENT_OVERLAP).firstOrNull { acc.takeLast(it) == keys.take(it) } ?: return null
         var cut = idx[n - 1] + 1
         // 只丢上一屏末尾已经有的那几行状态(次序可能不同);「好的」这样的短消息看着也像状态行,上一屏没有就是新内容
-        val seen = accumulated.takeLastWhile(::statusLine).toMutableList()
+        val seen = accumulated.takeLastWhile(st).toMutableList()
         while (cut < page.size && seen.remove(page[cut])) cut++
         return accumulated + page.drop(cut)
     }
 
-    private fun contentOverlapPrepend(accumulated: List<String>, page: List<String>): List<String>? {
-        val acc = accumulated.filterNot(::statusLine)
-        val idx = page.indices.filterNot { statusLine(page[it]) }
+    private fun contentOverlapPrepend(accumulated: List<String>, page: List<String>, sticky: Set<String>): List<String>? {
+        val st = status(sticky)
+        val acc = accumulated.filterNot(st)
+        val idx = page.indices.filterNot { st(page[it]) }
         val keys = idx.map { page[it] }
         val n = (minOf(acc.size, keys.size) downTo MIN_CONTENT_OVERLAP).firstOrNull { keys.takeLast(it) == acc.take(it) } ?: return null
         var cut = idx[keys.size - n]
-        val seen = accumulated.takeWhile(::statusLine).toMutableList()
+        val seen = accumulated.takeWhile(st).toMutableList()
         while (cut > 0 && seen.remove(page[cut - 1])) cut--
         return page.take(cut) + accumulated
     }
 
     private val CLOCK = Regex("""\d{1,2}:\d{2}""")
+    private const val STICKY_TOL = 8
+    private const val MAX_STICKY = 3
     private const val MIN_CONTENT_OVERLAP = 2
+    private const val MIN_STALLED_LINES = 3
 }

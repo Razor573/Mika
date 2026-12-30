@@ -68,6 +68,46 @@ class ScheduleTaskTest {
         assertTrue(admin.plan.idleOnly)
     }
 
+    @Test fun removingTheWindowReschedulesADueCalendarPlan() = runBlocking {
+        val now = System.currentTimeMillis()
+        val due = now / 60_000 * 60_000 - 30 * 60_000
+        val clock = java.time.Instant.ofEpochMilli(due).atZone(java.time.ZoneOffset.UTC).toLocalTime()
+        val window = customExecutionWindow(formatPlanClock(clock.plusHours(1)), formatPlanClock(clock.plusHours(2)))
+        val admin = EditingAdmin(TriggerDefinition(
+            "plan", "conversation", "check", due, calendarTime = formatPlanClock(clock), calendarZone = "UTC",
+            executionWindowZone = "UTC", executionWindows = listOf(window),
+        ))
+        assertTrue(admin.plan.executionAtOrAfter(now) > now)
+
+        val result = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleAdmin = admin)
+            .execute(Part.ToolCall("e", "schedule_task",
+                """{"op":"edit","triggerId":"plan","executionWindow":"anytime"}"""), ActionPass())
+
+        assertEquals("true", result.content["changed"].toString())
+        assertTrue(admin.plan.executionWindows.isEmpty())
+        assertEquals(due + 24 * 60 * 60_000L, admin.plan.nextAtMs)
+    }
+
+    @Test fun windowEditsKeepAFutureCalendarStartAndContentEditsKeepAPendingRun() = runBlocking {
+        val first = java.time.Instant.parse("2099-01-01T00:00:00Z").toEpochMilli()
+        val admin = EditingAdmin(TriggerDefinition(
+            "plan", "conversation", "check", first, calendarTime = "08:00", calendarZone = "Asia/Shanghai",
+            executionWindowZone = "UTC", executionWindows = listOf(customExecutionWindow("01:00", "02:00")),
+        ))
+        val tools = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleAdmin = admin)
+        tools.execute(Part.ToolCall("e", "schedule_task",
+            """{"op":"edit","triggerId":"plan","executionZone":"America/New_York"}"""), ActionPass())
+        assertEquals("America/New_York", admin.plan.executionWindowZone)
+        assertEquals(first, admin.plan.nextAtMs)
+
+        val pending = java.time.Instant.parse("2020-01-01T00:00:00Z").toEpochMilli()
+        admin.plan = admin.plan.copy(nextAtMs = pending)
+        tools.execute(Part.ToolCall("e2", "schedule_task",
+            """{"op":"edit","triggerId":"plan","goal":"new goal"}"""), ActionPass())
+        assertEquals("new goal", admin.plan.goal)
+        assertEquals(pending, admin.plan.nextAtMs)
+    }
+
     @Test fun modelEditCanMoveADelayedCalendarStartEarlier() = runBlocking {
         var saved: TriggerDefinition? = null
         val create = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleTrigger = { saved = it; Scheduled(true) })
@@ -76,6 +116,7 @@ class ScheduleTaskTest {
         assertEquals("true", created.content["scheduled"].toString())
         val plan = checkNotNull(saved)
         assertEquals(java.time.Instant.parse("2099-01-08T08:00:00Z").toEpochMilli(), plan.nextAtMs)
+        assertEquals(plan.nextAtMs, plan.calendarNotBeforeMs)
 
         val admin = EditingAdmin(plan)
         val result = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleAdmin = admin)
@@ -84,6 +125,7 @@ class ScheduleTaskTest {
 
         assertEquals("true", result.content["changed"].toString())
         assertEquals(java.time.Instant.parse("2099-01-01T08:00:00Z").toEpochMilli(), admin.plan.nextAtMs)
+        assertEquals(admin.plan.nextAtMs, admin.plan.calendarNotBeforeMs)
     }
 
     @Test fun editingAnExpiredDisabledOneShotDoesNotResumeOrRescheduleIt() = runBlocking {

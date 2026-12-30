@@ -9,13 +9,13 @@
     <string name="calls_voice_delete">حذف الإعداد</string>
     <string name="calls_voice_delete_confirm">هل تريد حذف %1$s وبيانات الاعتماد المحفوظة على الجهاز؟ لن تُحذف سجلات المكالمات.</string>
     <string name="calls_voice_test">اختبار الاتصال</string>
-    <string name="calls_voice_testing">جارٍ الاختبار…</string>
-    <string name="calls_voice_add">إضافة إعداد صوت فوري</string>
+    <string name="calls_voice_testing">جاري الاختبار…</string>
+    <string name="calls_voice_add">إضافة إعداد للصوت الفوري</string>
     <string name="calls_voice_edit">تعديل إعداد الصوت الفوري</string>
     <string name="calls_voice_name">اسم الإعداد</string>
     <string name="calls_voice_endpoint">عنوان نقطة النهاية (wss)</string>
-    <string name="calls_voice_model">نموذج الحوار الفوري</string>
+    <string name="calls_voice_model">نموذج الحوار الصوتي الفوري</string>
     <string name="calls_voice_default_name">الصوت الفوري الافتراضي</string>
     <string name="calls_voice_protocol">صوت فوري متكامل: تتولى خدمة واحدة التعرف والحوار والنطق.</string>
-    <string name="calls_voice_credentials_keep">اترك الحقل فارغًا للاحتفاظ ببيانات الاعتماد المحفوظة. ستؤدي البيانات الجديدة إلى استبدال القديمة وإعادة الاختبار.</string>
+    <string name="calls_voice_credentials_keep">اترك الحقل فارغًا للإبقاء على بيانات الاعتماد المحفوظة. إذا أدخلت بيانات جديدة فستحل محلها، وسيلزم اختبار الاتصال من جديد.</string>
 </resources>
