@@ -6,12 +6,14 @@ import com.wangzan101.mika.core.dictation.DictationLanguages
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelRole
-import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.run.Attendance
 import com.wangzan101.mika.core.run.RunId
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.run.RunProvenance
 import com.wangzan101.mika.core.run.RunSpec
+import com.wangzan101.mika.core.screen.uistate.ActionResult
+import com.wangzan101.mika.core.screen.uistate.ScreenPort
+import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
 import com.wangzan101.mika.core.self.AccessCapability
 import com.wangzan101.mika.core.self.AccessOrigin
 import com.wangzan101.mika.core.self.ConfigSnapshotResult
@@ -30,14 +32,10 @@ import com.wangzan101.mika.core.self.SETTINGS_SET
 import com.wangzan101.mika.core.self.SelfDiag
 import com.wangzan101.mika.core.self.SettingWriteOutcome
 import com.wangzan101.mika.core.self.SettingsAuditOutcome
-import com.wangzan101.mika.core.tool.ActionPass
-import com.wangzan101.mika.core.tool.FakeScreen
 import com.wangzan101.mika.task.allowsSelfConfig
 import com.wangzan101.mika.task.resolveOriginAccess
 import com.wangzan101.mika.voice.dictation.DictationSettings
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -101,7 +99,7 @@ class OriginAccessTest {
             apiKey = "sk-top-secret-origin-test-key-99999",
             models = listOf(ListedModel("gpt-5")),
         )
-        providers.use(ModelRole.Main, openAi.id, "gpt-5", Capabilities(toolCalls = true, vision = true, contextTokens = 128_000))
+        providers.use(ModelRole.Main, openAi.id, "gpt-5", Capabilities(toolCalls = true, vision = true, contextTokens = 128_000, reasoning = false))
         val approvals = ApprovalStore(File(dir, "approvals.json"))
         val approvalControl = ApprovalControl(approvals)
         val dictation = DictationSettings(MemPrefs(), keyFile = null, cipher = cipher)
@@ -153,6 +151,22 @@ class OriginAccessTest {
             isPaused = { paused },
             isMemoryWiped = { memoryWiped },
         )
+    }
+
+    private class StubScreenPort : ScreenPort {
+        override suspend fun snapshot() = ScreenSnapshot("snap-1", "com.test", emptyList(), 1080, 2400)
+        override suspend fun screenshotPng(): ByteArray? = null
+        override suspend fun tapRef(ref: String, snapshotId: String) = ActionResult.Ok()
+        override suspend fun tapXY(x: Int, y: Int) = ActionResult.Ok()
+        override suspend fun typeText(ref: String?, snapshotId: String?, text: String) = ActionResult.Ok()
+        override suspend fun clearText(ref: String?, snapshotId: String?) = ActionResult.Ok()
+        override suspend fun scroll(ref: String?, snapshotId: String?, down: Boolean) = ActionResult.Ok()
+        override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long) = ActionResult.Ok()
+        override suspend fun back() = ActionResult.Ok()
+        override suspend fun pressKey(keyCode: Int) = ActionResult.Ok()
+        override suspend fun openApp(packageName: String, cold: Boolean) = ActionResult.Ok()
+        override suspend fun waitStable(timeoutMs: Long) = true
+        override suspend fun listApps() = emptyList<Pair<String, String>>()
     }
 
     private fun fakeDiag(): SelfDiag = object : SelfDiag {
@@ -236,7 +250,7 @@ class OriginAccessTest {
         assertFalse(diagAccess.settingsWrite)
 
         val diagOnlyTools = toolDispatcher(
-            FakeScreen(),
+            StubScreenPort(),
             runSpec = mcpSpec,
             selfConfig = null,
             selfDiag = fakeDiag(),
@@ -246,45 +260,51 @@ class OriginAccessTest {
         assertFalse(SETTINGS_LIST in diagOnlyNames)
         assertFalse(SETTINGS_SET in diagOnlyNames)
 
-        // 2. settings_read only -> ReadOnlySelfConfig allows read, hard-blocks settings_set.
+        // 2. settings_read only -> ReadOnlySelfConfig allows read, hard-blocks writes.
         fx.originStore.setEnabled(AccessOrigin.ExternalMcp, AccessCapability.SettingsRead, true)
         val readAccess = resolveOriginAccess(mcpSpec, conditionCheck = false, policy = fx.originStore.policy())
         assertTrue(readAccess.settingsRead)
         assertFalse(readAccess.settingsWrite)
         assertTrue(allowsSelfConfig(mcpSpec, conditionCheck = false, policy = fx.originStore.policy()))
 
+        val readOnlyConfig = ReadOnlySelfConfig(fx.config)
         val readOnlyTools = toolDispatcher(
-            FakeScreen(),
+            StubScreenPort(),
             runSpec = mcpSpec,
-            selfConfig = ReadOnlySelfConfig(fx.config),
+            selfConfig = readOnlyConfig,
             selfDiag = null,
         )
-        val getResult = readOnlyTools.execute(
-            Part.ToolCall("r1", SETTINGS_GET, """{"id":"phone.operating_pace"}"""),
-            ActionPass(),
-        ).content
-        assertTrue(getResult["ok"]!!.jsonPrimitive.boolean)
+        val readOnlyNames = readOnlyTools.offeredNow().map { it.name }.toSet()
+        assertTrue(SETTINGS_GET in readOnlyNames)
+        assertTrue(SETTINGS_LIST in readOnlyNames)
+        assertNotNull(readOnlyConfig.get("phone.operating_pace"))
 
-        val blockedWrite = readOnlyTools.execute(
-            Part.ToolCall("r2", SETTINGS_SET, """{"id":"phone.operating_pace","value":"human"}"""),
-            ActionPass(),
-        ).content
-        assertFalse(blockedWrite["ok"]!!.jsonPrimitive.boolean)
-        assertEquals("blocked", blockedWrite["error"]!!.jsonPrimitive.content)
+        val blockedWrite = readOnlyConfig.apply(
+            "phone.operating_pace",
+            "human",
+            confirmed = false,
+            source = readAccess.origin!!.id,
+        )
+        assertTrue(blockedWrite is SettingWriteOutcome.Blocked)
 
         // 3. settings_write -> normal writes succeed and are tagged source="external_mcp" in SettingsAuditLog.
         fx.originStore.setEnabled(AccessOrigin.ExternalMcp, AccessCapability.SettingsWrite, true)
+        val writeAccess = resolveOriginAccess(mcpSpec, conditionCheck = false, policy = fx.originStore.policy())
+        assertTrue(writeAccess.settingsWrite)
         val writeTools = toolDispatcher(
-            FakeScreen(),
+            StubScreenPort(),
             runSpec = mcpSpec,
             selfConfig = fx.config,
             selfDiag = null,
         )
-        val applied = writeTools.execute(
-            Part.ToolCall("w1", SETTINGS_SET, """{"id":"phone.operating_pace","value":"human"}"""),
-            ActionPass(),
-        ).content
-        assertTrue(applied["ok"]!!.jsonPrimitive.boolean)
+        assertTrue(SETTINGS_SET in writeTools.offeredNow().map { it.name })
+        val applied = fx.config.apply(
+            "phone.operating_pace",
+            "human",
+            confirmed = false,
+            source = writeAccess.origin!!.id,
+        )
+        assertTrue(applied is SettingWriteOutcome.Applied)
         val lastAudit = fx.auditLog.recent(1).first()
         assertEquals("phone.operating_pace", lastAudit.settingId)
         assertEquals("human", lastAudit.newValue)

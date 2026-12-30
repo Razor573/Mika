@@ -80,7 +80,7 @@ class DictationSettingsAndControllerTest {
         assertEquals(8_000L, ds.cloudTimeoutMs)
         assertEquals("vertex", ds.cleanupProvider)
         assertTrue(ds.autoDetectLanguage)
-        assertEquals(listOf("az", "en", "ru", "es"), ds.selectedLanguages)
+        assertEquals(listOf("az", "en", "ru", "es"), ds.state.value.selectedLanguages)
         assertEquals("az,en,ru,es", ds.languages)
         assertTrue(ds.reviewBeforeSend)
         assertFalse(ds.autoSend)
@@ -133,7 +133,7 @@ class DictationSettingsAndControllerTest {
         assertEquals("off", ds.cleanupProvider)
         assertFalse(prefs.contains("cleanup_level"))
         assertTrue(ds.autoDetectLanguage)
-        assertEquals(listOf("az", "en", "ru", "es"), ds.selectedLanguages)
+        assertEquals(listOf("az", "en", "ru", "es"), ds.state.value.selectedLanguages)
         assertEquals("az,en,ru,es", ds.languages)
 
         // Switching back stays vertex on subsequent loads
@@ -158,16 +158,16 @@ class DictationSettingsAndControllerTest {
         val ds = newDictationSettings(prefs)
         ds.autoDetectLanguage = false
         ds.setSelectedLanguages(listOf("EN", "az", "en", "not-a-lang"))
-        assertEquals(listOf("en", "az"), ds.selectedLanguages)
+        assertEquals(listOf("en", "az"), ds.state.value.selectedLanguages)
         assertEquals("en,az", ds.languages)
 
         val reloaded = newDictationSettings(prefs)
         assertFalse(reloaded.autoDetectLanguage)
-        assertEquals(listOf("en", "az"), reloaded.selectedLanguages)
+        assertEquals(listOf("en", "az"), reloaded.state.value.selectedLanguages)
         assertEquals("en,az", reloaded.languages)
 
         reloaded.languages = "ru, es"
-        assertEquals(listOf("ru", "es"), reloaded.selectedLanguages)
+        assertEquals(listOf("ru", "es"), reloaded.state.value.selectedLanguages)
     }
 
     @Test
