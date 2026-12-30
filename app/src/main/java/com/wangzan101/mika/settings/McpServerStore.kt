@@ -496,16 +496,22 @@ class McpServerStore(
                 val spec = config.presetSnapshot?.packageSpec
                 val snapshotCommand = resolved?.argv?.joinToString(" ")?.trim().orEmpty()
                 val editedCommand = config.command.trim()
+                val isEdited = resolved != null && editedCommand.isNotEmpty() && editedCommand != snapshotCommand
                 val baseArgv = when {
                     resolved == null -> parseStdioCommand(config.command)
-                    editedCommand.isNotEmpty() && editedCommand != snapshotCommand -> parseStdioCommand(editedCommand)
+                    isEdited -> parseStdioCommand(editedCommand)
                     else -> resolved.argv
                 }
                 val (composedArgv, packageEnv) = if (spec != null) {
                     val provisioner = packageProvisioner
                         ?: throw SandboxError("mcp_package_unavailable", "Package installation is not available on this device.", recoverable = true)
                     val prepared = provisioner.preparePackage(workspace, spec, packageConsent.accepted(spec))
-                    composeArgv(prepared.prefix, baseArgv) to prepared.environment
+                    val finalArgv = if (!isEdited || baseArgv.firstOrNull() == resolved?.argv?.firstOrNull()) {
+                        composeArgv(prepared.prefix, baseArgv)
+                    } else {
+                        baseArgv
+                    }
+                    finalArgv to prepared.environment
                 } else {
                     baseArgv to emptyMap()
                 }

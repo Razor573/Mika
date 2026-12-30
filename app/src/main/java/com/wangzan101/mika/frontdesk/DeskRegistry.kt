@@ -76,6 +76,7 @@ class DeskRegistry(
             projectOf = app.workspaceResolver::projectIdOf,
             closing = app.taskState.closing,
             appLabel = { ConfirmationNotifier.appLabel(app, it) },
+            startWithProvenance = { words, child, brief, provenance -> TaskService.start(app, words, child, brief = brief, provenance = provenance) },
         ),
         DeskNotifier(app.conversations) { DeskNotifier.post(app, it) },
         AppDeskMemory(

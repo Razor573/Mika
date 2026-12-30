@@ -35,6 +35,24 @@ class McpStdioSanitizerTest {
         assertTrue("secret must never enter argv", sanitized.none { it.contains("super-secret-pass") })
     }
 
+    @Test fun editedCustomCommandsUnderPresetIdsAreNotClobbered() {
+        val customEverything = listOf("node", "/workspace/my-server.js", "--flag")
+        assertEquals(
+            customEverything,
+            McpStdioSanitizer.sanitizeArgv("everything", customEverything),
+        )
+
+        val customPostgres = listOf("/usr/local/bin/my-pg-wrapper")
+        assertEquals(
+            customPostgres,
+            McpStdioSanitizer.sanitizeArgv(
+                "postgres",
+                customPostgres,
+                mapOf("DATABASE_URL" to "postgresql://user:pass@host/db"),
+            ),
+        )
+    }
+
     @Test fun mergeEnvironmentPreservesAndPrependsPythonPath() {
         val merged = McpStdioSanitizer.mergeEnvironment(
             packageEnv = mapOf("PYTHONPATH" to "/opt/mika/mcp-cache/pypi-fetch/lib/python3.12/site-packages"),

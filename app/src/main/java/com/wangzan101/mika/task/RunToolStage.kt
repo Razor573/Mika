@@ -16,6 +16,7 @@ import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.core.agent.AgentLoop
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.agent.TaskState
+import com.wangzan101.mika.core.run.Attendance
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.run.RunSpec
 import com.wangzan101.mika.channel.AndroidChannelOwnerPort
@@ -45,12 +46,14 @@ internal fun allowsDeviceFiles(runSpec: RunSpec): Boolean {
 internal fun allowsFolderGrants(status: SandboxStatus, runSpec: RunSpec) =
     status !is SandboxStatus.Unsupported && allowsDeviceFiles(runSpec)
 
-/** Owner-only self-configuration & self-debugging gate: child tasks, guest/non-owner channels, remote MCP, read-only, and condition checks do not get selfConfig/selfDiag. */
+/** Owner-only self-configuration & self-debugging gate: child tasks, guest/non-owner channels, remote MCP, scheduled/unattended runs, read-only, and condition checks do not get selfConfig/selfDiag. */
 internal fun allowsSelfConfig(runSpec: RunSpec, conditionCheck: Boolean): Boolean =
     !conditionCheck && runSpec.provenance.ownerTask &&
         !runSpec.guest &&
         runSpec.provenance.origin != RunOrigin.Child &&
         runSpec.provenance.origin != RunOrigin.Mcp &&
+        runSpec.provenance.origin != RunOrigin.Trigger &&
+        runSpec.provenance.attendance != Attendance.Unattended &&
         !runSpec.readOnly
 
 // 运行装配:工具分发器

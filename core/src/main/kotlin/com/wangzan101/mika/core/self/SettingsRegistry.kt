@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.self
 
 import com.wangzan101.mika.core.model.takeWhole
+import com.wangzan101.mika.core.run.record.Redactor
 import kotlinx.serialization.Serializable
 import java.util.Locale
 import java.util.UUID
@@ -229,13 +230,15 @@ class SettingsRegistry(
         val validation = validateValue(entry, oldDisplay, value)
         when (validation) {
             is SettingValidation.Blocked -> {
-                logAudit(def, def.sensitivity, oldDisplay, "[blocked]", SettingsAuditOutcome.BlockedGuardrail, def.effect, validation.reason, source)
-                return SettingWriteOutcome.Blocked(def.id, def.name, validation.reason)
+                val safeReason = sanitizeError(def, validation.reason, value)
+                logAudit(def, def.sensitivity, oldDisplay, "[blocked]", SettingsAuditOutcome.BlockedGuardrail, def.effect, safeReason, source)
+                return SettingWriteOutcome.Blocked(def.id, def.name, safeReason)
             }
             is SettingValidation.Invalid -> {
                 val safeAttempt = safeAttemptForAudit(def, value)
-                logAudit(def, def.sensitivity, oldDisplay, safeAttempt, SettingsAuditOutcome.RejectedValidation, def.effect, validation.reason, source)
-                return SettingWriteOutcome.Invalid(def.id, def.name, sanitizeError(def, validation.reason, value))
+                val safeReason = sanitizeError(def, validation.reason, value)
+                logAudit(def, def.sensitivity, oldDisplay, safeAttempt, SettingsAuditOutcome.RejectedValidation, def.effect, safeReason, source)
+                return SettingWriteOutcome.Invalid(def.id, def.name, safeReason)
             }
             is SettingValidation.Ok -> Unit
         }
@@ -367,9 +370,9 @@ class SettingsRegistry(
     private fun safeRead(entry: SettingEntry): String {
         val raw = runCatching { entry.read() }.getOrElse { "(unavailable)" }
         return if (isSecretBearing(entry.definition, entry.definition.sensitivity)) {
-            sanitizeSecretReadValue(raw)
+            Redactor.text(sanitizeSecretReadValue(raw))
         } else {
-            raw
+            Redactor.text(raw)
         }
     }
 
@@ -523,7 +526,7 @@ class SettingsRegistry(
             }
 
         private fun sanitizeError(def: SettingDefinition, message: String, rawValue: String): String =
-            scrubSecretValue(message, rawValue, isSecretBearing(def, def.sensitivity))
+            Redactor.text(scrubSecretValue(message, rawValue, isSecretBearing(def, def.sensitivity)))
 
         internal fun scrubSecretValue(text: String, rawValue: String, isSecret: Boolean): String {
             var out = text

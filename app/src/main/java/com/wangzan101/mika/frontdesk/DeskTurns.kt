@@ -13,6 +13,9 @@ import com.wangzan101.mika.core.frontdesk.DeskTools
 import com.wangzan101.mika.core.frontdesk.DeskWords
 import com.wangzan101.mika.core.frontdesk.ReplyContext
 import com.wangzan101.mika.core.model.ModelError
+import com.wangzan101.mika.core.run.Attendance
+import com.wangzan101.mika.core.run.RunOrigin
+import com.wangzan101.mika.core.run.RunProvenance
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -154,7 +157,15 @@ class DeskLine internal constructor(
      * 带这一轮派出的任务。调用方已在 [queue] 里排到。被停下时说出的那部分照样存下,再抛出取消。
      * [via]:这句话是从哪个别的 AI 转来的(在 Mika 里说的为 null),记进这一轮。
      */
-    suspend fun reply(brain: DeskBrain, text: String, runId: String, startedAt: Long, sink: DeskTurnSink, via: String? = null): DeskTurnOutcome {
+    suspend fun reply(
+        brain: DeskBrain,
+        text: String,
+        runId: String,
+        startedAt: Long,
+        sink: DeskTurnSink,
+        via: String? = null,
+        provenance: RunProvenance = if (via != null) RunProvenance(RunOrigin.Mcp, Attendance.Reachable) else RunProvenance(),
+    ): DeskTurnOutcome {
         val reply = StringBuilder()
         val tasks = mutableListOf<String>()
         var failure: String? = null
@@ -162,7 +173,7 @@ class DeskLine internal constructor(
             prepare(brain)
             current = UserWords.saidToDesk(text).ifBlank { null }
             withContext(store.meter(conversationId)) {
-                brain.reply(text, context(reply, tasks, executor(words), sink))
+                brain.reply(text, context(reply, tasks, executor(words), sink, provenance))
             }
         } catch (e: CancellationException) {
             current = null
@@ -198,9 +209,14 @@ class DeskLine internal constructor(
      * 带着附件的一句不经前台模型,直接派成一件新的后台任务:[attach] 把文件放进子对话,返回交给它的那句话(放不成为 null,整件不派)。
      * 返回派出的任务(没派成为空)和没派成的原因。
      */
-    suspend fun dispatchFiles(typed: String, title: String, attach: suspend (child: String) -> String?): Pair<List<String>, String?> {
+    suspend fun dispatchFiles(
+        typed: String,
+        title: String,
+        provenance: RunProvenance = RunProvenance(),
+        attach: suspend (child: String) -> String?,
+    ): Pair<List<String>, String?> {
         val result = try {
-            executor(words).dispatchWithFiles(typed, title, attach)
+            executor(words).dispatchWithFiles(typed, title, provenance, attach)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -233,7 +249,13 @@ class DeskLine internal constructor(
         }
     }
 
-    private fun context(reply: StringBuilder, tasks: MutableList<String>, exec: DeskToolExecutor, sink: DeskTurnSink) = object : ReplyContext {
+    private fun context(
+        reply: StringBuilder,
+        tasks: MutableList<String>,
+        exec: DeskToolExecutor,
+        sink: DeskTurnSink,
+        provenance: RunProvenance = RunProvenance(),
+    ) = object : ReplyContext {
         /** 新一步开始了、这一步还没说话:它一开口就换掉前面几步说的(一轮只留一句回话,见 [ReplyContext.nextRound])。 */
         private var fresh = false
 
@@ -252,7 +274,7 @@ class DeskLine internal constructor(
         }
 
         override suspend fun callTool(name: String, arguments: JsonObject): JsonObject {
-            val result = exec.execute(name, arguments)
+            val result = exec.execute(name, arguments, provenance)
             val status = result.string("status")
             val taskId = result.string("task_id")
             if (name == DeskTools.DISPATCH && taskId != null && (status == "started" || status == "queued")) {

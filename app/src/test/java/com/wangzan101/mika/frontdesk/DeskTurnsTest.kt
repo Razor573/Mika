@@ -8,8 +8,12 @@ import com.wangzan101.mika.core.frontdesk.DeskBrain
 import com.wangzan101.mika.core.frontdesk.DeskLedger
 import com.wangzan101.mika.core.frontdesk.DeskTaskPort
 import com.wangzan101.mika.core.frontdesk.DeskToolExecutor
+import com.wangzan101.mika.core.frontdesk.DeskTools
 import com.wangzan101.mika.core.frontdesk.DispatchOutcome
 import com.wangzan101.mika.core.frontdesk.ReplyContext
+import com.wangzan101.mika.core.run.Attendance
+import com.wangzan101.mika.core.run.RunOrigin
+import com.wangzan101.mika.core.run.RunProvenance
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.withLock
@@ -18,6 +22,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
@@ -149,5 +155,85 @@ class DeskTurnsTest {
         assertEquals(listOf("定时结果", "新话"), store.turns("c").map { it.userText })
         // 迟到的删除通知只丢掉旧入口,新入口还在
         assertSame(fresh, turns.line("c"))
+    }
+
+    @Test fun externalDeskTurnsPropagateMcpProvenanceEvenOnSharedConversationLine() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val seenProvenances = mutableListOf<RunProvenance>()
+        val recordingPort = object : DeskTaskPort by NoPort {
+            private var seq = 0
+            override fun dispatch(
+                words: String,
+                note: String,
+                parentConversation: String,
+                resultOf: String?,
+                provenance: RunProvenance,
+            ): DispatchOutcome {
+                seenProvenances += provenance
+                return DispatchOutcome.Started("task-${++seq}")
+            }
+
+            override suspend fun dispatchWithFiles(
+                parentConversation: String,
+                provenance: RunProvenance,
+                prepare: suspend (child: String) -> String?,
+            ): DispatchOutcome {
+                seenProvenances += provenance
+                return DispatchOutcome.Started("task-${++seq}")
+            }
+        }
+        val turns = DeskTurns(
+            store,
+            { id, words -> DeskToolExecutor(recordingPort, DeskLedger(), words, { 0L }, id) },
+            { _, _ -> },
+            backgroundScope,
+            StandardTestDispatcher(testScheduler),
+        )
+        val line = turns.line("shared")
+        val dispatchBrain = object : DeskBrain {
+            override suspend fun reply(userText: String, ctx: ReplyContext) {
+                ctx.callTool(
+                    DeskTools.DISPATCH,
+                    buildJsonObject {
+                        put("words", userText)
+                        put("title", "task")
+                    },
+                )
+            }
+            override suspend fun lateResult(name: String, result: JsonObject, ctx: ReplyContext) {}
+            override suspend fun notice(text: String, ctx: ReplyContext) {}
+            override fun remember(assistantText: String) {}
+            override fun seed(prior: List<Turn>) {}
+        }
+
+        // 1. Local UI turn gets RunOrigin.Ui / Attendance.Present
+        line.queue.withLock { line.reply(dispatchBrain, "local ui request", "ui-1", 1L, object : DeskTurnSink {}) }
+        // 2. External MCP turn on the SAME line gets RunOrigin.Mcp / Attendance.Reachable
+        line.queue.withLock {
+            line.reply(
+                dispatchBrain,
+                "remote mcp request",
+                "mcp-1",
+                2L,
+                object : DeskTurnSink {},
+                via = "Claude",
+                provenance = RunProvenance(RunOrigin.Mcp, Attendance.Reachable),
+            )
+        }
+        // 3. External MCP attachment dispatch also gets RunOrigin.Mcp / Attendance.Reachable
+        line.dispatchFiles(
+            line.remember("attached mcp file"),
+            "file.txt",
+            provenance = RunProvenance(RunOrigin.Mcp, Attendance.Reachable),
+        ) { "attached mcp file" }
+
+        assertEquals(
+            listOf(
+                RunProvenance(RunOrigin.Ui, Attendance.Present),
+                RunProvenance(RunOrigin.Mcp, Attendance.Reachable),
+                RunProvenance(RunOrigin.Mcp, Attendance.Reachable),
+            ),
+            seenProvenances,
+        )
     }
 }

@@ -278,11 +278,15 @@ internal object ToolSchemaGuard {
         if (exclusions.isEmpty()) return true
         val low = answer.lowercase(Locale.ROOT)
         val servers = exclusions.mapNotNull { it.serverId }.distinct()
-        if (servers.isNotEmpty()) {
-            return servers.all { it.lowercase(Locale.ROOT) in low } &&
+        val nonMcpTools = exclusions.filter { it.serverId == null }.map { it.name }.distinct()
+        val serversOk = if (servers.isNotEmpty()) {
+            servers.all { it.lowercase(Locale.ROOT) in low } &&
                 ("exclud" in low || "skip" in low || "schema" in low || "兼容" in low || "排除" in low)
+        } else {
+            true
         }
-        return exclusions.all { it.name.lowercase(Locale.ROOT) in low }
+        val nonMcpOk = nonMcpTools.all { it.lowercase(Locale.ROOT) in low }
+        return serversOk && nonMcpOk
     }
 
     private fun describeExclusions(exclusions: List<ExcludedTool>): String {

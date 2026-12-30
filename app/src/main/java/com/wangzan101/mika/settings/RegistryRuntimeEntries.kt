@@ -5,6 +5,7 @@ import com.wangzan101.mika.capsule.CapsuleCardScale
 import com.wangzan101.mika.capsule.CapsuleIdleOpacity
 import com.wangzan101.mika.capsule.CapsuleMode
 import com.wangzan101.mika.core.cap.phone.OperatingPace
+import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.search.WebSearch
 import com.wangzan101.mika.core.search.WebSearchProvider
 import com.wangzan101.mika.core.self.SettingActionResult
@@ -139,8 +140,8 @@ private fun mcpOutboundEntries(store: McpServerStore): List<SettingEntry> = buil
                             put("name", s.name)
                             put("enabled", s.enabled)
                             put("transport", s.transport)
-                            if (s.url.isNotBlank()) put("url", s.url)
-                            if (s.command.isNotBlank()) put("command", s.command)
+                            if (s.url.isNotBlank()) put("url", Redactor.text(s.url))
+                            if (s.command.isNotBlank()) put("command", Redactor.text(s.command))
                             put("auth", s.auth)
                             put("token", if (store.hasToken(s.id)) "set" else "not set")
                             put("trust", s.trust)
@@ -257,7 +258,7 @@ private fun mcpOutboundEntries(store: McpServerStore): List<SettingEntry> = buil
                     category = "mcp",
                     description = "Edit configuration for MCP server '${s.name}' via partial JSON: name, url, transport, command, auth, trust, timeoutSec, previewChars, maxCostUnits, allowLocalHttp, allowedTools, headers, enabled.",
                     type = SettingType.Json,
-                    sensitivity = SettingSensitivity.Normal,
+                    sensitivity = SettingSensitivity.Sensitive,
                     effect = SettingEffect.NextTask,
                     aliases = listOf("mcp.$slug.config"),
                 ),
@@ -265,7 +266,7 @@ private fun mcpOutboundEntries(store: McpServerStore): List<SettingEntry> = buil
                     val cur = store.servers.value.firstOrNull { it.id == s.id } ?: return@SettingEntry "removed"
                     buildJsonObject {
                         put("name", cur.name)
-                        put("url", cur.url)
+                        put("url", Redactor.text(cur.url))
                         put("transport", cur.transport)
                         put("enabled", cur.enabled)
                         put("auth", cur.auth)
@@ -274,7 +275,7 @@ private fun mcpOutboundEntries(store: McpServerStore): List<SettingEntry> = buil
                         put("previewChars", cur.previewChars)
                         put("allowLocalHttp", cur.allowLocalHttp)
                         cur.maxCostUnits?.let { put("maxCostUnits", it) }
-                        if (cur.command.isNotBlank()) put("command", cur.command)
+                        if (cur.command.isNotBlank()) put("command", Redactor.text(cur.command))
                         cur.allowedTools?.let { list -> put("allowedTools", buildJsonArray { list.forEach { add(it) } }) }
                     }.toString()
                 },
@@ -294,7 +295,7 @@ private fun mcpOutboundEntries(store: McpServerStore): List<SettingEntry> = buil
                     store.update(merged).getOrElse { e ->
                         throw IllegalArgumentException(e.message ?: "Failed to update MCP server.")
                     }
-                    SettingActionResult(newDisplay = "updated '${merged.name}' (${merged.transport}, ${merged.url.ifBlank { merged.command }})")
+                    SettingActionResult(newDisplay = "updated '${merged.name}' (${merged.transport}, ${Redactor.text(merged.url.ifBlank { merged.command })})")
                 },
             ),
         )

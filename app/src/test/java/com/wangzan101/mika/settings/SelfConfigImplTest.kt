@@ -7,6 +7,7 @@ import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
+import com.wangzan101.mika.core.run.Attendance
 import com.wangzan101.mika.core.run.RunId
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.run.RunProvenance
@@ -503,6 +504,31 @@ class SelfConfigImplTest {
         assertTrue(fx.mcpServers.servers.value.isEmpty())
     }
 
+    @Test fun mcpServerConfigRedactsUrlsCommandsAndSensitiveAuditFailures() {
+        val fx = fullFixture()
+        val added = fx.config.apply(
+            "mcp.server.add",
+            """{"name":"CredMcp","url":"https://alice:url-secret-pass@mcp.example.com/sse","transport":"streamable-http","timeoutSec":45}""",
+        )
+        assertTrue("Expected Applied, got $added", added is SettingWriteOutcome.Applied)
+        val server = fx.mcpServers.servers.value.first()
+
+        // Both mcp.servers and mcp.server.<id>.config redact URL credentials
+        val listJson = fx.config.get("mcp.servers")!!.currentValue
+        assertFalse("mcp.servers must redact URL credentials", listJson.contains("url-secret-pass"))
+
+        val cfgSnap = fx.config.get("mcp.server.${server.id}.config")!!
+        assertEquals(SettingSensitivity.Sensitive, cfgSnap.definition.sensitivity)
+        assertFalse("mcp.server.<id>.config must redact URL credentials", cfgSnap.currentValue.contains("url-secret-pass"))
+
+        // Validation failure on mcp.server.<id>.config must not log raw headers/credentials to SettingsAuditLog
+        val badPatch = """{"url":"ftp://invalid","headers":{"Authorization":"Bearer header-secret-99999999"}}"""
+        val invalid = fx.config.apply("mcp.server.${server.id}.config", badPatch)
+        assertTrue(invalid is SettingWriteOutcome.Invalid)
+        val rawAudit = File(fx.auditDir, SettingsAuditLog.FILE_NAME).readText()
+        assertFalse("Audit log must never record raw headers on config validation failure", rawAudit.contains("header-secret-99999999"))
+    }
+
     @Test fun pauseGuardrailAllowsPauseAndHardBlocksUnpauseEvenWhenConfirmed() {
         val fx = fullFixture()
         assertTrue(fx.config.get("mika.paused")!!.currentValue.contains("active"))
@@ -614,7 +640,10 @@ class SelfConfigImplTest {
         val guestChannel = RunSpec(RunId("r3"), "g", "t3", provenance = RunProvenance(RunOrigin.Channel, groupChat = true))
         val child = RunSpec(RunId("r4"), "g", "t4", provenance = RunProvenance(RunOrigin.Child, ownerParent = true))
         val mcp = RunSpec(RunId("r5"), "g", "t5", provenance = RunProvenance(RunOrigin.Mcp))
+        val mcpReachable = RunSpec(RunId("r5b"), "g", "t5b", provenance = RunProvenance(RunOrigin.Mcp, Attendance.Reachable))
         val readOnly = RunSpec(RunId("r6"), "g", "t6", readOnly = true, provenance = RunProvenance(RunOrigin.Ui))
+        val trigger = RunSpec(RunId("r7"), "g", "t7", provenance = RunProvenance(RunOrigin.Trigger, Attendance.Unattended))
+        val unattendedUi = RunSpec(RunId("r8"), "g", "t8", provenance = RunProvenance(RunOrigin.Ui, Attendance.Unattended))
 
         assertTrue(allowsSelfConfig(ownerUi, conditionCheck = false))
         assertTrue(allowsSelfConfig(ownerChannel, conditionCheck = false))
@@ -622,7 +651,10 @@ class SelfConfigImplTest {
         assertFalse(allowsSelfConfig(guestChannel, conditionCheck = false))
         assertFalse(allowsSelfConfig(child, conditionCheck = false))
         assertFalse(allowsSelfConfig(mcp, conditionCheck = false))
+        assertFalse(allowsSelfConfig(mcpReachable, conditionCheck = false))
         assertFalse(allowsSelfConfig(readOnly, conditionCheck = false))
+        assertFalse(allowsSelfConfig(trigger, conditionCheck = false))
+        assertFalse(allowsSelfConfig(unattendedUi, conditionCheck = false))
     }
 
     private class MemPrefs : SharedPreferences {

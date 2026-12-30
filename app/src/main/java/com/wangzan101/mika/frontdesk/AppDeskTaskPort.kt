@@ -12,6 +12,7 @@ import com.wangzan101.mika.core.frontdesk.DeskStep
 import com.wangzan101.mika.core.frontdesk.DeskTaskPort
 import com.wangzan101.mika.core.frontdesk.DispatchOutcome
 import com.wangzan101.mika.core.frontdesk.deskLine
+import com.wangzan101.mika.core.run.RunProvenance
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.settings.ui.StatusCopy
@@ -93,6 +94,7 @@ class AppDeskTaskPort(
     private val closing: StateFlow<Set<String>> = MutableStateFlow(emptySet()),
     private val closingTimeoutMs: Long = DESK_CLOSING_TIMEOUT_MS,
     private val appLabel: (String) -> String = { it },
+    private val startWithProvenance: ((words: String, conversationId: String, brief: String?, provenance: RunProvenance) -> Unit)? = null,
 ) : DeskTaskPort {
     /** [adopted]:不是这里派的,是重开会话时接回的;它在不在服务里只看服务那份,不当成刚派出的占位。 */
     private class Followed(val state: MutableStateFlow<TaskState>, val queuedAt: Int?, val adopted: Boolean = false) {
@@ -113,17 +115,33 @@ class AppDeskTaskPort(
     }
 
     /** 前台会话里用户早先发过的文件一并放进子会话,在说明后面列出来,后台任务能直接打开。 */
-    override fun dispatch(words: String, note: String, parentConversation: String, resultOf: String?): DispatchOutcome {
+    override fun dispatch(words: String, note: String, parentConversation: String, resultOf: String?): DispatchOutcome =
+        dispatch(words, note, parentConversation, resultOf, RunProvenance())
+
+    override fun dispatch(
+        words: String,
+        note: String,
+        parentConversation: String,
+        resultOf: String?,
+        provenance: RunProvenance,
+    ): DispatchOutcome {
         val child = openChild(parentConversation)
         val files = runCatching { carryFiles(parentConversation, child) }.getOrDefault(emptyList())
         val results = resultOf?.let { runCatching { carryResult(it, child) }.getOrDefault(emptyList()) }.orEmpty()
-        return startIn(child, words, note, files, results)
+        return startIn(child, words, note, files, results, provenance)
     }
 
     override fun documents(taskId: String) = runCatching { documentsOf(taskId) }.getOrDefault(emptyList())
 
     /** 文件放进子会话的工作区期间不占这把锁(复制可能要一会儿),放好了才按此刻的并行情况开始或排队。 */
-    override suspend fun dispatchWithFiles(parentConversation: String, prepare: suspend (child: String) -> String?): DispatchOutcome {
+    override suspend fun dispatchWithFiles(parentConversation: String, prepare: suspend (child: String) -> String?): DispatchOutcome =
+        dispatchWithFiles(parentConversation, RunProvenance(), prepare)
+
+    override suspend fun dispatchWithFiles(
+        parentConversation: String,
+        provenance: RunProvenance,
+        prepare: suspend (child: String) -> String?,
+    ): DispatchOutcome {
         val child = openChild(parentConversation)
         val words = try {
             prepare(child)
@@ -138,7 +156,7 @@ class AppDeskTaskPort(
             runCatching { conversations.delete(child) }
             return DispatchOutcome.Failed("files_not_ready")
         }
-        return startIn(child, words, "")
+        return startIn(child, words, "", provenance = provenance)
     }
 
     /**
@@ -156,6 +174,7 @@ class AppDeskTaskPort(
     private fun startIn(
         child: String, words: String, note: String,
         files: List<Pair<String, Long>> = emptyList(), results: List<Pair<String, Long>> = emptyList(),
+        provenance: RunProvenance = RunProvenance(),
     ): DispatchOutcome {
         val outcome = predict(child)
         val entry = Followed(MutableStateFlow(TaskState.Idle), (outcome as? DispatchOutcome.Queued)?.position)
@@ -163,7 +182,8 @@ class AppDeskTaskPort(
         try {
             val carried = if (files.isEmpty()) "" else AttachmentLines.composeBytes(CARRIED_FILES, files)
             val fromResult = if (results.isEmpty()) "" else AttachmentLines.composeBytes(CARRIED_RESULT_FILES, results)
-            start(words, child, listOf(note.trim(), carried, fromResult).filter { it.isNotBlank() }.joinToString("\n\n").ifBlank { null })
+            val brief = listOf(note.trim(), carried, fromResult).filter { it.isNotBlank() }.joinToString("\n\n").ifBlank { null }
+            startWithProvenance?.invoke(words, child, brief, provenance) ?: start(words, child, brief)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

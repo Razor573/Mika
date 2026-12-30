@@ -1,6 +1,7 @@
 package com.wangzan101.mika.core.frontdesk
 
 import com.wangzan101.mika.core.agent.TaskState
+import com.wangzan101.mika.core.run.RunProvenance
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.core.safety.gate.IrrevAction
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +16,14 @@ interface DeskTaskPort {
      */
     fun dispatch(words: String, note: String, parentConversation: String, resultOf: String? = null): DispatchOutcome
 
+    fun dispatch(
+        words: String,
+        note: String,
+        parentConversation: String,
+        resultOf: String? = null,
+        provenance: RunProvenance,
+    ): DispatchOutcome = dispatch(words, note, parentConversation, resultOf)
+
     /**
      * 派一件要带文件的新任务(用户在输入框带着附件发来的一句):先开好子会话(挂在 [parentConversation] 下),
      * [prepare] 把文件放进子会话的工作区,给出交给后台的原话(用户的话后面接上文件行);它返回 null(文件没放进去)
@@ -22,6 +31,12 @@ interface DeskTaskPort {
      */
     suspend fun dispatchWithFiles(parentConversation: String, prepare: suspend (child: String) -> String?): DispatchOutcome =
         DispatchOutcome.Failed("files_unsupported")
+
+    suspend fun dispatchWithFiles(
+        parentConversation: String,
+        provenance: RunProvenance,
+        prepare: suspend (child: String) -> String?,
+    ): DispatchOutcome = dispatchWithFiles(parentConversation, prepare)
 
     /** 记下派单时给这件任务起的名字([DeskTaskEntry.title]),重开对话时按它接回;不记名字的端口什么也不做。 */
     fun named(taskId: String, title: String) {}

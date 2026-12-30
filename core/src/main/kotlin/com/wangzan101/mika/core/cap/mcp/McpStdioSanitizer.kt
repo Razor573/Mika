@@ -31,14 +31,14 @@ object McpStdioSanitizer {
         // Everything preset: only transport names are valid positional args; non-transport args
         // such as `/workspace` (from older saved snapshots or misconfigured commands) crash with
         // "Unknown transport: /workspace" -> fall back to `stdio`.
-        if (presetId == "everything" || binName == "mcp-server-everything") {
+        if (binName == "mcp-server-everything") {
             if (argv.size == 1) return argv
             val transport = argv[1].takeIf { it in EVERYTHING_TRANSPORTS } ?: "stdio"
             return listOf(argv.first(), transport)
         }
 
         // PostgreSQL preset: secret connection string stays in env (`DATABASE_URL`), never in argv.
-        if ((presetId == "postgres" || binName == "mcp-server-postgres") &&
+        if (binName == "mcp-server-postgres" &&
             argv.size == 1 &&
             !environment["DATABASE_URL"].isNullOrBlank()
         ) {

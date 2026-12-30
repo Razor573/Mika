@@ -859,4 +859,49 @@ class VertexModelTest {
             ghParams.arr("required").map { it.jsonPrimitive.content },
         )
     }
+
+    @Test
+    fun dropsMalformedPrimitiveValuesOnStructuralSchemaKeys() = runTest {
+        server.enqueue(ok(cand("""[{"text":"ok"}]""")))
+        val malformed = """
+            {
+              "type": "object",
+              "properties": {
+                "arr": {
+                  "type": "array",
+                  "items": false,
+                  "description": "Array with malformed boolean items"
+                },
+                "obj": {
+                  "type": "object",
+                  "properties": true,
+                  "required": "not_an_array",
+                  "anyOf": false,
+                  "enum": 42,
+                  "propertyOrdering": "bad",
+                  "description": "Object with malformed structural primitives"
+                }
+              }
+            }
+        """.trimIndent()
+
+        model().complete("SYS", user, listOf(ToolSpec("mcp_bad__malformed", "Malformed", malformed)))
+        val params = Json.parseToJsonElement(server.takeRequest().body.readUtf8())
+            .jsonObject.arr("tools")[0].jsonObject.arr("functionDeclarations")[0].jsonObject.obj("parameters")
+        val props = params.obj("properties")
+
+        val arr = props.obj("arr")
+        assertEquals("array", arr.str("type"))
+        assertEquals("string", arr.obj("items").str("type"))
+        assertEquals("Array with malformed boolean items", arr.str("description"))
+
+        val obj = props.obj("obj")
+        assertEquals("object", obj.str("type"))
+        assertFalse(obj.containsKey("properties"))
+        assertFalse(obj.containsKey("required"))
+        assertFalse(obj.containsKey("anyOf"))
+        assertFalse(obj.containsKey("enum"))
+        assertFalse(obj.containsKey("propertyOrdering"))
+        assertEquals("Object with malformed structural primitives", obj.str("description"))
+    }
 }

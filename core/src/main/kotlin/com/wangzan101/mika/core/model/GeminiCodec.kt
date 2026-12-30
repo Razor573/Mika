@@ -49,6 +49,17 @@ internal object GeminiCodec {
         "default",
     )
 
+    private val STRUCTURAL_SCHEMA_KEYS = setOf(
+        "properties",
+        "items",
+        "required",
+        "anyOf",
+        "enum",
+        "propertyOrdering",
+    )
+
+    private val PRIMITIVE_SCHEMA_KEYS = ALLOWED_SCHEMA_KEYS - STRUCTURAL_SCHEMA_KEYS - setOf("type", "format")
+
     private val ALLOWED_STRING_FORMATS = setOf("enum", "date-time")
     private val ALLOWED_INTEGER_FORMATS = setOf("int32", "int64")
     private val ALLOWED_NUMBER_FORMATS = setOf("float", "double")
@@ -209,9 +220,9 @@ internal object GeminiCodec {
                     }
                     k == "format" && v is JsonPrimitive && v.isString ->
                         out["format"] = v
-                    // Strict allowlist: keep only remaining primitive fields on ALLOWED_SCHEMA_KEYS, drop everything else
-                    // (including x-mcp-header, additionalProperties, $schema, exclusiveMinimum, definitions, etc.)
-                    k in ALLOWED_SCHEMA_KEYS && v is JsonPrimitive ->
+                    // Strict allowlist: keep only remaining primitive fields on PRIMITIVE_SCHEMA_KEYS, drop everything else
+                    // (including x-mcp-header, additionalProperties, $schema, exclusiveMinimum, definitions, malformed structural primitives, etc.)
+                    k in PRIMITIVE_SCHEMA_KEYS && v is JsonPrimitive ->
                         out[k] = v
                     else -> Unit
                 }

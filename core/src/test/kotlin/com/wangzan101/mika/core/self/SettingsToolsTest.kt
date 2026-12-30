@@ -265,4 +265,68 @@ class SettingsToolsTest {
         assertFalse(SETTINGS_GET in names)
         assertFalse(SETTINGS_SET in names)
     }
+
+    @Test fun safeReadRedactsEmbeddedSecretsAndAuditRedactsValidationReasons() {
+        val audit = mutableListOf<SettingsAuditEntry>()
+        val reg = SettingsRegistry(
+            entriesProvider = {
+                listOf(
+                    SettingEntry(
+                        definition = SettingDefinition(
+                            id = "mcp.custom.url",
+                            name = "Custom URL",
+                            category = "mcp",
+                            description = "URL that may contain embedded credentials",
+                            type = SettingType.String,
+                            sensitivity = SettingSensitivity.Normal,
+                            effect = SettingEffect.NextTask,
+                        ),
+                        read = { "https://alice:top-secret-pw@mcp.example.com/sse" },
+                    ),
+                    SettingEntry(
+                        definition = SettingDefinition(
+                            id = "mcp.custom.config",
+                            name = "Custom Config",
+                            category = "mcp",
+                            description = "Sensitive JSON config",
+                            type = SettingType.Json,
+                            sensitivity = SettingSensitivity.Sensitive,
+                            effect = SettingEffect.NextTask,
+                        ),
+                        read = { """{"url":"https://bob:pw123@host/mcp"}""" },
+                        validate = { _, raw ->
+                            if ("block" in raw) SettingValidation.Blocked("Blocked input: $raw")
+                            else SettingValidation.Invalid("Rejected payload: $raw")
+                        },
+                        write = { SettingActionResult("ok") },
+                    ),
+                )
+            },
+            audit = SettingsAuditSink { audit += it },
+            clock = { 1_700_000_000_000L },
+        )
+
+        // safeRead redacts URL credentials on both normal and sensitive entries
+        val urlSnap = reg.get("mcp.custom.url")!!
+        assertFalse(urlSnap.currentValue.contains("top-secret-pw"))
+        assertTrue(urlSnap.currentValue.contains("***"))
+
+        val cfgSnap = reg.get("mcp.custom.config")!!
+        assertFalse(cfgSnap.currentValue.contains("pw123"))
+
+        // Invalid validation reason and raw attempt are sanitized in BOTH return value and audit log
+        val badSecret = """{"headers":{"Authorization":"Bearer sk-leak-test-1234567890123456"}}"""
+        val invalid = reg.apply("mcp.custom.config", badSecret)
+        assertTrue(invalid is SettingWriteOutcome.Invalid)
+        assertFalse((invalid as SettingWriteOutcome.Invalid).reason.contains("sk-leak-test-1234567890123456"))
+        assertFalse(audit.last().toString().contains("sk-leak-test-1234567890123456"))
+        assertEquals("[redacted]", audit.last().newValue)
+
+        // Blocked validation reason is also sanitized in BOTH return value and audit log
+        val blockedSecret = """{"block":true,"token":"sk-blocked-secret-9876543210987654"}"""
+        val blocked = reg.apply("mcp.custom.config", blockedSecret)
+        assertTrue(blocked is SettingWriteOutcome.Blocked)
+        assertFalse((blocked as SettingWriteOutcome.Blocked).reason.contains("sk-blocked-secret-9876543210987654"))
+        assertFalse(audit.last().toString().contains("sk-blocked-secret-9876543210987654"))
+    }
 }

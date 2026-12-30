@@ -270,4 +270,27 @@ class ToolSchemaGuardTest {
         assertEquals(CauseClass.Configuration, schemaClass.cause)
         assertEquals(EvidenceConfidence.Confirmed, schemaClass.confidence)
     }
+
+    @Test
+    fun answerMentionsExclusionsRequiresBothServerAndNonMcpToolsWhenBothExcluded() {
+        val mixed = listOf(
+            ToolSchemaGuard.ExcludedTool("mcp_github__push", serverId = "github", reason = "bad schema"),
+            ToolSchemaGuard.ExcludedTool("plugin_custom_tool", serverId = null, reason = "bad schema"),
+        )
+        assertFalse(
+            "Mentioning only MCP server must not hide missing non-MCP tool",
+            ToolSchemaGuard.answerMentionsExclusions("Excluded incompatible tools from github due to schema.", mixed),
+        )
+        assertFalse(
+            "Mentioning only non-MCP tool must not hide missing MCP server",
+            ToolSchemaGuard.answerMentionsExclusions("Skipped plugin_custom_tool due to schema.", mixed),
+        )
+        assertTrue(
+            "Mentioning both MCP server and non-MCP tool satisfies check",
+            ToolSchemaGuard.answerMentionsExclusions(
+                "Excluded incompatible tools from github and plugin_custom_tool due to schema.",
+                mixed,
+            ),
+        )
+    }
 }
