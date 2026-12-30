@@ -38,7 +38,7 @@ class VoiceInput(
     private val autoPack: (speechTag: String?) -> String? = { tag -> OnDeviceAuto.installedPack(voiceModels, tag) },
     /** 没指定识别语言时用的语言:跟 App 界面语言。 */
     private val appSpeechTag: () -> String = { SystemSpeech.speechTag(AppLanguage.current(context)) },
-    private val isPaused: () -> Boolean = { MikaPause.get(context).paused() },
+    private val isPaused: () -> Boolean = { runCatching { MikaPause.get(context).paused() }.getOrDefault(false) },
 ) : VoiceSource {
     private val context = context.applicationContext
 

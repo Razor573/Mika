@@ -10,7 +10,6 @@ import com.wangzan101.mika.core.dictation.DictionaryEntry
 import com.wangzan101.mika.core.dictation.EntrySource
 import com.wangzan101.mika.core.dictation.PersonalDictionary
 import com.wangzan101.mika.core.model.local.LightProviderMode
-import com.wangzan101.mika.core.workspace.AtomicFiles
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.KeystoreKeyCipher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +26,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.File
+import java.util.Base64
 import java.util.Locale
 
 data class DictationConfig(
@@ -76,7 +76,7 @@ data class DictationConfig(
 
 class DictationSettings(
     private val prefs: SharedPreferences,
-    private val keyFile: File,
+    private val keyFile: File? = null,
     private val cipher: KeyCipher,
 ) {
     private val _state = MutableStateFlow(loadConfig())
@@ -149,11 +149,12 @@ class DictationSettings(
 
     @Synchronized
     fun groqApiKey(): String {
-        if (!keyFile.isFile) return ""
+        val encoded = prefs.getString(KEY_GROQ_API_KEY_ENC, null)?.trim().orEmpty()
+        if (encoded.isEmpty()) return ""
         return runCatching {
-            val bytes = cipher.decrypt(keyFile.readBytes())
+            val bytes = cipher.decrypt(Base64.getDecoder().decode(encoded))
             try {
-                bytes.toString(Charsets.UTF_8).trim()
+                String(bytes, Charsets.UTF_8).trim()
             } finally {
                 bytes.fill(0)
             }
@@ -165,16 +166,15 @@ class DictationSettings(
 
     @Synchronized
     fun setGroqApiKey(key: String) {
-        val clean = key.trim()
-        if (clean.isEmpty()) {
-            keyFile.delete()
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) {
+            prefs.edit().remove(KEY_GROQ_API_KEY_ENC).apply()
             return
         }
-        keyFile.parentFile?.mkdirs()
-        val plain = clean.toByteArray(Charsets.UTF_8)
+        val plain = trimmed.toByteArray(Charsets.UTF_8)
         try {
-            val encrypted = cipher.encrypt(plain)
-            AtomicFiles.write(keyFile, encrypted, durable = true)
+            val encoded = Base64.getEncoder().encodeToString(cipher.encrypt(plain))
+            prefs.edit().putString(KEY_GROQ_API_KEY_ENC, encoded).apply()
         } finally {
             plain.fill(0)
         }
@@ -278,6 +278,7 @@ class DictationSettings(
     companion object {
         private const val PREFS_NAME = "mika_dictation"
         private const val KEY_ALIAS = "mika-dictation-groq-key"
+        const val KEY_GROQ_API_KEY_ENC = "groq_api_key_enc"
         private const val KEY_FILE_NAME = "dictation-groq-key.bin"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_INPUT_MODE = "input_mode"

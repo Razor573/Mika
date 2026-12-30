@@ -77,6 +77,9 @@ object BackupPrefs {
         "task_recovery.xml" to listOf(
             EncryptedPrefKey.Exact("clip_backup", "mika-clip-backup"),
         ),
+        "mika_dictation.xml" to listOf(
+            EncryptedPrefKey.Exact("groq_api_key_enc", "mika-dictation-groq-key"),
+        ),
     )
 
     /** prefs file name -> encrypted string keys in it. */

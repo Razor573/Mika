@@ -167,11 +167,23 @@ class DeskTurnsTest {
                 note: String,
                 parentConversation: String,
                 resultOf: String?,
+            ): DispatchOutcome = dispatch(words, note, parentConversation, resultOf, RunProvenance())
+
+            override fun dispatch(
+                words: String,
+                note: String,
+                parentConversation: String,
+                resultOf: String?,
                 provenance: RunProvenance,
             ): DispatchOutcome {
                 seenProvenances += provenance
                 return DispatchOutcome.Started("task-${++seq}")
             }
+
+            override suspend fun dispatchWithFiles(
+                parentConversation: String,
+                prepare: suspend (child: String) -> String?,
+            ): DispatchOutcome = dispatchWithFiles(parentConversation, RunProvenance(), prepare)
 
             override suspend fun dispatchWithFiles(
                 parentConversation: String,

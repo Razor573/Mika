@@ -508,18 +508,18 @@ class SelfConfigImplTest {
         val fx = fullFixture()
         val added = fx.config.apply(
             "mcp.server.add",
-            """{"name":"CredMcp","url":"https://alice:url-secret-pass@mcp.example.com/sse","transport":"streamable-http","timeoutSec":45}""",
+            """{"name":"CredMcp","url":"https://mcp.example.com/sse?api_key=sk-urlsecret1234567890abcdef","transport":"streamable-http","timeoutSec":45}""",
         )
         assertTrue("Expected Applied, got $added", added is SettingWriteOutcome.Applied)
         val server = fx.mcpServers.servers.value.first()
 
         // Both mcp.servers and mcp.server.<id>.config redact URL credentials
         val listJson = fx.config.get("mcp.servers")!!.currentValue
-        assertFalse("mcp.servers must redact URL credentials", listJson.contains("url-secret-pass"))
+        assertFalse("mcp.servers must redact URL credentials", listJson.contains("sk-urlsecret1234567890abcdef"))
 
         val cfgSnap = fx.config.get("mcp.server.${server.id}.config")!!
         assertEquals(SettingSensitivity.Sensitive, cfgSnap.definition.sensitivity)
-        assertFalse("mcp.server.<id>.config must redact URL credentials", cfgSnap.currentValue.contains("url-secret-pass"))
+        assertFalse("mcp.server.<id>.config must redact URL credentials", cfgSnap.currentValue.contains("sk-urlsecret1234567890abcdef"))
 
         // Validation failure on mcp.server.<id>.config must not log raw headers/credentials to SettingsAuditLog
         val badPatch = """{"url":"ftp://invalid","headers":{"Authorization":"Bearer header-secret-99999999"}}"""
