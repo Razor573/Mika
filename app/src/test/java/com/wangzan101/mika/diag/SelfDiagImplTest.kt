@@ -407,7 +407,7 @@ class SelfDiagImplTest {
     @Test fun diagHealthReportsDecisionModelSubsystemStates() = runBlocking {
         val now = 1_750_000_000_000L
         val audit = SettingsAuditLog(tmp.newFolder("audit-decision"))
-        val selfConfig = SelfConfigImpl(MikaSettingsDeps(auditLog = audit))
+        val selfConfig = SelfConfigImpl(MikaSettingsDeps(audit = audit))
 
         fun checkHealth(snapshot: DecisionHealthSnapshot) = runBlocking {
             SelfDiagImpl(

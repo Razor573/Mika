@@ -146,8 +146,8 @@ class DictationSettingsAndControllerTest {
         )
 
         val secret = "gsk_super_secret_groq_token_987654321"
-        val setResult = selfConfig.set("dictation.groq_api_key", secret, confirmed = false)
-        assertEquals(SettingWriteOutcome.Applied, setResult.outcome)
+        val setResult = selfConfig.apply("dictation.groq_api_key", secret, confirmed = false)
+        assertTrue(setResult is SettingWriteOutcome.Applied)
         assertFalse(setResult.toString().contains(secret))
         assertTrue(ds.hasGroqApiKey())
 
@@ -157,12 +157,12 @@ class DictationSettingsAndControllerTest {
         assertFalse(readSnap.currentValue.contains(secret))
 
         // Clearing requires confirmation
-        val clearPending = selfConfig.set("dictation.groq_api_key", "clear", confirmed = false)
-        assertEquals(SettingWriteOutcome.NeedsConfirmation, clearPending.outcome)
+        val clearPending = selfConfig.apply("dictation.groq_api_key", "clear", confirmed = false)
+        assertTrue(clearPending is SettingWriteOutcome.ConfirmationRequired)
         assertTrue(ds.hasGroqApiKey())
 
-        val clearConfirmed = selfConfig.set("dictation.groq_api_key", "clear", confirmed = true)
-        assertEquals(SettingWriteOutcome.Applied, clearConfirmed.outcome)
+        val clearConfirmed = selfConfig.apply("dictation.groq_api_key", "clear", confirmed = true)
+        assertTrue(clearConfirmed is SettingWriteOutcome.Applied)
         assertFalse(ds.hasGroqApiKey())
     }
 
