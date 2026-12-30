@@ -19,8 +19,8 @@ android {
         applicationId = "com.wangzan101.mika2"
         minSdk = 29
         targetSdk = 35
-        versionCode = 79
-        versionName = "0.1.78"
+        versionCode = 80
+        versionName = "0.1.79"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
         // 关于页版本号后的 Beta 标记;出正式版时改成 false
@@ -178,6 +178,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.xz)
+    implementation(libs.commons.compress)
     implementation(libs.commonmark)
     implementation(libs.haze)
     implementation(libs.commonmark.ext.gfm.tables)

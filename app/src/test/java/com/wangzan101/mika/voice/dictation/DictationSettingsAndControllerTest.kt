@@ -1,11 +1,15 @@
 package com.wangzan101.mika.voice.dictation
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import com.wangzan101.mika.core.dictation.DictationEngine
 import com.wangzan101.mika.core.dictation.DictationTier
+import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.local.LightProviderMode
-import com.wangzan101.mika.core.model.local.LocalLightRouter
 import com.wangzan101.mika.core.model.local.LocalModelCatalog
+import com.wangzan101.mika.core.model.local.LocalLightRouter
 import com.wangzan101.mika.core.model.local.SmallTaskKind
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.Capabilities
@@ -25,6 +29,10 @@ import com.wangzan101.mika.localmodel.LocalModelStore
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.MikaSettingsDeps
 import com.wangzan101.mika.settings.SelfConfigImpl
+import com.wangzan101.mika.voice.SpeechEngineSpec
+import com.wangzan101.mika.voice.SpeechEvent
+import com.wangzan101.mika.voice.SpeechFailure
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -275,13 +283,185 @@ class DictationSettingsAndControllerTest {
     }
 
     @Test
-    fun bundledCatalogAssetParsesAllEightModels() {
+    fun bundledCatalogAssetParsesAllSevenVerifiedModels() {
         val assetFile = File("src/main/assets/local-models/catalog.json")
         assertTrue("Expected catalog.json at ${assetFile.absolutePath}", assetFile.isFile)
         val entries = LocalModelCatalog.parse(assetFile.readText())
-        assertEquals(8, entries.size)
+        assertEquals(7, entries.size)
+        assertTrue(LocalModelCatalog.validateCatalog(entries).isEmpty())
         val expectedIds = LocalModelCatalog.bundledDefaults().map { it.id }.toSet()
         assertEquals(expectedIds, entries.map { it.id }.toSet())
+    }
+
+    @Test
+    fun vertexAudioModelSelectionNeverPicksDuplexLiveOrTts() {
+        val onlyBad = listOf(
+            ListedModel("gemini-live-duplex-1"),
+            ListedModel("gemini-2.5-flash-live"),
+            ListedModel("gemini-2.5-flash-tts"),
+            ListedModel("gemini-embedding-001"),
+            ListedModel("imagen-3.0"),
+            ListedModel("veo-2.0"),
+            ListedModel("gemini-decision-1"),
+            ListedModel("gemini-audio-only"),
+        )
+        assertEquals("gemini-2.5-flash", DictationController.selectVertexAudioModel(onlyBad))
+        assertEquals("gemini-2.5-flash", DictationController.selectVertexAudioModel(null))
+        assertEquals("gemini-2.5-flash", DictationController.selectVertexAudioModel(emptyList()))
+
+        val withPreferred = onlyBad + listOf(
+            ListedModel("gemini-3.8-flash"),
+            ListedModel("gemini-2.0-flash"),
+            ListedModel("gemini-2.5-flash"),
+        )
+        assertEquals("gemini-2.5-flash", DictationController.selectVertexAudioModel(withPreferred))
+
+        val without25 = onlyBad + listOf(
+            ListedModel("gemini-3.8-flash"),
+            ListedModel("gemini-2.0-flash"),
+        )
+        assertEquals("gemini-2.0-flash", DictationController.selectVertexAudioModel(without25))
+
+        val customFlash = onlyBad + listOf(ListedModel("gemini-2.5-flash-preview-05-20"))
+        assertEquals("gemini-2.5-flash-preview-05-20", DictationController.selectVertexAudioModel(customFlash))
+    }
+
+    @Test
+    fun ladderFallsBackAcrossEveryTierToAndroidRecognizerAndRunsCleanup() = runTest {
+        val ds = newDictationSettings()
+        ds.cleanupProvider = DictationConfig.CLEANUP_VERTEX
+        ds.cleanupLevel = DictationConfig.LEVEL_LIGHT
+
+        val visited = mutableListOf<DictationTier>()
+        var cleanupCalled = false
+        val controller = DictationController(
+            settings = ds,
+            isPaused = { false },
+            enginesProvider = {
+                mapOf(
+                    DictationTier.MlKitGenAi to DictationEngine { _, _, _ ->
+                        visited += DictationTier.MlKitGenAi
+                        throw IllegalStateException("mlkit_unavailable")
+                    },
+                    DictationTier.CloudVertex to DictationEngine { _, _, _ ->
+                        visited += DictationTier.CloudVertex
+                        throw IllegalStateException("vertex_down")
+                    },
+                    DictationTier.CloudGroq to DictationEngine { _, _, _ ->
+                        visited += DictationTier.CloudGroq
+                        "   "
+                    },
+                    DictationTier.LocalOnDevice to DictationEngine { _, _, _ ->
+                        visited += DictationTier.LocalOnDevice
+                        throw IllegalStateException("local_missing")
+                    },
+                    DictationTier.AndroidRecognizer to DictationEngine { _, _, _ ->
+                        visited += DictationTier.AndroidRecognizer
+                        "um hello there"
+                    },
+                )
+            },
+            cleanupLlmProvider = {
+                { _, _ ->
+                    cleanupCalled = true
+                    "Hello there."
+                }
+            },
+        )
+
+        val state = controller.finish(ShortArray(1600), language = "en")
+        assertNull(state.error)
+        assertTrue(cleanupCalled)
+        assertEquals(DictationTier.AndroidRecognizer, state.tierUsed)
+        assertEquals("um hello there", state.rawText)
+        assertEquals("Hello there.", state.cleanedText)
+        assertTrue(state.canUndo)
+        assertEquals(
+            listOf(
+                DictationTier.MlKitGenAi,
+                DictationTier.CloudVertex,
+                DictationTier.CloudGroq,
+                DictationTier.LocalOnDevice,
+                DictationTier.AndroidRecognizer,
+            ),
+            visited,
+        )
+        val attempts = controller.healthSnapshot().recentAttempts
+        assertEquals(5, attempts.size)
+        assertTrue(attempts.last().ok)
+        assertEquals(DictationTier.AndroidRecognizer.id, attempts.last().tier)
+    }
+
+    @Test
+    fun allTiersFailedProducesPlainRedactedErrorNamingTriedTiers() = runTest {
+        val ds = newDictationSettings()
+        val leakedKey = "sk-1234567890abcdefghijklmnop"
+        val leakedBearer = "Bearer eyJhbGciOiJIUzI1NiJ9.abcdef.ghijkl"
+        val controller = DictationController(
+            settings = ds,
+            isPaused = { false },
+            enginesProvider = {
+                mapOf(
+                    DictationTier.MlKitGenAi to DictationEngine { _, _, _ ->
+                        throw IllegalStateException("mlkit missing")
+                    },
+                    DictationTier.CloudVertex to DictationEngine { _, _, _ ->
+                        throw IllegalStateException("""{"error":{"message":"Invalid key $leakedKey","code":401}}""")
+                    },
+                    DictationTier.LocalOnDevice to DictationEngine { _, _, _ ->
+                        throw IllegalStateException("Authorization: $leakedBearer " + "x".repeat(200))
+                    },
+                    DictationTier.AndroidRecognizer to DictationEngine { _, _, _ ->
+                        throw IllegalStateException("android_recognizer_unavailable")
+                    },
+                )
+            },
+        )
+
+        repeat(4) {
+            val state = controller.finish(ShortArray(1600), language = "en")
+            val err = state.error
+            assertNotNull(err)
+            assertTrue(err!!.contains("ML Kit"))
+            assertTrue(err.contains("Vertex"))
+            assertTrue(err.contains("local model"))
+            assertTrue(err.contains("Android recognizer"))
+            assertTrue(err.contains("Settings -> Local Models"))
+            assertFalse(err.contains("{"))
+            assertFalse(err.contains("sk-"))
+            assertFalse(err.contains("Bearer"))
+        }
+
+        val recent = controller.healthSnapshot().recentAttempts
+        assertEquals(10, recent.size)
+        recent.forEach { attempt ->
+            assertFalse(attempt.ok)
+            assertTrue(attempt.detail.length <= 120)
+            assertFalse(attempt.detail.contains(leakedKey))
+            assertFalse(attempt.detail.contains("eyJhbGciOiJIUzI1NiJ9"))
+        }
+    }
+
+    @Test
+    fun dictationVoiceSourceBlocksWhenPaused() = runTest {
+        val fakeContext = object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+            override fun checkSelfPermission(permission: String): Int = PackageManager.PERMISSION_GRANTED
+        }
+        var controllerCalled = false
+        val source = DictationVoiceSource(
+            context = fakeContext,
+            controllerProvider = {
+                controllerCalled = true
+                throw AssertionError("controllerProvider must not be called while paused")
+            },
+            isPaused = { true },
+        )
+
+        assertEquals(SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off), source.spec())
+        val event = source.start("en").events.first()
+        assertEquals(SpeechEvent.Failed(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off)), event)
+        assertFalse(controllerCalled)
     }
 
     private class InMemPrefs : SharedPreferences {

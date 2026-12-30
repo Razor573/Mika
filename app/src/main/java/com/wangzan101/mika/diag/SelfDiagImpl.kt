@@ -161,7 +161,7 @@ data class MikaDiagDeps(
                 schedules = { readSchedules(appCtx) },
                 storage = { readStorage(app) },
                 decision = { DecisionSettings.get(appCtx).healthSnapshot() },
-                dictation = { DictationController.create(appCtx).healthSnapshot() },
+                dictation = { DictationController.shared(appCtx).healthSnapshot() },
             )
         }
 
@@ -880,6 +880,14 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             add("dictation.localGemmaInstalled=${snap.localGemmaInstalled}")
             snap.lastTierUsed?.let { add("dictation.lastTierUsed=$it") }
             snap.lastError?.takeIf { it.isNotBlank() }?.let { add("dictation.lastError=${Redactor.text(it)}") }
+            if (snap.recentAttempts.isNotEmpty()) {
+                val formatted = snap.recentAttempts.joinToString("; ") { attempt ->
+                    val status = if (attempt.ok) "ok" else "fail"
+                    val cleanDetail = Redactor.text(attempt.detail).replace(Regex("\\s+"), " ").trim().take(120)
+                    if (cleanDetail.isEmpty()) "${attempt.tier}:$status" else "${attempt.tier}:$status($cleanDetail)"
+                }
+                add("dictation.recent_attempts=$formatted")
+            }
         }
         return when {
             paused || snap.paused -> SubsystemHealth(

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.dictation
 
+import com.wangzan101.mika.core.run.record.Redactor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -8,7 +9,15 @@ enum class DictationTier(val id: String) {
     CloudVertex("vertex"),
     CloudGroq("groq"),
     LocalOnDevice("local_ondevice"),
-    AndroidRecognizer("android_recognizer"),
+    AndroidRecognizer("android_recognizer");
+
+    fun displayName(): String = when (this) {
+        MlKitGenAi -> "ML Kit"
+        CloudVertex -> "Vertex"
+        CloudGroq -> "Groq"
+        LocalOnDevice -> "local model"
+        AndroidRecognizer -> "Android recognizer"
+    }
 }
 
 data class DictationAttempt(
@@ -28,8 +37,19 @@ data class DictationTranscript(
 
 class DictationException(
     val attempts: List<DictationAttempt>,
-    message: String = "All dictation tiers failed (${attempts.size} attempts)",
-) : RuntimeException(message)
+    message: String = formatMessage(attempts),
+) : RuntimeException(message) {
+    companion object {
+        fun formatMessage(attempts: List<DictationAttempt>): String {
+            val tried = attempts.map { it.tier.displayName() }.distinct().joinToString(", ")
+            return if (tried.isEmpty()) {
+                "Could not transcribe speech (no dictation engines configured). Check network or install an offline model in Settings -> Local Models."
+            } else {
+                "Could not transcribe speech (tried: $tried). Check network or install an offline model in Settings -> Local Models."
+            }
+        }
+    }
+}
 
 fun interface DictationEngine {
     suspend fun transcribe(
@@ -111,7 +131,7 @@ class DictationLadder(
                     tier = tier,
                     ok = false,
                     timedOut = false,
-                    error = e.message ?: e::class.simpleName ?: "error",
+                    error = Redactor.text(e.message ?: e::class.simpleName ?: "error"),
                     latencyMs = elapsedSince(startMs),
                 )
             }

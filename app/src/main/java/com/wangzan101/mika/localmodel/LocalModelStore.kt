@@ -9,6 +9,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.io.IOException
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.Locale
 
 /**
@@ -111,6 +118,7 @@ class LocalModelStore(
         val ext = when {
             entry.format.startsWith(".") -> entry.format.lowercase(Locale.ROOT)
             entry.downloadUrl.lowercase(Locale.ROOT).endsWith(".tar.bz2") -> ".tar.bz2"
+            entry.format.equals("tar.bz2", ignoreCase = true) -> ".tar.bz2"
             entry.format.equals("onnx", ignoreCase = true) -> ".onnx"
             entry.format.equals("gguf", ignoreCase = true) -> ".gguf"
             else -> ".${entry.format.lowercase(Locale.ROOT)}"
@@ -119,17 +127,33 @@ class LocalModelStore(
     }
 
     fun deleteModel(entryId: String): Boolean {
-        val existing = fileFor(entryId)
-        val partFiles = folder().listFiles { f ->
-            f.isFile && (f.name.startsWith("$entryId.") && (f.name.endsWith(".part") || f.name.endsWith(".tmp")))
+        if (!isValidEntryId(entryId)) return false
+        val root = folder()
+        val existingFile = fileFor(entryId)
+        val modelDir = File(root, entryId).takeIf { it.isDirectory }
+        val extractingDir = File(root, "$entryId.extracting").takeIf { it.isDirectory }
+        val partFiles = root.listFiles { f ->
+            f.isFile && f.name.startsWith("$entryId.") && (f.name.endsWith(".part") || f.name.endsWith(".tmp"))
         }.orEmpty()
         partFiles.forEach { it.delete() }
-        val deleted = existing?.delete() == true
+        extractingDir?.let { deleteTreeNoFollow(it) }
+        val fileDeleted = existingFile?.delete() == true
+        val dirDeleted = modelDir?.let { deleteTreeNoFollow(it) } == true
         refresh()
-        return deleted
+        return fileDeleted || dirDeleted
     }
 
     fun installedIds(): Set<String> = scanInstalledIds()
+
+    fun dirFor(entryId: String): File? {
+        if (!isValidEntryId(entryId)) return null
+        val dir = File(folder(), entryId)
+        if (!dir.isDirectory) return null
+        val files = dir.walkTopDown().maxDepth(3).filter { it.isFile }.toList()
+        val hasOnnx = files.any { it.name.endsWith(".onnx", ignoreCase = true) }
+        val hasTokens = files.any { it.name.endsWith("tokens.txt", ignoreCase = true) }
+        return if (hasOnnx && hasTokens) dir else null
+    }
 
     fun fileFor(entryId: String): File? {
         val dir = folder()
@@ -147,15 +171,24 @@ class LocalModelStore(
     private fun scanInstalledIds(): Set<String> {
         val dir = folder()
         if (!dir.isDirectory) return emptySet()
-        return dir.listFiles { f -> f.isFile && !f.name.endsWith(".part") && !f.name.endsWith(".tmp") }
-            .orEmpty()
-            .mapNotNull { file ->
-                val name = file.name
-                val matchedSuffix = SUPPORTED_FILE_SUFFIXES.firstOrNull { name.endsWith(it, ignoreCase = true) }
-                if (matchedSuffix != null) name.removeSuffix(matchedSuffix) else null
+        val ids = mutableSetOf<String>()
+        dir.listFiles().orEmpty().forEach { entry ->
+            when {
+                entry.isFile && !entry.name.endsWith(".part") && !entry.name.endsWith(".tmp") -> {
+                    val matchedSuffix = SUPPORTED_FILE_SUFFIXES.firstOrNull {
+                        entry.name.endsWith(it, ignoreCase = true)
+                    }
+                    if (matchedSuffix != null) {
+                        val id = entry.name.removeSuffix(matchedSuffix)
+                        if (id.isNotBlank()) ids += id
+                    }
+                }
+                entry.isDirectory && !entry.name.endsWith(".extracting") -> {
+                    if (dirFor(entry.name) != null) ids += entry.name
+                }
             }
-            .filter { it.isNotBlank() }
-            .toSet()
+        }
+        return ids
     }
 
     private fun readFolderDisplay(): String =
@@ -192,6 +225,31 @@ class LocalModelStore(
         }.getOrElse { error ->
             MikaLog.w(TAG, "Falling back to bundled local model catalog: ${error.message}")
             LocalModelCatalog.bundledDefaults()
+        }
+
+        internal fun isValidEntryId(entryId: String): Boolean =
+            entryId.isNotBlank() &&
+                !entryId.contains('/') &&
+                !entryId.contains('\\') &&
+                entryId != "." &&
+                entryId != ".."
+
+        internal fun deleteTreeNoFollow(dest: File): Boolean {
+            val root = dest.toPath()
+            if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) return false
+            Files.walkFileTree(root, object : SimpleFileVisitor<Path>() {
+                override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                    Files.deleteIfExists(file)
+                    return FileVisitResult.CONTINUE
+                }
+
+                override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
+                    if (exc != null) throw exc
+                    Files.deleteIfExists(dir)
+                    return FileVisitResult.CONTINUE
+                }
+            })
+            return true
         }
 
         internal fun extractSupportedExtension(fileName: String): String? {

@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class LocalModelCatalogTest {
     @Test
@@ -13,39 +14,108 @@ class LocalModelCatalogTest {
 
         val expectedIds = listOf(
             "whisper-tiny-int8",
-            "whisper-base-int8",
             "dolphin-base-ctc-int8",
             "sensevoice-small-int8",
-            "cohere-transcribe-2-nano-int8",
-            "parakeet-tdt-0.6b-int8",
-            "gemma-3-1b-it-int4",
-            "gemma-3n-e2b-it-int4",
+            "whisper-base-int8",
+            "parakeet-tdt-0.6b-v3-int8",
+            "qwen3-0.6b-int4",
+            "gemma-4-e2b-it",
         )
         assertEquals(expectedIds.size, defaults.size)
         for (id in expectedIds) {
             assertTrue("Missing model $id", id in byId)
         }
+        val errors = LocalModelCatalog.validateCatalog(defaults)
+        assertTrue("Expected valid bundledDefaults, got: ${errors.joinToString("; ")}", errors.isEmpty())
 
         val whisperTiny = byId.getValue("whisper-tiny-int8")
-        assertEquals(75, whisperTiny.sizeMb)
+        assertEquals(111, whisperTiny.sizeMb)
         assertEquals(0.5, whisperTiny.ramGb, 0.001)
+        assertEquals("tar.bz2", whisperTiny.format)
         assertEquals(DeviceSuitability.WeakPhoneFriendly, whisperTiny.suitability)
         assertTrue(whisperTiny.recommendedForWeakPhones)
         assertEquals(LocalModelRole.Stt, whisperTiny.role)
 
-        val gemma1b = byId.getValue("gemma-3-1b-it-int4")
-        assertEquals(550, gemma1b.sizeMb)
-        assertEquals(1.5, gemma1b.ramGb, 0.001)
-        assertEquals(".litertlm", gemma1b.format)
-        assertEquals(LocalModelRole.Llm, gemma1b.role)
-        assertTrue(gemma1b.recommendedForWeakPhones)
+        val senseVoice = byId.getValue("sensevoice-small-int8")
+        assertEquals(155, senseVoice.sizeMb)
+        assertEquals(DeviceSuitability.WeakPhoneFriendly, senseVoice.suitability)
+        assertFalse(senseVoice.recommendedForWeakPhones)
 
-        val gemma3n = byId.getValue("gemma-3n-e2b-it-int4")
-        assertEquals(1600, gemma3n.sizeMb)
-        assertEquals(3.0, gemma3n.ramGb, 0.001)
-        assertEquals(".litertlm", gemma3n.format)
-        assertEquals(DeviceSuitability.MidRange, gemma3n.suitability)
-        assertFalse(gemma3n.recommendedForWeakPhones)
+        val qwen3 = byId.getValue("qwen3-0.6b-int4")
+        assertEquals(328, qwen3.sizeMb)
+        assertEquals(1.0, qwen3.ramGb, 0.001)
+        assertEquals(".litertlm", qwen3.format)
+        assertEquals(LocalModelRole.Llm, qwen3.role)
+        assertTrue(qwen3.recommendedForWeakPhones)
+
+        val gemma4 = byId.getValue("gemma-4-e2b-it")
+        assertEquals(2367, gemma4.sizeMb)
+        assertEquals(4.5, gemma4.ramGb, 0.001)
+        assertEquals(".litertlm", gemma4.format)
+        assertEquals(DeviceSuitability.Flagship, gemma4.suitability)
+        assertFalse(gemma4.recommendedForWeakPhones)
+    }
+
+    @Test
+    fun bundledAssetCatalogHasNoPlaceholdersAndValidUrls() {
+        val catalogFile = File("../app/src/main/assets/local-models/catalog.json").takeIf { it.isFile }
+            ?: File("app/src/main/assets/local-models/catalog.json")
+        assertTrue("Could not locate catalog.json", catalogFile.isFile)
+
+        val entries = LocalModelCatalog.parse(catalogFile.readText())
+        assertTrue("Catalog must not be empty", entries.isNotEmpty())
+
+        val errors = LocalModelCatalog.validateCatalog(entries)
+        assertTrue("Catalog validation failed:\n${errors.joinToString("\n")}", errors.isEmpty())
+
+        val ids = entries.map { it.id }.toSet()
+        assertTrue("whisper-tiny-int8 must be present", "whisper-tiny-int8" in ids)
+        assertTrue("qwen3-0.6b-int4 must be present", "qwen3-0.6b-int4" in ids)
+        assertEquals("catalog.json and bundledDefaults() must match", LocalModelCatalog.bundledDefaults(), entries)
+    }
+
+    @Test
+    fun validateCatalogRejectsPlaceholderSha256AndMalformedUrls() {
+        val valid = LocalModelCatalog.bundledDefaults().first()
+
+        assertTrue(LocalModelCatalog.validateEntry(valid).isEmpty())
+
+        val leadingZeros = valid.copy(sha256 = "0".repeat(63) + "1")
+        assertTrue(LocalModelCatalog.validateEntry(leadingZeros).isNotEmpty())
+
+        val repeatedChar = valid.copy(sha256 = "a".repeat(64))
+        assertTrue(LocalModelCatalog.validateEntry(repeatedChar).isNotEmpty())
+
+        val sequential = valid.copy(sha256 = "0123456789abcdef".repeat(4))
+        assertTrue(LocalModelCatalog.validateEntry(sequential).isNotEmpty())
+
+        val shortHash = valid.copy(sha256 = "abc123")
+        assertTrue(LocalModelCatalog.validateEntry(shortHash).isNotEmpty())
+
+        val nonHex = valid.copy(sha256 = "g".repeat(64))
+        assertTrue(LocalModelCatalog.validateEntry(nonHex).isNotEmpty())
+
+        val uppercaseHex = valid.copy(sha256 = valid.sha256.uppercase())
+        assertTrue(LocalModelCatalog.validateEntry(uppercaseHex).isNotEmpty())
+
+        val httpUrl = valid.copy(downloadUrl = "http://example.com/model.tar.bz2")
+        assertTrue(LocalModelCatalog.validateEntry(httpUrl).isNotEmpty())
+
+        val malformedUrl = valid.copy(downloadUrl = "https://example.com/has space.tar.bz2")
+        assertTrue(LocalModelCatalog.validateEntry(malformedUrl).isNotEmpty())
+
+        val noHost = valid.copy(downloadUrl = "https:///only-path.tar.bz2")
+        assertTrue(LocalModelCatalog.validateEntry(noHost).isNotEmpty())
+
+        val noPath = valid.copy(downloadUrl = "https://example.com")
+        assertTrue(LocalModelCatalog.validateEntry(noPath).isNotEmpty())
+
+        val duplicateErrors = LocalModelCatalog.validateCatalog(listOf(valid, valid))
+        assertTrue(duplicateErrors.any { "duplicate" in it })
+
+        assertTrue(LocalModelCatalog.validateEntry(valid.copy(sizeMb = 0)).isNotEmpty())
+        assertTrue(LocalModelCatalog.validateEntry(valid.copy(ramGb = 0.0)).isNotEmpty())
+        assertTrue(LocalModelCatalog.validateEntry(valid.copy(languages = emptyList())).isNotEmpty())
     }
 
     @Test
@@ -58,30 +128,30 @@ class LocalModelCatalogTest {
                   "name": "Whisper Tiny",
                   "family": "whisper",
                   "role": "stt",
-                  "format": "onnx",
-                  "sizeMb": 75,
+                  "format": "tar.bz2",
+                  "sizeMb": 111,
                   "ramGb": 0.5,
                   "languages": ["en", "az"],
                   "suitability": "weak_phone",
                   "downloadUrl": "https://example.com/tiny.tar.bz2",
-                  "sha256": "abc123",
+                  "sha256": "c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1",
                   "license": "MIT",
                   "summary": "Tiny STT"
                 },
                 {
-                  "id": "gemma-3n-e2b-it-int4",
-                  "name": "Gemma 3n E2B",
-                  "family": "gemma3n",
+                  "id": "gemma-4-e2b-it",
+                  "name": "Gemma 4 E2B",
+                  "family": "gemma4",
                   "role": "llm",
                   "format": ".litertlm",
-                  "size_mb": 1600,
-                  "ram_gb": 3.0,
+                  "size_mb": 2367,
+                  "ram_gb": 4.5,
                   "languages": ["en", "ru"],
-                  "suitability": "mid_range",
+                  "suitability": "flagship",
                   "download_url": "https://example.com/gemma.litertlm",
-                  "sha256": "def456",
-                  "license": "Gemma",
-                  "summary": "Mid-range LLM"
+                  "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+                  "license": "Apache-2.0",
+                  "summary": "Flagship LLM"
                 }
               ]
             }
@@ -93,9 +163,9 @@ class LocalModelCatalogTest {
         assertTrue(parsed[0].recommendedForWeakPhones)
         assertEquals(listOf("en", "az"), parsed[0].languages)
 
-        assertEquals("gemma-3n-e2b-it-int4", parsed[1].id)
+        assertEquals("gemma-4-e2b-it", parsed[1].id)
         assertEquals(LocalModelRole.Llm, parsed[1].role)
-        assertEquals(1600, parsed[1].sizeMb)
+        assertEquals(2367, parsed[1].sizeMb)
         assertFalse(parsed[1].recommendedForWeakPhones)
     }
 }

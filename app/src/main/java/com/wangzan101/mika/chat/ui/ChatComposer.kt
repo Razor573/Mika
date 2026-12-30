@@ -65,6 +65,7 @@ import com.wangzan101.mika.ui.theme.MikaType
 import com.wangzan101.mika.voice.HoldToTalk
 import com.wangzan101.mika.voice.VoiceSource
 import com.wangzan101.mika.voice.dictation.DictationConfig
+import com.wangzan101.mika.voice.dictation.DictationController
 import com.wangzan101.mika.voice.dictation.DictationSettings
 import com.wangzan101.mika.i18n.trPlural
 import com.wangzan101.mika.voice.ui.VoiceBarCover
@@ -166,6 +167,8 @@ internal fun Composer(
     val nav = WindowInsets.navigationBars
     val dictation = remember(context) { runCatching { DictationSettings.get(context) }.getOrNull() }
     val dictationCfg = dictation?.state?.collectAsState()?.value
+    val dictationController = remember(context) { runCatching { DictationController.shared(context) }.getOrNull() }
+    val dictationUi = dictationController?.uiState?.collectAsState()?.value
     val tapToTalk = dictationCfg?.inputMode == DictationConfig.INPUT_TAP
     val allowDirectVoiceSend = dictationCfg == null || (!dictationCfg.reviewBeforeSend && dictationCfg.autoSend)
     val effectiveVoiceText: (String) -> Unit = if (dictationCfg != null && dictationCfg.autoSend && !dictationCfg.reviewBeforeSend && onVoiceSend != null) {
@@ -252,6 +255,18 @@ internal fun Composer(
                 val title = if (busy && !steerTarget.isNullOrBlank()) stringResource(R.string.voice_steer_to, steerTarget)
                 else stringResource(R.string.voice_listening)
                 VoiceFloat(vh, vState, title, haze, reduceMotion)
+            }
+            if (dictationController != null && dictationUi != null && dictationUi.canUndo && text.isNotEmpty() && text == dictationUi.cleanedText) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextLink("Undo cleanup") {
+                        val reverted = dictationController.undo()
+                        onText(reverted.cleanedText)
+                    }
+                }
             }
             Box(Modifier.fillMaxWidth()) {
             // 实底卡片:半透明玻璃在两行身后衬的底不一致会显出两个色,输入栏不走高斯模糊

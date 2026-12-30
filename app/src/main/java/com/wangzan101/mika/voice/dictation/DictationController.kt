@@ -4,20 +4,32 @@ package com.wangzan101.mika.voice.dictation
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OfflineDolphinModelConfig
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.core.dictation.CleanupLevel
 import com.wangzan101.mika.core.dictation.CleanupProvider
+import com.wangzan101.mika.core.dictation.DictationAttempt
 import com.wangzan101.mika.core.dictation.DictationCleanup
 import com.wangzan101.mika.core.dictation.DictationEngine
+import com.wangzan101.mika.core.dictation.DictationException
 import com.wangzan101.mika.core.dictation.DictationLadder
 import com.wangzan101.mika.core.dictation.DictationSafetyGates
 import com.wangzan101.mika.core.dictation.DictationTier
+import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.local.LocalLightRouter
 import com.wangzan101.mika.core.model.local.SmallTaskKind
 import com.wangzan101.mika.core.model.Author
@@ -27,6 +39,7 @@ import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
+import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.localmodel.LiteRtLmChatModel
 import com.wangzan101.mika.localmodel.LocalModelStore
@@ -39,6 +52,7 @@ import com.wangzan101.mika.settings.hasKey
 import com.wangzan101.mika.settings.modelFor
 import com.wangzan101.mika.settings.providerKey
 import com.wangzan101.mika.settings.vertexTokenProviderFor
+import com.wangzan101.mika.voice.Wav
 import com.wangzan101.mika.voice.model.VoiceModelEnvironment
 import com.wangzan101.mika.voice.ondevice.OnDeviceEngines
 import kotlinx.coroutines.CancellationException
@@ -65,7 +79,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.ArrayDeque
 import java.util.Base64
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -79,6 +95,12 @@ data class DictationUiState(
     val canUndo: Boolean = false,
     val error: String? = null,
     val tierUsed: DictationTier? = null,
+)
+
+data class DictationAttemptLog(
+    val tier: String,
+    val ok: Boolean,
+    val detail: String = "",
 )
 
 /** Read-only diagnostic snapshot of dictation & local-model readiness for `diag_health`. */
@@ -95,6 +117,7 @@ data class DictationHealthSnapshot(
     val paused: Boolean,
     val lastTierUsed: String? = null,
     val lastError: String? = null,
+    val recentAttempts: List<DictationAttemptLog> = emptyList(),
 )
 
 class DictationController(
@@ -108,6 +131,9 @@ class DictationController(
     private val cleanup = DictationCleanup(DictationSafetyGates())
     private val _uiState = MutableStateFlow(DictationUiState())
     val uiState: StateFlow<DictationUiState> = _uiState.asStateFlow()
+
+    private val attemptsLock = Any()
+    private val recentAttempts = ArrayDeque<DictationAttemptLog>()
 
     @Volatile private var lastTierUsed: DictationTier? = null
     @Volatile private var lastError: String? = null
@@ -174,6 +200,7 @@ class DictationController(
                 language = language ?: cfg.languages.split(',').firstOrNull()?.trim()?.takeIf { it.isNotEmpty() },
                 onPartial = { partial -> _uiState.update { it.copy(partial = partial) } },
             )
+            recordAttempts(transcript.attempts)
             lastTierUsed = transcript.tier
             lastError = null
 
@@ -202,13 +229,48 @@ class DictationController(
             next
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Throwable) {
-            val msg = e.message ?: e::class.simpleName ?: "dictation_failed"
+        } catch (e: DictationException) {
+            recordAttempts(e.attempts)
+            val msg = e.message ?: DictationException.formatMessage(e.attempts)
             lastError = msg
             MikaLog.w(TAG, "Dictation failed: $msg")
             val failed = _uiState.value.copy(recording = false, level = 0f, error = msg)
             _uiState.value = failed
             failed
+        } catch (e: Throwable) {
+            val rawMsg = e.message ?: e::class.simpleName ?: "dictation_failed"
+            val msg = redactAttemptDetail(rawMsg)
+            recordAttempt("dictation", ok = false, detail = rawMsg)
+            lastError = msg
+            MikaLog.w(TAG, "Dictation failed: $msg")
+            val failed = _uiState.value.copy(recording = false, level = 0f, error = msg)
+            _uiState.value = failed
+            failed
+        }
+    }
+
+    private fun recordAttempts(attempts: List<DictationAttempt>) {
+        for (attempt in attempts) {
+            val detail = when {
+                attempt.ok -> ""
+                attempt.timedOut -> "timeout"
+                else -> attempt.error.orEmpty()
+            }
+            recordAttempt(attempt.tier.id, attempt.ok, detail)
+        }
+    }
+
+    private fun recordAttempt(tier: String, ok: Boolean, detail: String) {
+        val entry = DictationAttemptLog(
+            tier = tier,
+            ok = ok,
+            detail = if (detail.isBlank()) "" else redactAttemptDetail(detail),
+        )
+        synchronized(attemptsLock) {
+            while (recentAttempts.size >= MAX_RECENT_ATTEMPTS) {
+                recentAttempts.removeFirst()
+            }
+            recentAttempts.addLast(entry)
         }
     }
 
@@ -247,8 +309,16 @@ class DictationController(
     fun healthSnapshot(): DictationHealthSnapshot {
         val cfg = settings.state.value
         val installed = localModels?.installedIds().orEmpty()
-        val hasLocalGemma = installed.any { it.contains("gemma", ignoreCase = true) }
-        val hasLocalStt = installed.any { !it.contains("gemma", ignoreCase = true) }
+        val hasLocalGemma = localModels?.let { resolveLocalLlmFile(it) != null } ?: false
+        val hasLocalStt = localModels?.let { store ->
+            findLocalSherpaModel(store.folder()) != null || installed.any { id ->
+                val isLlm = store.fileFor(id)?.name?.endsWith(".litertlm", ignoreCase = true) == true ||
+                    id.contains("gemma", ignoreCase = true) ||
+                    id.contains("qwen", ignoreCase = true)
+                !isLlm
+            }
+        } ?: false
+        val attemptsSnapshot = synchronized(attemptsLock) { recentAttempts.toList() }
         return DictationHealthSnapshot(
             enabled = cfg.enabled,
             inputMode = cfg.inputMode,
@@ -262,6 +332,7 @@ class DictationController(
             paused = isPaused(),
             lastTierUsed = lastTierUsed?.id,
             lastError = lastError,
+            recentAttempts = attemptsSnapshot,
         )
     }
 
@@ -274,6 +345,18 @@ class DictationController(
         private const val GROQ_STT_MODEL = "whisper-large-v3-turbo"
         private const val GROQ_CLEANUP_MODEL = "llama-3.1-8b-instant"
         private const val MLKIT_GENAI_SPEECH_CLASS = "com.google.mlkit.genai.speechrecognition.SpeechRecognition"
+        private const val SHERPA_ABI = "arm64-v8a"
+        private const val MAX_RECENT_ATTEMPTS = 10
+        private const val MAX_ATTEMPT_DETAIL_CHARS = 120
+        private const val DEFAULT_VERTEX_AUDIO_MODEL = "gemini-2.5-flash"
+        private val EXCLUDED_VERTEX_AUDIO_MODEL_TOKENS = listOf(
+            "duplex", "live", "tts", "embedding", "imagen", "veo", "decision", "audio-only",
+        )
+        private val PREFERRED_VERTEX_AUDIO_MODELS = listOf(
+            "gemini-2.5-flash",
+            "gemini-2.0-flash",
+            "gemini-3.8-flash",
+        )
 
         private val json = Json { ignoreUnknownKeys = true }
         private val httpClient: OkHttpClient by lazy {
@@ -281,6 +364,33 @@ class DictationController(
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
                 .build()
+        }
+
+        private val localRecognizerLock = Any()
+        private var cachedLocalRecognizer: CachedLocalRecognizer? = null
+
+        @Volatile private var sharedInstance: DictationController? = null
+
+        fun shared(context: Context): DictationController = sharedInstance ?: synchronized(this) {
+            sharedInstance ?: create(context.applicationContext).also { sharedInstance = it }
+        }
+
+        internal fun redactAttemptDetail(detail: String): String =
+            Redactor.text(detail).replace(Regex("\\s+"), " ").trim().take(MAX_ATTEMPT_DETAIL_CHARS)
+
+        internal fun selectVertexAudioModel(models: List<ListedModel>?): String {
+            val eligible = models.orEmpty()
+                .map { it.id.trim() }
+                .filter { id ->
+                    id.isNotEmpty() && EXCLUDED_VERTEX_AUDIO_MODEL_TOKENS.none { token ->
+                        id.contains(token, ignoreCase = true)
+                    }
+                }
+            for (preferred in PREFERRED_VERTEX_AUDIO_MODELS) {
+                eligible.firstOrNull { it.equals(preferred, ignoreCase = true) }?.let { return it }
+            }
+            eligible.firstOrNull { it.contains("flash", ignoreCase = true) }?.let { return it }
+            return DEFAULT_VERTEX_AUDIO_MODEL
         }
 
         fun create(context: Context): DictationController {
@@ -350,9 +460,7 @@ class DictationController(
                     ?: throw IllegalStateException("vertex_not_configured")
                 val tokenProvider = store.vertexTokenProviderFor(provider.id)
                 val accessToken = tokenProvider.get(fresh = false)
-                val model = provider.models?.firstOrNull { it.id.contains("flash", ignoreCase = true) }?.id
-                    ?: provider.models?.firstOrNull()?.id
-                    ?: "gemini-2.5-flash"
+                val model = selectVertexAudioModel(provider.models)
                 val location = VertexEndpoints.normalizeLocation(provider.location)
                 val url = VertexEndpoints.generateContentUrl(
                     projectId = provider.projectId,
@@ -438,16 +546,191 @@ class DictationController(
             }
         }
 
+        private enum class LocalSherpaFamily {
+            Whisper,
+            NemoTransducer,
+            Dolphin,
+            SenseVoice,
+        }
+
+        private data class LocalSherpaModel(
+            val dir: File,
+            val family: LocalSherpaFamily,
+            val modelConfig: OfflineModelConfig,
+        )
+
+        private class CachedLocalRecognizer(
+            val key: String,
+            val family: LocalSherpaFamily,
+            val recognizer: OfflineRecognizer,
+            var config: OfflineRecognizerConfig,
+            var senseVoiceLanguage: String = "",
+        )
+
         private fun localOnDeviceEngine(context: Context): DictationEngine = DictationEngine { pcm, language, _ ->
+            var localFailure: String? = null
+            val localModel = runCatching {
+                findLocalSherpaModel(LocalModelStore.get(context).folder())
+            }.getOrNull()
+            if (localModel != null) {
+                try {
+                    return@DictationEngine transcribeWithLocalSherpa(localModel, pcm, language)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    localFailure = e.message ?: e::class.simpleName ?: "local_sherpa_failed"
+                }
+            }
+
             val env = VoiceModelEnvironment.get(context)
             val packStore = env.voicePacks
-                ?: throw IllegalStateException("local_stt_store_unavailable")
+                ?: throw IllegalStateException(localFailure ?: "local_stt_store_unavailable")
             val catalog = env.voicePackCatalog?.invoke()
-                ?: throw IllegalStateException("local_stt_catalog_unavailable")
+                ?: throw IllegalStateException(localFailure ?: "local_stt_catalog_unavailable")
             val pack = catalog.packs.firstNotNullOfOrNull { packStore.installedAny(it) }
-                ?: throw IllegalStateException("local_stt_pack_not_installed")
+                ?: throw IllegalStateException(localFailure ?: "local_stt_pack_not_installed")
             val engine = OnDeviceEngines.shared.engine(pack)
             engine.transcribe(pcm, language)
+        }
+
+        private suspend fun transcribeWithLocalSherpa(
+            model: LocalSherpaModel,
+            pcm: ShortArray,
+            language: String?,
+        ): String = withContext(Dispatchers.Default) {
+            if (SHERPA_ABI !in Build.SUPPORTED_ABIS) {
+                throw IllegalStateException("sherpa_onnx_requires_$SHERPA_ABI")
+            }
+            val langCode = language?.substringBefore('-')?.trim().orEmpty()
+            val floatSamples = FloatArray(pcm.size) { pcm[it] / 32768f }
+            synchronized(localRecognizerLock) {
+                val key = "${model.dir.canonicalPath}:${model.family.name}"
+                val active = cachedLocalRecognizer?.takeIf { it.key == key } ?: run {
+                    runCatching { cachedLocalRecognizer?.recognizer?.release() }
+                    val recConfig = OfflineRecognizerConfig(
+                        featConfig = FeatureConfig(sampleRate = Wav.RATE, featureDim = 80),
+                        modelConfig = model.modelConfig,
+                    )
+                    CachedLocalRecognizer(
+                        key = key,
+                        family = model.family,
+                        recognizer = OfflineRecognizer(assetManager = null, config = recConfig),
+                        config = recConfig,
+                    ).also { cachedLocalRecognizer = it }
+                }
+                if (active.family == LocalSherpaFamily.SenseVoice && langCode != active.senseVoiceLanguage) {
+                    val updated = active.config.copy(
+                        modelConfig = active.config.modelConfig.copy(
+                            senseVoice = active.config.modelConfig.senseVoice.copy(language = langCode),
+                        ),
+                    )
+                    active.recognizer.setConfig(updated)
+                    active.config = updated
+                    active.senseVoiceLanguage = langCode
+                }
+                val stream = active.recognizer.createStream()
+                try {
+                    if (active.family == LocalSherpaFamily.Whisper) {
+                        stream.setOption("language", langCode)
+                        stream.setOption("max_tokens_per_second", "25")
+                    }
+                    stream.acceptWaveform(floatSamples, Wav.RATE)
+                    active.recognizer.decode(stream)
+                    active.recognizer.getResult(stream).text.trim()
+                } finally {
+                    stream.release()
+                }
+            }
+        }
+
+        private fun findLocalSherpaModel(rootDir: File): LocalSherpaModel? {
+            if (!rootDir.isDirectory) return null
+            val dirs = ArrayDeque<Pair<File, Int>>()
+            dirs.addLast(rootDir to 0)
+            while (dirs.isNotEmpty()) {
+                val (dir, depth) = dirs.removeFirst()
+                val children = dir.listFiles().orEmpty()
+                val files = children.filter { f ->
+                    f.isFile && !f.name.endsWith(".part", ignoreCase = true) && !f.name.endsWith(".tmp", ignoreCase = true)
+                }
+                buildLocalSherpaModel(dir, files)?.let { return it }
+                if (depth < 3) {
+                    children.filter { it.isDirectory && !it.name.startsWith(".") && !it.name.endsWith(".extracting") }
+                        .sortedBy { it.name }
+                        .forEach { dirs.addLast(it to (depth + 1)) }
+                }
+            }
+            return null
+        }
+
+        private fun buildLocalSherpaModel(dir: File, files: List<File>): LocalSherpaModel? {
+            val tokens = files.firstOrNull { it.name.endsWith("tokens.txt", ignoreCase = true) } ?: return null
+            val onnxFiles = files.filter { it.name.endsWith(".onnx", ignoreCase = true) }
+            if (onnxFiles.isEmpty()) return null
+            fun pickOnnx(predicate: (String) -> Boolean): File? {
+                val matched = onnxFiles.filter { predicate(it.name.lowercase(Locale.ROOT)) }
+                return matched.firstOrNull { it.name.endsWith(".int8.onnx", ignoreCase = true) }
+                    ?: matched.firstOrNull()
+            }
+            val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+            val encoder = pickOnnx { "encoder" in it }
+            val decoder = pickOnnx { "decoder" in it }
+            val joiner = pickOnnx { "joiner" in it }
+            if (encoder != null && decoder != null && joiner != null) {
+                return LocalSherpaModel(
+                    dir = dir,
+                    family = LocalSherpaFamily.NemoTransducer,
+                    modelConfig = OfflineModelConfig(
+                        transducer = OfflineTransducerModelConfig(
+                            encoder = encoder.path,
+                            decoder = decoder.path,
+                            joiner = joiner.path,
+                        ),
+                        tokens = tokens.path,
+                        numThreads = threads,
+                        modelType = "nemo_transducer",
+                    ),
+                )
+            }
+            if (encoder != null && decoder != null) {
+                return LocalSherpaModel(
+                    dir = dir,
+                    family = LocalSherpaFamily.Whisper,
+                    modelConfig = OfflineModelConfig(
+                        whisper = OfflineWhisperModelConfig(
+                            encoder = encoder.path,
+                            decoder = decoder.path,
+                            language = "",
+                            task = "transcribe",
+                        ),
+                        tokens = tokens.path,
+                        numThreads = threads,
+                    ),
+                )
+            }
+            val singleModel = pickOnnx { it.startsWith("model") } ?: return null
+            val hint = "${dir.parentFile?.name.orEmpty()} ${dir.name} ${singleModel.name}".lowercase(Locale.ROOT)
+            return when {
+                "dolphin" in hint -> LocalSherpaModel(
+                    dir = dir,
+                    family = LocalSherpaFamily.Dolphin,
+                    modelConfig = OfflineModelConfig(
+                        dolphin = OfflineDolphinModelConfig(model = singleModel.path),
+                        tokens = tokens.path,
+                        numThreads = threads,
+                    ),
+                )
+                "sense" in hint -> LocalSherpaModel(
+                    dir = dir,
+                    family = LocalSherpaFamily.SenseVoice,
+                    modelConfig = OfflineModelConfig(
+                        senseVoice = OfflineSenseVoiceModelConfig(model = singleModel.path, language = ""),
+                        tokens = tokens.path,
+                        numThreads = threads,
+                    ),
+                )
+                else -> null
+            }
         }
 
         private fun androidRecognizerEngine(context: Context): DictationEngine = DictationEngine { _, language, onPartial ->
@@ -544,13 +827,19 @@ class DictationController(
             }
         }
 
+        internal fun resolveLocalLlmFile(store: LocalModelStore): File? {
+            val candidates = listOf("gemma-4-e2b-it", "qwen3-0.6b-int4", "gemma-3-1b-it-int4", "gemma-3n-e2b-it-int4")
+            return candidates.firstNotNullOfOrNull { id ->
+                store.fileFor(id)?.takeIf { it.isFile && it.name.endsWith(".litertlm", ignoreCase = true) }
+            } ?: store.installedIds().firstNotNullOfOrNull { id ->
+                store.fileFor(id)?.takeIf { it.isFile && it.name.endsWith(".litertlm", ignoreCase = true) }
+            } ?: store.folder().takeIf { it.isDirectory }
+                ?.listFiles { f -> f.isFile && f.name.endsWith(".litertlm", ignoreCase = true) }
+                ?.firstOrNull()
+        }
+
         private fun resolveLocalGemmaModel(store: LocalModelStore): ChatModel? {
-            val candidates = listOf("gemma-3-1b-it-int4", "gemma-3n-e2b-it-int4")
-            val file: File = candidates.firstNotNullOfOrNull { store.fileFor(it) }
-                ?: store.installedIds()
-                    .firstOrNull { it.contains("gemma", ignoreCase = true) }
-                    ?.let { store.fileFor(it) }
-                ?: return null
+            val file: File = resolveLocalLlmFile(store) ?: return null
             return LiteRtLmChatModel(file)
         }
 
