@@ -764,7 +764,7 @@ class DictationSettingsAndControllerTest {
     }
 
     @Test
-    fun dictationVoiceSourceEmitsPartialRawBeforeFinalCleaned() = runTest {
+    fun dictationVoiceSourceEmitsPartialRawBeforeFinalCleaned() = runBlocking {
         val fakeContext = object : ContextWrapper(null) {
             override fun getApplicationContext(): Context = this
             override fun checkSelfPermission(permission: String): Int = PackageManager.PERMISSION_GRANTED
