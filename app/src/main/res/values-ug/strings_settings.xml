@@ -229,4 +229,19 @@
     <string name="config_audit_denied">بىكار قىلىندى</string>
     <string name="config_audit_blocked">توسۇلدى</string>
     <string name="config_audit_rejected">ئىناۋەتسىز</string>
+    <string name="local_models_title">يەرلىك مودېللار</string>
+    <string name="local_models_folder_title">ئورتاق مودېل ھۆججەت قىسقۇچى</string>
+    <string name="local_models_folder_pick">تاللاش</string>
+    <string name="local_models_import">مودېل ھۆججىتى ئەكىرىش</string>
+    <string name="local_models_stt_group">تورسىز ئاۋاز تونۇش</string>
+    <string name="local_models_llm_group">ئۈسكۈنىدىكى يېنىك مودېللار</string>
+    <string name="local_models_download">چۈشۈرۈش</string>
+    <string name="local_models_pause">ۋاقىتلىق توختىتىش</string>
+    <string name="local_models_resume">داۋاملاشتۇرۇش</string>
+    <string name="local_models_delete">ئۆچۈرۈش</string>
+    <string name="local_models_installed">قاچىلاندى</string>
+    <string name="local_models_weak_phone">تۆۋەن سەپلىمىگە ماس</string>
+    <string name="local_models_mid_range">ئوتتۇرا دەرىجىلىك</string>
+    <string name="local_models_flagship">يۇقىرى دەرىجىلىك</string>
+    <string name="local_models_verifying">تەكشۈرۈۋاتىدۇ...</string>
 </resources>

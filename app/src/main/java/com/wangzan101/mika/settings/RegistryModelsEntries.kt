@@ -5,6 +5,7 @@ import com.wangzan101.mika.calls.CallConfig
 import com.wangzan101.mika.calls.CallPolicy
 import com.wangzan101.mika.calls.CallSettings
 import com.wangzan101.mika.calls.IncomingScope
+import com.wangzan101.mika.core.localmodel.LightProviderMode
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelRole
@@ -22,6 +23,9 @@ import com.wangzan101.mika.core.self.SettingSensitivity
 import com.wangzan101.mika.core.self.SettingType
 import com.wangzan101.mika.core.self.SettingValidation
 import com.wangzan101.mika.core.self.SettingsRegistry
+import com.wangzan101.mika.localmodel.LocalModelStore
+import com.wangzan101.mika.voice.dictation.DictationConfig
+import com.wangzan101.mika.voice.dictation.DictationSettings
 import com.wangzan101.mika.voice.model.CallEngine
 import com.wangzan101.mika.voice.model.SttSelection
 import com.wangzan101.mika.voice.model.ThinkModel
@@ -68,6 +72,12 @@ internal fun buildModelsAndVoiceEntries(deps: MikaSettingsDeps): List<SettingEnt
     }
     deps.callSettings?.let { cs ->
         addAll(callEntries(cs))
+    }
+    deps.dictation?.let { ds ->
+        addAll(dictationEntries(ds))
+    }
+    deps.localModels?.let { lm ->
+        add(localModelsFolderEntry(lm))
     }
 }
 
@@ -1937,3 +1947,291 @@ internal fun JsonObject.intOrNull(key: String): Int? =
 
 internal fun slugOf(name: String): String =
     name.trim().lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_')
+
+private fun dictationEntries(dictation: DictationSettings): List<SettingEntry> = listOf(
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.enabled",
+            name = "Dictation enabled",
+            category = "voice",
+            description = "Enable Mika voice dictation pipeline.",
+            type = SettingType.Boolean,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+        ),
+        read = { dictation.enabled.toString() },
+        write = { normalized ->
+            dictation.enabled = normalized.toBoolean()
+            SettingActionResult(newDisplay = dictation.enabled.toString())
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.input_mode",
+            name = "Dictation input mode",
+            category = "voice",
+            description = "How microphone input is triggered in the chat composer ('hold' or 'tap').",
+            type = SettingType.Enum,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+            choices = DictationConfig.INPUT_MODES,
+        ),
+        read = { dictation.inputMode },
+        write = { normalized ->
+            dictation.inputMode = normalized
+            SettingActionResult(newDisplay = dictation.inputMode)
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.cloud_provider",
+            name = "Dictation cloud STT provider",
+            category = "voice",
+            description = "Preferred cloud STT tier ('vertex' or 'groq').",
+            type = SettingType.Enum,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+            choices = DictationConfig.CLOUD_PROVIDERS,
+        ),
+        read = { dictation.cloudProvider },
+        write = { normalized ->
+            dictation.cloudProvider = normalized
+            SettingActionResult(newDisplay = dictation.cloudProvider)
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.cloud_timeout_ms",
+            name = "Dictation cloud timeout (ms)",
+            category = "voice",
+            description = "Timeout in milliseconds before cloud STT falls back to the next tier (2000..30000).",
+            type = SettingType.Int,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+            min = DictationConfig.MIN_CLOUD_TIMEOUT_MS.toDouble(),
+            max = DictationConfig.MAX_CLOUD_TIMEOUT_MS.toDouble(),
+        ),
+        read = { dictation.cloudTimeoutMs.toString() },
+        write = { normalized ->
+            val ms = normalized.toLong()
+            dictation.cloudTimeoutMs = ms
+            SettingActionResult(newDisplay = dictation.cloudTimeoutMs.toString())
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.cleanup_provider",
+            name = "Dictation cleanup provider",
+            category = "voice",
+            description = "Model provider used to clean dictated transcripts ('vertex', 'groq', 'local_gemma', or 'off').",
+            type = SettingType.Enum,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+            choices = DictationConfig.CLEANUP_PROVIDERS,
+        ),
+        read = { dictation.cleanupProvider },
+        write = { normalized ->
+            dictation.cleanupProvider = normalized
+            SettingActionResult(newDisplay = dictation.cleanupProvider)
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.cleanup_level",
+            name = "Dictation cleanup level",
+            category = "voice",
+            description = "How much cleanup is applied to dictated text ('raw', 'light', or 'full').",
+            type = SettingType.Enum,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+            choices = DictationConfig.CLEANUP_LEVELS,
+        ),
+        read = { dictation.cleanupLevel },
+        write = { normalized ->
+            dictation.cleanupLevel = normalized
+            SettingActionResult(newDisplay = dictation.cleanupLevel)
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.languages",
+            name = "Dictation languages",
+            category = "voice",
+            description = "Comma-separated preferred dictation language tags (e.g. 'az,en,ru,es').",
+            type = SettingType.String,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+        ),
+        read = { dictation.languages },
+        write = { normalized ->
+            dictation.languages = normalized.trim()
+            SettingActionResult(newDisplay = dictation.languages)
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.review_before_send",
+            name = "Dictation review before send",
+            category = "voice",
+            description = "Insert dictated text into the composer for review instead of sending immediately.",
+            type = SettingType.Boolean,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+        ),
+        read = { dictation.reviewBeforeSend.toString() },
+        write = { normalized ->
+            dictation.reviewBeforeSend = normalized.toBoolean()
+            SettingActionResult(newDisplay = dictation.reviewBeforeSend.toString())
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.auto_send",
+            name = "Dictation auto-send",
+            category = "voice",
+            description = "Automatically send dictated messages when review_before_send is disabled.",
+            type = SettingType.Boolean,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+        ),
+        read = { dictation.autoSend.toString() },
+        write = { normalized ->
+            dictation.autoSend = normalized.toBoolean()
+            SettingActionResult(newDisplay = dictation.autoSend.toString())
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.store_history",
+            name = "Dictation store history",
+            category = "voice",
+            description = "Keep local dictation history (disabled by default for privacy).",
+            type = SettingType.Boolean,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+        ),
+        read = { dictation.storeHistory.toString() },
+        write = { normalized ->
+            dictation.storeHistory = normalized.toBoolean()
+            SettingActionResult(newDisplay = dictation.storeHistory.toString())
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.groq_api_key",
+            name = "Dictation Groq API key",
+            category = "credentials",
+            description = "Encrypted Groq API key for optional fast Whisper STT and cleanup. Never returned or echoed. Pass 'clear' to remove (requires confirmation).",
+            type = SettingType.Secret,
+            sensitivity = SettingSensitivity.Sensitive,
+            effect = SettingEffect.Immediate,
+        ),
+        read = { if (dictation.hasGroqApiKey()) "set" else "not set" },
+        effectiveSensitivity = { _, normalized ->
+            if (normalized == CLEAR_TOKEN) SettingSensitivity.Destructive else SettingSensitivity.Sensitive
+        },
+        confirmationSummary = { _, _ ->
+            "Clear the stored Groq API key used for dictation."
+        },
+        validate = { _, raw ->
+            val trimmed = raw.trim()
+            when {
+                trimmed.isEmpty() -> SettingValidation.Invalid("Groq API key cannot be empty. Pass a key or 'clear'.")
+                trimmed.equals("clear", ignoreCase = true) -> SettingValidation.Ok(CLEAR_TOKEN, displayValue = "clear")
+                else -> SettingValidation.Ok(trimmed, displayValue = if (dictation.hasGroqApiKey()) "key replaced" else "key set")
+            }
+        },
+        write = { normalized ->
+            if (normalized == CLEAR_TOKEN) {
+                dictation.setGroqApiKey("")
+                SettingActionResult(newDisplay = "cleared", skipReadBack = true)
+            } else {
+                val had = dictation.hasGroqApiKey()
+                dictation.setGroqApiKey(normalized)
+                SettingActionResult(newDisplay = if (had) "key replaced" else "key set", skipReadBack = true)
+            }
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.dictionary.add",
+            name = "Add dictation dictionary term",
+            category = "voice",
+            description = "Add a custom word or proper noun to Mika's personal dictation dictionary.",
+            type = SettingType.String,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+        ),
+        read = { dictation.dictionary.terms().joinToString(", ").ifBlank { "(empty)" } },
+        validate = { _, raw ->
+            val clean = raw.trim()
+            if (clean.isEmpty()) SettingValidation.Invalid("Dictionary term cannot be empty.")
+            else SettingValidation.Ok(clean)
+        },
+        write = { normalized ->
+            dictation.addDictionaryTerm(normalized)
+            SettingActionResult(newDisplay = "added '$normalized' (${dictation.dictionary.terms().size} terms)", skipReadBack = true)
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "dictation.dictionary.remove",
+            name = "Remove dictation dictionary term",
+            category = "voice",
+            description = "Remove a word or proper noun from Mika's personal dictation dictionary.",
+            type = SettingType.String,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.Immediate,
+        ),
+        read = { dictation.dictionary.terms().joinToString(", ").ifBlank { "(empty)" } },
+        validate = { _, raw ->
+            val clean = raw.trim()
+            if (clean.isEmpty()) SettingValidation.Invalid("Dictionary term cannot be empty.")
+            else SettingValidation.Ok(clean)
+        },
+        write = { normalized ->
+            dictation.removeDictionaryTerm(normalized)
+            SettingActionResult(newDisplay = "removed '$normalized' (${dictation.dictionary.terms().size} terms)", skipReadBack = true)
+        },
+    ),
+    SettingEntry(
+        definition = SettingDefinition(
+            id = "model.light.provider_mode",
+            name = "Light model provider mode",
+            category = "models",
+            description = "Routing mode for the Light model role ('local', 'cloud', or 'auto').",
+            type = SettingType.Enum,
+            sensitivity = SettingSensitivity.Normal,
+            effect = SettingEffect.NextTask,
+            choices = LightProviderMode.entries.map { it.id },
+        ),
+        read = { dictation.lightProviderMode.id },
+        write = { normalized ->
+            val mode = LightProviderMode.entries.first { it.id.equals(normalized, ignoreCase = true) }
+            dictation.lightProviderMode = mode
+            SettingActionResult(newDisplay = dictation.lightProviderMode.id)
+        },
+    ),
+)
+
+private fun localModelsFolderEntry(store: LocalModelStore): SettingEntry = SettingEntry(
+    definition = SettingDefinition(
+        id = "local_models.folder",
+        name = "Local models folder",
+        category = "models",
+        description = "Shared folder path used for downloaded and imported on-device models. Pass 'default' to reset.",
+        type = SettingType.String,
+        sensitivity = SettingSensitivity.Normal,
+        effect = SettingEffect.Immediate,
+    ),
+    read = { store.folderDisplay.value },
+    write = { normalized ->
+        val clean = normalized.trim()
+        if (clean.isEmpty() || clean.equals("default", ignoreCase = true)) {
+            store.setFolderPath(null)
+        } else {
+            store.setFolderPath(clean)
+        }
+        SettingActionResult(newDisplay = store.folderDisplay.value)
+    },
+)

@@ -227,4 +227,19 @@
     <string name="config_audit_denied">已取消</string>
     <string name="config_audit_blocked">已攔截</string>
     <string name="config_audit_rejected">無效</string>
+    <string name="local_models_title">本機模型</string>
+    <string name="local_models_folder_title">共用模型資料夾</string>
+    <string name="local_models_folder_pick">選擇</string>
+    <string name="local_models_import">匯入模型檔案</string>
+    <string name="local_models_stt_group">離線語音辨識</string>
+    <string name="local_models_llm_group">裝置端輕量模型</string>
+    <string name="local_models_download">下載</string>
+    <string name="local_models_pause">暫停</string>
+    <string name="local_models_resume">繼續</string>
+    <string name="local_models_delete">刪除</string>
+    <string name="local_models_installed">已安裝</string>
+    <string name="local_models_weak_phone">入門機友好</string>
+    <string name="local_models_mid_range">中階機型</string>
+    <string name="local_models_flagship">旗艦機型</string>
+    <string name="local_models_verifying">正在驗證...</string>
 </resources>

@@ -23,6 +23,7 @@ import com.wangzan101.mika.core.cap.sandbox.SandboxStatus
 import com.wangzan101.mika.core.self.SettingsAuditSink
 import com.wangzan101.mika.core.trigger.TriggerDefinition
 import com.wangzan101.mika.i18n.AppLanguage
+import com.wangzan101.mika.localmodel.LocalModelStore
 import com.wangzan101.mika.memory.MemoryRuntime
 import com.wangzan101.mika.record.DetailedTraces
 import com.wangzan101.mika.task.MikaPauseControl
@@ -30,6 +31,7 @@ import com.wangzan101.mika.task.TaskService
 import com.wangzan101.mika.task.TriggerRuntime
 import com.wangzan101.mika.ui.theme.LogoImage
 import com.wangzan101.mika.ui.theme.SkinImage
+import com.wangzan101.mika.voice.dictation.DictationSettings
 import com.wangzan101.mika.voice.model.VoiceCatalogStore
 import com.wangzan101.mika.voice.model.VoiceModelEnvironment
 import kotlinx.coroutines.Dispatchers
@@ -192,6 +194,8 @@ data class MikaSettingsDeps(
     val voiceSettings: VoiceSettings? = null,
     val voiceCatalog: VoiceCatalogStore? = null,
     val callSettings: CallSettings? = null,
+    val dictation: DictationSettings? = null,
+    val localModels: LocalModelStore? = null,
     val mcpServers: McpServerStore? = null,
     val mcpInbound: McpInboundPort? = null,
     val schedules: SchedulesSettingsPort? = null,
@@ -237,6 +241,8 @@ data class MikaSettingsDeps(
                 voiceSettings = app.voiceSettings,
                 voiceCatalog = runCatching { VoiceModelEnvironment.get(appCtx).catalog }.getOrNull(),
                 callSettings = app.calls.settings,
+                dictation = DictationSettings.get(appCtx),
+                localModels = LocalModelStore.get(appCtx),
                 mcpServers = app.mcpServers,
                 mcpInbound = liveMcpInbound(app),
                 schedules = liveSchedules(appCtx),

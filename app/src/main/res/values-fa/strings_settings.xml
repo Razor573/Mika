@@ -241,4 +241,19 @@
     <string name="config_audit_denied">لغو شد</string>
     <string name="config_audit_blocked">مسدود شد</string>
     <string name="config_audit_rejected">نامعتبر</string>
+    <string name="local_models_title">مدل‌های محلی</string>
+    <string name="local_models_folder_title">پوشه مشترک مدل‌ها</string>
+    <string name="local_models_folder_pick">انتخاب</string>
+    <string name="local_models_import">وارد کردن فایل مدل</string>
+    <string name="local_models_stt_group">تشخیص گفتار آفلاین</string>
+    <string name="local_models_llm_group">مدل‌های سبک روی دستگاه</string>
+    <string name="local_models_download">دانلود</string>
+    <string name="local_models_pause">توقف</string>
+    <string name="local_models_resume">ادامه</string>
+    <string name="local_models_delete">حذف</string>
+    <string name="local_models_installed">نصب‌شده</string>
+    <string name="local_models_weak_phone">مناسب گوشی‌های ضعیف</string>
+    <string name="local_models_mid_range">میان‌رده</string>
+    <string name="local_models_flagship">پرچم‌دار</string>
+    <string name="local_models_verifying">در حال بررسی...</string>
 </resources>

@@ -233,4 +233,19 @@
     <string name="config_audit_denied">Cancelado</string>
     <string name="config_audit_blocked">Bloqueado</string>
     <string name="config_audit_rejected">Inválido</string>
+    <string name="local_models_title">Modelos locais</string>
+    <string name="local_models_folder_title">Pasta compartilhada de modelos</string>
+    <string name="local_models_folder_pick">Escolher</string>
+    <string name="local_models_import">Importar arquivo de modelo</string>
+    <string name="local_models_stt_group">Reconhecimento de voz offline</string>
+    <string name="local_models_llm_group">Modelos leves no dispositivo</string>
+    <string name="local_models_download">Baixar</string>
+    <string name="local_models_pause">Pausar</string>
+    <string name="local_models_resume">Retomar</string>
+    <string name="local_models_delete">Excluir</string>
+    <string name="local_models_installed">Instalado</string>
+    <string name="local_models_weak_phone">Leve para celulares básicos</string>
+    <string name="local_models_mid_range">Intermediário</string>
+    <string name="local_models_flagship">Avançado</string>
+    <string name="local_models_verifying">Verificando...</string>
 </resources>

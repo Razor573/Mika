@@ -1,0 +1,314 @@
+package com.wangzan101.mika.voice.dictation
+
+import android.content.SharedPreferences
+import com.wangzan101.mika.core.dictation.DictationEngine
+import com.wangzan101.mika.core.dictation.DictationTier
+import com.wangzan101.mika.core.localmodel.LightProviderMode
+import com.wangzan101.mika.core.localmodel.LocalLightRouter
+import com.wangzan101.mika.core.localmodel.LocalModelCatalog
+import com.wangzan101.mika.core.localmodel.SmallTaskKind
+import com.wangzan101.mika.core.model.Author
+import com.wangzan101.mika.core.model.Capabilities
+import com.wangzan101.mika.core.model.ChatModel
+import com.wangzan101.mika.core.model.Message
+import com.wangzan101.mika.core.model.ModelReply
+import com.wangzan101.mika.core.model.Part
+import com.wangzan101.mika.core.model.Role
+import com.wangzan101.mika.core.model.StopReason
+import com.wangzan101.mika.core.model.ToolSpec
+import com.wangzan101.mika.core.self.HealthLevel
+import com.wangzan101.mika.core.self.SettingWriteOutcome
+import com.wangzan101.mika.diag.MikaDiagDeps
+import com.wangzan101.mika.diag.SelfDiagImpl
+import com.wangzan101.mika.localmodel.LiteRtLmChatModel
+import com.wangzan101.mika.localmodel.LocalModelStore
+import com.wangzan101.mika.settings.KeyCipher
+import com.wangzan101.mika.settings.MikaSettingsDeps
+import com.wangzan101.mika.settings.SelfConfigImpl
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class DictationSettingsAndControllerTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private class PlainCipher : KeyCipher {
+        override fun encrypt(plain: ByteArray): ByteArray = plain.reversedArray()
+        override fun decrypt(data: ByteArray): ByteArray = data.reversedArray()
+    }
+
+    private fun newDictationSettings(prefs: SharedPreferences = InMemPrefs()): DictationSettings =
+        DictationSettings(
+            prefs = prefs,
+            keyFile = File(tmp.newFolder(), "dictation-groq-key.bin"),
+            cipher = PlainCipher(),
+        )
+
+    @Test
+    fun dictationSettingsDefaultsMatchSpec() {
+        val ds = newDictationSettings()
+        assertTrue(ds.enabled)
+        assertEquals("hold", ds.inputMode)
+        assertEquals("vertex", ds.cloudProvider)
+        assertEquals(8_000L, ds.cloudTimeoutMs)
+        assertEquals("vertex", ds.cleanupProvider)
+        assertEquals("light", ds.cleanupLevel)
+        assertEquals("az,en,ru,es", ds.languages)
+        assertTrue(ds.reviewBeforeSend)
+        assertFalse(ds.autoSend)
+        assertFalse(ds.storeHistory)
+        assertEquals(LightProviderMode.Auto, ds.lightProviderMode)
+        assertFalse(ds.hasGroqApiKey())
+    }
+
+    @Test
+    fun controllerStrictlyRefusesWhenMikaIsPaused() = runTest {
+        val ds = newDictationSettings()
+        var paused = true
+        var engineCalled = false
+        val controller = DictationController(
+            settings = ds,
+            isPaused = { paused },
+            enginesProvider = {
+                mapOf(
+                    DictationTier.CloudVertex to DictationEngine { _, _, _ ->
+                        engineCalled = true
+                        "hello"
+                    },
+                )
+            },
+        )
+
+        assertFalse(controller.start())
+        assertEquals(DictationController.PAUSED_ERROR, controller.uiState.value.error)
+        assertFalse(controller.uiState.value.recording)
+
+        val finished = controller.finish(ShortArray(1600))
+        assertEquals(DictationController.PAUSED_ERROR, finished.error)
+        assertFalse(engineCalled)
+
+        paused = false
+        assertTrue(controller.start())
+        assertTrue(controller.uiState.value.recording)
+    }
+
+    @Test
+    fun controllerUndoRevertsCleanedTextToRawText() = runTest {
+        val ds = newDictationSettings()
+        ds.cleanupProvider = DictationConfig.CLEANUP_VERTEX
+        ds.cleanupLevel = DictationConfig.LEVEL_LIGHT
+
+        val controller = DictationController(
+            settings = ds,
+            isPaused = { false },
+            enginesProvider = {
+                mapOf(
+                    DictationTier.CloudVertex to DictationEngine { _, _, _ ->
+                        "um hello world"
+                    },
+                )
+            },
+            cleanupLlmProvider = {
+                { _, _ -> "Hello world." }
+            },
+        )
+
+        assertTrue(controller.start())
+        val state = controller.finish(ShortArray(1600), language = "en")
+        assertNull(state.error)
+        assertEquals("um hello world", state.rawText)
+        assertEquals("Hello world.", state.cleanedText)
+        assertTrue(state.canUndo)
+
+        val reverted = controller.undo()
+        assertEquals("um hello world", reverted.cleanedText)
+        assertFalse(reverted.canUndo)
+    }
+
+    @Test
+    fun groqApiKeyIsRedactedInSettingsRegistry() {
+        val ds = newDictationSettings()
+        val store = LocalModelStore(tmp.newFolder(), InMemPrefs())
+        val selfConfig = SelfConfigImpl(
+            MikaSettingsDeps(
+                dictation = ds,
+                localModels = store,
+            ),
+        )
+
+        val secret = "gsk_super_secret_groq_token_987654321"
+        val setResult = selfConfig.set("dictation.groq_api_key", secret, confirmed = false)
+        assertEquals(SettingWriteOutcome.Applied, setResult.outcome)
+        assertFalse(setResult.toString().contains(secret))
+        assertTrue(ds.hasGroqApiKey())
+
+        val readSnap = selfConfig.get("dictation.groq_api_key")
+        assertNotNull(readSnap)
+        assertEquals("set", readSnap!!.currentValue)
+        assertFalse(readSnap.currentValue.contains(secret))
+
+        // Clearing requires confirmation
+        val clearPending = selfConfig.set("dictation.groq_api_key", "clear", confirmed = false)
+        assertEquals(SettingWriteOutcome.NeedsConfirmation, clearPending.outcome)
+        assertTrue(ds.hasGroqApiKey())
+
+        val clearConfirmed = selfConfig.set("dictation.groq_api_key", "clear", confirmed = true)
+        assertEquals(SettingWriteOutcome.Applied, clearConfirmed.outcome)
+        assertFalse(ds.hasGroqApiKey())
+    }
+
+    @Test
+    fun localModelStoreChecksStorageImportsAndDeletes() {
+        val folder = tmp.newFolder("models")
+        var simulatedFreeBytes = 200L * 1024L * 1024L // 200 MB
+        val store = LocalModelStore(
+            defaultDir = folder,
+            prefs = InMemPrefs(),
+            freeBytesProvider = { simulatedFreeBytes },
+        )
+
+        // 75 MB + 100 MB margin = 175 MB <= 200 MB
+        assertTrue(store.hasEnoughFreeSpace(75, marginMb = 100))
+        // 150 MB + 100 MB margin = 250 MB > 200 MB
+        assertFalse(store.hasEnoughFreeSpace(150, marginMb = 100))
+
+        val src = File(tmp.newFolder("src"), "gemma3.litertlm").apply {
+            writeBytes(byteArrayOf(1, 2, 3, 4))
+        }
+        val imported = store.importModel("gemma-3-1b-it-int4", src)
+        assertTrue(imported.isFile)
+        assertTrue("gemma-3-1b-it-int4" in store.installedIds())
+        assertEquals(imported.absolutePath, store.fileFor("gemma-3-1b-it-int4")?.absolutePath)
+
+        // Unsupported extension rejected
+        val badSrc = File(tmp.newFolder("bad"), "notes.txt").apply { writeText("nope") }
+        val badThrown = runCatching { store.importModel("bad-model", badSrc) }.isFailure
+        assertTrue(badThrown)
+
+        assertTrue(store.deleteModel("gemma-3-1b-it-int4"))
+        assertFalse("gemma-3-1b-it-int4" in store.installedIds())
+        assertNull(store.fileFor("gemma-3-1b-it-int4"))
+    }
+
+    @Test
+    fun liteRtLmChatModelDeclaresLightOnlyCapabilitiesAndEscalatesWhenRuntimeAbsent() = runTest {
+        val fakeModelFile = File(tmp.newFolder(), "gemma-3-1b-it-int4.litertlm").apply {
+            writeBytes(byteArrayOf(0x01, 0x02))
+        }
+        val local = LiteRtLmChatModel(fakeModelFile)
+        assertFalse(local.capabilities.toolCalls)
+        assertFalse(local.capabilities.vision)
+        assertFalse(local.capabilities.reasoning)
+        assertEquals(8_192, local.capabilities.contextTokens)
+
+        var escalatedReason: String? = null
+        val cloudFallback = object : ChatModel {
+            override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 128_000, reasoning = false)
+            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>) =
+                ModelReply(listOf(Part.Text("Cloud cleaned text.")), StopReason.EndTurn, null)
+        }
+        val router = LocalLightRouter(
+            mode = { LightProviderMode.Auto },
+            localModel = { local },
+            cloudModel = { cloudFallback },
+            onEscalation = { _, reason -> escalatedReason = reason },
+        )
+
+        val reply = router.askSmallTask(
+            kind = SmallTaskKind.DictationCleanup,
+            system = "clean",
+            messages = listOf(Message(Role.User, listOf(Part.Text("raw")), Author.User)),
+        )
+        assertEquals("Cloud cleaned text.", (reply.parts.first() as Part.Text).text)
+        assertNotNull(escalatedReason)
+        assertTrue(escalatedReason!!.contains("litertlm_runtime_unavailable"))
+    }
+
+    @Test
+    fun diagHealthReportsDictationSubsystem() = runTest {
+        val ds = newDictationSettings()
+        val store = LocalModelStore(tmp.newFolder(), InMemPrefs())
+        val selfConfig = SelfConfigImpl(MikaSettingsDeps(dictation = ds, localModels = store))
+
+        val healthyController = DictationController(
+            settings = ds,
+            isPaused = { false },
+            localModels = store,
+        )
+        val diagGreen = SelfDiagImpl(
+            MikaDiagDeps(
+                selfConfig = selfConfig,
+                isPaused = { false },
+                dictation = { healthyController.healthSnapshot() },
+            ),
+        )
+        val greenReport = diagGreen.health()
+        val greenSub = greenReport.subsystems.firstOrNull { it.subsystem == "dictation" }
+        assertNotNull(greenSub)
+        assertEquals(HealthLevel.Green, greenSub!!.status)
+
+        val pausedController = DictationController(
+            settings = ds,
+            isPaused = { true },
+            localModels = store,
+        )
+        val diagPaused = SelfDiagImpl(
+            MikaDiagDeps(
+                selfConfig = selfConfig,
+                isPaused = { true },
+                dictation = { pausedController.healthSnapshot() },
+            ),
+        )
+        val pausedSub = diagPaused.health().subsystems.firstOrNull { it.subsystem == "dictation" }
+        assertNotNull(pausedSub)
+        assertEquals(HealthLevel.Degraded, pausedSub!!.status)
+    }
+
+    @Test
+    fun bundledCatalogAssetParsesAllEightModels() {
+        val assetFile = File("src/main/assets/local-models/catalog.json")
+        assertTrue("Expected catalog.json at ${assetFile.absolutePath}", assetFile.isFile)
+        val entries = LocalModelCatalog.parse(assetFile.readText())
+        assertEquals(8, entries.size)
+        val expectedIds = LocalModelCatalog.bundledDefaults().map { it.id }.toSet()
+        assertEquals(expectedIds, entries.map { it.id }.toSet())
+    }
+
+    private class InMemPrefs : SharedPreferences {
+        private val map = LinkedHashMap<String, Any?>()
+        override fun getAll(): MutableMap<String, *> = LinkedHashMap(map)
+        override fun getString(key: String?, defValue: String?): String? = (map[key] as? String) ?: defValue
+        @Suppress("UNCHECKED_CAST")
+        override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
+            (map[key] as? Set<String>)?.toMutableSet() ?: defValues
+        override fun getInt(key: String?, defValue: Int): Int = (map[key] as? Int) ?: defValue
+        override fun getLong(key: String?, defValue: Long): Long = (map[key] as? Long) ?: defValue
+        override fun getFloat(key: String?, defValue: Float): Float = (map[key] as? Float) ?: defValue
+        override fun getBoolean(key: String?, defValue: Boolean): Boolean = (map[key] as? Boolean) ?: defValue
+        override fun contains(key: String?): Boolean = map.containsKey(key)
+        override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
+            private val ops = mutableListOf<() -> Unit>()
+            override fun putString(key: String?, value: String?) = apply { ops += { map[key!!] = value } }
+            override fun putStringSet(key: String?, values: MutableSet<String>?) = apply { ops += { map[key!!] = values?.toSet() } }
+            override fun putInt(key: String?, value: Int) = apply { ops += { map[key!!] = value } }
+            override fun putLong(key: String?, value: Long) = apply { ops += { map[key!!] = value } }
+            override fun putFloat(key: String?, value: Float) = apply { ops += { map[key!!] = value } }
+            override fun putBoolean(key: String?, value: Boolean) = apply { ops += { map[key!!] = value } }
+            override fun remove(key: String?) = apply { ops += { map.remove(key) } }
+            override fun clear() = apply { ops += { map.clear() } }
+            override fun commit(): Boolean { ops.forEach { it() }; return true }
+            override fun apply() { commit() }
+        }
+        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+    }
+}

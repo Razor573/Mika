@@ -230,4 +230,19 @@
     <string name="config_audit_denied">İptal edildi</string>
     <string name="config_audit_blocked">Engellendi</string>
     <string name="config_audit_rejected">Geçersiz</string>
+    <string name="local_models_title">Yerel modeller</string>
+    <string name="local_models_folder_title">Paylaşılan model klasörü</string>
+    <string name="local_models_folder_pick">Seç</string>
+    <string name="local_models_import">Model dosyasını içe aktar</string>
+    <string name="local_models_stt_group">Çevrimdışı konuşma tanıma</string>
+    <string name="local_models_llm_group">Cihaz içi hafif modeller</string>
+    <string name="local_models_download">İndir</string>
+    <string name="local_models_pause">Duraklat</string>
+    <string name="local_models_resume">Devam et</string>
+    <string name="local_models_delete">Sil</string>
+    <string name="local_models_installed">Yüklü</string>
+    <string name="local_models_weak_phone">Giriş seviyesi uyumlu</string>
+    <string name="local_models_mid_range">Orta segment</string>
+    <string name="local_models_flagship">Amiral gemisi</string>
+    <string name="local_models_verifying">Doğrulanıyor...</string>
 </resources>

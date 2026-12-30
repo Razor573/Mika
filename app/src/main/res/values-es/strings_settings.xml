@@ -233,4 +233,19 @@
     <string name="config_audit_denied">Cancelado</string>
     <string name="config_audit_blocked">Bloqueado</string>
     <string name="config_audit_rejected">Inválido</string>
+    <string name="local_models_title">Modelos locales</string>
+    <string name="local_models_folder_title">Carpeta compartida de modelos</string>
+    <string name="local_models_folder_pick">Elegir</string>
+    <string name="local_models_import">Importar archivo de modelo</string>
+    <string name="local_models_stt_group">Reconocimiento de voz sin conexión</string>
+    <string name="local_models_llm_group">Modelos ligeros en el dispositivo</string>
+    <string name="local_models_download">Descargar</string>
+    <string name="local_models_pause">Pausar</string>
+    <string name="local_models_resume">Reanudar</string>
+    <string name="local_models_delete">Eliminar</string>
+    <string name="local_models_installed">Instalado</string>
+    <string name="local_models_weak_phone">Apto para gama baja</string>
+    <string name="local_models_mid_range">Gama media</string>
+    <string name="local_models_flagship">Gama alta</string>
+    <string name="local_models_verifying">Verificando...</string>
 </resources>

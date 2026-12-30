@@ -58,6 +58,8 @@ import com.wangzan101.mika.settings.configFor
 import com.wangzan101.mika.settings.hasKey
 import com.wangzan101.mika.settings.listModels
 import com.wangzan101.mika.task.TriggerRuntime
+import com.wangzan101.mika.voice.dictation.DictationController
+import com.wangzan101.mika.voice.dictation.DictationHealthSnapshot
 import java.io.File
 import java.util.Locale
 
@@ -135,6 +137,7 @@ data class MikaDiagDeps(
     val schedules: () -> ScheduleDiagSnapshot = { ScheduleDiagSnapshot() },
     val storage: () -> SystemStorageSnapshot = { SystemStorageSnapshot() },
     val decision: (() -> DecisionHealthSnapshot)? = null,
+    val dictation: (() -> DictationHealthSnapshot)? = null,
     val clock: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
@@ -158,6 +161,7 @@ data class MikaDiagDeps(
                 schedules = { readSchedules(appCtx) },
                 storage = { readStorage(app) },
                 decision = { DecisionSettings.get(appCtx).healthSnapshot() },
+                dictation = { DictationController.create(appCtx).healthSnapshot() },
             )
         }
 
@@ -350,6 +354,9 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
 
         // 2b. Independent decision model (opt-in)
         subsystems += checkDecisionModel(now)
+
+        // 2c. Voice dictation & local model readiness
+        subsystems += checkDictation(paused)
 
         // 3. Outbound MCP servers
         subsystems += checkMcp()
@@ -852,6 +859,56 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             summary = "Decision model enabled and ready (${snap.model}${snap.fallbackModel?.let { ", fallback=$it" }.orEmpty()}).",
             evidence = baseEvidence,
         )
+    }
+
+    private fun checkDictation(paused: Boolean): SubsystemHealth {
+        val snap = deps.dictation?.invoke() ?: return SubsystemHealth(
+            subsystem = "dictation",
+            status = HealthLevel.Green,
+            summary = "Dictation subsystem not configured in test.",
+            evidence = listOf("dictation.available=false"),
+        )
+        val evidence = buildList {
+            add("dictation.enabled=${snap.enabled}")
+            add("dictation.inputMode=${snap.inputMode}")
+            add("dictation.cloudProvider=${snap.cloudProvider}")
+            add("dictation.cleanupProvider=${snap.cleanupProvider}")
+            add("dictation.cleanupLevel=${snap.cleanupLevel}")
+            add("dictation.lightProviderMode=${snap.lightProviderMode}")
+            add("dictation.hasGroqKey=${snap.hasGroqKey}")
+            add("dictation.localSttInstalled=${snap.localSttInstalled}")
+            add("dictation.localGemmaInstalled=${snap.localGemmaInstalled}")
+            snap.lastTierUsed?.let { add("dictation.lastTierUsed=$it") }
+            snap.lastError?.takeIf { it.isNotBlank() }?.let { add("dictation.lastError=${Redactor.text(it)}") }
+        }
+        return when {
+            paused || snap.paused -> SubsystemHealth(
+                subsystem = "dictation",
+                status = HealthLevel.Degraded,
+                summary = "Dictation blocked while Mika is paused.",
+                evidence = evidence,
+                manualAction = "Unpause manually in Settings > Pause Mika when ready.",
+            )
+            !snap.enabled -> SubsystemHealth(
+                subsystem = "dictation",
+                status = HealthLevel.Green,
+                summary = "Dictation is disabled.",
+                evidence = evidence,
+            )
+            snap.cloudProvider == "groq" && !snap.hasGroqKey && !snap.localSttInstalled -> SubsystemHealth(
+                subsystem = "dictation",
+                status = HealthLevel.Degraded,
+                summary = "Dictation cloud provider is Groq without an API key and no local STT pack installed.",
+                evidence = evidence,
+                manualAction = "Set dictation.groq_api_key, switch dictation.cloud_provider to vertex, or install a local STT pack.",
+            )
+            else -> SubsystemHealth(
+                subsystem = "dictation",
+                status = HealthLevel.Green,
+                summary = "Dictation ready (mode=${snap.inputMode}, cloud=${snap.cloudProvider}, cleanup=${snap.cleanupProvider}/${snap.cleanupLevel}).",
+                evidence = evidence,
+            )
+        }
     }
 
     private fun checkMcp(): SubsystemHealth {

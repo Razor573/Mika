@@ -57,6 +57,7 @@ class SettingsNavigationTest {
 
         // 用户平时会找的放回各自的页:网页搜索在首页,文件夹和应用访问在手机操作,环境变量在插件
         assertEquals(SettingsPage.Home, SettingsPage.WebSearch.parent())
+        assertEquals(SettingsPage.Home, SettingsPage.LocalModels.parent())
         assertEquals(SettingsPage.PhoneOps, SettingsPage.DeviceDirectories.parent())
         assertEquals(SettingsPage.PhoneOps, SettingsPage.AppAccess.parent())
         assertEquals(SettingsPage.Plugins, SettingsPage.EnvVars.parent())
