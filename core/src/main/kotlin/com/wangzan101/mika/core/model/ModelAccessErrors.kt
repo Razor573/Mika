@@ -96,6 +96,10 @@ object ModelAccessErrors {
     /** 服务端的原话:JSON 里的([said]),不是 JSON 就是整段;太长的截短([clip])。 */
     internal fun detail(body: String): String = clip(said(body) ?: body)
 
+    /** 诊断和工具声明排错用的较长原话(上限 600 字,避免长 400 报文在 160 字处把 tool 下标截断)。 */
+    internal fun diagnosticDetail(body: String): String =
+        (said(body) ?: body).trim().let { if (it.length <= DIAGNOSTIC_DETAIL_MAX) it else it.takeWhole(DIAGNOSTIC_DETAIL_MAX).trimEnd() + "…" }
+
     /** 同 [detail],但只要 JSON 里的原话:不是 JSON 的(地址不对时反向代理回的 HTML 页、空内容)为空。 */
     internal fun jsonDetail(body: String): String = said(body)?.let(::clip).orEmpty()
 
@@ -116,4 +120,5 @@ object ModelAccessErrors {
 
 
     private const val DETAIL_MAX = 160
+    private const val DIAGNOSTIC_DETAIL_MAX = 600
 }
