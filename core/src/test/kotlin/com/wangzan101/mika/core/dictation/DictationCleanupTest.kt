@@ -31,24 +31,26 @@ class DictationCleanupTest {
     }
 
     @Test
-    fun rawLevelOrOffProviderReturnsRawUnchanged() = runTest {
-        var llmCalled = false
-        val rawResult = cleanup.clean(
-            raw = "um hello raw",
-            level = CleanupLevel.Raw,
-            provider = CleanupProvider.Vertex,
-            llmCall = { _, _ ->
-                llmCalled = true
-                "Hello raw."
-            },
-        )
-        assertEquals("um hello raw", rawResult.text)
-        assertFalse(rawResult.fellBackToRaw)
-        assertFalse(llmCalled)
+    fun cleanupPromptHasNoTargetLanguageInstructionAndCoversSelfCorrections() {
+        val prompt = cleanup.buildCleanupPrompt(dictionaryTerms = listOf("Mika", "SherpaOnnx"))
+        assertFalse(prompt.contains("Keep the output in language", ignoreCase = true))
+        assertTrue(prompt.contains("exact spoken language", ignoreCase = true))
+        assertTrue(prompt.contains("never translate", ignoreCase = true))
+        assertTrue(prompt.contains("mixed-language", ignoreCase = true))
+        assertTrue(prompt.contains("never add new content", ignoreCase = true))
+        assertTrue(prompt.contains("xeyr"))
+        assertTrue(prompt.contains("bağışlayın"))
+        assertTrue(prompt.contains("подожди"))
+        assertTrue(prompt.contains("perdón"))
+        assertTrue(prompt.contains("Mika"))
+        assertTrue(prompt.contains("SherpaOnnx"))
+    }
 
+    @Test
+    fun offProviderOrBlankInputReturnsRawUnchanged() = runTest {
+        var llmCalled = false
         val offResult = cleanup.clean(
             raw = "um hello off",
-            level = CleanupLevel.Full,
             provider = CleanupProvider.Off,
             llmCall = { _, _ ->
                 llmCalled = true
@@ -56,7 +58,24 @@ class DictationCleanupTest {
             },
         )
         assertEquals("um hello off", offResult.text)
+        assertFalse(offResult.cleanupRan)
         assertFalse(offResult.fellBackToRaw)
+        assertNull(offResult.gateName)
+        assertFalse(llmCalled)
+
+        val blankResult = cleanup.clean(
+            raw = "   ",
+            provider = CleanupProvider.Vertex,
+            llmCall = { _, _ ->
+                llmCalled = true
+                "nope"
+            },
+        )
+        assertEquals("   ", blankResult.text)
+        assertEquals(CleanupProvider.Off, blankResult.providerUsed)
+        assertFalse(blankResult.cleanupRan)
+        assertFalse(blankResult.fellBackToRaw)
+        assertNull(blankResult.gateName)
         assertFalse(llmCalled)
     }
 
@@ -64,7 +83,6 @@ class DictationCleanupTest {
     fun nullLlmCallUsesDeterministicLightClean() = runTest {
         val result = cleanup.clean(
             raw = "um send message to mika",
-            level = CleanupLevel.Light,
             provider = CleanupProvider.LocalGemma,
             dictionaryTerms = listOf("Mika"),
             llmCall = null,
@@ -72,8 +90,10 @@ class DictationCleanupTest {
 
         assertEquals("Send message to Mika", result.text)
         assertEquals(CleanupProvider.Off, result.providerUsed)
+        assertTrue(result.cleanupRan)
         assertFalse(result.fellBackToRaw)
         assertNull(result.rejectionReason)
+        assertNull(result.gateName)
     }
 
     @Test
@@ -81,9 +101,7 @@ class DictationCleanupTest {
         var capturedSystem = ""
         val result = cleanup.clean(
             raw = "meet at 3 actually make it 4 with mika",
-            level = CleanupLevel.Full,
             provider = CleanupProvider.Vertex,
-            language = "en",
             dictionaryTerms = listOf("Mika"),
             llmCall = { system, _ ->
                 capturedSystem = system
@@ -91,12 +109,14 @@ class DictationCleanupTest {
             },
         )
 
-        assertTrue(capturedSystem.contains("en"))
+        assertFalse(capturedSystem.contains("Keep the output in language", ignoreCase = true))
         assertTrue(capturedSystem.contains("Mika"))
         assertEquals("Meet at 4 with Mika.", result.text)
         assertEquals(CleanupProvider.Vertex, result.providerUsed)
+        assertTrue(result.cleanupRan)
         assertFalse(result.fellBackToRaw)
         assertNull(result.rejectionReason)
+        assertNull(result.gateName)
     }
 
     @Test
@@ -104,14 +124,15 @@ class DictationCleanupTest {
         val raw = "do not pay 500 dollars"
         val result = cleanup.clean(
             raw = raw,
-            level = CleanupLevel.Full,
             provider = CleanupProvider.Groq,
             llmCall = { _, _ -> "Pay 500 dollars." },
         )
 
         assertEquals(raw, result.text)
+        assertTrue(result.cleanupRan)
         assertTrue(result.fellBackToRaw)
         assertEquals("negation_flipped", result.rejectionReason)
+        assertEquals("negation_flipped", result.gateName)
     }
 
     @Test
@@ -119,18 +140,18 @@ class DictationCleanupTest {
         val raw = "hello world"
         val errResult = cleanup.clean(
             raw = raw,
-            level = CleanupLevel.Full,
             provider = CleanupProvider.LocalGemma,
             llmCall = { _, _ -> throw RuntimeException("oom") },
         )
         assertEquals(raw, errResult.text)
+        assertFalse(errResult.cleanupRan)
         assertTrue(errResult.fellBackToRaw)
         assertTrue(errResult.rejectionReason!!.startsWith("llm_error:"))
+        assertNull(errResult.gateName)
 
         try {
             cleanup.clean(
                 raw = raw,
-                level = CleanupLevel.Full,
                 provider = CleanupProvider.Vertex,
                 llmCall = { _, _ -> throw CancellationException("cancelled") },
             )

@@ -8,6 +8,8 @@ import com.wangzan101.mika.core.cap.phone.OperatingPace
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.search.WebSearch
 import com.wangzan101.mika.core.search.WebSearchProvider
+import com.wangzan101.mika.core.self.AccessCapability
+import com.wangzan101.mika.core.self.AccessOrigin
 import com.wangzan101.mika.core.self.SettingActionResult
 import com.wangzan101.mika.core.self.SettingDefinition
 import com.wangzan101.mika.core.self.SettingEffect
@@ -35,6 +37,7 @@ internal fun buildRuntimeEntries(deps: MikaSettingsDeps): List<SettingEntry> = b
     // 2. MCP Servers (Outbound) & Computer Access (Inbound)
     deps.mcpServers?.let { addAll(mcpOutboundEntries(it)) }
     deps.mcpInbound?.let { addAll(mcpInboundEntries(it)) }
+    deps.originAccess?.let { addAll(originAccessEntries(it)) }
 
     // 3. Scheduled Tasks / Plans
     deps.schedules?.let { addAll(scheduleEntries(it)) }
@@ -552,6 +555,45 @@ private fun mcpInboundEntries(port: McpInboundPort): List<SettingEntry> = listOf
         read = { if (port.tokenConfigured()) "set (hidden)" else "not set" },
     ),
 )
+
+private fun originAccessEntries(store: OriginAccessStore): List<SettingEntry> = buildList {
+    for (origin in AccessOrigin.entries) {
+        val originLabel = when (origin) {
+            AccessOrigin.ExternalMcp -> "External MCP"
+            AccessOrigin.Trigger -> "Unattended triggers"
+            AccessOrigin.GuestChat -> "Non-owner / group chats"
+            AccessOrigin.ReadOnly -> "Read-only runs"
+        }
+        for (capability in AccessCapability.entries) {
+            val capLabel = when (capability) {
+                AccessCapability.NormalTasks -> "normal tasks"
+                AccessCapability.PhoneControl -> "phone control"
+                AccessCapability.SettingsRead -> "settings read"
+                AccessCapability.SettingsWrite -> "settings write"
+                AccessCapability.DiagnosticsRead -> "diagnostics read"
+                AccessCapability.FileAccess -> "file access"
+            }
+            add(
+                SettingEntry(
+                    definition = SettingDefinition(
+                        id = "access.${origin.id}.${capability.id}",
+                        name = "$originLabel: $capLabel",
+                        category = "access",
+                        description = "Allow $originLabel runs to use $capLabel. Only the owner in app UI or local owner chat can change access toggles.",
+                        type = SettingType.Boolean,
+                        sensitivity = SettingSensitivity.Normal,
+                        effect = SettingEffect.NextTask,
+                    ),
+                    read = { store.isEnabled(origin, capability).toString() },
+                    write = { normalized ->
+                        store.setEnabled(origin, capability, normalized.toBoolean())
+                        SettingActionResult(store.isEnabled(origin, capability).toString())
+                    },
+                ),
+            )
+        }
+    }
+}
 
 // ---------- Scheduled Tasks / Plans ----------
 

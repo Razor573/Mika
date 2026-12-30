@@ -281,7 +281,8 @@ internal object SettingsSet : AgentTool {
             )
         }
 
-        return when (val first = cfg.apply(id, value, confirmed = false)) {
+        val source = auditSource(ctx)
+        return when (val first = cfg.apply(id, value, confirmed = false, source = source)) {
             is SettingWriteOutcome.Applied -> {
                 val attempt = ctx.fixTracker.recordFixAttempt(canonicalId, value) as AttemptDecision.Allowed
                 appliedExecution(first, attempt)
@@ -296,7 +297,7 @@ internal object SettingsSet : AgentTool {
             is SettingWriteOutcome.ConfirmationRequired -> {
                 val ask = ctx.ask
                 if (ask == null) {
-                    cfg.recordConfirmationDenied(id, value)
+                    cfg.recordConfirmationDenied(id, value, source = source)
                     return fail(
                         "confirmation_unavailable",
                         "Changing '${first.name}' (${first.id}) is destructive or costly and requires explicit user confirmation in chat, which is unavailable in this run. No setting was changed.",
@@ -311,13 +312,13 @@ internal object SettingsSet : AgentTool {
                 }
                 val reply = ask.awaitAnswer(prompt, listOf(OPTION_CONFIRM, OPTION_CANCEL))
                 if (!isConfirmedReply(reply)) {
-                    cfg.recordConfirmationDenied(id, value)
+                    cfg.recordConfirmationDenied(id, value, source = source)
                     return fail(
                         "confirmation_declined",
                         "User did not confirm changing '${first.name}' (${first.id}). No setting was modified.",
                     )
                 }
-                when (val second = cfg.apply(id, value, confirmed = true)) {
+                when (val second = cfg.apply(id, value, confirmed = true, source = source)) {
                     is SettingWriteOutcome.Applied -> {
                         val attempt = ctx.fixTracker.recordFixAttempt(canonicalId, value) as AttemptDecision.Allowed
                         appliedExecution(second, attempt)
@@ -353,6 +354,9 @@ internal object SettingsSet : AgentTool {
         }
         out.note?.takeIf { it.isNotBlank() }?.let { put("note", it) }
     }.committing()
+
+    private fun auditSource(ctx: ToolContext): String =
+        ctx.config.runSpec?.let { OriginAccessPolicy.classify(it, conditionCheck = false)?.id } ?: "chat"
 
     private const val OPTION_CONFIRM = "Confirm"
     private const val OPTION_CANCEL = "Cancel"

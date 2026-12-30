@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">دسترسی بر اساس مبدا</string>
+    <string name="origin_access_sub">کنترل کنید مبداهای غیرمالک به چه قابلیت‌هایی دسترسی داشته باشند. تغییرات از کار بعدی اعمال می‌شوند.</string>
+    <string name="origin_access_origin_external_mcp">MCP خارجی</string>
+    <string name="origin_access_origin_external_mcp_desc">کارهایی که از رایانه‌های متصل یا کلاینت‌های هوش مصنوعی راه‌دور از طریق MCP به Mika ارسال می‌شوند.</string>
+    <string name="origin_access_origin_trigger">راه‌اندازهای بدون نظارت</string>
+    <string name="origin_access_origin_trigger_desc">کارهای زمان‌بندی‌شده و راه‌اندازهای پس‌زمینه بدون تعامل زنده.</string>
+    <string name="origin_access_origin_guest_chat">غیرمالک / گفت‌وگوهای گروهی</string>
+    <string name="origin_access_origin_guest_chat_desc">پیام‌های گفت‌وگوهای گروهی یا افرادی غیر از مالک دستگاه.</string>
+    <string name="origin_access_origin_read_only">اجراهای فقط‌خواندنی</string>
+    <string name="origin_access_origin_read_only_desc">کارهای فقط‌خواندنی و بررسی شرط‌ها.</string>
+    <string name="origin_access_cap_normal_tasks">کارهای عادی</string>
+    <string name="origin_access_cap_phone_control">کنترل گوشی</string>
+    <string name="origin_access_cap_settings_read">خواندن تنظیمات</string>
+    <string name="origin_access_cap_settings_write">تغییر تنظیمات</string>
+    <string name="origin_access_cap_diagnostics_read">خواندن عیب‌یابی</string>
+    <string name="origin_access_cap_file_access">دسترسی به فایل‌ها</string>
+    <string name="origin_access_hard_limits_title">محدودیت‌های امنیتی دائمی</string>
+    <string name="origin_access_limit_pause">توقف موقت Mika همه خودکارسازی‌ها و کارهای زمان‌بندی‌شده را متوقف می‌کند</string>
+    <string name="origin_access_limit_safety">عدم اجازه برای ازسرگیری راه‌دور، حالت خودکار یا دستورهای root</string>
+    <string name="origin_access_limit_confirm">تغییرات مخرب نیاز به تأیید در برنامه دارند</string>
+    <string name="origin_access_limit_secrets">اسرار هنگام خواندن پنهان می‌شوند و هرگز ثبت نمی‌شوند</string>
+    <string name="origin_access_limit_token">MCP ورودی همیشه نیازمند احراز هویت با توکن است</string>
+    <string name="origin_access_limit_owner_only">تنها مالک در برنامه یا گفت‌وگوی محلی می‌تواند این کلیدها را تغییر دهد</string>
+    <string name="origin_access_reset">بازنشانی به پیش‌فرض</string>
+</resources>

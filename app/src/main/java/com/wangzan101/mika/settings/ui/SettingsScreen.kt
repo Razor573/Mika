@@ -324,6 +324,7 @@ fun SettingsScreen(
             onOpenProactive = { page = SettingsPage.Proactive },
             readNotices = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).proactive.enabled }.collectAsState().value,
             computerAccess = mcpOn, connectedAis = mcpClients.size + mcpTokenClients.size, onOpenComputerAccess = { page = SettingsPage.ComputerAccess },
+            onOpenOriginAccess = { page = SettingsPage.OriginAccess },
             mcpServersCount = mcpServerList?.size, onOpenMcpServers = { page = SettingsPage.McpServers },
             memorySummary = rememberMemorySummary(remember { MemoryRuntime.of(context) }).value,
             onOpenMemory = onOpenMemory, onOpenSkills = onOpenSkills,
@@ -455,6 +456,7 @@ fun SettingsScreen(
         SettingsPage.Sandbox -> SandboxScreen(onBack = back)
         SettingsPage.SelfCheck -> SelfCheckScreen(status, onBack = back)
         SettingsPage.ComputerAccess -> McpScreen(mcp, onBack = back, onOpenConversation = onOpenConversation)
+        SettingsPage.OriginAccess -> OriginAccessScreen(onBack = back)
         SettingsPage.McpServers -> mcpServers?.let { McpServersScreen(it, onBack = back) }
         SettingsPage.Root -> RootScreen(helperRow = status.sdkInt >= Prerequisites.MIN_SDK, onBack = back)
         SettingsPage.Developer -> DeveloperOptionsScreen(
@@ -558,6 +560,7 @@ internal fun SettingsContent(
     /** 经授权接入的 AI 有几个:开着、有的时候行尾写它,否则写开没开。 */
     connectedAis: Int = 0,
     onOpenComputerAccess: () -> Unit = {},
+    onOpenOriginAccess: () -> Unit = {},
     /** 加了几个 MCP 服务器;为空时不显示这一行。在「能力」里。 */
     mcpServersCount: Int? = null,
     onOpenMcpServers: () -> Unit = {},
@@ -659,6 +662,9 @@ internal fun SettingsContent(
                         else stringResource(if (on) R.string.state_on else R.string.state_off))
                     RowChevron()
                 }
+            }
+            ListRow(MikaIcons.Shield, stringResource(R.string.origin_access_title), onClick = onOpenOriginAccess) {
+                RowChevron()
             }
         }
 

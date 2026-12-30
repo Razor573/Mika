@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">來源存取權限</string>
+    <string name="origin_access_sub">控制非機主任務來源可存取的能力。變更會在下一次任務生效。</string>
+    <string name="origin_access_origin_external_mcp">外部 MCP</string>
+    <string name="origin_access_origin_external_mcp_desc">來自已連線電腦或遠端 AI 用戶端透過 MCP 傳給 Mika 的任務。</string>
+    <string name="origin_access_origin_trigger">無人值守觸發</string>
+    <string name="origin_access_origin_trigger_desc">在沒有即時互動的情況下執行的排程任務與背景觸發任務。</string>
+    <string name="origin_access_origin_guest_chat">非機主 / 群組聊天</string>
+    <string name="origin_access_origin_guest_chat_desc">來自群組聊天或非機主本人的訊息。</string>
+    <string name="origin_access_origin_read_only">唯讀執行</string>
+    <string name="origin_access_origin_read_only_desc">唯讀任務與條件檢查。</string>
+    <string name="origin_access_cap_normal_tasks">一般任務</string>
+    <string name="origin_access_cap_phone_control">控制手機</string>
+    <string name="origin_access_cap_settings_read">讀取設定</string>
+    <string name="origin_access_cap_settings_write">修改設定</string>
+    <string name="origin_access_cap_diagnostics_read">讀取診斷資訊</string>
+    <string name="origin_access_cap_file_access">存取檔案</string>
+    <string name="origin_access_hard_limits_title">永久安全限制</string>
+    <string name="origin_access_limit_pause">暫停 Mika 會立即停止所有自動化與排程任務</string>
+    <string name="origin_access_limit_safety">禁止遠端恢復執行、開啟自主模式或執行 root 命令</string>
+    <string name="origin_access_limit_confirm">破壞性變更必須在應用程式內確認</string>
+    <string name="origin_access_limit_secrets">讀取時隱藏金鑰且絕不寫入記錄</string>
+    <string name="origin_access_limit_token">連入 MCP 始終需要權杖驗證</string>
+    <string name="origin_access_limit_owner_only">僅機主可在應用程式介面或本機對話中修改這些開關</string>
+    <string name="origin_access_reset">重設為預設值</string>
+</resources>

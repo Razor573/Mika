@@ -2,12 +2,6 @@ package com.wangzan101.mika.core.dictation
 
 import kotlinx.coroutines.CancellationException
 
-enum class CleanupLevel(val id: String) {
-    Raw("raw"),
-    Light("light"),
-    Full("full"),
-}
-
 enum class CleanupProvider(val id: String) {
     Vertex("vertex"),
     Groq("groq"),
@@ -18,10 +12,11 @@ enum class CleanupProvider(val id: String) {
 data class CleanupResult(
     val text: String,
     val raw: String,
-    val level: CleanupLevel,
     val providerUsed: CleanupProvider,
+    val cleanupRan: Boolean,
     val fellBackToRaw: Boolean,
     val rejectionReason: String? = null,
+    val gateName: String? = null,
 )
 
 class DictationCleanup(
@@ -53,23 +48,20 @@ class DictationCleanup(
     }
 
     fun buildCleanupPrompt(
-        level: CleanupLevel,
-        language: String?,
-        dictionaryTerms: Collection<String>,
+        dictionaryTerms: Collection<String> = emptyList(),
     ): String {
         val sb = StringBuilder()
         sb.append("You clean dictated speech transcripts. ")
-        when (level) {
-            CleanupLevel.Raw -> sb.append("Return the transcript unchanged. ")
-            CleanupLevel.Light -> sb.append("Fix capitalization, punctuation, and obvious filler words only. ")
-            CleanupLevel.Full -> sb.append("Fix grammar, punctuation, casing, and apply spoken self-corrections concisely. ")
-        }
-        sb.append("Preserve exact meaning, tone, numbers, names, and negations. ")
-        if (!language.isNullOrBlank()) {
-            sb.append("Keep the output in language '").append(language.trim()).append("'. ")
-        } else {
-            sb.append("Keep the original language (such as az, en, ru, es) without translating. ")
-        }
+        sb.append("Remove fillers and false starts. ")
+        sb.append(
+            "Apply explicit spoken self-corrections (for example: \"no wait\", \"actually\", \"I mean\", \"sorry\", " +
+                "Azerbaijani \"xeyr\", \"yox\", \"bağışlayın\", \"üzr istəyirəm\", \"gözlə\", \"daha doğrusu\", " +
+                "Russian \"нет\", \"подожди\", \"извини\", \"прости\", \"то есть\", \"точнее\", " +
+                "Spanish \"no espera\", \"perdón\", \"o sea\"). ",
+        )
+        sb.append("Fix punctuation, casing, and grammar, keeping the result concise. ")
+        sb.append("Preserve meaning, numbers, names, and negations otherwise. ")
+        sb.append("Preserve the exact spoken language(s) of the transcript. Never translate, keep mixed-language speech mixed, and never add new content. ")
         val cleanTerms = dictionaryTerms.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         if (cleanTerms.isNotEmpty()) {
             sb.append("Use these exact spellings when mentioned: ")
@@ -82,20 +74,19 @@ class DictationCleanup(
 
     suspend fun clean(
         raw: String,
-        level: CleanupLevel,
         provider: CleanupProvider,
-        language: String? = null,
         dictionaryTerms: Collection<String> = emptyList(),
         llmCall: (suspend (system: String, user: String) -> String)? = null,
     ): CleanupResult {
-        if (level == CleanupLevel.Raw || provider == CleanupProvider.Off || raw.isBlank()) {
+        if (provider == CleanupProvider.Off || raw.isBlank()) {
             return CleanupResult(
                 text = raw,
                 raw = raw,
-                level = level,
                 providerUsed = CleanupProvider.Off,
+                cleanupRan = false,
                 fellBackToRaw = false,
                 rejectionReason = null,
+                gateName = null,
             )
         }
 
@@ -105,14 +96,15 @@ class DictationCleanup(
             return CleanupResult(
                 text = verdict.text,
                 raw = raw,
-                level = level,
                 providerUsed = CleanupProvider.Off,
+                cleanupRan = true,
                 fellBackToRaw = !verdict.accepted,
                 rejectionReason = verdict.rejectionReason,
+                gateName = verdict.gateName,
             )
         }
 
-        val prompt = buildCleanupPrompt(level, language, dictionaryTerms)
+        val prompt = buildCleanupPrompt(dictionaryTerms)
         val candidate = try {
             llmCall(prompt, raw)
         } catch (e: CancellationException) {
@@ -121,10 +113,11 @@ class DictationCleanup(
             return CleanupResult(
                 text = raw,
                 raw = raw,
-                level = level,
                 providerUsed = provider,
+                cleanupRan = false,
                 fellBackToRaw = true,
                 rejectionReason = "llm_error:${e.message ?: e::class.simpleName ?: "error"}",
+                gateName = null,
             )
         }
 
@@ -132,10 +125,11 @@ class DictationCleanup(
         return CleanupResult(
             text = verdict.text,
             raw = raw,
-            level = level,
             providerUsed = provider,
+            cleanupRan = true,
             fellBackToRaw = !verdict.accepted,
             rejectionReason = verdict.rejectionReason,
+            gateName = verdict.gateName,
         )
     }
 

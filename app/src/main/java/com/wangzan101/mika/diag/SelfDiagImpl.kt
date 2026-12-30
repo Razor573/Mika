@@ -58,6 +58,8 @@ import com.wangzan101.mika.settings.configFor
 import com.wangzan101.mika.settings.hasKey
 import com.wangzan101.mika.settings.listModels
 import com.wangzan101.mika.task.TriggerRuntime
+import com.wangzan101.mika.core.dictation.DictationAttemptRecord
+import com.wangzan101.mika.core.dictation.DictationAttemptStore
 import com.wangzan101.mika.voice.dictation.DictationController
 import com.wangzan101.mika.voice.dictation.DictationHealthSnapshot
 import java.io.File
@@ -658,8 +660,27 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
     }
 
     override suspend fun searchLogs(query: String?, windowHours: Int, limit: Int, maxChars: Int): LogSearchResult {
-        val logPort = deps.logs ?: return LogSearchResult(query, windowHours, emptyList(), 0, false, emptyList())
-        val (sources, all) = logPort.readEntries(windowHours.coerceIn(1, 168))
+        val logPort = deps.logs
+        val dictationAttempts = deps.dictation?.invoke()?.persistedAttempts.orEmpty()
+        if (logPort == null && dictationAttempts.isEmpty()) {
+            return LogSearchResult(query, windowHours, emptyList(), 0, false, emptyList())
+        }
+        val clampedWindow = windowHours.coerceIn(1, 168)
+        val cutoffMs = deps.clock() - clampedWindow * 3_600_000L
+        val (logSources, logEntries) = logPort?.readEntries(clampedWindow) ?: (emptyList<String>() to emptyList())
+        val dictationEntries = dictationAttempts
+            .filter { it.timestampMs >= cutoffMs }
+            .take(DictationAttemptStore.DEFAULT_MAX_ENTRIES)
+            .map { attempt ->
+                LogEntry(
+                    source = "dictation",
+                    timestamp = attempt.timestampMs.toString(),
+                    level = if (!attempt.error.isNullOrBlank() || !attempt.gateRejected.isNullOrBlank()) "W" else "I",
+                    line = Redactor.text(formatDictationAttempt(attempt)).takeWhole(500),
+                )
+            }
+        val sources = (logSources + if (dictationEntries.isNotEmpty()) listOf("dictation") else emptyList()).distinct()
+        val all = dictationEntries + logEntries
         val tokens = query.orEmpty().trim().lowercase(Locale.ROOT).split(Regex("\\s+")).filter { it.isNotEmpty() }
         val matched = if (tokens.isEmpty()) all else all.filter { entry ->
             val hay = "${entry.source} ${entry.line}".lowercase(Locale.ROOT)
@@ -873,7 +894,8 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             add("dictation.inputMode=${snap.inputMode}")
             add("dictation.cloudProvider=${snap.cloudProvider}")
             add("dictation.cleanupProvider=${snap.cleanupProvider}")
-            add("dictation.cleanupLevel=${snap.cleanupLevel}")
+            add("dictation.autoDetectLanguage=${snap.autoDetectLanguage}")
+            add("dictation.selectedLanguages=${snap.selectedLanguages.joinToString(",")}")
             add("dictation.lightProviderMode=${snap.lightProviderMode}")
             add("dictation.hasGroqKey=${snap.hasGroqKey}")
             add("dictation.localSttInstalled=${snap.localSttInstalled}")
@@ -887,6 +909,12 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                     if (cleanDetail.isEmpty()) "${attempt.tier}:$status" else "${attempt.tier}:$status($cleanDetail)"
                 }
                 add("dictation.recent_attempts=$formatted")
+            }
+            if (snap.persistedAttempts.isNotEmpty()) {
+                add("dictation.persisted_attempts.count=${snap.persistedAttempts.size}")
+                snap.persistedAttempts.take(DictationAttemptStore.DEFAULT_MAX_ENTRIES).forEachIndexed { idx, record ->
+                    add("dictation.attempt[$idx]=${formatDictationAttempt(record)}")
+                }
             }
         }
         return when {
@@ -913,9 +941,28 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             else -> SubsystemHealth(
                 subsystem = "dictation",
                 status = HealthLevel.Green,
-                summary = "Dictation ready (mode=${snap.inputMode}, cloud=${snap.cloudProvider}, cleanup=${snap.cleanupProvider}/${snap.cleanupLevel}).",
+                summary = "Dictation ready (mode=${snap.inputMode}, cloud=${snap.cloudProvider}, cleanup=${snap.cleanupProvider}).",
                 evidence = evidence,
             )
+        }
+    }
+
+    private fun formatDictationAttempt(record: DictationAttemptRecord): String = buildString {
+        append("ts=").append(record.timestampMs)
+        append(" tier=").append(record.tier)
+        append(" lang=").append(record.detectedLanguage)
+        append(" sttMs=").append(record.sttLatencyMs)
+        append(" cleanupMs=").append(record.cleanupLatencyMs)
+        append(" totalMs=").append(record.totalLatencyMs)
+        append(" cleanup=").append(record.cleanupOutcome)
+        record.gateRejected?.takeIf { it.isNotBlank() }?.let {
+            append(" gate=").append(Redactor.text(it).replace(Regex("\\s+"), " ").trim().takeWhole(60))
+        }
+        record.error?.takeIf { it.isNotBlank() }?.let {
+            append(" err=").append(Redactor.text(it).replace(Regex("\\s+"), " ").trim().takeWhole(120))
+        }
+        record.transcriptPreview?.takeIf { it.isNotBlank() }?.let {
+            append(" preview=").append(Redactor.text(it).replace(Regex("\\s+"), " ").trim().takeWhole(80))
         }
     }
 

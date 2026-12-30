@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">Origin access</string>
+    <string name="origin_access_sub">Control what non-owner task origins can access. Changes apply to the next task.</string>
+    <string name="origin_access_origin_external_mcp">External MCP</string>
+    <string name="origin_access_origin_external_mcp_desc">Tasks sent to Mika from connected computers or remote AI clients over MCP.</string>
+    <string name="origin_access_origin_trigger">Unattended triggers</string>
+    <string name="origin_access_origin_trigger_desc">Scheduled tasks and background triggers running without live interaction.</string>
+    <string name="origin_access_origin_guest_chat">Non-owner / group chats</string>
+    <string name="origin_access_origin_guest_chat_desc">Messages from group chats or people other than the device owner.</string>
+    <string name="origin_access_origin_read_only">Read-only runs</string>
+    <string name="origin_access_origin_read_only_desc">Read-only tasks and condition checks.</string>
+    <string name="origin_access_cap_normal_tasks">Normal tasks</string>
+    <string name="origin_access_cap_phone_control">Phone control</string>
+    <string name="origin_access_cap_settings_read">Settings read</string>
+    <string name="origin_access_cap_settings_write">Settings write</string>
+    <string name="origin_access_cap_diagnostics_read">Diagnostics read</string>
+    <string name="origin_access_cap_file_access">File access</string>
+    <string name="origin_access_hard_limits_title">Permanent safety limits</string>
+    <string name="origin_access_limit_pause">Pause Mika halts all automation and scheduled tasks</string>
+    <string name="origin_access_limit_safety">No remote unpause, autonomous mode, or root commands</string>
+    <string name="origin_access_limit_confirm">Destructive changes require confirmation in the app</string>
+    <string name="origin_access_limit_secrets">Secrets are redacted on read and never logged</string>
+    <string name="origin_access_limit_token">Inbound MCP always requires token authentication</string>
+    <string name="origin_access_limit_owner_only">Only the owner in the app or local owner chat can change these toggles</string>
+    <string name="origin_access_reset">Reset to defaults</string>
+</resources>

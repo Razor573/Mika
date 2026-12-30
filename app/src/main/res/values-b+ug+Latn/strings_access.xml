@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">Menbe ziyariti</string>
+    <string name="origin_access_sub">Igisi bolmighan wezipe menbelirining nemilerge kireleydighinini kontrol qiling. Ozgirishler keyinki wezipide kuchke ige bolidu.</string>
+    <string name="origin_access_origin_external_mcp">Sirtqi MCP</string>
+    <string name="origin_access_origin_external_mcp_desc">Ulanghan kompyuterler yaki yiraqtiki AI abontliri MCP arqiliq Mika gha ewetken wezipiler.</string>
+    <string name="origin_access_origin_trigger">Nazaretsiz qozghatquchlar</string>
+    <string name="origin_access_origin_trigger_desc">Biwasite alaqisiz ishleydighan wakhetliq wezipiler we arqa korinish qozghatquchliri.</string>
+    <string name="origin_access_origin_guest_chat">Igisi emes / top parang</string>
+    <string name="origin_access_origin_guest_chat_desc">Top parang yaki uskunining igisidin bashqa kishilerdin kelgen uchurlar.</string>
+    <string name="origin_access_origin_read_only">Peqet oqush ijraliri</string>
+    <string name="origin_access_origin_read_only_desc">Peqet oquydighan wezipiler we shert tekshurushliri.</string>
+    <string name="origin_access_cap_normal_tasks">Adettiki wezipiler</string>
+    <string name="origin_access_cap_phone_control">Telefonni kontrol qilish</string>
+    <string name="origin_access_cap_settings_read">Tengsheklerni oqush</string>
+    <string name="origin_access_cap_settings_write">Tengsheklerni ozgertish</string>
+    <string name="origin_access_cap_diagnostics_read">Diagnostikini oqush</string>
+    <string name="origin_access_cap_file_access">Hojjetlerge kirish</string>
+    <string name="origin_access_hard_limits_title">Mengguluk bixeterlik cheklimiliri</string>
+    <string name="origin_access_limit_pause">Mika ni toxtitip qoyush barliq aptomatlashturush we wakhetliq wezipilerni toxtitidu</string>
+    <string name="origin_access_limit_safety">Yiraqtin eslige kelturush, musteqil halet yaki root buyruqlirigha yol qoyulmaydu</string>
+    <string name="origin_access_limit_confirm">Xeterlik ozgirishler ep ichide jezmleshturushni telep qilidu</string>
+    <string name="origin_access_limit_secrets">Mexpiyetlik uchurlar oqulghanda yoshurulidu we xatirege yezilmaydu</string>
+    <string name="origin_access_limit_token">Kirish MCP daim belga arqiliq delilleshni telep qilidu</string>
+    <string name="origin_access_limit_owner_only">Bu kunupkilarni peqet ep ichide yaki yerlik igisi parangida ozgertkili bolidu</string>
+    <string name="origin_access_reset">Eslige qayturush</string>
+</resources>

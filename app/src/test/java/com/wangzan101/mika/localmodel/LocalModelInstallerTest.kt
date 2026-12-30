@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -17,6 +18,7 @@ import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -29,6 +31,8 @@ import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class LocalModelInstallerTest {
     @get:Rule
@@ -159,6 +163,169 @@ class LocalModelInstallerTest {
         assertFalse(File(modelsDir, "${entry.id}.extracting").exists())
         assertFalse(File(modelsDir, "${entry.id}.tar.bz2.part").exists())
         assertNull(store.dirFor(entry.id))
+    }
+
+    @Test
+    fun pausedBlocksDownloadImportDeleteAndClearLeftovers() {
+        val paused = AtomicBoolean(true)
+        val pausedStore = LocalModelStore(
+            defaultDir = modelsDir,
+            freeBytesProvider = { Long.MAX_VALUE / 2 },
+            isPaused = { paused.get() },
+        )
+        val pausedInstaller = LocalModelInstaller(
+            store = pausedStore,
+            scope = scope,
+            isPaused = { paused.get() },
+        )
+
+        val entry = sampleEntry(
+            id = "whisper-tiny-int8",
+            url = server.url("/never-fetched.tar.bz2").toString(),
+            sha256 = "a".repeat(64),
+        )
+        pausedInstaller.download(entry)
+        val dlState = pausedInstaller.states.value.getValue(entry.id)
+        assertEquals(LocalDownloadState.Status.Failed, dlState.status)
+        assertTrue(dlState.error?.contains("paused", ignoreCase = true) == true)
+
+        pausedInstaller.resume(entry)
+        val resumeState = pausedInstaller.states.value.getValue(entry.id)
+        assertEquals(LocalDownloadState.Status.Failed, resumeState.status)
+        assertTrue(resumeState.error?.contains("paused", ignoreCase = true) == true)
+        assertEquals(0, server.requestCount)
+
+        val srcFile = tempFolder.newFile("custom.litertlm").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val importErr = runCatching { pausedStore.importModel("custom", srcFile) }.exceptionOrNull()
+        assertTrue(importErr is IllegalStateException && importErr.message?.contains("paused", ignoreCase = true) == true)
+
+        val deleteErr = runCatching { pausedStore.deleteModel("custom") }.exceptionOrNull()
+        assertTrue(deleteErr is IllegalStateException && deleteErr.message?.contains("paused", ignoreCase = true) == true)
+
+        File(modelsDir, "leftover.tar.bz2.part").writeBytes(byteArrayOf(9, 8, 7))
+        val clearErr = runCatching { pausedStore.clearIncomplete("leftover") }.exceptionOrNull()
+        assertTrue(clearErr is IllegalStateException && clearErr.message?.contains("paused", ignoreCase = true) == true)
+        val clearAllErr = runCatching { pausedStore.clearAllIncomplete() }.exceptionOrNull()
+        assertTrue(clearAllErr is IllegalStateException && clearAllErr.message?.contains("paused", ignoreCase = true) == true)
+        assertTrue(File(modelsDir, "leftover.tar.bz2.part").isFile)
+    }
+
+    @Test
+    fun pauseAllSuspendsDownloadKeepsPartNoAutoResumeAndManualResumeCompletes() = runBlocking {
+        val paused = AtomicBoolean(false)
+        val pausedStore = LocalModelStore(
+            defaultDir = modelsDir,
+            freeBytesProvider = { Long.MAX_VALUE / 2 },
+            isPaused = { paused.get() },
+        )
+        val pausedInstaller = LocalModelInstaller(
+            store = pausedStore,
+            scope = scope,
+            isPaused = { paused.get() },
+        )
+
+        val payload = ByteArray(128 * 1024) { (it % 251).toByte() }
+        val fullSha = sha256(payload)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody(Buffer().write(payload))
+                .throttleBody(16 * 1024L, 120L, TimeUnit.MILLISECONDS),
+        )
+
+        val entry = sampleEntry(
+            id = "qwen3-0.6b-int4",
+            url = server.url("/qwen3.litertlm").toString(),
+            sha256 = fullSha,
+        ).copy(format = ".litertlm", role = LocalModelRole.Llm)
+
+        pausedInstaller.download(entry)
+        withTimeout(10_000L) {
+            pausedInstaller.states.first { states ->
+                val st = states[entry.id]
+                st?.status == LocalDownloadState.Status.Downloading && st.bytesDownloaded > 0L
+            }
+        }
+
+        paused.set(true)
+        pausedInstaller.pauseAll()
+        val pausedState = withTimeout(5_000L) {
+            pausedInstaller.states.first { states ->
+                states[entry.id]?.status == LocalDownloadState.Status.Paused
+            }.getValue(entry.id)
+        }
+        assertEquals(LocalDownloadState.Status.Paused, pausedState.status)
+        val partFile = File(modelsDir, "${entry.id}.litertlm.part")
+        assertTrue("Expected .part file to be preserved", partFile.isFile)
+        val partialLen = partFile.length()
+        assertTrue("Expected non-empty .part file, got $partialLen", partialLen in 1 until payload.size.toLong())
+        val firstReq = server.takeRequest(5, TimeUnit.SECONDS)
+        assertNotNull(firstReq)
+        val requestsBeforeUnpause = server.requestCount
+
+        // Unpausing must NOT auto-resume the download.
+        paused.set(false)
+        delay(250L)
+        assertEquals(LocalDownloadState.Status.Paused, pausedInstaller.states.value[entry.id]?.status)
+        assertEquals(requestsBeforeUnpause, server.requestCount)
+        val resumeOffset = partFile.length()
+        assertTrue("Expected non-empty .part file before resume, got $resumeOffset", resumeOffset in 1 until payload.size.toLong())
+
+        // Manual resume sends Range header and finishes cleanly.
+        val remaining = payload.copyOfRange(resumeOffset.toInt(), payload.size)
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .addHeader("Content-Range", "bytes $resumeOffset-${payload.size - 1}/${payload.size}")
+                .setBody(Buffer().write(remaining)),
+        )
+        pausedInstaller.resume(entry)
+        val finalState = withTimeout(10_000L) {
+            pausedInstaller.states.first { states ->
+                val st = states[entry.id]?.status
+                st == LocalDownloadState.Status.Completed || st == LocalDownloadState.Status.Failed
+            }.getValue(entry.id)
+        }
+        assertEquals("Unexpected error: ${finalState.error}", LocalDownloadState.Status.Completed, finalState.status)
+        val resumeReq = server.takeRequest(5, TimeUnit.SECONDS)
+        assertNotNull(resumeReq)
+        assertEquals("bytes=$resumeOffset-", resumeReq!!.getHeader("Range"))
+        val finalFile = File(modelsDir, "${entry.id}.litertlm")
+        assertTrue(finalFile.isFile)
+        assertArrayEquals(payload, finalFile.readBytes())
+        assertFalse(partFile.exists())
+    }
+
+    @Test
+    fun incompleteDownloadsLeftoverBytesAndClearIncompleteArePrefixSafe() {
+        File(modelsDir, "whisper-tiny.tar.bz2.part").writeBytes(ByteArray(100))
+        File(modelsDir, "whisper-tiny-int8.tar.bz2.part").writeBytes(ByteArray(250))
+        val extracting = File(modelsDir, "whisper-tiny.extracting").apply { mkdirs() }
+        File(extracting, "partial.bin").writeBytes(ByteArray(50))
+
+        val list = store.incompleteDownloads()
+        assertEquals(2, list.size)
+        assertEquals(400L, store.leftoverBytes())
+
+        val tiny = list.first { it.id == "whisper-tiny" }
+        assertEquals(150L, tiny.bytes)
+        assertTrue(tiny.hasPartFile)
+        assertTrue(tiny.hasExtractingDir)
+
+        val tinyInt8 = list.first { it.id == "whisper-tiny-int8" }
+        assertEquals(250L, tinyInt8.bytes)
+        assertTrue(tinyInt8.hasPartFile)
+        assertFalse(tinyInt8.hasExtractingDir)
+
+        val freed = store.clearIncomplete("whisper-tiny")
+        assertEquals(150L, freed)
+        assertEquals(250L, store.leftoverBytes())
+        assertEquals(listOf("whisper-tiny-int8"), store.incompleteDownloads().map { it.id })
+
+        val freedRest = store.clearAllIncomplete()
+        assertEquals(250L, freedRest)
+        assertEquals(0L, store.leftoverBytes())
+        assertTrue(store.incompleteDownloads().isEmpty())
     }
 
     private suspend fun awaitTerminalState(entryId: String): LocalDownloadState =

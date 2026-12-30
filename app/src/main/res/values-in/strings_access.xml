@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">Akses asal</string>
+    <string name="origin_access_sub">Atur apa yang dapat diakses oleh asal tugas non-pemilik. Perubahan berlaku pada tugas berikutnya.</string>
+    <string name="origin_access_origin_external_mcp">MCP eksternal</string>
+    <string name="origin_access_origin_external_mcp_desc">Tugas yang dikirim ke Mika dari komputer terhubung atau klien AI jarak jauh melalui MCP.</string>
+    <string name="origin_access_origin_trigger">Pemicu tanpa pengawasan</string>
+    <string name="origin_access_origin_trigger_desc">Tugas terjadwal dan pemicu latar belakang yang berjalan tanpa interaksi langsung.</string>
+    <string name="origin_access_origin_guest_chat">Non-pemilik / obrolan grup</string>
+    <string name="origin_access_origin_guest_chat_desc">Pesan dari obrolan grup atau orang selain pemilik perangkat.</string>
+    <string name="origin_access_origin_read_only">Eksekusi hanya-baca</string>
+    <string name="origin_access_origin_read_only_desc">Tugas hanya-baca dan pemeriksaan kondisi.</string>
+    <string name="origin_access_cap_normal_tasks">Tugas normal</string>
+    <string name="origin_access_cap_phone_control">Kontrol ponsel</string>
+    <string name="origin_access_cap_settings_read">Baca pengaturan</string>
+    <string name="origin_access_cap_settings_write">Ubah pengaturan</string>
+    <string name="origin_access_cap_diagnostics_read">Baca diagnostik</string>
+    <string name="origin_access_cap_file_access">Akses file</string>
+    <string name="origin_access_hard_limits_title">Batas keamanan permanen</string>
+    <string name="origin_access_limit_pause">Menjeda Mika menghentikan semua otomatisasi dan tugas terjadwal</string>
+    <string name="origin_access_limit_safety">Tidak ada lanjut jarak jauh, mode otonom, atau perintah root</string>
+    <string name="origin_access_limit_confirm">Perubahan berisiko memerlukan konfirmasi di aplikasi</string>
+    <string name="origin_access_limit_secrets">Rahasia disamarkan saat dibaca dan tidak pernah dicatat</string>
+    <string name="origin_access_limit_token">MCP masuk selalu memerlukan autentikasi token</string>
+    <string name="origin_access_limit_owner_only">Hanya pemilik di aplikasi atau obrolan lokal yang dapat mengubah tombol ini</string>
+    <string name="origin_access_reset">Kembalikan ke default</string>
+</resources>

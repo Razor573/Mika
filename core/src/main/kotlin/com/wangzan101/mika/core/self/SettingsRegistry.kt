@@ -217,7 +217,25 @@ class SettingsRegistry(
         findEntry(id)?.let(::snapshotOf)
 
     override fun apply(id: String, value: String, confirmed: Boolean, source: String): SettingWriteOutcome {
-        val entry = findEntry(id) ?: return SettingWriteOutcome.NotFound(id.trim())
+        val normalizedId = id.trim().lowercase(Locale.ROOT)
+        val entry = findEntry(id)
+        val canonicalId = entry?.definition?.id?.trim()?.lowercase(Locale.ROOT) ?: normalizedId
+        if ((normalizedId.startsWith("access.") || canonicalId.startsWith("access.")) && source !in OWNER_WRITE_SOURCES) {
+            val reason = ACCESS_POLICY_WRITE_BLOCKED
+            val def = entry?.definition ?: SettingDefinition(
+                id = normalizedId,
+                name = normalizedId,
+                category = "access",
+                description = "",
+                type = SettingType.Boolean,
+                sensitivity = SettingSensitivity.Destructive,
+                effect = SettingEffect.Immediate,
+            )
+            val oldDisplay = entry?.let(::safeRead) ?: "(unavailable)"
+            logAudit(def, def.sensitivity, oldDisplay, "[blocked]", SettingsAuditOutcome.BlockedGuardrail, def.effect, reason, source)
+            return SettingWriteOutcome.Blocked(def.id, def.name, reason)
+        }
+        if (entry == null) return SettingWriteOutcome.NotFound(id.trim())
         val def = entry.definition
         val oldDisplay = safeRead(entry)
 
@@ -478,6 +496,9 @@ class SettingsRegistry(
     }
 
     companion object {
+        val OWNER_WRITE_SOURCES: Set<String> = setOf("chat", "ui", "owner")
+        private const val ACCESS_POLICY_WRITE_BLOCKED =
+            "Access policy toggles can only be changed from the app UI or local owner chat."
         private const val MAX_AUDIT_VALUE_CHARS = 300
         private const val MAX_AUDIT_NOTE_CHARS = 400
 
@@ -539,5 +560,31 @@ class SettingsRegistry(
             }
             return out
         }
+    }
+}
+
+class ReadOnlySelfConfig(private val delegate: SelfConfig) : SelfConfig {
+    override fun categories(): List<String> = delegate.categories()
+
+    override fun list(category: String?): List<SettingSnapshot> = delegate.list(category)
+
+    override fun search(query: String, limit: Int): List<SettingSnapshot> = delegate.search(query, limit)
+
+    override fun get(id: String): SettingSnapshot? = delegate.get(id)
+
+    override fun options(): List<SelfConfig.Option> = delegate.options()
+
+    override fun apply(id: String, value: String, confirmed: Boolean, source: String): SettingWriteOutcome {
+        val trimmed = id.trim()
+        val name = delegate.get(trimmed)?.definition?.name ?: trimmed
+        return SettingWriteOutcome.Blocked(trimmed, name, WRITE_DISABLED_REASON)
+    }
+
+    override fun set(key: String, value: String): String = WRITE_DISABLED_REASON
+
+    override fun recordConfirmationDenied(id: String, value: String, source: String) {}
+
+    private companion object {
+        const val WRITE_DISABLED_REASON = "Settings write is disabled for this origin."
     }
 }

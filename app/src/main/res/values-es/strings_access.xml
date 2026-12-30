@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">Acceso por origen</string>
+    <string name="origin_access_sub">Controla a qué pueden acceder los orígenes de tareas que no son el propietario. Los cambios se aplican en la siguiente tarea.</string>
+    <string name="origin_access_origin_external_mcp">MCP externo</string>
+    <string name="origin_access_origin_external_mcp_desc">Tareas enviadas a Mika desde ordenadores conectados o clientes de IA remotos por MCP.</string>
+    <string name="origin_access_origin_trigger">Activadores desatendidos</string>
+    <string name="origin_access_origin_trigger_desc">Tareas programadas y activadores en segundo plano sin interacción en directo.</string>
+    <string name="origin_access_origin_guest_chat">Otros usuarios / grupos</string>
+    <string name="origin_access_origin_guest_chat_desc">Mensajes de chats grupales o de personas distintas al propietario del teléfono.</string>
+    <string name="origin_access_origin_read_only">Ejecuciones de solo lectura</string>
+    <string name="origin_access_origin_read_only_desc">Tareas de solo lectura y comprobaciones de condiciones.</string>
+    <string name="origin_access_cap_normal_tasks">Tareas normales</string>
+    <string name="origin_access_cap_phone_control">Control del teléfono</string>
+    <string name="origin_access_cap_settings_read">Leer ajustes</string>
+    <string name="origin_access_cap_settings_write">Modificar ajustes</string>
+    <string name="origin_access_cap_diagnostics_read">Leer diagnósticos</string>
+    <string name="origin_access_cap_file_access">Acceso a archivos</string>
+    <string name="origin_access_hard_limits_title">Límites de seguridad permanentes</string>
+    <string name="origin_access_limit_pause">Pausar Mika detiene toda automatización y las tareas programadas</string>
+    <string name="origin_access_limit_safety">Sin reanudación remota, modo autónomo ni comandos root</string>
+    <string name="origin_access_limit_confirm">Los cambios destructivos requieren confirmación en la app</string>
+    <string name="origin_access_limit_secrets">Los secretos se ocultan al leerlos y nunca se registran</string>
+    <string name="origin_access_limit_token">El MCP entrante siempre exige autenticación por token</string>
+    <string name="origin_access_limit_owner_only">Solo el propietario en la app o en el chat local puede cambiar estos interruptores</string>
+    <string name="origin_access_reset">Restablecer valores predeterminados</string>
+</resources>

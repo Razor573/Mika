@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">Acesso por origem</string>
+    <string name="origin_access_sub">Controle o que origens de tarefas que não são do proprietário podem acessar. As alterações valem na próxima tarefa.</string>
+    <string name="origin_access_origin_external_mcp">MCP externo</string>
+    <string name="origin_access_origin_external_mcp_desc">Tarefas enviadas ao Mika por computadores conectados ou clientes de IA remotos via MCP.</string>
+    <string name="origin_access_origin_trigger">Gatilhos automáticos</string>
+    <string name="origin_access_origin_trigger_desc">Tarefas agendadas e gatilhos em segundo plano executados sem interação direta.</string>
+    <string name="origin_access_origin_guest_chat">Não proprietário / grupos</string>
+    <string name="origin_access_origin_guest_chat_desc">Mensagens de chats em grupo ou de pessoas que não são o proprietário do aparelho.</string>
+    <string name="origin_access_origin_read_only">Execuções somente leitura</string>
+    <string name="origin_access_origin_read_only_desc">Tarefas somente leitura e verificações de condição.</string>
+    <string name="origin_access_cap_normal_tasks">Tarefas normais</string>
+    <string name="origin_access_cap_phone_control">Controle do celular</string>
+    <string name="origin_access_cap_settings_read">Ler configurações</string>
+    <string name="origin_access_cap_settings_write">Alterar configurações</string>
+    <string name="origin_access_cap_diagnostics_read">Ler diagnósticos</string>
+    <string name="origin_access_cap_file_access">Acesso a arquivos</string>
+    <string name="origin_access_hard_limits_title">Limites permanentes de segurança</string>
+    <string name="origin_access_limit_pause">Pausar o Mika interrompe toda a automação e tarefas agendadas</string>
+    <string name="origin_access_limit_safety">Sem retomada remota, modo autônomo ou comandos root</string>
+    <string name="origin_access_limit_confirm">Alterações destrutivas exigem confirmação no app</string>
+    <string name="origin_access_limit_secrets">Segredos são ocultados na leitura e nunca registrados em log</string>
+    <string name="origin_access_limit_token">O MCP de entrada sempre exige autenticação por token</string>
+    <string name="origin_access_limit_owner_only">Somente o proprietário no app ou no chat local pode alterar estas opções</string>
+    <string name="origin_access_reset">Restaurar padrões</string>
+</resources>

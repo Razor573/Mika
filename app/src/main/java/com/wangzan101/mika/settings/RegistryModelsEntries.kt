@@ -5,6 +5,7 @@ import com.wangzan101.mika.calls.CallConfig
 import com.wangzan101.mika.calls.CallPolicy
 import com.wangzan101.mika.calls.CallSettings
 import com.wangzan101.mika.calls.IncomingScope
+import com.wangzan101.mika.core.dictation.DictationLanguages
 import com.wangzan101.mika.core.model.local.LightProviderMode
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ListedModel
@@ -2049,19 +2050,18 @@ private fun dictationEntries(dictation: DictationSettings): List<SettingEntry> =
     ),
     SettingEntry(
         definition = SettingDefinition(
-            id = "dictation.cleanup_level",
-            name = "Dictation cleanup level",
+            id = "dictation.auto_detect",
+            name = "Dictation auto-detect language",
             category = "voice",
-            description = "How much cleanup is applied to dictated text ('raw', 'light', or 'full').",
-            type = SettingType.Enum,
+            description = "Automatically detect the spoken language when transcribing dictation.",
+            type = SettingType.Boolean,
             sensitivity = SettingSensitivity.Normal,
             effect = SettingEffect.Immediate,
-            choices = DictationConfig.CLEANUP_LEVELS,
         ),
-        read = { dictation.cleanupLevel },
+        read = { dictation.autoDetectLanguage.toString() },
         write = { normalized ->
-            dictation.cleanupLevel = normalized
-            SettingActionResult(newDisplay = dictation.cleanupLevel)
+            dictation.autoDetectLanguage = normalized.toBoolean()
+            SettingActionResult(newDisplay = dictation.autoDetectLanguage.toString())
         },
     ),
     SettingEntry(
@@ -2069,14 +2069,25 @@ private fun dictationEntries(dictation: DictationSettings): List<SettingEntry> =
             id = "dictation.languages",
             name = "Dictation languages",
             category = "voice",
-            description = "Comma-separated preferred dictation language tags (e.g. 'az,en,ru,es').",
+            description = "Comma-separated preferred dictation language codes (supported: ${DictationLanguages.ALL.joinToString(", ") { it.code }}).",
             type = SettingType.String,
             sensitivity = SettingSensitivity.Normal,
             effect = SettingEffect.Immediate,
         ),
         read = { dictation.languages },
+        validate = { _, raw ->
+            val invalid = DictationLanguages.invalidCodes(raw)
+            if (invalid.isNotEmpty()) {
+                SettingValidation.Invalid(
+                    "Unsupported language code(s): ${invalid.joinToString(", ")}. " +
+                        "Supported codes: ${DictationLanguages.ALL.joinToString(", ") { it.code }}.",
+                )
+            } else {
+                SettingValidation.Ok(DictationLanguages.parseLanguageList(raw).joinToString(","))
+            }
+        },
         write = { normalized ->
-            dictation.languages = normalized.trim()
+            dictation.languages = normalized
             SettingActionResult(newDisplay = dictation.languages)
         },
     ),

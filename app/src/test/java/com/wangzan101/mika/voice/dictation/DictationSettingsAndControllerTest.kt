@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import com.wangzan101.mika.core.dictation.DictationAttemptRecord
+import com.wangzan101.mika.core.dictation.DictationAttemptStore
 import com.wangzan101.mika.core.dictation.DictationEngine
 import com.wangzan101.mika.core.dictation.DictationTier
 import com.wangzan101.mika.core.model.ListedModel
@@ -29,12 +31,19 @@ import com.wangzan101.mika.localmodel.LocalModelStore
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.MikaSettingsDeps
 import com.wangzan101.mika.settings.SelfConfigImpl
+import com.wangzan101.mika.voice.Recorder
 import com.wangzan101.mika.voice.SpeechEngineSpec
 import com.wangzan101.mika.voice.SpeechEvent
 import com.wangzan101.mika.voice.SpeechFailure
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -70,7 +79,8 @@ class DictationSettingsAndControllerTest {
         assertEquals("vertex", ds.cloudProvider)
         assertEquals(8_000L, ds.cloudTimeoutMs)
         assertEquals("vertex", ds.cleanupProvider)
-        assertEquals("light", ds.cleanupLevel)
+        assertTrue(ds.autoDetectLanguage)
+        assertEquals(listOf("az", "en", "ru", "es"), ds.selectedLanguages)
         assertEquals("az,en,ru,es", ds.languages)
         assertTrue(ds.reviewBeforeSend)
         assertFalse(ds.autoSend)
@@ -111,10 +121,59 @@ class DictationSettingsAndControllerTest {
     }
 
     @Test
+    fun legacyCleanupLevelRawMigratesToCleanupProviderOffOnce() {
+        val prefs = InMemPrefs()
+        prefs.edit()
+            .putString("cleanup_provider", "vertex")
+            .putString("cleanup_level", "raw")
+            .putString("languages", "az,en,ru,es")
+            .apply()
+
+        val ds = newDictationSettings(prefs)
+        assertEquals("off", ds.cleanupProvider)
+        assertFalse(prefs.contains("cleanup_level"))
+        assertTrue(ds.autoDetectLanguage)
+        assertEquals(listOf("az", "en", "ru", "es"), ds.selectedLanguages)
+        assertEquals("az,en,ru,es", ds.languages)
+
+        // Switching back stays vertex on subsequent loads
+        ds.cleanupProvider = DictationConfig.CLEANUP_VERTEX
+        val reloaded = newDictationSettings(prefs)
+        assertEquals("vertex", reloaded.cleanupProvider)
+
+        // Legacy "light" removes key without turning cleanup off
+        val lightPrefs = InMemPrefs()
+        lightPrefs.edit()
+            .putString("cleanup_provider", "vertex")
+            .putString("cleanup_level", "light")
+            .apply()
+        val lightDs = newDictationSettings(lightPrefs)
+        assertEquals("vertex", lightDs.cleanupProvider)
+        assertFalse(lightPrefs.contains("cleanup_level"))
+    }
+
+    @Test
+    fun selectedLanguagesAndAutoDetectRoundTrip() {
+        val prefs = InMemPrefs()
+        val ds = newDictationSettings(prefs)
+        ds.autoDetectLanguage = false
+        ds.setSelectedLanguages(listOf("EN", "az", "en", "not-a-lang"))
+        assertEquals(listOf("en", "az"), ds.selectedLanguages)
+        assertEquals("en,az", ds.languages)
+
+        val reloaded = newDictationSettings(prefs)
+        assertFalse(reloaded.autoDetectLanguage)
+        assertEquals(listOf("en", "az"), reloaded.selectedLanguages)
+        assertEquals("en,az", reloaded.languages)
+
+        reloaded.languages = "ru, es"
+        assertEquals(listOf("ru", "es"), reloaded.selectedLanguages)
+    }
+
+    @Test
     fun controllerUndoRevertsCleanedTextToRawText() = runTest {
         val ds = newDictationSettings()
         ds.cleanupProvider = DictationConfig.CLEANUP_VERTEX
-        ds.cleanupLevel = DictationConfig.LEVEL_LIGHT
 
         val controller = DictationController(
             settings = ds,
@@ -243,27 +302,214 @@ class DictationSettingsAndControllerTest {
     }
 
     @Test
+    fun multilingualUtterancesSendNoLanguageHintAndLogDetectedLanguage() = runTest {
+        val ds = newDictationSettings()
+        assertTrue(ds.autoDetectLanguage)
+        assertEquals("az,en,ru,es", ds.languages)
+        val attemptFile = File(tmp.newFolder("dictation"), "attempts-v1.json")
+        val attemptStore = DictationAttemptStore(attemptFile)
+
+        val receivedSttLanguages = mutableListOf<String?>()
+        val receivedCleanupPrompts = mutableListOf<String>()
+        val utterances = listOf(
+            "Hello team please check invoice 42" to "en",
+            "Salam, bu gün görüşə gələcəyəm" to "az",
+            "Привет, сегодня встреча в пять" to "ru",
+        )
+        var idx = 0
+        val controller = DictationController(
+            settings = ds,
+            isPaused = { false },
+            enginesProvider = {
+                mapOf(
+                    DictationTier.CloudVertex to DictationEngine { _, lang, _ ->
+                        receivedSttLanguages += lang
+                        utterances[idx].first
+                    },
+                )
+            },
+            cleanupLlmProvider = {
+                { system, user ->
+                    receivedCleanupPrompts += system
+                    user
+                }
+            },
+            attemptStore = attemptStore,
+        )
+
+        for ((_, _) in utterances) {
+            // Even if caller passes a language hint, autoDetectLanguage=true suppresses it.
+            val state = controller.finish(ShortArray(1600), language = "es")
+            assertNull(state.error)
+            idx++
+        }
+
+        assertEquals(listOf<String?>(null, null, null), receivedSttLanguages)
+        receivedCleanupPrompts.forEach { prompt ->
+            assertFalse("Cleanup prompt must not include Language hint: $prompt", prompt.contains("Language hint", ignoreCase = true))
+            assertFalse("Cleanup prompt must not force output language: $prompt", prompt.contains("keep output in", ignoreCase = true))
+            assertFalse("Cleanup prompt must not force output language: $prompt", prompt.contains("output in language", ignoreCase = true))
+        }
+
+        val logged = controller.healthSnapshot().persistedAttempts
+        assertEquals(3, logged.size)
+        // recent() returns newest first
+        assertEquals(listOf("ru", "az", "en"), logged.map { it.detectedLanguage })
+    }
+
+    @Test
+    fun selfCorrectionCleanupPassesSafetyGates() = runTest {
+        val ds = newDictationSettings()
+        ds.cleanupProvider = DictationConfig.CLEANUP_VERTEX
+        val attemptStore = DictationAttemptStore(File(tmp.newFolder("dictation-sc"), "attempts-v1.json"))
+
+        val controller = DictationController(
+            settings = ds,
+            isPaused = { false },
+            enginesProvider = {
+                mapOf(
+                    DictationTier.CloudVertex to DictationEngine { _, _, _ ->
+                        "4 apples oh no wait 5 apples"
+                    },
+                )
+            },
+            cleanupLlmProvider = {
+                { _, _ -> "5 apples." }
+            },
+            attemptStore = attemptStore,
+        )
+
+        val state = controller.finish(ShortArray(1600))
+        assertNull(state.error)
+        assertEquals("4 apples oh no wait 5 apples", state.rawText)
+        assertEquals("5 apples.", state.cleanedText)
+        assertTrue(state.canUndo)
+
+        val record = attemptStore.recent().single()
+        assertEquals("cleaned", record.cleanupOutcome)
+        assertNull(record.gateRejected)
+        assertNull(record.error)
+        assertNull(record.transcriptPreview)
+    }
+
+    @Test
+    fun rawTranscriptFiresBeforeCleanupCompletesAndRecordsStageLatency() = runTest {
+        val ds = newDictationSettings()
+        ds.cleanupProvider = DictationConfig.CLEANUP_VERTEX
+        ds.storeHistory = true
+        val attemptStore = DictationAttemptStore(File(tmp.newFolder("dictation-lat"), "attempts-v1.json"))
+        val nowMs = AtomicLong(1_000L)
+        val rawArrived = CompletableDeferred<String>()
+        val cleanupGate = CompletableDeferred<String>()
+
+        val controller = DictationController(
+            settings = ds,
+            isPaused = { false },
+            enginesProvider = {
+                mapOf(
+                    DictationTier.CloudVertex to DictationEngine { _, _, _ ->
+                        nowMs.addAndGet(250L)
+                        "um raw first"
+                    },
+                )
+            },
+            cleanupLlmProvider = {
+                { _, _ ->
+                    val result = cleanupGate.await()
+                    nowMs.addAndGet(400L)
+                    result
+                }
+            },
+            attemptStore = attemptStore,
+            clockMs = { nowMs.get() },
+            wallClockMs = { 1_700_000_000_000L },
+        )
+
+        val job = async {
+            controller.finish(
+                audioPcm16kMono = ShortArray(1600),
+                onRawTranscript = { raw -> rawArrived.complete(raw) },
+            )
+        }
+
+        val raw = withTimeout(5_000L) { rawArrived.await() }
+        assertEquals("um raw first", raw)
+        assertFalse("Cleanup should still be blocked when raw callback fires", job.isCompleted)
+        assertEquals("um raw first", controller.uiState.value.rawText)
+        assertEquals("um raw first", controller.uiState.value.partial)
+
+        cleanupGate.complete("Raw first.")
+        val state = job.await()
+        assertNull(state.error)
+        assertEquals("Raw first.", state.cleanedText)
+
+        val record = attemptStore.recent().single()
+        assertEquals(250L, record.sttLatencyMs)
+        assertEquals(400L, record.cleanupLatencyMs)
+        assertEquals(650L, record.totalLatencyMs)
+        assertEquals("cleaned", record.cleanupOutcome)
+        assertEquals("en", record.detectedLanguage)
+        assertEquals("Raw first.", record.transcriptPreview)
+    }
+
+    @Test
     fun diagHealthReportsDictationSubsystem() = runTest {
         val ds = newDictationSettings()
         val store = LocalModelStore(tmp.newFolder(), InMemPrefs())
         val selfConfig = SelfConfigImpl(MikaSettingsDeps(dictation = ds, localModels = store))
+        val attemptStore = DictationAttemptStore(File(tmp.newFolder("diag-dict"), "attempts-v1.json"))
+        val nowMs = System.currentTimeMillis()
+        attemptStore.record(
+            DictationAttemptRecord(
+                timestampMs = nowMs - 1_000L,
+                tier = DictationTier.CloudVertex.id,
+                detectedLanguage = "az",
+                sttLatencyMs = 310L,
+                cleanupLatencyMs = 190L,
+                totalLatencyMs = 500L,
+                cleanupOutcome = "raw_fallback",
+                gateRejected = "number_mismatch",
+                error = "Bearer eyJhbGciOiJIUzI1NiJ9.secret.token",
+                transcriptPreview = null,
+            ),
+            storeTranscript = false,
+        )
 
         val healthyController = DictationController(
             settings = ds,
             isPaused = { false },
             localModels = store,
+            attemptStore = attemptStore,
         )
         val diagGreen = SelfDiagImpl(
             MikaDiagDeps(
                 selfConfig = selfConfig,
                 isPaused = { false },
                 dictation = { healthyController.healthSnapshot() },
+                clock = { nowMs },
             ),
         )
         val greenReport = diagGreen.health()
         val greenSub = greenReport.subsystems.firstOrNull { it.subsystem == "dictation" }
         assertNotNull(greenSub)
         assertEquals(HealthLevel.Green, greenSub!!.status)
+        val joinedEvidence = greenSub.evidence.joinToString("\n")
+        assertTrue(joinedEvidence.contains("lang=az"))
+        assertTrue(joinedEvidence.contains("sttMs=310"))
+        assertTrue(joinedEvidence.contains("cleanupMs=190"))
+        assertTrue(joinedEvidence.contains("cleanup=raw_fallback"))
+        assertTrue(joinedEvidence.contains("gate=number_mismatch"))
+        assertFalse(joinedEvidence.contains("eyJhbGciOiJIUzI1NiJ9"))
+
+        val logs = diagGreen.searchLogs(query = "lang=az", windowHours = 24, limit = 10, maxChars = 4_000)
+        assertTrue("Expected dictation source in diag_logs", "dictation" in logs.sourcesChecked)
+        val logEntry = logs.entries.firstOrNull { it.source == "dictation" }
+        assertNotNull(logEntry)
+        assertTrue(logEntry!!.line.contains("tier=vertex"))
+        assertTrue(logEntry.line.contains("sttMs=310"))
+        assertTrue(logEntry.line.contains("cleanupMs=190"))
+        assertTrue(logEntry.line.contains("gate=number_mismatch"))
+        assertFalse(logEntry.line.contains("eyJhbGciOiJIUzI1NiJ9"))
 
         val pausedController = DictationController(
             settings = ds,
@@ -308,9 +554,14 @@ class DictationSettingsAndControllerTest {
         assertEquals("gemini-2.5-flash", DictationController.selectVertexAudioModel(onlyBad))
         assertEquals("gemini-2.5-flash", DictationController.selectVertexAudioModel(null))
         assertEquals("gemini-2.5-flash", DictationController.selectVertexAudioModel(emptyList()))
+        assertEquals(
+            "gemini-2.5-flash",
+            DictationController.selectVertexAudioModel(onlyBad + ListedModel("gemini-3.8-flash")),
+        )
 
         val withPreferred = onlyBad + listOf(
             ListedModel("gemini-3.8-flash"),
+            ListedModel("gemini-2.5-pro"),
             ListedModel("gemini-2.0-flash"),
             ListedModel("gemini-2.5-flash"),
         )
@@ -318,19 +569,67 @@ class DictationSettingsAndControllerTest {
 
         val without25 = onlyBad + listOf(
             ListedModel("gemini-3.8-flash"),
+            ListedModel("gemini-2.5-pro"),
             ListedModel("gemini-2.0-flash"),
         )
         assertEquals("gemini-2.0-flash", DictationController.selectVertexAudioModel(without25))
+
+        val onlyPro = onlyBad + listOf(
+            ListedModel("gemini-3.8-flash"),
+            ListedModel("gemini-2.5-pro"),
+        )
+        assertEquals("gemini-2.5-pro", DictationController.selectVertexAudioModel(onlyPro))
 
         val customFlash = onlyBad + listOf(ListedModel("gemini-2.5-flash-preview-05-20"))
         assertEquals("gemini-2.5-flash-preview-05-20", DictationController.selectVertexAudioModel(customFlash))
     }
 
     @Test
+    fun vertexFastCleanupModelSelectionPrefersFlashLiteAndExcludesHeavyModels() {
+        val excludedOnly = listOf(
+            ListedModel("gemini-live-duplex-1"),
+            ListedModel("gemini-2.5-flash-live"),
+            ListedModel("gemini-2.5-flash-tts"),
+            ListedModel("gemini-embedding-001"),
+            ListedModel("imagen-3.0"),
+            ListedModel("veo-2.0"),
+            ListedModel("gemini-decision-1"),
+            ListedModel("gemini-2.5-pro"),
+            ListedModel("gemini-neon-1"),
+            ListedModel("gemini-hydrogen-1"),
+        )
+        assertEquals("gemini-2.5-flash-lite", DictationController.selectVertexFastCleanupModel(excludedOnly))
+        assertEquals("gemini-2.5-flash-lite", DictationController.selectVertexFastCleanupModel(null))
+
+        val allPreferred = excludedOnly + listOf(
+            ListedModel("gemini-2.0-flash"),
+            ListedModel("gemini-2.5-flash"),
+            ListedModel("gemini-2.0-flash-lite"),
+            ListedModel("gemini-2.5-flash-lite"),
+        )
+        assertEquals("gemini-2.5-flash-lite", DictationController.selectVertexFastCleanupModel(allPreferred))
+
+        val no25Lite = excludedOnly + listOf(
+            ListedModel("gemini-2.0-flash"),
+            ListedModel("gemini-2.5-flash"),
+            ListedModel("gemini-2.0-flash-lite"),
+        )
+        assertEquals("gemini-2.0-flash-lite", DictationController.selectVertexFastCleanupModel(no25Lite))
+
+        val noLite = excludedOnly + listOf(
+            ListedModel("gemini-2.0-flash"),
+            ListedModel("gemini-2.5-flash"),
+        )
+        assertEquals("gemini-2.5-flash", DictationController.selectVertexFastCleanupModel(noLite))
+
+        val only20Flash = excludedOnly + listOf(ListedModel("gemini-2.0-flash"))
+        assertEquals("gemini-2.0-flash", DictationController.selectVertexFastCleanupModel(only20Flash))
+    }
+
+    @Test
     fun ladderFallsBackAcrossEveryTierToAndroidRecognizerAndRunsCleanup() = runTest {
         val ds = newDictationSettings()
         ds.cleanupProvider = DictationConfig.CLEANUP_VERTEX
-        ds.cleanupLevel = DictationConfig.LEVEL_LIGHT
 
         val visited = mutableListOf<DictationTier>()
         var cleanupCalled = false
@@ -462,6 +761,54 @@ class DictationSettingsAndControllerTest {
         val event = source.start("en").events.first()
         assertEquals(SpeechEvent.Failed(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off)), event)
         assertFalse(controllerCalled)
+    }
+
+    @Test
+    fun dictationVoiceSourceEmitsPartialRawBeforeFinalCleaned() = runTest {
+        val fakeContext = object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+            override fun checkSelfPermission(permission: String): Int = PackageManager.PERMISSION_GRANTED
+        }
+        val ds = newDictationSettings()
+        val cleanupGate = CompletableDeferred<String>()
+        val controller = DictationController(
+            settings = ds,
+            isPaused = { false },
+            enginesProvider = {
+                mapOf(DictationTier.CloudVertex to DictationEngine { _, _, _ -> "um raw text" })
+            },
+            cleanupLlmProvider = { { _, _ -> cleanupGate.await() } },
+        )
+        val fakeRecorder = object : Recorder {
+            override val level: StateFlow<Float> = MutableStateFlow(0f)
+            override fun start(): Boolean = true
+            override fun stop(): ShortArray = ShortArray(16_000)
+            override fun cancel() = Unit
+        }
+        val source = DictationVoiceSource(
+            context = fakeContext,
+            controllerProvider = { controller },
+            isPaused = { false },
+            recorderProvider = { fakeRecorder },
+        )
+
+        val session = source.start("en")
+        session.release()
+        val events = mutableListOf<SpeechEvent>()
+        val collectJob = async {
+            session.events.collect { event ->
+                events += event
+                if (event is SpeechEvent.Partial) {
+                    cleanupGate.complete("Raw text.")
+                }
+            }
+        }
+        withTimeout(5_000L) { collectJob.await() }
+        val partialIdx = events.indexOfFirst { it is SpeechEvent.Partial }
+        val finalIdx = events.indexOfFirst { it is SpeechEvent.Final }
+        assertTrue("Expected Partial before Final, got $events", partialIdx in 0 until finalIdx)
+        assertEquals(SpeechEvent.Partial("um raw text", ""), events[partialIdx])
+        assertEquals(SpeechEvent.Final("Raw text."), events[finalIdx])
     }
 
     private class InMemPrefs : SharedPreferences {

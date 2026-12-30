@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">الوصول حسب المصدر</string>
+    <string name="origin_access_sub">تحكّم فيما يمكن لمصادر المهام غير المالك الوصول إليه. تُطبَّق التغييرات في المهمة التالية.</string>
+    <string name="origin_access_origin_external_mcp">MCP خارجي</string>
+    <string name="origin_access_origin_external_mcp_desc">المهام المرسلة إلى Mika من أجهزة الكمبيوتر المتصلة أو عملاء الذكاء الاصطناعي البعيدين عبر MCP.</string>
+    <string name="origin_access_origin_trigger">المشغّلات غير المراقَبة</string>
+    <string name="origin_access_origin_trigger_desc">المهام المجدولة والمشغّلات الخلفية التي تعمل دون تفاعل مباشر.</string>
+    <string name="origin_access_origin_guest_chat">غير المالك / الدردشات الجماعية</string>
+    <string name="origin_access_origin_guest_chat_desc">الرسائل الواردة من الدردشات الجماعية أو من أشخاص غير مالك الجهاز.</string>
+    <string name="origin_access_origin_read_only">تشغيل للقراءة فقط</string>
+    <string name="origin_access_origin_read_only_desc">مهام القراءة فقط وفحوصات الشروط.</string>
+    <string name="origin_access_cap_normal_tasks">المهام العادية</string>
+    <string name="origin_access_cap_phone_control">التحكم بالهاتف</string>
+    <string name="origin_access_cap_settings_read">قراءة الإعدادات</string>
+    <string name="origin_access_cap_settings_write">تعديل الإعدادات</string>
+    <string name="origin_access_cap_diagnostics_read">قراءة التشخيصات</string>
+    <string name="origin_access_cap_file_access">الوصول إلى الملفات</string>
+    <string name="origin_access_hard_limits_title">حدود الأمان الدائمة</string>
+    <string name="origin_access_limit_pause">يوقف إيقاف Mika مؤقتًا جميع الأتمتة والمهام المجدولة</string>
+    <string name="origin_access_limit_safety">يُمنع الاستئناف عن بُعد أو الوضع المستقل أو أوامر root</string>
+    <string name="origin_access_limit_confirm">تتطلب التغييرات الخطرة تأكيدًا داخل التطبيق</string>
+    <string name="origin_access_limit_secrets">تُحجب الأسرار عند القراءة ولا تُسجَّل أبدًا</string>
+    <string name="origin_access_limit_token">يتطلب MCP الوارد دائمًا المصادقة برمز</string>
+    <string name="origin_access_limit_owner_only">لا يمكن إلا للمالك في التطبيق أو الدردشة المحلية تغيير هذه المفاتيح</string>
+    <string name="origin_access_reset">إعادة التعيين إلى الافتراضي</string>
+</resources>

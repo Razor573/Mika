@@ -4,8 +4,8 @@ package com.wangzan101.mika.voice.dictation
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.wangzan101.mika.core.dictation.CleanupLevel
 import com.wangzan101.mika.core.dictation.CleanupProvider
+import com.wangzan101.mika.core.dictation.DictationLanguages
 import com.wangzan101.mika.core.dictation.DictionaryEntry
 import com.wangzan101.mika.core.dictation.EntrySource
 import com.wangzan101.mika.core.dictation.PersonalDictionary
@@ -35,20 +35,19 @@ data class DictationConfig(
     val cloudProvider: String = CLOUD_VERTEX,
     val cloudTimeoutMs: Long = DEFAULT_CLOUD_TIMEOUT_MS,
     val cleanupProvider: String = CLEANUP_VERTEX,
-    val cleanupLevel: String = LEVEL_LIGHT,
-    val languages: String = DEFAULT_LANGUAGES,
+    val autoDetectLanguage: Boolean = true,
+    val selectedLanguages: List<String> = DictationLanguages.parseLanguageList(DEFAULT_LANGUAGES),
     val reviewBeforeSend: Boolean = true,
     val autoSend: Boolean = false,
     val storeHistory: Boolean = false,
     val lightProviderMode: LightProviderMode = LightProviderMode.Auto,
 ) {
+    val languages: String
+        get() = selectedLanguages.joinToString(",")
+
     fun cleanupProviderEnum(): CleanupProvider =
         CleanupProvider.entries.firstOrNull { it.id.equals(cleanupProvider, ignoreCase = true) }
             ?: CleanupProvider.Vertex
-
-    fun cleanupLevelEnum(): CleanupLevel =
-        CleanupLevel.entries.firstOrNull { it.id.equals(cleanupLevel, ignoreCase = true) }
-            ?: CleanupLevel.Light
 
     companion object {
         const val INPUT_HOLD = "hold"
@@ -59,9 +58,6 @@ data class DictationConfig(
         const val CLEANUP_GROQ = "groq"
         const val CLEANUP_LOCAL_GEMMA = "local_gemma"
         const val CLEANUP_OFF = "off"
-        const val LEVEL_RAW = "raw"
-        const val LEVEL_LIGHT = "light"
-        const val LEVEL_FULL = "full"
         const val DEFAULT_CLOUD_TIMEOUT_MS = 8_000L
         const val MIN_CLOUD_TIMEOUT_MS = 2_000L
         const val MAX_CLOUD_TIMEOUT_MS = 30_000L
@@ -70,7 +66,6 @@ data class DictationConfig(
         val INPUT_MODES = listOf(INPUT_HOLD, INPUT_TAP)
         val CLOUD_PROVIDERS = listOf(CLOUD_VERTEX, CLOUD_GROQ)
         val CLEANUP_PROVIDERS = listOf(CLEANUP_VERTEX, CLEANUP_GROQ, CLEANUP_LOCAL_GEMMA, CLEANUP_OFF)
-        val CLEANUP_LEVELS = listOf(LEVEL_RAW, LEVEL_LIGHT, LEVEL_FULL)
     }
 }
 
@@ -119,17 +114,18 @@ class DictationSettings(
             update { it.copy(cleanupProvider = clean) }
         }
 
-    var cleanupLevel: String
-        get() = _state.value.cleanupLevel
-        set(value) {
-            val clean = value.trim().lowercase(Locale.ROOT)
-            require(clean in DictationConfig.CLEANUP_LEVELS) { "Invalid cleanup level: $value" }
-            update { it.copy(cleanupLevel = clean) }
-        }
+    var autoDetectLanguage: Boolean
+        get() = _state.value.autoDetectLanguage
+        set(value) = update { it.copy(autoDetectLanguage = value) }
 
     var languages: String
-        get() = _state.value.languages
-        set(value) = update { it.copy(languages = value.trim()) }
+        get() = _state.value.selectedLanguages.joinToString(",")
+        set(value) = setSelectedLanguages(DictationLanguages.parseLanguageList(value))
+
+    fun setSelectedLanguages(codes: List<String>) {
+        val cleaned = DictationLanguages.parseLanguageList(codes.joinToString(","))
+        update { it.copy(selectedLanguages = cleaned) }
+    }
 
     var reviewBeforeSend: Boolean
         get() = _state.value.reviewBeforeSend
@@ -206,8 +202,8 @@ class DictationSettings(
             .putString(KEY_CLOUD_PROVIDER, next.cloudProvider)
             .putLong(KEY_CLOUD_TIMEOUT_MS, next.cloudTimeoutMs)
             .putString(KEY_CLEANUP_PROVIDER, next.cleanupProvider)
-            .putString(KEY_CLEANUP_LEVEL, next.cleanupLevel)
-            .putString(KEY_LANGUAGES, next.languages)
+            .putBoolean(KEY_AUTO_DETECT_LANGUAGE, next.autoDetectLanguage)
+            .putString(KEY_LANGUAGES, next.selectedLanguages.joinToString(","))
             .putBoolean(KEY_REVIEW_BEFORE_SEND, next.reviewBeforeSend)
             .putBoolean(KEY_AUTO_SEND, next.autoSend)
             .putBoolean(KEY_STORE_HISTORY, next.storeHistory)
@@ -217,6 +213,26 @@ class DictationSettings(
     }
 
     private fun loadConfig(): DictationConfig {
+        var cleanupProvider = prefs.getString(KEY_CLEANUP_PROVIDER, DictationConfig.CLEANUP_VERTEX)
+            ?.takeIf { it in DictationConfig.CLEANUP_PROVIDERS } ?: DictationConfig.CLEANUP_VERTEX
+        if (prefs.contains(KEY_CLEANUP_LEVEL)) {
+            val legacyLevel = prefs.getString(KEY_CLEANUP_LEVEL, null)?.trim()?.lowercase(Locale.ROOT)
+            val editor = prefs.edit().remove(KEY_CLEANUP_LEVEL)
+            if (legacyLevel == LEGACY_LEVEL_RAW) {
+                cleanupProvider = CleanupProvider.Off.id
+                editor.putString(KEY_CLEANUP_PROVIDER, cleanupProvider)
+            }
+            editor.apply()
+        }
+        val storedLanguages = prefs.getString(KEY_LANGUAGES, null)
+        val selectedLanguages = if (storedLanguages == null) {
+            DictationLanguages.parseLanguageList(DictationConfig.DEFAULT_LANGUAGES)
+        } else {
+            DictationLanguages.parseLanguageList(storedLanguages).ifEmpty {
+                if (storedLanguages.isBlank()) emptyList()
+                else DictationLanguages.parseLanguageList(DictationConfig.DEFAULT_LANGUAGES)
+            }
+        }
         val lightModeId = prefs.getString(KEY_LIGHT_PROVIDER_MODE, LightProviderMode.Auto.id)
             ?: LightProviderMode.Auto.id
         val lightMode = LightProviderMode.entries.firstOrNull { it.id.equals(lightModeId, ignoreCase = true) }
@@ -229,12 +245,9 @@ class DictationSettings(
                 ?.takeIf { it in DictationConfig.CLOUD_PROVIDERS } ?: DictationConfig.CLOUD_VERTEX,
             cloudTimeoutMs = prefs.getLong(KEY_CLOUD_TIMEOUT_MS, DictationConfig.DEFAULT_CLOUD_TIMEOUT_MS)
                 .coerceIn(DictationConfig.MIN_CLOUD_TIMEOUT_MS, DictationConfig.MAX_CLOUD_TIMEOUT_MS),
-            cleanupProvider = prefs.getString(KEY_CLEANUP_PROVIDER, DictationConfig.CLEANUP_VERTEX)
-                ?.takeIf { it in DictationConfig.CLEANUP_PROVIDERS } ?: DictationConfig.CLEANUP_VERTEX,
-            cleanupLevel = prefs.getString(KEY_CLEANUP_LEVEL, DictationConfig.LEVEL_LIGHT)
-                ?.takeIf { it in DictationConfig.CLEANUP_LEVELS } ?: DictationConfig.LEVEL_LIGHT,
-            languages = prefs.getString(KEY_LANGUAGES, DictationConfig.DEFAULT_LANGUAGES)
-                ?: DictationConfig.DEFAULT_LANGUAGES,
+            cleanupProvider = cleanupProvider,
+            autoDetectLanguage = prefs.getBoolean(KEY_AUTO_DETECT_LANGUAGE, true),
+            selectedLanguages = selectedLanguages,
             reviewBeforeSend = prefs.getBoolean(KEY_REVIEW_BEFORE_SEND, true),
             autoSend = prefs.getBoolean(KEY_AUTO_SEND, false),
             storeHistory = prefs.getBoolean(KEY_STORE_HISTORY, false),
@@ -286,6 +299,8 @@ class DictationSettings(
         private const val KEY_CLOUD_TIMEOUT_MS = "cloud_timeout_ms"
         private const val KEY_CLEANUP_PROVIDER = "cleanup_provider"
         private const val KEY_CLEANUP_LEVEL = "cleanup_level"
+        private const val LEGACY_LEVEL_RAW = "raw"
+        private const val KEY_AUTO_DETECT_LANGUAGE = "auto_detect_language"
         private const val KEY_LANGUAGES = "languages"
         private const val KEY_REVIEW_BEFORE_SEND = "review_before_send"
         private const val KEY_AUTO_SEND = "auto_send"

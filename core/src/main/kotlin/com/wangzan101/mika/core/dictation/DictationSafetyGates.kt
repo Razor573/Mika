@@ -6,6 +6,7 @@ data class GateVerdict(
     val accepted: Boolean,
     val text: String,
     val rejectionReason: String?,
+    val gateName: String? = null,
 )
 
 class DictationSafetyGates {
@@ -21,13 +22,23 @@ class DictationSafetyGates {
             return if (trimmedCandidate.isEmpty()) {
                 GateVerdict(accepted = true, text = "", rejectionReason = null)
             } else {
-                GateVerdict(accepted = false, text = raw, rejectionReason = "over_expanded")
+                GateVerdict(
+                    accepted = false,
+                    text = raw,
+                    rejectionReason = "over_expanded",
+                    gateName = "over_expanded",
+                )
             }
         }
 
         // Gate 1: Blank/empty candidate when raw is non-blank
         if (trimmedCandidate.isEmpty()) {
-            return GateVerdict(accepted = false, text = raw, rejectionReason = "empty_output")
+            return GateVerdict(
+                accepted = false,
+                text = raw,
+                rejectionReason = "empty_output",
+                gateName = "empty_output",
+            )
         }
 
         val rawWords = countWords(trimmedRaw)
@@ -37,12 +48,22 @@ class DictationSafetyGates {
         // Gate 2: Hallucinated expansion
         val maxAllowedWords = maxOf(rawWords * 1.45 + 4.0, rawWords + 6.0)
         if (candidateWords > maxAllowedWords) {
-            return GateVerdict(accepted = false, text = raw, rejectionReason = "over_expanded")
+            return GateVerdict(
+                accepted = false,
+                text = raw,
+                rejectionReason = "over_expanded",
+                gateName = "over_expanded",
+            )
         }
 
         // Gate 3: Severe truncation (unless self-correction is present)
         if (!selfCorrected && rawWords >= 6 && candidateWords < rawWords * 0.35) {
-            return GateVerdict(accepted = false, text = raw, rejectionReason = "over_truncated")
+            return GateVerdict(
+                accepted = false,
+                text = raw,
+                rejectionReason = "over_truncated",
+                gateName = "over_truncated",
+            )
         }
 
         // Gate 4: Number preservation
@@ -50,11 +71,21 @@ class DictationSafetyGates {
         val candidateNumbers = extractNumbers(trimmedCandidate).toSet()
         if (!selfCorrected) {
             if (rawNumbers != candidateNumbers) {
-                return GateVerdict(accepted = false, text = raw, rejectionReason = "number_mismatch")
+                return GateVerdict(
+                    accepted = false,
+                    text = raw,
+                    rejectionReason = "number_mismatch",
+                    gateName = "number_mismatch",
+                )
             }
         } else {
             if (candidateNumbers.any { it !in rawNumbers }) {
-                return GateVerdict(accepted = false, text = raw, rejectionReason = "number_fabricated")
+                return GateVerdict(
+                    accepted = false,
+                    text = raw,
+                    rejectionReason = "number_fabricated",
+                    gateName = "number_fabricated",
+                )
             }
         }
 
@@ -70,13 +101,23 @@ class DictationSafetyGates {
             if (containsWholeWord(relevantRawForDictionary, cleanTerm) &&
                 !containsWholeWord(trimmedCandidate, cleanTerm)
             ) {
-                return GateVerdict(accepted = false, text = raw, rejectionReason = "dictionary_term_dropped")
+                return GateVerdict(
+                    accepted = false,
+                    text = raw,
+                    rejectionReason = "dictionary_term_dropped",
+                    gateName = "dictionary_term_dropped",
+                )
             }
         }
 
         // Gate 6: Negation polarity preservation
         if (!selfCorrected && hasNegation(trimmedRaw) != hasNegation(trimmedCandidate)) {
-            return GateVerdict(accepted = false, text = raw, rejectionReason = "negation_flipped")
+            return GateVerdict(
+                accepted = false,
+                text = raw,
+                rejectionReason = "negation_flipped",
+                gateName = "negation_flipped",
+            )
         }
 
         return GateVerdict(accepted = true, text = trimmedCandidate, rejectionReason = null)
@@ -128,29 +169,37 @@ class DictationSafetyGates {
 
         private val SELF_CORRECTION_PATTERNS = listOf(
             // EN
-            "actually",
+            "oh[,\\s]+no[,\\s]+wait",
             "no[,\\s]+wait",
+            "actually",
             "i\\s+mean",
+            "sorry",
             "scratch\\s+that",
             "never\\s+mind",
             "wait[,\\s]+no",
-            "sorry",
+            // AZ
+            "xeyr",
+            "bağışlayın",
+            "üzr\\s+istəyirəm",
+            "yox[,\\s]+gözlə",
+            "gözlə",
+            "daha\\s+doğrusu",
+            "yəni",
+            "bağışla",
             // RU
             "нет[,\\s]+подожди",
+            "подожди",
+            "извини",
+            "прости",
+            "то\\s+есть",
             "точнее",
             "вернее",
             "ой[,\\s]+нет",
-            "подожди[,\\s]+нет",
             // ES
             "no[,\\s]+espera",
             "perdón",
             "o\\s+sea",
             "mejor\\s+dicho",
-            // AZ
-            "yox[,\\s]+gözlə",
-            "yəni",
-            "daha\\s+doğrusu",
-            "bağışla",
         )
 
         private val SELF_CORRECTION_REGEX = Regex(

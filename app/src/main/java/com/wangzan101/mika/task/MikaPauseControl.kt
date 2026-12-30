@@ -72,6 +72,7 @@ class MikaPauseControl internal constructor(
         val ctx = requireNotNull(app)
         TaskService.pauseAll(ctx)
         runCatching { PhoneServices.of(ctx).pairing.end() }
+        runCatching { com.wangzan101.mika.localmodel.LocalModelInstaller.shared(ctx).pauseAll() }
     },
     private val disableAccessibility: () -> Boolean = {
         val instance = ScreenAccessibility.instance.value

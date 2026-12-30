@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -20,13 +21,15 @@ import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.wangzan101.mika.MikaApp
-import com.wangzan101.mika.core.dictation.CleanupLevel
 import com.wangzan101.mika.core.dictation.CleanupProvider
 import com.wangzan101.mika.core.dictation.DictationAttempt
+import com.wangzan101.mika.core.dictation.DictationAttemptRecord
+import com.wangzan101.mika.core.dictation.DictationAttemptStore
 import com.wangzan101.mika.core.dictation.DictationCleanup
 import com.wangzan101.mika.core.dictation.DictationEngine
 import com.wangzan101.mika.core.dictation.DictationException
 import com.wangzan101.mika.core.dictation.DictationLadder
+import com.wangzan101.mika.core.dictation.DictationLanguages
 import com.wangzan101.mika.core.dictation.DictationSafetyGates
 import com.wangzan101.mika.core.dictation.DictationTier
 import com.wangzan101.mika.core.model.ListedModel
@@ -110,8 +113,9 @@ data class DictationHealthSnapshot(
     val inputMode: String,
     val cloudProvider: String,
     val cleanupProvider: String,
-    val cleanupLevel: String,
     val lightProviderMode: String,
+    val autoDetectLanguage: Boolean = true,
+    val selectedLanguages: List<String> = emptyList(),
     val hasGroqKey: Boolean,
     val localSttInstalled: Boolean,
     val localGemmaInstalled: Boolean,
@@ -119,6 +123,7 @@ data class DictationHealthSnapshot(
     val lastTierUsed: String? = null,
     val lastError: String? = null,
     val recentAttempts: List<DictationAttemptLog> = emptyList(),
+    val persistedAttempts: List<DictationAttemptRecord> = emptyList(),
 )
 
 class DictationController(
@@ -128,6 +133,9 @@ class DictationController(
     private val enginesProvider: () -> Map<DictationTier, DictationEngine> = { emptyMap() },
     private val cleanupLlmProvider: (CleanupProvider) -> (suspend (String, String) -> String)? = { null },
     private val memorySeeder: () -> Unit = {},
+    private val attemptStore: DictationAttemptStore? = null,
+    private val clockMs: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val wallClockMs: () -> Long = System::currentTimeMillis,
 ) {
     private val cleanup = DictationCleanup(DictationSafetyGates())
     private val _uiState = MutableStateFlow(DictationUiState())
@@ -174,6 +182,7 @@ class DictationController(
     suspend fun finish(
         audioPcm16kMono: ShortArray,
         language: String? = null,
+        onRawTranscript: ((String) -> Unit)? = null,
     ): DictationUiState {
         if (isPaused()) {
             lastError = PAUSED_ERROR
@@ -182,39 +191,83 @@ class DictationController(
             return pausedState
         }
 
+        val totalStartMs = clockMs()
         val cfg = settings.state.value
         val preferredCloud = if (cfg.cloudProvider == DictationConfig.CLOUD_GROQ) {
             DictationTier.CloudGroq
         } else {
             DictationTier.CloudVertex
         }
+        val sttLanguageHint: String? = if (cfg.autoDetectLanguage) {
+            null
+        } else {
+            language?.trim()?.takeIf { it.isNotEmpty() } ?: cfg.selectedLanguages.singleOrNull()
+        }
         val ladder = DictationLadder(
             engines = enginesProvider(),
             cloudTimeoutMs = cfg.cloudTimeoutMs,
             preferredCloud = preferredCloud,
             isPaused = isPaused,
+            clock = clockMs,
         )
 
         return try {
+            val sttStartMs = clockMs()
             val transcript = ladder.transcribe(
                 audioPcm16kMono = audioPcm16kMono,
-                language = language ?: cfg.languages.split(',').firstOrNull()?.trim()?.takeIf { it.isNotEmpty() },
+                language = sttLanguageHint,
                 onPartial = { partial -> _uiState.update { it.copy(partial = partial) } },
             )
+            val sttLatencyMs = (clockMs() - sttStartMs).coerceAtLeast(0L)
             recordAttempts(transcript.attempts)
             lastTierUsed = transcript.tier
             lastError = null
 
+            val detectedLanguage = DictationLanguages.detectLanguageHintForLog(transcript.text)
+            _uiState.update {
+                it.copy(
+                    partial = transcript.text,
+                    rawText = transcript.text,
+                    tierUsed = transcript.tier,
+                )
+            }
+            onRawTranscript?.invoke(transcript.text)
+
+            val cleanupStartMs = clockMs()
             val cleanupProvider = cfg.cleanupProviderEnum()
-            val cleanupLevel = cfg.cleanupLevelEnum()
             val cleanupResult = cleanup.clean(
                 raw = transcript.text,
-                level = cleanupLevel,
                 provider = cleanupProvider,
-                language = transcript.language,
                 dictionaryTerms = settings.dictionary.terms(),
                 llmCall = cleanupLlmProvider(cleanupProvider),
             )
+            val cleanupLatencyMs = (clockMs() - cleanupStartMs).coerceAtLeast(0L)
+            val totalLatencyMs = (clockMs() - totalStartMs).coerceAtLeast(0L)
+            val cleanupOutcome = when {
+                cleanupProvider == CleanupProvider.Off -> "off"
+                cleanupResult.fellBackToRaw -> "raw_fallback"
+                cleanupResult.cleanupRan -> "cleaned"
+                else -> "off"
+            }
+            val cleanupError = cleanupResult.rejectionReason
+                ?.takeIf { cleanupResult.fellBackToRaw && cleanupResult.gateName == null }
+                ?.let(::redactAttemptDetail)
+            persistAttempt(
+                record = DictationAttemptRecord(
+                    timestampMs = wallClockMs(),
+                    tier = transcript.tier.id,
+                    detectedLanguage = detectedLanguage,
+                    sttLatencyMs = sttLatencyMs,
+                    cleanupLatencyMs = cleanupLatencyMs,
+                    totalLatencyMs = totalLatencyMs,
+                    cleanupOutcome = cleanupOutcome,
+                    gateRejected = cleanupResult.gateName,
+                    error = cleanupError,
+                    transcriptPreview = if (cfg.storeHistory) cleanupResult.text else null,
+                ),
+                storeTranscript = cfg.storeHistory,
+            )
+
             val changed = cleanupResult.text != transcript.text
             val next = DictationUiState(
                 recording = false,
@@ -232,21 +285,63 @@ class DictationController(
             throw e
         } catch (e: DictationException) {
             recordAttempts(e.attempts)
+            val totalLatencyMs = (clockMs() - totalStartMs).coerceAtLeast(0L)
+            val sttLatencyMs = e.attempts.sumOf { it.latencyMs }.takeIf { it > 0L } ?: totalLatencyMs
             val msg = e.message ?: DictationException.formatMessage(e.attempts)
+            persistAttempt(
+                record = DictationAttemptRecord(
+                    timestampMs = wallClockMs(),
+                    tier = e.attempts.lastOrNull()?.tier?.id ?: "none",
+                    detectedLanguage = "unknown",
+                    sttLatencyMs = sttLatencyMs,
+                    cleanupLatencyMs = 0L,
+                    totalLatencyMs = totalLatencyMs,
+                    cleanupOutcome = "off",
+                    gateRejected = null,
+                    error = redactAttemptDetail(msg),
+                    transcriptPreview = null,
+                ),
+                storeTranscript = false,
+            )
             lastError = msg
             MikaLog.w(TAG, "Dictation failed: $msg")
             val failed = _uiState.value.copy(recording = false, level = 0f, error = msg)
             _uiState.value = failed
             failed
         } catch (e: Throwable) {
+            val totalLatencyMs = (clockMs() - totalStartMs).coerceAtLeast(0L)
             val rawMsg = e.message ?: e::class.simpleName ?: "dictation_failed"
             val msg = redactAttemptDetail(rawMsg)
             recordAttempt("dictation", ok = false, detail = rawMsg)
+            persistAttempt(
+                record = DictationAttemptRecord(
+                    timestampMs = wallClockMs(),
+                    tier = "dictation",
+                    detectedLanguage = "unknown",
+                    sttLatencyMs = totalLatencyMs,
+                    cleanupLatencyMs = 0L,
+                    totalLatencyMs = totalLatencyMs,
+                    cleanupOutcome = "off",
+                    gateRejected = null,
+                    error = msg,
+                    transcriptPreview = null,
+                ),
+                storeTranscript = false,
+            )
             lastError = msg
             MikaLog.w(TAG, "Dictation failed: $msg")
             val failed = _uiState.value.copy(recording = false, level = 0f, error = msg)
             _uiState.value = failed
             failed
+        }
+    }
+
+    private fun persistAttempt(record: DictationAttemptRecord, storeTranscript: Boolean) {
+        val store = attemptStore ?: return
+        runCatching {
+            store.record(record, storeTranscript = storeTranscript)
+        }.onFailure { err ->
+            MikaLog.w(TAG, "Failed to persist dictation attempt: ${err.message}")
         }
     }
 
@@ -320,13 +415,17 @@ class DictationController(
             }
         } ?: false
         val attemptsSnapshot = synchronized(attemptsLock) { recentAttempts.toList() }
+        val persistedSnapshot = runCatching {
+            attemptStore?.recent(DictationAttemptStore.DEFAULT_MAX_ENTRIES).orEmpty()
+        }.getOrDefault(emptyList())
         return DictationHealthSnapshot(
             enabled = cfg.enabled,
             inputMode = cfg.inputMode,
             cloudProvider = cfg.cloudProvider,
             cleanupProvider = cfg.cleanupProvider,
-            cleanupLevel = cfg.cleanupLevel,
             lightProviderMode = cfg.lightProviderMode.id,
+            autoDetectLanguage = cfg.autoDetectLanguage,
+            selectedLanguages = cfg.selectedLanguages,
             hasGroqKey = settings.hasGroqApiKey(),
             localSttInstalled = hasLocalStt,
             localGemmaInstalled = hasLocalGemma,
@@ -334,6 +433,7 @@ class DictationController(
             lastTierUsed = lastTierUsed?.id,
             lastError = lastError,
             recentAttempts = attemptsSnapshot,
+            persistedAttempts = persistedSnapshot,
         )
     }
 
@@ -350,13 +450,23 @@ class DictationController(
         private const val MAX_RECENT_ATTEMPTS = 10
         private const val MAX_ATTEMPT_DETAIL_CHARS = 120
         private const val DEFAULT_VERTEX_AUDIO_MODEL = "gemini-2.5-flash"
+        private const val DEFAULT_VERTEX_CLEANUP_MODEL = "gemini-2.5-flash-lite"
         private val EXCLUDED_VERTEX_AUDIO_MODEL_TOKENS = listOf(
-            "duplex", "live", "tts", "embedding", "imagen", "veo", "decision", "audio-only",
+            "duplex", "live", "tts", "embedding", "imagen", "veo", "decision", "audio-only", "gemini-3.8",
         )
         private val PREFERRED_VERTEX_AUDIO_MODELS = listOf(
             "gemini-2.5-flash",
             "gemini-2.0-flash",
-            "gemini-3.8-flash",
+            "gemini-2.5-pro",
+        )
+        private val EXCLUDED_VERTEX_CLEANUP_MODEL_TOKENS = listOf(
+            "duplex", "live", "tts", "embedding", "imagen", "veo", "decision", "pro", "neon", "hydrogen",
+        )
+        private val PREFERRED_VERTEX_CLEANUP_MODELS = listOf(
+            "gemini-2.5-flash-lite",
+            "gemini-2.0-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-2.0-flash",
         )
 
         private val json = Json { ignoreUnknownKeys = true }
@@ -394,10 +504,27 @@ class DictationController(
             return DEFAULT_VERTEX_AUDIO_MODEL
         }
 
+        internal fun selectVertexFastCleanupModel(models: List<ListedModel>?): String {
+            val eligible = models.orEmpty()
+                .map { it.id.trim() }
+                .filter { id ->
+                    id.isNotEmpty() && EXCLUDED_VERTEX_CLEANUP_MODEL_TOKENS.none { token ->
+                        id.contains(token, ignoreCase = true)
+                    }
+                }
+            for (preferred in PREFERRED_VERTEX_CLEANUP_MODELS) {
+                eligible.firstOrNull { it.equals(preferred, ignoreCase = true) }?.let { return it }
+            }
+            eligible.firstOrNull { it.contains("flash-lite", ignoreCase = true) }?.let { return it }
+            eligible.firstOrNull { it.contains("flash", ignoreCase = true) }?.let { return it }
+            return DEFAULT_VERTEX_CLEANUP_MODEL
+        }
+
         fun create(context: Context): DictationController {
             val appCtx = context.applicationContext
             val settings = DictationSettings.get(appCtx)
             val localStore = LocalModelStore.get(appCtx)
+            val attemptStore = DictationAttemptStore(File(File(appCtx.filesDir, "dictation"), "attempts-v1.json"))
             val app = appCtx as? MikaApp
             val providers = app?.providers
 
@@ -414,6 +541,8 @@ class DictationController(
                         settings.persistDictionary()
                     }
                 },
+                attemptStore = attemptStore,
+                clockMs = { SystemClock.elapsedRealtime() },
             )
         }
 
@@ -455,7 +584,7 @@ class DictationController(
                 p.kind == ProviderConfig.Kind.Vertex && store.hasKey(p.id) && p.projectId.isNotBlank()
             }
 
-        private fun vertexSttEngine(store: ProviderStore): DictationEngine = DictationEngine { pcm, language, _ ->
+        private fun vertexSttEngine(store: ProviderStore): DictationEngine = DictationEngine { pcm, _, _ ->
             withContext(Dispatchers.IO) {
                 val provider = findVertexProvider(store)
                     ?: throw IllegalStateException("vertex_not_configured")
@@ -470,10 +599,7 @@ class DictationController(
                 )
                 val wavBytes = encodePcm16kMonoWav(pcm)
                 val audioB64 = Base64.getEncoder().encodeToString(wavBytes)
-                val prompt = buildString {
-                    append("Transcribe this audio verbatim. Output only the spoken text.")
-                    if (!language.isNullOrBlank()) append(" Language hint: ").append(language).append(".")
-                }
+                val prompt = "Transcribe this audio verbatim in the spoken language(s). Output only the spoken text."
                 val payload = buildJsonObject {
                     put("contents", buildJsonArray {
                         add(buildJsonObject {
@@ -527,7 +653,7 @@ class DictationController(
                     .addFormDataPart("response_format", "json")
                     .apply {
                         if (!language.isNullOrBlank()) {
-                            addFormDataPart("language", language.substringBefore('-').lowercase())
+                            addFormDataPart("language", language.substringBefore('-').lowercase(Locale.ROOT))
                         }
                     }
                     .build()
@@ -632,7 +758,9 @@ class DictationController(
                 val stream = active.recognizer.createStream()
                 try {
                     if (active.family == LocalSherpaFamily.Whisper) {
-                        stream.setOption("language", langCode)
+                        if (langCode.isNotEmpty()) {
+                            stream.setOption("language", langCode)
+                        }
                         stream.setOption("max_tokens_per_second", "25")
                     }
                     stream.acceptWaveform(floatSamples, Wav.RATE)
@@ -815,16 +943,77 @@ class DictationController(
                 cleanupFn
             }
             CleanupProvider.Vertex -> {
-                val light = providers?.modelFor(ModelRole.Light)
-                if (light == null) null
-                else { system, user ->
-                    val reply = light.complete(
-                        system = system,
-                        messages = listOf(Message(Role.User, listOf(Part.Text(user)), Author.User)),
-                        tools = emptyList(),
-                    )
-                    reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
+                if (providers != null && findVertexProvider(providers) != null) {
+                    { system, user -> callVertexFastCleanup(providers, system, user) }
+                } else {
+                    val light = providers?.modelFor(ModelRole.Light)
+                    if (light == null) null
+                    else { system, user ->
+                        val reply = light.complete(
+                            system = system,
+                            messages = listOf(Message(Role.User, listOf(Part.Text(user)), Author.User)),
+                            tools = emptyList(),
+                        )
+                        reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
+                    }
                 }
+            }
+        }
+
+        private suspend fun callVertexFastCleanup(
+            store: ProviderStore,
+            system: String,
+            user: String,
+        ): String = withContext(Dispatchers.IO) {
+            val provider = findVertexProvider(store)
+                ?: throw IllegalStateException("vertex_not_configured")
+            val accessToken = store.vertexTokenProviderFor(provider.id).get(fresh = false)
+            val model = selectVertexFastCleanupModel(provider.models)
+            val location = VertexEndpoints.normalizeLocation(provider.location)
+            val url = VertexEndpoints.generateContentUrl(
+                projectId = provider.projectId,
+                location = location,
+                model = model,
+            )
+            val payload = buildJsonObject {
+                put("systemInstruction", buildJsonObject {
+                    put("parts", buildJsonArray {
+                        add(buildJsonObject { put("text", system) })
+                    })
+                })
+                put("contents", buildJsonArray {
+                    add(buildJsonObject {
+                        put("role", "user")
+                        put("parts", buildJsonArray {
+                            add(buildJsonObject { put("text", user) })
+                        })
+                    })
+                })
+                put("generationConfig", buildJsonObject {
+                    put("temperature", 0.1)
+                    put("maxOutputTokens", 512)
+                    put("thinkingConfig", buildJsonObject {
+                        put("thinkingBudget", 0)
+                    })
+                })
+            }.toString()
+
+            val request = Request.Builder()
+                .url(url)
+                .header("Authorization", "Bearer $accessToken")
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            httpClient.newCall(request).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException("Vertex cleanup HTTP ${resp.code}")
+                }
+                val root = json.parseToJsonElement(bodyStr).jsonObject
+                val candidates = root["candidates"]?.jsonArray.orEmpty()
+                val firstParts = candidates.firstOrNull()?.jsonObject
+                    ?.get("content")?.jsonObject
+                    ?.get("parts")?.jsonArray.orEmpty()
+                firstParts.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.content }.joinToString("").trim()
             }
         }
 

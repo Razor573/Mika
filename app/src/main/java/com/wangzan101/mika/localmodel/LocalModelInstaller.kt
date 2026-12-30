@@ -1,8 +1,10 @@
 package com.wangzan101.mika.localmodel
 
+import android.content.Context
 import com.wangzan101.mika.core.model.local.LocalModelEntry
 import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
+import com.wangzan101.mika.settings.MikaPause
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
@@ -28,6 +31,7 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
 
 data class LocalDownloadState(
     val status: Status = Status.Idle,
@@ -56,13 +60,28 @@ class LocalModelInstaller(
     private val store: LocalModelStore,
     private val client: OkHttpClient = defaultClient(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val isPaused: () -> Boolean = { false },
 ) {
     private val _states = MutableStateFlow<Map<String, LocalDownloadState>>(emptyMap())
     val states: StateFlow<Map<String, LocalDownloadState>> = _states.asStateFlow()
 
     private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val activeCalls = ConcurrentHashMap<String, Call>()
 
     fun download(entry: LocalModelEntry) {
+        if (isPaused()) {
+            val part = File(store.targetFileFor(entry).let { it.parentFile }, "${store.targetFileFor(entry).name}.part")
+            updateState(
+                entry.id,
+                LocalDownloadState(
+                    status = LocalDownloadState.Status.Failed,
+                    bytesDownloaded = if (part.isFile) part.length() else 0L,
+                    totalBytes = entry.sizeMb.toLong() * 1024L * 1024L,
+                    error = PAUSED_ERROR,
+                ),
+            )
+            return
+        }
         if (activeJobs[entry.id]?.isActive == true) return
         if (!store.hasEnoughFreeSpace(entry.sizeMb)) {
             updateState(
@@ -85,17 +104,42 @@ class LocalModelInstaller(
     fun resume(entry: LocalModelEntry) = download(entry)
 
     fun pause(entryId: String) {
-        activeJobs.remove(entryId)?.cancel()
+        val partBytes = store.incompleteDownloads().firstOrNull { it.id == entryId }?.bytes ?: 0L
         _states.update { current ->
             val prev = current[entryId] ?: LocalDownloadState()
-            current + (entryId to prev.copy(status = LocalDownloadState.Status.Paused, error = null))
+            current + (
+                entryId to prev.copy(
+                    status = LocalDownloadState.Status.Paused,
+                    bytesDownloaded = maxOf(prev.bytesDownloaded, partBytes),
+                    error = null,
+                )
+                )
         }
+        activeJobs.remove(entryId)?.cancel()
+        activeCalls.remove(entryId)?.cancel()
+    }
+
+    /** Suspends every active download/extraction, preserving `.part` files for manual resume. */
+    fun pauseAll() {
+        val activeIds = buildSet {
+            addAll(activeJobs.keys)
+            addAll(activeCalls.keys)
+            _states.value.forEach { (id, state) ->
+                if (state.status == LocalDownloadState.Status.Downloading ||
+                    state.status == LocalDownloadState.Status.Verifying
+                ) {
+                    add(id)
+                }
+            }
+        }
+        activeIds.forEach(::pause)
     }
 
     fun cancel(entryId: String) {
         activeJobs.remove(entryId)?.cancel()
+        activeCalls.remove(entryId)?.cancel()
         val dir = store.folder()
-        dir.listFiles { f -> f.isFile && f.name.startsWith("$entryId.") && f.name.endsWith(".part") }
+        dir.listFiles { f -> f.isFile && LocalModelStore.incompleteIdForFile(f.name) == entryId }
             .orEmpty()
             .forEach { it.delete() }
         if (LocalModelStore.isValidEntryId(entryId)) {
@@ -108,22 +152,40 @@ class LocalModelInstaller(
         val target = store.targetFileFor(entry)
         val part = File(target.parentFile, "${target.name}.part")
         val existingBytes = if (part.isFile) part.length() else 0L
+        val expectedTotal = entry.sizeMb.toLong() * 1024L * 1024L
+
+        if (isPaused()) {
+            updateState(
+                entry.id,
+                LocalDownloadState(
+                    status = LocalDownloadState.Status.Paused,
+                    bytesDownloaded = existingBytes,
+                    totalBytes = expectedTotal,
+                    error = null,
+                ),
+            )
+            return
+        }
 
         updateState(
             entry.id,
             LocalDownloadState(
                 status = LocalDownloadState.Status.Downloading,
                 bytesDownloaded = existingBytes,
-                totalBytes = entry.sizeMb.toLong() * 1024L * 1024L,
+                totalBytes = expectedTotal,
             ),
         )
 
+        var activeCall: Call? = null
         try {
             val reqBuilder = Request.Builder().url(entry.downloadUrl)
             if (existingBytes > 0L) {
                 reqBuilder.header("Range", "bytes=$existingBytes-")
             }
             val call = client.newCall(reqBuilder.build())
+            activeCall = call
+            activeCalls[entry.id] = call
+            var pausedMidFlight = false
             call.execute().use { response ->
                 val code = response.code
                 if (code !in setOf(200, 206)) {
@@ -135,7 +197,7 @@ class LocalModelInstaller(
                 val contentLength = body.contentLength()
                 val total = when {
                     contentLength > 0L -> startOffset + contentLength
-                    else -> entry.sizeMb.toLong() * 1024L * 1024L
+                    else -> expectedTotal
                 }
 
                 target.parentFile?.mkdirs()
@@ -144,7 +206,12 @@ class LocalModelInstaller(
                     FileOutputStream(part, append).use { output ->
                         val buffer = ByteArray(32 * 1024)
                         while (true) {
-                            if (!scope.isActive) throw CancellationException("Download cancelled")
+                            if (isPaused()) {
+                                output.flush()
+                                pausedMidFlight = true
+                                break
+                            }
+                            if (!coroutineContext.isActive) throw CancellationException("Download cancelled")
                             val read = input.read(buffer)
                             if (read < 0) break
                             output.write(buffer, 0, read)
@@ -161,6 +228,31 @@ class LocalModelInstaller(
                         output.flush()
                     }
                 }
+                if (pausedMidFlight) {
+                    updateState(
+                        entry.id,
+                        LocalDownloadState(
+                            status = LocalDownloadState.Status.Paused,
+                            bytesDownloaded = written,
+                            totalBytes = total,
+                            error = null,
+                        ),
+                    )
+                }
+            }
+            activeCalls.remove(entry.id, call)
+            activeCall = null
+            if (pausedMidFlight || isPaused()) {
+                updateState(
+                    entry.id,
+                    LocalDownloadState(
+                        status = LocalDownloadState.Status.Paused,
+                        bytesDownloaded = if (part.isFile) part.length() else existingBytes,
+                        totalBytes = expectedTotal,
+                        error = null,
+                    ),
+                )
+                return
             }
 
             if (entry.sha256.isNotBlank()) {
@@ -173,6 +265,18 @@ class LocalModelInstaller(
                     ),
                 )
                 val actualHash = sha256Hex(part)
+                if (isPaused()) {
+                    updateState(
+                        entry.id,
+                        LocalDownloadState(
+                            status = LocalDownloadState.Status.Paused,
+                            bytesDownloaded = part.length(),
+                            totalBytes = part.length(),
+                            error = null,
+                        ),
+                    )
+                    return
+                }
                 if (!actualHash.equals(entry.sha256.trim(), ignoreCase = true)) {
                     part.delete()
                     val expectedPrefix = entry.sha256.trim().takeWhole(12)
@@ -182,6 +286,19 @@ class LocalModelInstaller(
                             "(upstream release asset may have been replaced; update catalog or re-download)",
                     )
                 }
+            }
+
+            if (isPaused()) {
+                updateState(
+                    entry.id,
+                    LocalDownloadState(
+                        status = LocalDownloadState.Status.Paused,
+                        bytesDownloaded = if (part.isFile) part.length() else 0L,
+                        totalBytes = expectedTotal,
+                        error = null,
+                    ),
+                )
+                return
             }
 
             val isTarBz2 = entry.downloadUrl.lowercase(Locale.ROOT).endsWith(".tar.bz2") ||
@@ -213,8 +330,23 @@ class LocalModelInstaller(
                     }
                     if (target.exists()) target.delete()
                     part.delete()
+                } catch (e: CancellationException) {
+                    LocalModelStore.deleteTreeNoFollow(extractingDir)
+                    throw e
                 } catch (e: Throwable) {
                     LocalModelStore.deleteTreeNoFollow(extractingDir)
+                    if (isPaused() || _states.value[entry.id]?.status == LocalDownloadState.Status.Paused) {
+                        updateState(
+                            entry.id,
+                            LocalDownloadState(
+                                status = LocalDownloadState.Status.Paused,
+                                bytesDownloaded = if (part.isFile) part.length() else 0L,
+                                totalBytes = expectedTotal,
+                                error = null,
+                            ),
+                        )
+                        return
+                    }
                     part.delete()
                     throw e
                 }
@@ -239,16 +371,32 @@ class LocalModelInstaller(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            if (isPaused() || _states.value[entry.id]?.status == LocalDownloadState.Status.Paused) {
+                updateState(
+                    entry.id,
+                    LocalDownloadState(
+                        status = LocalDownloadState.Status.Paused,
+                        bytesDownloaded = if (part.isFile) part.length() else 0L,
+                        totalBytes = expectedTotal,
+                        error = null,
+                    ),
+                )
+                return
+            }
             MikaLog.w(TAG, "Local model download failed (${entry.id}): ${e.message}")
             updateState(
                 entry.id,
                 LocalDownloadState(
                     status = LocalDownloadState.Status.Failed,
                     bytesDownloaded = if (part.isFile) part.length() else 0L,
-                    totalBytes = entry.sizeMb.toLong() * 1024L * 1024L,
+                    totalBytes = expectedTotal,
                     error = e.message ?: e::class.simpleName ?: "download_failed",
                 ),
             )
+        } finally {
+            if (activeCall != null) {
+                activeCalls.remove(entry.id, activeCall)
+            }
         }
     }
 
@@ -260,6 +408,17 @@ class LocalModelInstaller(
         private const val TAG = "LocalModelInstaller"
         private const val INT8_ONNX_SUFFIX = ".int8.onnx"
         private const val ONNX_SUFFIX = ".onnx"
+        const val PAUSED_ERROR = "Mika is paused. Resume Mika before downloading local models."
+
+        @Volatile private var sharedInstance: LocalModelInstaller? = null
+
+        fun shared(context: Context): LocalModelInstaller = sharedInstance ?: synchronized(this) {
+            val app = context.applicationContext
+            sharedInstance ?: LocalModelInstaller(
+                store = LocalModelStore.get(app),
+                isPaused = { runCatching { MikaPause.get(app).paused() }.getOrDefault(false) },
+            ).also { sharedInstance = it }
+        }
 
         internal fun extractTarBz2(archive: File, extractingDir: File): Int {
             LocalModelStore.deleteTreeNoFollow(extractingDir)

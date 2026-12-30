@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">출처별 접근 권한</string>
+    <string name="origin_access_sub">소유자가 아닌 작업 출처에서 접근할 수 있는 기능을 제어합니다. 변경 사항은 다음 작업부터 적용됩니다.</string>
+    <string name="origin_access_origin_external_mcp">외부 MCP</string>
+    <string name="origin_access_origin_external_mcp_desc">연결된 컴퓨터 또는 원격 AI 클라이언트에서 MCP를 통해 Mika로 전달되는 작업입니다.</string>
+    <string name="origin_access_origin_trigger">무인 트리거</string>
+    <string name="origin_access_origin_trigger_desc">실시간 상호작용 없이 실행되는 예약 작업 및 백그라운드 트리거입니다.</string>
+    <string name="origin_access_origin_guest_chat">비소유자 / 그룹 채팅</string>
+    <string name="origin_access_origin_guest_chat_desc">그룹 채팅이나 기기 소유자가 아닌 사람에게서 온 메시지입니다.</string>
+    <string name="origin_access_origin_read_only">읽기 전용 실행</string>
+    <string name="origin_access_origin_read_only_desc">읽기 전용 작업 및 조건 확인입니다.</string>
+    <string name="origin_access_cap_normal_tasks">일반 작업</string>
+    <string name="origin_access_cap_phone_control">휴대전화 제어</string>
+    <string name="origin_access_cap_settings_read">설정 읽기</string>
+    <string name="origin_access_cap_settings_write">설정 변경</string>
+    <string name="origin_access_cap_diagnostics_read">진단 정보 읽기</string>
+    <string name="origin_access_cap_file_access">파일 접근</string>
+    <string name="origin_access_hard_limits_title">영구 안전 제한</string>
+    <string name="origin_access_limit_pause">Mika 일시정지는 모든 자동화와 예약 작업을 중지합니다</string>
+    <string name="origin_access_limit_safety">원격 재개, 자율 모드, root 명령은 허용되지 않습니다</string>
+    <string name="origin_access_limit_confirm">파괴적인 변경은 앱 내 확인이 필요합니다</string>
+    <string name="origin_access_limit_secrets">비밀값은 읽을 때 가려지며 로그에 절대 기록되지 않습니다</string>
+    <string name="origin_access_limit_token">인바운드 MCP는 항상 토큰 인증이 필요합니다</string>
+    <string name="origin_access_limit_owner_only">이 전환은 앱 또는 로컬 소유자 채팅에서만 변경할 수 있습니다</string>
+    <string name="origin_access_reset">기본값으로 재설정</string>
+</resources>

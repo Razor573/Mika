@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">Доступ по источнику</string>
+    <string name="origin_access_sub">Настройте права для задач не от владельца. Изменения применяются к следующей задаче.</string>
+    <string name="origin_access_origin_external_mcp">Внешний MCP</string>
+    <string name="origin_access_origin_external_mcp_desc">Задачи, отправленные в Mika с подключённых компьютеров или удалённых ИИ-клиентов через MCP.</string>
+    <string name="origin_access_origin_trigger">Автоматические триггеры</string>
+    <string name="origin_access_origin_trigger_desc">Запланированные задачи и фоновые триггеры, работающие без участия пользователя.</string>
+    <string name="origin_access_origin_guest_chat">Гости / групповые чаты</string>
+    <string name="origin_access_origin_guest_chat_desc">Сообщения из групповых чатов или от людей, не являющихся владельцем устройства.</string>
+    <string name="origin_access_origin_read_only">Запуски только для чтения</string>
+    <string name="origin_access_origin_read_only_desc">Задачи только для чтения и проверки условий.</string>
+    <string name="origin_access_cap_normal_tasks">Обычные задачи</string>
+    <string name="origin_access_cap_phone_control">Управление телефоном</string>
+    <string name="origin_access_cap_settings_read">Чтение настроек</string>
+    <string name="origin_access_cap_settings_write">Изменение настроек</string>
+    <string name="origin_access_cap_diagnostics_read">Чтение диагностики</string>
+    <string name="origin_access_cap_file_access">Доступ к файлам</string>
+    <string name="origin_access_hard_limits_title">Постоянные ограничения безопасности</string>
+    <string name="origin_access_limit_pause">Пауза Mika останавливает всю автоматизацию и расписание</string>
+    <string name="origin_access_limit_safety">Запрещены удалённое возобновление, автономный режим и команды root</string>
+    <string name="origin_access_limit_confirm">Опасные изменения требуют подтверждения в приложении</string>
+    <string name="origin_access_limit_secrets">Секреты скрываются при чтении и никогда не попадают в логи</string>
+    <string name="origin_access_limit_token">Входящий MCP всегда требует аутентификации по токену</string>
+    <string name="origin_access_limit_owner_only">Менять эти переключатели может только владелец в приложении или локальном чате</string>
+    <string name="origin_access_reset">Сбросить по умолчанию</string>
+</resources>

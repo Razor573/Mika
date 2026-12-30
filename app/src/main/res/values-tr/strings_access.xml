@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">Kaynak erişimi</string>
+    <string name="origin_access_sub">Sahip dışı görev kaynaklarının nelere erişebileceğini kontrol edin. Değişiklikler bir sonraki görevde geçerli olur.</string>
+    <string name="origin_access_origin_external_mcp">Harici MCP</string>
+    <string name="origin_access_origin_external_mcp_desc">Bağlı bilgisayarlardan veya uzak yapay zeka istemcilerinden MCP üzerinden Mika’ya gönderilen görevler.</string>
+    <string name="origin_access_origin_trigger">Gözetimsiz tetikleyiciler</string>
+    <string name="origin_access_origin_trigger_desc">Canlı etkileşim olmadan çalışan zamanlanmış görevler ve arka plan tetikleyicileri.</string>
+    <string name="origin_access_origin_guest_chat">Sahip dışı / grup sohbetleri</string>
+    <string name="origin_access_origin_guest_chat_desc">Grup sohbetlerinden veya cihaz sahibi dışındaki kişilerden gelen mesajlar.</string>
+    <string name="origin_access_origin_read_only">Salt okunur çalıştırmalar</string>
+    <string name="origin_access_origin_read_only_desc">Salt okunur görevler ve koşul kontrolleri.</string>
+    <string name="origin_access_cap_normal_tasks">Normal görevler</string>
+    <string name="origin_access_cap_phone_control">Telefon kontrolü</string>
+    <string name="origin_access_cap_settings_read">Ayarları okuma</string>
+    <string name="origin_access_cap_settings_write">Ayarları değiştirme</string>
+    <string name="origin_access_cap_diagnostics_read">Tanılamayı okuma</string>
+    <string name="origin_access_cap_file_access">Dosya erişimi</string>
+    <string name="origin_access_hard_limits_title">Kalıcı güvenlik sınırları</string>
+    <string name="origin_access_limit_pause">Mika’yı duraklatmak tüm otomasyonu ve zamanlanmış görevleri durdurur</string>
+    <string name="origin_access_limit_safety">Uzaktan devam ettirme, otonom mod ve root komutları kapalıdır</string>
+    <string name="origin_access_limit_confirm">Yıkıcı değişiklikler uygulama içinde onay gerektirir</string>
+    <string name="origin_access_limit_secrets">Gizli değerler okunurken maskelenir ve asla günlüğe yazılmaz</string>
+    <string name="origin_access_limit_token">Gelen MCP her zaman belirteç kimlik doğrulaması gerektirir</string>
+    <string name="origin_access_limit_owner_only">Bu anahtarları yalnızca sahip uygulamada veya yerel sohbette değiştirebilir</string>
+    <string name="origin_access_reset">Varsayılanlara sıfırla</string>
+</resources>
