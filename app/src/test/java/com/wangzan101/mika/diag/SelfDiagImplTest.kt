@@ -16,6 +16,8 @@ import com.wangzan101.mika.core.model.ListFailure
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelListResult
 import com.wangzan101.mika.core.model.ModelRole
+import com.wangzan101.mika.core.model.decision.DecisionConfig
+import com.wangzan101.mika.core.model.decision.DecisionProtocol
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.run.RunId
 import com.wangzan101.mika.core.run.RunOrigin
@@ -35,6 +37,7 @@ import com.wangzan101.mika.core.workspace.SandboxTree
 import com.wangzan101.mika.core.workspace.WorkspaceFileGate
 import com.wangzan101.mika.mcp.McpPackageManager
 import com.wangzan101.mika.settings.AccessibilityState
+import com.wangzan101.mika.settings.DecisionHealthSnapshot
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.McpServerConfig
 import com.wangzan101.mika.settings.McpServerStore
@@ -399,5 +402,80 @@ class SelfDiagImplTest {
         assertFalse(allowsSelfConfig(owner.copy(provenance = RunProvenance(RunOrigin.Child)), conditionCheck = false))
         assertFalse(allowsSelfConfig(owner.copy(provenance = RunProvenance(RunOrigin.Mcp)), conditionCheck = false))
         assertFalse(allowsSelfConfig(owner.copy(guest = true, provenance = RunProvenance(RunOrigin.Channel)), conditionCheck = false))
+    }
+
+    @Test fun diagHealthReportsDecisionModelSubsystemStates() = runBlocking {
+        val now = 1_750_000_000_000L
+        val audit = SettingsAuditLog(tmp.newFolder("audit-decision"))
+        val selfConfig = SelfConfigImpl(MikaSettingsDeps(auditLog = audit))
+
+        fun checkHealth(snapshot: DecisionHealthSnapshot) = runBlocking {
+            SelfDiagImpl(
+                MikaDiagDeps(
+                    selfConfig = selfConfig,
+                    decision = { snapshot },
+                    clock = { now },
+                ),
+            ).health()
+        }
+
+        // 1. Disabled -> Green and never degrades overall health
+        val disabled = checkHealth(
+            DecisionHealthSnapshot(
+                enabled = false,
+                model = DecisionConfig.GOOGLE_MODEL,
+                protocol = DecisionProtocol.Google,
+                hasKey = false,
+                fallbackModel = DecisionConfig.GOOGLE_LEGACY_MODEL,
+            ),
+        )
+        assertEquals(HealthLevel.Green, disabled.overall)
+        assertEquals(HealthLevel.Green, disabled.subsystems.first { it.subsystem == "decision_model" }.status)
+
+        // 2. Enabled + key + healthy -> Green
+        val healthy = checkHealth(
+            DecisionHealthSnapshot(
+                enabled = true,
+                model = DecisionConfig.GOOGLE_MODEL,
+                protocol = DecisionProtocol.Google,
+                hasKey = true,
+                fallbackModel = DecisionConfig.GOOGLE_LEGACY_MODEL,
+            ),
+        )
+        assertEquals(HealthLevel.Green, healthy.overall)
+        assertEquals(HealthLevel.Green, healthy.subsystems.first { it.subsystem == "decision_model" }.status)
+
+        // 3. Enabled + missing key -> Degraded
+        val missingKey = checkHealth(
+            DecisionHealthSnapshot(
+                enabled = true,
+                model = DecisionConfig.GOOGLE_MODEL,
+                protocol = DecisionProtocol.Google,
+                hasKey = false,
+                fallbackModel = DecisionConfig.GOOGLE_LEGACY_MODEL,
+            ),
+        )
+        assertEquals(HealthLevel.Degraded, missingKey.overall)
+        val missingSub = missingKey.subsystems.first { it.subsystem == "decision_model" }
+        assertEquals(HealthLevel.Degraded, missingSub.status)
+        assertTrue(missingSub.evidence.contains("decision.hasKey=false"))
+
+        // 4. Enabled + recent fallback to Decision 1 -> Degraded
+        val recentFallback = checkHealth(
+            DecisionHealthSnapshot(
+                enabled = true,
+                model = DecisionConfig.GOOGLE_MODEL,
+                protocol = DecisionProtocol.Google,
+                hasKey = true,
+                fallbackModel = DecisionConfig.GOOGLE_LEGACY_MODEL,
+                lastError = "HTTP 503",
+                lastFallbackAtMs = now - 60_000L,
+            ),
+        )
+        assertEquals(HealthLevel.Degraded, recentFallback.overall)
+        val fbSub = recentFallback.subsystems.first { it.subsystem == "decision_model" }
+        assertEquals(HealthLevel.Degraded, fbSub.status)
+        assertTrue(fbSub.summary.contains("gemini-decision-1"))
+        assertTrue(fbSub.evidence.any { "decision.lastError=HTTP 503" in it })
     }
 }

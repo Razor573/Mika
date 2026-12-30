@@ -13,7 +13,7 @@
     <string name="jev_apply_note">Sau khi lưu, áp dụng từ các tác vụ mới.</string>
     <string name="jev_test">Kiểm tra kết nối</string>
     <string name="jev_test_note">Chỉ gửi một lời chào cố định — không gửi cuộc trò chuyện, màn hình hay ký ức của bạn.</string>
-    <string name="jev_details">Mẫu sẵn Google dùng Gemini Developer API (generativelanguage.googleapis.com) với mô hình gemini-decision-1; tối đa 1.000 câu hỏi, ngữ cảnh 256K. API key được lưu mã hóa trên điện thoại này. Mô hình chính, mô hình xem ảnh và mô hình nhẹ vẫn cấu hình riêng, không bị ảnh hưởng ở đây.</string>
+    <string name="jev_details">Mẫu sẵn Google dùng Gemini Developer API (generativelanguage.googleapis.com) với mô hình gemini-decision-2; tối đa 1.000 câu hỏi, ngữ cảnh 256K. API key được lưu mã hóa trên điện thoại này. Mô hình chính, mô hình xem ảnh và mô hình nhẹ vẫn cấu hình riêng, không bị ảnh hưởng ở đây.</string>
     <string name="jev_test_success">Kết nối hoạt động; lựa chọn tổng hợp đã đúng.</string>
     <string name="jev_test_failed">Kiểm tra thất bại. Kiểm tra endpoint, mô hình, khóa API và mạng.</string>
     <string name="jev_saved">Đã lưu. Tác vụ mới sẽ dùng các cài đặt này.</string>

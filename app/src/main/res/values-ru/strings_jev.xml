@@ -11,7 +11,7 @@
     <string name="jev_apply_note">После сохранения действует для новых задач.</string>
     <string name="jev_test">Проверить подключение</string>
     <string name="jev_test_note">Отправляется только фиксированное приветствие — не ваши разговоры, экран или память.</string>
-    <string name="jev_details">Пресет Google использует Gemini Developer API (generativelanguage.googleapis.com) с моделью gemini-decision-1; до 1 000 вопросов, контекст 256K. API-ключ хранится в зашифрованном виде на этом телефоне. Основная, визуальная и лёгкая модели настраиваются отдельно и здесь не меняются.</string>
+    <string name="jev_details">Пресет Google использует Gemini Developer API (generativelanguage.googleapis.com) с моделью gemini-decision-2; до 1 000 вопросов, контекст 256K. API-ключ хранится в зашифрованном виде на этом телефоне. Основная, визуальная и лёгкая модели настраиваются отдельно и здесь не меняются.</string>
     <string name="jev_test_success">Подключение работает, тестовый выбор верен.</string>
     <string name="jev_test_failed">Проверка не удалась. Проверьте адрес API, модель, ключ API и сеть.</string>
     <string name="jev_saved">Сохранено. Новые задачи будут использовать эти настройки.</string>

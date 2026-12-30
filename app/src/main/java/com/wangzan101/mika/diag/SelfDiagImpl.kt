@@ -36,6 +36,8 @@ import com.wangzan101.mika.record.RunRecordStore
 import com.wangzan101.mika.settings.AccessibilityState
 import com.wangzan101.mika.settings.ChannelInfo
 import com.wangzan101.mika.settings.ChannelsSettingsPort
+import com.wangzan101.mika.settings.DecisionHealthSnapshot
+import com.wangzan101.mika.settings.DecisionSettings
 import com.wangzan101.mika.settings.McpHealth
 import com.wangzan101.mika.settings.McpServerConfig
 import com.wangzan101.mika.settings.McpServerStore
@@ -132,6 +134,7 @@ data class MikaDiagDeps(
     val permissions: () -> List<PermissionRow> = { emptyList() },
     val schedules: () -> ScheduleDiagSnapshot = { ScheduleDiagSnapshot() },
     val storage: () -> SystemStorageSnapshot = { SystemStorageSnapshot() },
+    val decision: (() -> DecisionHealthSnapshot)? = null,
     val clock: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
@@ -154,6 +157,7 @@ data class MikaDiagDeps(
                 permissions = { readPermissions(app, phone) },
                 schedules = { readSchedules(appCtx) },
                 storage = { readStorage(app) },
+                decision = { DecisionSettings.get(appCtx).healthSnapshot() },
             )
         }
 
@@ -343,6 +347,9 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
 
         // 2. Providers & active model roles (including Vertex AI)
         subsystems += checkProviders()
+
+        // 2b. Independent decision model (opt-in)
+        subsystems += checkDecisionModel(now)
 
         // 3. Outbound MCP servers
         subsystems += checkMcp()
@@ -792,6 +799,59 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             if (!store.hasKey(p.id)) "OAuth sign-in required" else null
         else ->
             if (!store.hasKey(p.id)) "API key missing (key missing)" else null
+    }
+
+    private fun checkDecisionModel(now: Long): SubsystemHealth {
+        val snap = deps.decision?.invoke() ?: return SubsystemHealth(
+            subsystem = "decision_model",
+            status = HealthLevel.Green,
+            summary = "Decision model disabled (opt-in).",
+            evidence = listOf("decision.enabled=false"),
+        )
+        if (!snap.enabled) {
+            return SubsystemHealth(
+                subsystem = "decision_model",
+                status = HealthLevel.Green,
+                summary = "Decision model disabled (opt-in).",
+                evidence = listOf("decision.enabled=false", "decision.model=${snap.model}"),
+            )
+        }
+        val baseEvidence = buildList {
+            add("decision.enabled=true")
+            add("decision.protocol=${snap.protocol.name}")
+            add("decision.model=${snap.model}")
+            snap.fallbackModel?.let { add("decision.fallback=$it") }
+            add("decision.hasKey=${snap.hasKey}")
+        }
+        if (!snap.hasKey) {
+            return SubsystemHealth(
+                subsystem = "decision_model",
+                status = HealthLevel.Degraded,
+                summary = "Decision model enabled (${snap.model}), but API key is missing.",
+                evidence = baseEvidence,
+                manualAction = "Configure a decision model API key or Gemini provider key in Settings > Decision model.",
+            )
+        }
+        val fallbackAt = snap.lastFallbackAtMs
+        if (fallbackAt != null && now - fallbackAt in 0..RECENT_DECISION_FALLBACK_WINDOW_MS) {
+            val extra = buildList {
+                addAll(baseEvidence)
+                snap.lastError?.let { add("decision.lastError=${Redactor.text(it)}") }
+                add("decision.lastFallbackAtMs=$fallbackAt")
+            }
+            return SubsystemHealth(
+                subsystem = "decision_model",
+                status = HealthLevel.Degraded,
+                summary = "Decision model ${snap.model} recently fell back to ${snap.fallbackModel ?: "fallback"}.",
+                evidence = extra,
+            )
+        }
+        return SubsystemHealth(
+            subsystem = "decision_model",
+            status = HealthLevel.Green,
+            summary = "Decision model enabled and ready (${snap.model}${snap.fallbackModel?.let { ", fallback=$it" }.orEmpty()}).",
+            evidence = baseEvidence,
+        )
     }
 
     private fun checkMcp(): SubsystemHealth {
@@ -1355,6 +1415,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
     companion object {
         private val FAILURE_OUTCOMES = setOf("failed", "error", "unverified", "unfinished")
         private val DEGRADED_JUDGED = setOf("partial", "not_possible")
+        private const val RECENT_DECISION_FALLBACK_WINDOW_MS = 24 * 3_600_000L
 
         /**
          * Fast, zero-network broken-subsystem check used for minimal one-time proactive surfacing

@@ -71,7 +71,7 @@ sealed interface DecisionAnswer {
     ) : DecisionAnswer
 }
 
-/** Gemini Developer API (`gemini-decision-1`) client supporting native batched decision evaluation. */
+/** Gemini Developer API (`gemini-decision-2`, legacy `gemini-decision-1`) client supporting native batched decision evaluation. */
 class GoogleDecisionModel(
     endpoint: String = DecisionConfig.GOOGLE_ENDPOINT,
     apiKey: String,
@@ -116,7 +116,12 @@ class GoogleDecisionModel(
         val applicable = if (applicability != null) {
             (answers["applicable"] as? DecisionAnswer.Noul)?.noul ?: throw DecisionError.InvalidResponse()
         } else null
-        return DecisionChoice(choice.choice, choice.probabilities.getValue(choice.choice), applicable)
+        return DecisionChoice(
+            choice = choice.choice,
+            probability = choice.probabilities.getValue(choice.choice),
+            applicable = applicable,
+            confidence = choice.confidence,
+        )
     }
 
     suspend fun evaluate(

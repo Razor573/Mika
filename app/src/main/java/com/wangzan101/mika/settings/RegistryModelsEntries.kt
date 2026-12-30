@@ -10,6 +10,7 @@ import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.OpenAiServiceTier
 import com.wangzan101.mika.core.model.VideoBackends
+import com.wangzan101.mika.core.model.decision.DecisionConfig
 import com.wangzan101.mika.core.model.decision.DecisionProtocol
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.model.oauth.VertexServiceAccount
@@ -747,12 +748,15 @@ private fun decisionEntries(decision: DecisionSettings): List<SettingEntry> = li
             id = "model.decision.model",
             name = "Decision model ID",
             category = "models",
-            description = "Model identifier used by the decision model service.",
+            description = "Model identifier used by the decision model service. For Google protocol, supported models: ${DecisionConfig.GOOGLE_MODELS.joinToString(", ")} (default: ${DecisionConfig.GOOGLE_MODEL}).",
             type = SettingType.String,
             sensitivity = SettingSensitivity.Normal,
             effect = SettingEffect.NextTask,
         ),
         read = { decision.state.value.model },
+        choicesProvider = {
+            if (decision.state.value.protocol == DecisionProtocol.Google) DecisionConfig.GOOGLE_MODELS else emptyList()
+        },
         write = { normalized ->
             val cur = decision.state.value
             val key = decision.apiKey()

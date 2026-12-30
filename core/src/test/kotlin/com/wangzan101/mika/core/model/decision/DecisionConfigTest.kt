@@ -13,6 +13,9 @@ class DecisionConfigTest {
         assertFalse(config.enabled)
         assertEquals(DecisionProtocol.Google, config.protocol)
         assertEquals(DecisionConfig.GOOGLE_ENDPOINT, config.endpoint)
+        assertEquals("gemini-decision-2", DecisionConfig.GOOGLE_MODEL)
+        assertEquals("gemini-decision-1", DecisionConfig.GOOGLE_LEGACY_MODEL)
+        assertEquals(listOf("gemini-decision-2", "gemini-decision-1"), DecisionConfig.GOOGLE_MODELS)
         assertEquals(DecisionConfig.GOOGLE_MODEL, config.model)
         assertTrue(DecisionConfig.isValidEndpoint(config.endpoint))
         assertTrue(DecisionConfig.isValidEndpoint(DecisionConfig.TYPE_SAFE_ENDPOINT))
@@ -65,6 +68,14 @@ class DecisionConfigTest {
             DecisionProtocol.Google,
             DecisionConfig.inferredProtocol("https://proxy.example/decide", DecisionConfig.GOOGLE_MODEL),
         )
+        assertEquals(
+            DecisionProtocol.Google,
+            DecisionConfig.inferredProtocol("https://proxy.example/decide", DecisionConfig.GOOGLE_LEGACY_MODEL),
+        )
+        assertEquals(
+            DecisionProtocol.Google,
+            DecisionConfig.inferredProtocol("https://proxy.example/decide", "gemini-decision-3-exp"),
+        )
         val decodedLegacy = Json.decodeFromString<DecisionConfig>(
             """{"enabled":true,"endpoint":"https://api.typesafe.ai/v1/systemone","model":"jev-1.14.0"}""",
         )
@@ -85,7 +96,7 @@ class DecisionConfigTest {
         assertFalse(DecisionConfig.isAiPlatformEndpoint(DecisionConfig.GOOGLE_ENDPOINT))
         listOf(
             "https://aiplatform.googleapis.com/v1/decisions",
-            "https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models/gemini-decision-1:decide",
+            "https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models/gemini-decision-2:decide",
             "https://europe-west4-aiplatform.googleapis.com/v1beta/decisions",
         ).forEach { endpoint ->
             assertTrue(endpoint, DecisionConfig.isAiPlatformEndpoint(endpoint))

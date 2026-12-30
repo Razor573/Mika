@@ -11,7 +11,7 @@
     <string name="jev_apply_note">Kaydettikten sonra yeni görevlerden itibaren geçerli olur.</string>
     <string name="jev_test">Bağlantıyı test et</string>
     <string name="jev_test_note">Yalnızca sabit bir selam gönderir; konuşmalarınızı, ekranı veya anılarınızı göndermez.</string>
-    <string name="jev_details">Google ön ayarı gemini-decision-1 modeliyle Gemini Developer API\'yi (generativelanguage.googleapis.com) kullanır; en fazla 1.000 soru, 256K bağlam. API anahtarı bu telefonda şifreli saklanır. Ana, görsel ve hafif modeller ayrı ayarlanır ve burada etkilenmez.</string>
+    <string name="jev_details">Google ön ayarı gemini-decision-2 modeliyle Gemini Developer API\'yi (generativelanguage.googleapis.com) kullanır; en fazla 1.000 soru, 256K bağlam. API anahtarı bu telefonda şifreli saklanır. Ana, görsel ve hafif modeller ayrı ayarlanır ve burada etkilenmez.</string>
     <string name="jev_test_success">Bağlantı çalışıyor; sentetik seçim doğruydu.</string>
     <string name="jev_test_failed">Test başarısız oldu. Uç noktayı, modeli, API anahtarını ve ağı kontrol edin.</string>
     <string name="jev_saved">Kaydedildi. Yeni görevler bu ayarları kullanacak.</string>

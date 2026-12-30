@@ -11,7 +11,7 @@
     <string name="jev_apply_note">پس از ذخیره، از کارهای جدید اعمال می‌شود.</string>
     <string name="jev_test">تست اتصال</string>
     <string name="jev_test_note">فقط یک سلام ثابت می‌فرستد؛ نه گفتگوها، صفحه یا خاطره‌های شما.</string>
-    <string name="jev_details">پیش‌تنظیم Google از Gemini Developer API (generativelanguage.googleapis.com) با مدل gemini-decision-1 استفاده می‌کند؛ تا ۱٬۰۰۰ پرسش و زمینهٔ 256K. کلید API رمزگذاری‌شده روی همین گوشی ذخیره می‌شود. مدل اصلی، مدل تصویر و مدل سبک جداگانه تنظیم می‌شوند و اینجا تغییری نمی‌کنند.</string>
+    <string name="jev_details">پیش‌تنظیم Google از Gemini Developer API (generativelanguage.googleapis.com) با مدل gemini-decision-2 استفاده می‌کند؛ تا ۱٬۰۰۰ پرسش و زمینهٔ 256K. کلید API رمزگذاری‌شده روی همین گوشی ذخیره می‌شود. مدل اصلی، مدل تصویر و مدل سبک جداگانه تنظیم می‌شوند و اینجا تغییری نمی‌کنند.</string>
     <string name="jev_test_success">اتصال برقرار است و انتخاب آزمایشی درست بود.</string>
     <string name="jev_test_failed">تست ناموفق بود. نقطه اتصال، مدل، کلید API و شبکه را بررسی کنید.</string>
     <string name="jev_saved">ذخیره شد. کارهای جدید از این تنظیمات استفاده خواهند کرد.</string>

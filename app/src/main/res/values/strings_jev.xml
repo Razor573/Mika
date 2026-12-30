@@ -13,7 +13,7 @@
     <string name="jev_apply_note">After saving, it applies from new tasks on.</string>
     <string name="jev_test">Test connection</string>
     <string name="jev_test_note">Sends only a fixed greeting — not your conversations, screens or memories.</string>
-    <string name="jev_details">The Google preset uses the Gemini Developer API (generativelanguage.googleapis.com) with model gemini-decision-1; up to 1,000 questions, 256K context. The API key is stored encrypted on this phone. Main, vision and light models are still set up separately and aren’t affected here.</string>
+    <string name="jev_details">The Google preset uses the Gemini Developer API (generativelanguage.googleapis.com) with model gemini-decision-2; up to 1,000 questions, 256K context. The API key is stored encrypted on this phone. Main, vision and light models are still set up separately and aren’t affected here.</string>
     <string name="jev_test_success">Connection works; the synthetic choice was correct.</string>
     <string name="jev_test_failed">Test failed. Check the endpoint, model, API key and network.</string>
     <string name="jev_saved">Saved. New tasks will use these settings.</string>

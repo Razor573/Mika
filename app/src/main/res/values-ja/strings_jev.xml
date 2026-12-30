@@ -11,7 +11,7 @@
     <string name="jev_apply_note">保存すると、新しいタスクから反映されます。</string>
     <string name="jev_test">接続をテスト</string>
     <string name="jev_test_note">決まったあいさつを 1 つ送るだけで、会話・画面・記憶は送りません。</string>
-    <string name="jev_details">Google プリセットは Gemini Developer API（generativelanguage.googleapis.com）とモデル gemini-decision-1 を使います。最大 1,000 問、256K コンテキスト。API キーは暗号化してこのスマホに保存されます。メイン・画像・軽量モデルはそれぞれ別に設定され、ここでは変わりません。</string>
+    <string name="jev_details">Google プリセットは Gemini Developer API（generativelanguage.googleapis.com）とモデル gemini-decision-2 を使います。最大 1,000 問、256K コンテキスト。API キーは暗号化してこのスマホに保存されます。メイン・画像・軽量モデルはそれぞれ別に設定され、ここでは変わりません。</string>
     <string name="jev_test_success">接続できました。テストの選択も正解でした。</string>
     <string name="jev_test_failed">テストに失敗しました。接続先、モデル、API キー、ネットワークを確認してください。</string>
     <string name="jev_saved">保存しました。新しいタスクから適用されます。</string>

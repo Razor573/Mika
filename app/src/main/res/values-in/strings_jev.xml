@@ -11,7 +11,7 @@
     <string name="jev_apply_note">Setelah disimpan, berlaku mulai tugas baru.</string>
     <string name="jev_test">Uji koneksi</string>
     <string name="jev_test_note">Hanya mengirim salam tetap — bukan percakapan, layar, atau memori Anda.</string>
-    <string name="jev_details">Preset Google memakai Gemini Developer API (generativelanguage.googleapis.com) dengan model gemini-decision-1; hingga 1.000 pertanyaan, konteks 256K. API key disimpan terenkripsi di ponsel ini. Model utama, visi, dan ringan tetap diatur terpisah dan tidak terpengaruh di sini.</string>
+    <string name="jev_details">Preset Google memakai Gemini Developer API (generativelanguage.googleapis.com) dengan model gemini-decision-2; hingga 1.000 pertanyaan, konteks 256K. API key disimpan terenkripsi di ponsel ini. Model utama, visi, dan ringan tetap diatur terpisah dan tidak terpengaruh di sini.</string>
     <string name="jev_test_success">Koneksi berfungsi dan pilihan pengujian benar.</string>
     <string name="jev_test_failed">Pengujian gagal. Periksa endpoint, model, kunci API, dan jaringan.</string>
     <string name="jev_saved">Tersimpan. Tugas baru akan menggunakan pengaturan ini.</string>

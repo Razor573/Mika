@@ -11,7 +11,7 @@
     <string name="jev_apply_note">保存后从新任务起生效。</string>
     <string name="jev_test">测试连接</string>
     <string name="jev_test_note">只发一句固定的问候，不发你的对话、屏幕或记忆。</string>
-    <string name="jev_details">Google 预设走 Gemini Developer API（generativelanguage.googleapis.com），模型 gemini-decision-1；最多 1,000 个问题，256K 上下文。API 密钥加密存在这台手机上。主模型、看图模型和轻量模型仍各自配置，不受这里影响。</string>
+    <string name="jev_details">Google 预设走 Gemini Developer API（generativelanguage.googleapis.com），模型 gemini-decision-2；最多 1,000 个问题，256K 上下文。API 密钥加密存在这台手机上。主模型、看图模型和轻量模型仍各自配置，不受这里影响。</string>
     <string name="jev_test_success">连接成功，合成测试选择正确。</string>
     <string name="jev_test_failed">测试失败，请检查接口、模型、API Key 和网络。</string>
     <string name="jev_saved">已保存，新任务将使用这些设置。</string>

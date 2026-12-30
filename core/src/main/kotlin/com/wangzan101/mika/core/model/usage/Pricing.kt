@@ -52,7 +52,7 @@ fun interface PriceSource {
 }
 
 object Tariffs {
-    val all: List<Tariff> = listOf(DeepSeekTariff, VertexTariff)
+    val all: List<Tariff> = listOf(DeepSeekTariff, VertexTariff, GoogleDecisionTariff)
 
     fun forEndpoint(baseUrl: String): Tariff? = all.firstOrNull { it.matches(baseUrl) }
 }

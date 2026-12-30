@@ -13,7 +13,12 @@ fun interface DecisionModel {
 }
 
 /** [probability] is the chosen option's probability, not the distribution's confidence statistic. */
-data class DecisionChoice(val choice: String, val probability: Double, val applicable: Double? = null)
+data class DecisionChoice(
+    val choice: String,
+    val probability: Double,
+    val applicable: Double? = null,
+    val confidence: Double? = null,
+)
 
 object DecisionPolicy {
     const val MIN_PROBABILITY = 0.85

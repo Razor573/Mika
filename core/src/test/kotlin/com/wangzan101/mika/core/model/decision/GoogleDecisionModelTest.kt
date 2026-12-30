@@ -82,7 +82,7 @@ class GoogleDecisionModelTest {
     }
 
     private fun choiceResponse(extra: String = "", applicability: String = "") = """{
-        "model":"gemini-decision-1",
+        "model":"gemini-decision-2",
         "answers":{
           "choice":{"type":"choice","choice":"open","probabilities":{"open":0.9,"chat":0.06,"clarify":0.04},"confidence":0.85}$applicability
         },
@@ -108,7 +108,7 @@ class GoogleDecisionModelTest {
     @Test fun sendsGoogleApiKeyHeaderAndNativeInputQuestionsShape() = runBlocking {
         enqueue(choiceResponse())
         val answer = model().choose(state, "Classify the request", options, null)
-        assertEquals(DecisionChoice("open", 0.9), answer)
+        assertEquals(DecisionChoice("open", 0.9, confidence = 0.85), answer)
 
         val request = server.takeRequest(2, TimeUnit.SECONDS)!!
         assertEquals("POST", request.method)
@@ -120,7 +120,7 @@ class GoogleDecisionModelTest {
 
         val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
         assertEquals(setOf("model", "input", "questions"), body.keys)
-        assertEquals("gemini-decision-1", body["model"]!!.jsonPrimitive.content)
+        assertEquals("gemini-decision-2", body["model"]!!.jsonPrimitive.content)
         assertTrue(body["input"]!!.jsonPrimitive.isString)
         assertEquals(state.toString(), body["input"]!!.jsonPrimitive.content)
 
@@ -135,7 +135,7 @@ class GoogleDecisionModelTest {
     @Test fun stringInputIsUnwrappedAndApplicabilityUsesNoul() = runBlocking {
         enqueue(choiceResponse(applicability = ""","applicable":{"type":"noul","noul":0.96,"confidence":0.9}"""))
         val answer = model().choose(JsonPrimitive("Open notes"), "Pick a route", options, "Is any option applicable?")
-        assertEquals(DecisionChoice("open", 0.9, 0.96), answer)
+        assertEquals(DecisionChoice("open", 0.9, 0.96, confidence = 0.85), answer)
 
         val body = Json.parseToJsonElement(server.takeRequest(2, TimeUnit.SECONDS)!!.body.readUtf8()).jsonObject
         assertEquals("Open notes", body["input"]!!.jsonPrimitive.content)
@@ -248,6 +248,34 @@ class GoogleDecisionModelTest {
         assertEquals(DecisionAnswer.Noul(0.75, null), thousandResult["q1000"])
     }
 
+    @Test fun boundaryProbabilitiesZeroAndOnePassCleanlyWithConfidence() = runBlocking {
+        enqueue(
+            """{
+                "model":"gemini-decision-2",
+                "answers":{
+                    "choice":{"type":"choice","choice":"open","probabilities":{"open":1.0,"chat":0.0,"clarify":0.0},"confidence":1.0},
+                    "applicable":{"type":"noul","noul":0.0,"confidence":0.0}
+                },
+                "usage":{"total_input_tokens":40}
+            }""",
+        )
+        val zeroApplicable = model().choose(state, "Pick", options, "Applicable?")
+        assertEquals(DecisionChoice("open", 1.0, 0.0, confidence = 1.0), zeroApplicable)
+
+        enqueue(
+            """{
+                "model":"gemini-decision-2",
+                "answers":{
+                    "choice":{"type":"choice","choice":"open","probabilities":{"open":1.0,"chat":0.0,"clarify":0.0},"confidence":0.99},
+                    "applicable":{"type":"noul","noul":1.0,"confidence":1.0}
+                },
+                "usage":{"total_input_tokens":40}
+            }""",
+        )
+        val fullApplicable = model().choose(state, "Pick", options, "Applicable?")
+        assertEquals(DecisionChoice("open", 1.0, 1.0, confidence = 0.99), fullApplicable)
+    }
+
     @Test fun rejectsInvalidResponsesWithoutLeakingSecrets() = runBlocking {
         val valid = choiceResponse()
         val invalidBodies = listOf(
@@ -280,7 +308,7 @@ class GoogleDecisionModelTest {
     @Test fun rejectsAiPlatformEndpointsAndInvalidCredentialsWithoutRequests() = runBlocking {
         val aiPlatformEndpoints = listOf(
             "https://aiplatform.googleapis.com/v1/decisions",
-            "https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models/gemini-decision-1:decide",
+            "https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models/gemini-decision-2:decide",
         )
         for (endpoint in aiPlatformEndpoints) {
             val error = failure { GoogleDecisionModel(endpoint, key) }
@@ -350,7 +378,7 @@ class GoogleDecisionModelTest {
         )
         enqueue(choiceResponse())
 
-        assertEquals(DecisionChoice("open", 0.9), decision.choose(state, "Choose", options, null))
+        assertEquals(DecisionChoice("open", 0.9, confidence = 0.85), decision.choose(state, "Choose", options, null))
         assertEquals(listOf("AIza-bad" to 401), rejected)
         assertEquals(2, server.requestCount)
         assertEquals("AIza-bad", server.takeRequest(2, TimeUnit.SECONDS)!!.getHeader("x-goog-api-key"))
@@ -358,7 +386,7 @@ class GoogleDecisionModelTest {
     }
 
     private fun noAccessBody() =
-        """{"error":{"code":403,"message":"Your project does not have access to the model gemini-decision-1.","status":"PERMISSION_DENIED"}}"""
+        """{"error":{"code":403,"message":"Your project does not have access to the model gemini-decision-2.","status":"PERMISSION_DENIED"}}"""
 
     private fun pooled(rejected: MutableList<Pair<String, Int>>): GoogleDecisionModel {
         var seen = 0
@@ -380,7 +408,7 @@ class GoogleDecisionModelTest {
         enqueue(noAccessBody(), 403)
         enqueue(choiceResponse())
 
-        assertEquals(DecisionChoice("open", 0.9), decision.choose(state, "Choose", options, null))
+        assertEquals(DecisionChoice("open", 0.9, confidence = 0.85), decision.choose(state, "Choose", options, null))
         assertTrue("不该记账:$rejected", rejected.isEmpty())
         assertEquals(2, server.requestCount)
         assertEquals("AIza-first", server.takeRequest(2, TimeUnit.SECONDS)!!.getHeader("x-goog-api-key"))
@@ -411,7 +439,7 @@ class GoogleDecisionModelTest {
         )
         enqueue(choiceResponse())
 
-        assertEquals(DecisionChoice("open", 0.9), decision.choose(state, "Choose", options, null))
+        assertEquals(DecisionChoice("open", 0.9, confidence = 0.85), decision.choose(state, "Choose", options, null))
         assertEquals(listOf("AIza-first" to 401), rejected)
         assertEquals(2, server.requestCount)
         assertEquals("AIza-first", server.takeRequest(2, TimeUnit.SECONDS)!!.getHeader("x-goog-api-key"))

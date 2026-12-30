@@ -11,7 +11,7 @@
     <string name="jev_apply_note">بعد الحفظ، يُطبَّق على المهام الجديدة.</string>
     <string name="jev_test">اختبار الاتصال</string>
     <string name="jev_test_note">يرسل تحية ثابتة فقط — لا محادثاتك ولا شاشتك ولا ذكرياتك.</string>
-    <string name="jev_details">يستخدم إعداد Google المسبق ‏Gemini Developer API ‏(generativelanguage.googleapis.com) مع النموذج gemini-decision-1؛ حتى 1,000 سؤال وسياق 256K. يُخزَّن مفتاح API مشفّرًا على هذا الهاتف. النموذج الرئيسي ونموذج الرؤية والنموذج الخفيف تُضبط كلٌّ على حدة ولا تتأثر هنا.</string>
+    <string name="jev_details">يستخدم إعداد Google المسبق ‏Gemini Developer API ‏(generativelanguage.googleapis.com) مع النموذج gemini-decision-2؛ حتى 1,000 سؤال وسياق 256K. يُخزَّن مفتاح API مشفّرًا على هذا الهاتف. النموذج الرئيسي ونموذج الرؤية والنموذج الخفيف تُضبط كلٌّ على حدة ولا تتأثر هنا.</string>
     <string name="jev_test_success">الاتصال يعمل وكان الاختيار التجريبي صحيحًا.</string>
     <string name="jev_test_failed">فشل الاختبار. تحقق من عنوان الواجهة والنموذج ومفتاح API والشبكة.</string>
     <string name="jev_saved">تم الحفظ. ستستخدم المهام الجديدة هذه الإعدادات.</string>

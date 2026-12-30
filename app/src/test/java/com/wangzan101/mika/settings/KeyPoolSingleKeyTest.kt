@@ -183,7 +183,7 @@ class KeyPoolSingleKeyTest {
             )
             server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"code":401}}"""))
             server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody(
-                """{"model":"gemini-decision-1","answers":{"choice":{"type":"choice","choice":"a","probabilities":{"a":0.9,"b":0.1}}}}""",
+                """{"model":"gemini-decision-2","answers":{"choice":{"type":"choice","choice":"a","probabilities":{"a":0.9,"b":0.1}}}}""",
             ))
 
             s.testModel(cfg, "AIza-e1,AIza-e2").choose(JsonPrimitive("hi"), "Pick", mapOf("a" to "A", "b" to "B"), null)

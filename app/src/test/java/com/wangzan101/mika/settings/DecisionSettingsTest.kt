@@ -3,6 +3,7 @@ package com.wangzan101.mika.settings
 import com.wangzan101.mika.core.model.decision.DecisionConfig
 import com.wangzan101.mika.core.model.decision.DecisionError
 import com.wangzan101.mika.core.model.decision.DecisionProtocol
+import com.wangzan101.mika.core.model.decision.FallbackDecisionModel
 import com.wangzan101.mika.core.model.decision.GoogleDecisionModel
 import com.wangzan101.mika.core.model.decision.SystemOneDecisionModel
 import com.wangzan101.mika.core.model.ModelError
@@ -138,7 +139,7 @@ class DecisionSettingsTest {
             )
             server.enqueue(
                 MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(
-                    """{"model":"gemini-decision-1","answers":{"choice":{"type":"choice","choice":"read","probabilities":{"read":0.95,"act":0.05}}}}""",
+                    """{"model":"gemini-decision-2","answers":{"choice":{"type":"choice","choice":"read","probabilities":{"read":0.95,"act":0.05}}}}""",
                 ),
             )
             val asked = "查 " + PageValues.mark("牛奶") + " 的价格"
@@ -161,7 +162,7 @@ class DecisionSettingsTest {
         val restored = settings()
         assertEquals(google, restored.state.value)
         assertEquals(DecisionProtocol.Google, restored.state.value.protocol)
-        assertTrue(adapterOf(restored.createModel()) is GoogleDecisionModel)
+        assertTrue(adapterOf(restored.createModel()) is FallbackDecisionModel)
 
         val legacyBytes = """{"enabled":true,"endpoint":"${DecisionConfig.TYPE_SAFE_ENDPOINT}","model":"${DecisionConfig.TYPE_SAFE_MODEL}","apiKey":"legacy-ts-key"}"""
             .toByteArray(Charsets.UTF_8)
@@ -184,7 +185,7 @@ class DecisionSettingsTest {
         s.save(google, "")
         assertEquals("", s.apiKey())
         assertTrue(
-            adapterOf(DecisionSettings(tmp.root, cipher) { "AIza-from-models" }.createModel()) is GoogleDecisionModel,
+            adapterOf(DecisionSettings(tmp.root, cipher) { "AIza-from-models" }.createModel()) is FallbackDecisionModel,
         )
 
         val typeSafe = DecisionConfig(
@@ -203,7 +204,7 @@ class DecisionSettingsTest {
         val s = DecisionSettings(tmp.root, cipher) { "AIza-from-models" }
         val aiPlatformUrls = listOf(
             "https://aiplatform.googleapis.com/v1/decisions",
-            "https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models/gemini-decision-1:decide",
+            "https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/publishers/google/models/gemini-decision-2:decide",
         )
         aiPlatformUrls.forEach { url ->
             val cfg = DecisionConfig(
@@ -238,7 +239,7 @@ class DecisionSettingsTest {
 
             server.enqueue(
                 MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(
-                    """{"model":"gemini-decision-1","answers":{"choice":{"type":"choice","choice":"greeting","probabilities":{"greeting":0.95,"other":0.05}}},"usage":{"total_input_tokens":12,"total_output_tokens":0}}""",
+                    """{"model":"gemini-decision-2","answers":{"choice":{"type":"choice","choice":"greeting","probabilities":{"greeting":0.95,"other":0.05}}},"usage":{"total_input_tokens":12,"total_output_tokens":0}}""",
                 ),
             )
             val model = s.testModel(cfg, "")
@@ -250,7 +251,7 @@ class DecisionSettingsTest {
             assertEquals("AIza-mock-key", request.getHeader("x-goog-api-key"))
             assertNull(request.getHeader("Authorization"))
             val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
-            assertEquals("gemini-decision-1", body["model"]!!.jsonPrimitive.content)
+            assertEquals("gemini-decision-2", body["model"]!!.jsonPrimitive.content)
             assertEquals("Hello!", body["input"]!!.jsonPrimitive.content)
             assertTrue("questions" in body)
             assertFalse("state" in body)
@@ -276,6 +277,80 @@ class DecisionSettingsTest {
                 assertEquals(500, e.status)
             }
             assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test fun oneTimeMigrationUpgradesLegacyDecision1LogsAuditAndRespectsManualRollback() {
+        val legacyRecord = """{"enabled":true,"endpoint":"${DecisionConfig.GOOGLE_ENDPOINT}","model":"gemini-decision-1","protocol":"Google","apiKey":"AIza-legacy-key"}"""
+            .toByteArray(Charsets.UTF_8)
+        tmp.root.resolve("decision-model.bin").writeBytes(cipher.encrypt(legacyRecord))
+
+        val auditLog = SettingsAuditLog(tmp.root)
+        val firstLoad = DecisionSettings(tmp.root, cipher, auditSink = auditLog, clock = { 123456L })
+        assertEquals(DecisionConfig.GOOGLE_MODEL, firstLoad.state.value.model)
+        assertEquals("AIza-legacy-key", firstLoad.apiKey())
+
+        val entries = auditLog.forSetting("model.decision.model")
+        assertEquals(1, entries.size)
+        assertEquals("gemini-decision-1", entries.single().oldValue)
+        assertEquals("gemini-decision-2", entries.single().newValue)
+        assertEquals("migrated default decision model to gemini-decision-2", entries.single().note)
+
+        // Reloading again does NOT emit another audit entry
+        val secondLoad = DecisionSettings(tmp.root, cipher, auditSink = auditLog, clock = { 234567L })
+        assertEquals(DecisionConfig.GOOGLE_MODEL, secondLoad.state.value.model)
+        assertEquals(1, auditLog.forSetting("model.decision.model").size)
+
+        // User explicitly switches back to gemini-decision-1 -> must NOT re-migrate on reload!
+        secondLoad.save(secondLoad.state.value.copy(model = DecisionConfig.GOOGLE_LEGACY_MODEL), secondLoad.apiKey())
+        val afterRollback = DecisionSettings(tmp.root, cipher, auditSink = auditLog, clock = { 345678L })
+        assertEquals(DecisionConfig.GOOGLE_LEGACY_MODEL, afterRollback.state.value.model)
+        assertEquals(1, auditLog.forSetting("model.decision.model").size)
+        assertTrue(adapterOf(afterRollback.createModel()) is GoogleDecisionModel)
+    }
+
+    @Test fun createModelFallsBackFromDecision2ToDecision1AndRecordsHealthSnapshot() = runBlocking {
+        MockWebServer().use { server ->
+            var now = 10_000L
+            val s = DecisionSettings(tmp.root, cipher, clock = { now })
+            val cfg = DecisionConfig(
+                enabled = true,
+                endpoint = server.url("/v1beta/decisions").toString(),
+                model = DecisionConfig.GOOGLE_MODEL,
+                protocol = DecisionProtocol.Google,
+            )
+            s.save(cfg, "AIza-fallback-key")
+
+            val initialSnap = s.healthSnapshot()
+            assertTrue(initialSnap.enabled)
+            assertEquals(DecisionConfig.GOOGLE_MODEL, initialSnap.model)
+            assertEquals(DecisionConfig.GOOGLE_LEGACY_MODEL, initialSnap.fallbackModel)
+            assertTrue(initialSnap.hasKey)
+            assertNull(initialSnap.lastError)
+            assertNull(initialSnap.lastFallbackAtMs)
+
+            // Primary (gemini-decision-2) returns HTTP 503 -> falls back to gemini-decision-1
+            server.enqueue(MockResponse().setResponseCode(503).setBody("""{"error":{"code":503}}"""))
+            server.enqueue(
+                MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(
+                    """{"model":"gemini-decision-1","answers":{"choice":{"type":"choice","choice":"greeting","probabilities":{"greeting":0.95,"other":0.05},"confidence":0.9}}}""",
+                ),
+            )
+
+            val model = checkNotNull(s.createModel())
+            assertTrue(adapterOf(model) is FallbackDecisionModel)
+            val choice = model.choose(JsonPrimitive("Hello!"), "Classify", mapOf("greeting" to "g", "other" to "o"), null)
+            assertEquals("greeting", choice.choice)
+            assertEquals(0.9, choice.confidence)
+
+            val req1 = Json.parseToJsonElement(server.takeRequest(2, TimeUnit.SECONDS)!!.body.readUtf8()).jsonObject
+            val req2 = Json.parseToJsonElement(server.takeRequest(2, TimeUnit.SECONDS)!!.body.readUtf8()).jsonObject
+            assertEquals("gemini-decision-2", req1["model"]!!.jsonPrimitive.content)
+            assertEquals("gemini-decision-1", req2["model"]!!.jsonPrimitive.content)
+
+            val afterSnap = s.healthSnapshot()
+            assertNotNull(afterSnap.lastError)
+            assertEquals(10_000L, afterSnap.lastFallbackAtMs)
         }
     }
 }

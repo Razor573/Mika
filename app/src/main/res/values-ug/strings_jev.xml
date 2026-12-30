@@ -11,7 +11,7 @@
     <string name="jev_apply_note">ساقلىغاندىن كېيىن يېڭى ۋەزىپىدىن باشلاپ كۈچكە ئىگە بولىدۇ.</string>
     <string name="jev_test">ئۇلىنىشنى سىناش</string>
     <string name="jev_test_note">پەقەت مۇقىم بىر جۈملە سالام ئەۋەتىلىدۇ، سۆھبىتىڭىز، ئېكرانىڭىز ياكى ئەسلىمىڭىز ئەۋەتىلمەيدۇ.</string>
-    <string name="jev_details">Google ئالدىن بەلگىلىمىسى Gemini Developer API (generativelanguage.googleapis.com) نى ئىشلىتىدۇ، مودېلى gemini-decision-1؛ ئەڭ كۆپ 1,000 سوئال، 256K كونتېكىست. API ئاچقۇچى بۇ تېلېفوندا شىفىرلىنىپ ساقلىنىدۇ. ئاساسىي مودېل، رەسىم كۆرۈش مودېلى ۋە يېنىك مودېل يەنىلا ئايرىم-ئايرىم سەپلىنىدۇ، بۇ يەرنىڭ تەسىرىگە ئۇچرىمايدۇ.</string>
+    <string name="jev_details">Google ئالدىن بەلگىلىمىسى Gemini Developer API (generativelanguage.googleapis.com) نى ئىشلىتىدۇ، مودېلى gemini-decision-2؛ ئەڭ كۆپ 1,000 سوئال، 256K كونتېكىست. API ئاچقۇچى بۇ تېلېفوندا شىفىرلىنىپ ساقلىنىدۇ. ئاساسىي مودېل، رەسىم كۆرۈش مودېلى ۋە يېنىك مودېل يەنىلا ئايرىم-ئايرىم سەپلىنىدۇ، بۇ يەرنىڭ تەسىرىگە ئۇچرىمايدۇ.</string>
     <string name="jev_test_success">ئۇلىنىش مۇۋەپپەقىيەتلىك بولدى، بىرىكمە سىناقتا توغرا تاللاندى.</string>
     <string name="jev_test_failed">سىناق مەغلۇپ بولدى، ئۇلانما، مودېل، API Key ۋە تورنى تەكشۈرۈڭ.</string>
     <string name="jev_saved">ساقلاندى، يېڭى ۋەزىپىلەر بۇ تەڭشەكلەرنى ئىشلىتىدۇ.</string>
