@@ -216,4 +216,17 @@
     <string name="provider_header_invalid_value">Qur almashturmay bosh bolmighan ASCII qimmiti kirgüzüng.</string>
     <string name="provider_custom_headers_saved">Telep bëshi saqlandi</string>
     <string name="provider_custom_headers_failed">Telep bëshini saqlighili bolmidi. Qayta sinang.</string>
+    <string name="config_audit_title">Tengshek özgartish xatirisi</string>
+    <string name="config_audit_row_sub">Mika söhbettin özgartken tengshek tarixi</string>
+    <string name="config_audit_sub">Söhbette telep qilinghan tengshek özgartishlirining yerlik xatirisi. API achquch we mexpiyetler bu yerde saqlanmaydu.</string>
+    <string name="config_audit_empty">Texi héchqandaq tengshek özgartish xatirilenmidi.</string>
+    <string name="config_audit_recent">Yéqinqi özgartishler · %1$d</string>
+    <string name="config_audit_clear">Xatirini tazilash</string>
+    <string name="config_audit_clear_title">Tengshek özgartish xatirisini tazilamsiz?</string>
+    <string name="config_audit_clear_body">Bu peqet yerlik tarixni öchüridu. Hazirqi tengshekliringiz özgermeydu.</string>
+    <string name="config_audit_applied">Qollinildi</string>
+    <string name="config_audit_confirmed">Jezmleshtürüldi</string>
+    <string name="config_audit_denied">Bikar qilindi</string>
+    <string name="config_audit_blocked">Tosuldi</string>
+    <string name="config_audit_rejected">Inawetsiz</string>
 </resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">来源访问权限</string>
+    <string name="origin_access_sub">控制非机主任务来源可访问的能力。更改会在下一次任务生效。</string>
+    <string name="origin_access_origin_external_mcp">外部 MCP</string>
+    <string name="origin_access_origin_external_mcp_desc">来自已连接电脑或远程 AI 客户端通过 MCP 发给 Mika 的任务。</string>
+    <string name="origin_access_origin_trigger">无人值守触发</string>
+    <string name="origin_access_origin_trigger_desc">在没有实时交互的情况下运行的定时任务与后台触发任务。</string>
+    <string name="origin_access_origin_guest_chat">非机主 / 群聊</string>
+    <string name="origin_access_origin_guest_chat_desc">来自群聊或非机主本人的消息。</string>
+    <string name="origin_access_origin_read_only">只读运行</string>
+    <string name="origin_access_origin_read_only_desc">只读任务与条件检查。</string>
+    <string name="origin_access_cap_normal_tasks">常规任务</string>
+    <string name="origin_access_cap_phone_control">控制手机</string>
+    <string name="origin_access_cap_settings_read">读取设置</string>
+    <string name="origin_access_cap_settings_write">修改设置</string>
+    <string name="origin_access_cap_diagnostics_read">读取诊断信息</string>
+    <string name="origin_access_cap_file_access">访问文件</string>
+    <string name="origin_access_hard_limits_title">永久安全限制</string>
+    <string name="origin_access_limit_safety">禁止远程开启自主模式或执行 root 命令</string>
+    <string name="origin_access_limit_confirm">破坏性更改必须在应用内确认</string>
+    <string name="origin_access_limit_secrets">读取时隐藏密钥且绝不写入日志</string>
+    <string name="origin_access_limit_token">入站 MCP 始终需要令牌认证</string>
+    <string name="origin_access_limit_owner_only">仅机主可在应用界面或本地对话中修改这些开关</string>
+    <string name="origin_access_reset">恢复默认设置</string>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">Quyền truy cập theo nguồn</string>
+    <string name="origin_access_sub">Kiểm soát những gì các nguồn tác vụ không phải chủ sở hữu có thể truy cập. Thay đổi áp dụng cho tác vụ tiếp theo.</string>
+    <string name="origin_access_origin_external_mcp">MCP bên ngoài</string>
+    <string name="origin_access_origin_external_mcp_desc">Tác vụ gửi đến Mika từ máy tính đã kết nối hoặc ứng dụng AI từ xa qua MCP.</string>
+    <string name="origin_access_origin_trigger">Trình kích hoạt tự động</string>
+    <string name="origin_access_origin_trigger_desc">Tác vụ đã lên lịch và trình kích hoạt nền chạy không cần tương tác trực tiếp.</string>
+    <string name="origin_access_origin_guest_chat">Không phải chủ sở hữu / nhóm</string>
+    <string name="origin_access_origin_guest_chat_desc">Tin nhắn từ trò chuyện nhóm hoặc người khác không phải chủ thiết bị.</string>
+    <string name="origin_access_origin_read_only">Lượt chạy chỉ đọc</string>
+    <string name="origin_access_origin_read_only_desc">Tác vụ chỉ đọc và kiểm tra điều kiện.</string>
+    <string name="origin_access_cap_normal_tasks">Tác vụ thông thường</string>
+    <string name="origin_access_cap_phone_control">Điều khiển điện thoại</string>
+    <string name="origin_access_cap_settings_read">Đọc cài đặt</string>
+    <string name="origin_access_cap_settings_write">Thay đổi cài đặt</string>
+    <string name="origin_access_cap_diagnostics_read">Đọc chẩn đoán</string>
+    <string name="origin_access_cap_file_access">Truy cập tệp</string>
+    <string name="origin_access_hard_limits_title">Giới hạn an toàn vĩnh viễn</string>
+    <string name="origin_access_limit_safety">Không cho phép chế độ tự chủ từ xa hoặc lệnh root</string>
+    <string name="origin_access_limit_confirm">Các thay đổi rủi ro yêu cầu xác nhận trong ứng dụng</string>
+    <string name="origin_access_limit_secrets">Bí mật được che khi đọc và không bao giờ ghi vào nhật ký</string>
+    <string name="origin_access_limit_token">MCP đến luôn yêu cầu xác thực bằng mã thông báo</string>
+    <string name="origin_access_limit_owner_only">Chỉ chủ sở hữu trong ứng dụng hoặc trò chuyện cục bộ mới có thể thay đổi các công tắc này</string>
+    <string name="origin_access_reset">Đặt lại về mặc định</string>
+</resources>

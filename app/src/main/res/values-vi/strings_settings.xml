@@ -213,4 +213,17 @@
     <string name="provider_header_invalid_value">Nhập giá trị ASCII không trống và không xuống dòng.</string>
     <string name="provider_custom_headers_saved">Đã lưu tiêu đề</string>
     <string name="provider_custom_headers_failed">Không thể lưu tiêu đề. Hãy thử lại.</string>
+    <string name="config_audit_title">Nhật ký thay đổi cài đặt</string>
+    <string name="config_audit_row_sub">Lịch sử các cài đặt Mika đã thay đổi qua trò chuyện</string>
+    <string name="config_audit_sub">Bản ghi cục bộ các thay đổi cài đặt được yêu cầu trong trò chuyện. Không bao giờ lưu khóa API hay thông tin bí mật.</string>
+    <string name="config_audit_empty">Chưa có thay đổi cài đặt nào được ghi lại.</string>
+    <string name="config_audit_recent">Thay đổi gần đây · %1$d</string>
+    <string name="config_audit_clear">Xóa lịch sử</string>
+    <string name="config_audit_clear_title">Xóa nhật ký thay đổi cài đặt?</string>
+    <string name="config_audit_clear_body">Thao tác này chỉ xóa lịch sử cục bộ. Các cài đặt hiện tại của bạn không thay đổi.</string>
+    <string name="config_audit_applied">Đã áp dụng</string>
+    <string name="config_audit_confirmed">Đã xác nhận</string>
+    <string name="config_audit_denied">Đã hủy</string>
+    <string name="config_audit_blocked">Đã chặn</string>
+    <string name="config_audit_rejected">Không hợp lệ</string>
 </resources>

@@ -106,6 +106,7 @@ internal object SettingsSearchIndex {
 
         SettingsSearchEntry("advanced", Page(SettingsPage.Advanced), ADVANCED, emptyList()),
         SettingsSearchEntry("computer_access", Page(SettingsPage.ComputerAccess), R.string.mcp_title, emptyList()),
+        SettingsSearchEntry("origin_access", Page(SettingsPage.OriginAccess), R.string.origin_access_title, emptyList()),
         SettingsSearchEntry("mcp_servers", Page(SettingsPage.McpServers), R.string.mcp_servers_title, emptyList(), SettingsRequirement.McpServers),
         SettingsSearchEntry("skills", SettingsDestination.Skills, R.string.memory_skills, emptyList(), SettingsRequirement.Memory),
         SettingsSearchEntry("memory", SettingsDestination.Memory, R.string.memory_memory, emptyList(), SettingsRequirement.Memory),
@@ -123,6 +124,7 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry("self_check", Page(SettingsPage.SelfCheck), R.string.selfcheck_title, listOf(R.string.settings_phone_ops), SettingsRequirement.Recovery),
         SettingsSearchEntry("developer", Page(SettingsPage.Developer), R.string.settings_developer, listOf(ADVANCED, R.string.settings_advanced_other), SettingsRequirement.Developer),
         SettingsSearchEntry("run_stats", Page(SettingsPage.RunStats), R.string.metrics_title, listOf(ADVANCED, R.string.settings_developer), SettingsRequirement.Developer),
+        SettingsSearchEntry("config_audit", Page(SettingsPage.ConfigAudit), R.string.config_audit_title, listOf(ADVANCED, R.string.settings_advanced_other)),
 
         SettingsSearchEntry("about", SettingsDestination.About, R.string.settings_about, emptyList()),
 

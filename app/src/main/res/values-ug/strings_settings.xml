@@ -216,4 +216,17 @@
     <string name="provider_header_invalid_value">قۇر ئالماشتۇرماي بوش بولمىغان ASCII قىممىتى كىرگۈزۈڭ.</string>
     <string name="provider_custom_headers_saved">تەلەپ بېشى ساقلاندى</string>
     <string name="provider_custom_headers_failed">تەلەپ بېشىنى ساقلىغىلى بولمىدى. قايتا سىناڭ.</string>
+    <string name="config_audit_title">تەڭشەك ئۆزگەرتىش خاتىرىسى</string>
+    <string name="config_audit_row_sub">Mika سۆھبەتتىن ئۆزگەرتكەن تەڭشەك تارىخى</string>
+    <string name="config_audit_sub">سۆھبەتتە تەلەپ قىلىنغان تەڭشەك ئۆزگەرتىشلىرىنىڭ يەرلىك خاتىرىسى. API ئاچقۇچ ۋە مەخپىيەتلەر بۇ يەردە ساقلانمايدۇ.</string>
+    <string name="config_audit_empty">تېخى ھېچقانداق تەڭشەك ئۆزگەرتىش خاتىرىلەنمىدى.</string>
+    <string name="config_audit_recent">يېقىنقى ئۆزگەرتىشلەر · %1$d</string>
+    <string name="config_audit_clear">خاتىرىنى تازىلاش</string>
+    <string name="config_audit_clear_title">تەڭشەك ئۆزگەرتىش خاتىرىسىنى تازىلامسىز؟</string>
+    <string name="config_audit_clear_body">بۇ پەقەت يەرلىك تارىخنى ئۆچۈرىدۇ. ھازىرقى تەڭشەكلىرىڭىز ئۆزگەرمەيدۇ.</string>
+    <string name="config_audit_applied">قوللىنىلدى</string>
+    <string name="config_audit_confirmed">جەزملەشتۈرۈلدى</string>
+    <string name="config_audit_denied">بىكار قىلىندى</string>
+    <string name="config_audit_blocked">توسۇلدى</string>
+    <string name="config_audit_rejected">ئىناۋەتسىز</string>
 </resources>

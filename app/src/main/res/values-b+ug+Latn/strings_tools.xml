@@ -110,4 +110,6 @@
     <string name="tool_task_memory_timeline">Ilgiriki wezipining qedemlirini körüsh</string>
     <string name="tool_task_memory_step">Ilgiriki wezipining bir qedimini körüsh</string>
     <string name="tool_update_directory_description">Munderije chüshendürüshini yëngilash</string>
+    <string name="tool_search_settings">Tengshek izdesh</string>
+    <string name="tool_get_setting">Tengshekni oqush</string>
 </resources>

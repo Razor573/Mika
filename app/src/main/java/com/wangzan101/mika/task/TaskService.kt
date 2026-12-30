@@ -165,8 +165,19 @@ class TaskService : Service() {
         // 通知按钮带着任务编号,只作用于那个任务(它已结束就不起作用);应用内的按钮作用于显示中的任务
         val run = if (intent?.hasExtra(EXTRA_RUN) == true) intent.getStringExtra(EXTRA_RUN)?.let(center::byKey) else taskState.shownRun
         when (intent?.action) {
-            ACTION_START -> begin(intent.getStringExtra(EXTRA_GOAL).orEmpty(), intent.getStringExtra(EXTRA_CONVERSATION),
-                messageId = intent.getStringExtra(EXTRA_MESSAGE_ID), brief = intent.getStringExtra(EXTRA_BRIEF))
+            ACTION_START -> {
+                val origin = intent.getStringExtra(EXTRA_ORIGIN)
+                    ?.let { name -> RunOrigin.entries.firstOrNull { it.name == name } } ?: RunOrigin.Ui
+                val attendance = intent.getStringExtra(EXTRA_ATTENDANCE)
+                    ?.let { name -> Attendance.entries.firstOrNull { it.name == name } } ?: Attendance.Present
+                begin(
+                    intent.getStringExtra(EXTRA_GOAL).orEmpty(),
+                    intent.getStringExtra(EXTRA_CONVERSATION),
+                    provenance = RunProvenance(origin, attendance),
+                    messageId = intent.getStringExtra(EXTRA_MESSAGE_ID),
+                    brief = intent.getStringExtra(EXTRA_BRIEF),
+                )
+            }
             ACTION_ENQUEUE_FOLLOWUP -> {
                 val thread = intent.getStringExtra(EXTRA_CONVERSATION)
                 val text = intent.getStringExtra(EXTRA_GOAL).orEmpty()
@@ -395,6 +406,7 @@ class TaskService : Service() {
         /** 群里那一轮的群 id(见 ChannelPeer.group);私聊不带。 */
         internal const val EXTRA_PEER_GROUP = "peer_group"
         internal const val EXTRA_PEER_REPLY_REFERENCE = "peer_reply_reference"
+        internal const val EXTRA_ORIGIN = "origin"
         internal const val EXTRA_TRIGGER_CHANNEL_THREAD = "trigger_channel_thread"
         internal const val EXTRA_CHANNEL_MESSAGE_ID = "channel_message_id"
         internal const val EXTRA_ANSWER = "answer"
@@ -450,8 +462,14 @@ class TaskService : Service() {
          * 进来的字去掉小应用页面值的标记(粘贴、分享、语音、前台转来的字碰巧带着这两个看不见的字符,不能被当成页面填进来的值);
          * 只有小应用页面派的活([startFromPage])带着标记进来。
          */
-        fun start(context: Context, goal: String, conversationId: String? = null, messageId: String? = null, brief: String? = null) =
-            send(context, startExtras(goal, conversationId, messageId, brief))
+        fun start(
+            context: Context,
+            goal: String,
+            conversationId: String? = null,
+            messageId: String? = null,
+            brief: String? = null,
+            provenance: RunProvenance = RunProvenance(),
+        ) = send(context, startExtras(goal, conversationId, messageId, brief, provenance = provenance))
 
         /** 小应用页面派的活(ask_mika):目标里页面填进来的值带着 [PageValues.mark] 的标记,原样交给任务,交给模型时包成数据。 */
         fun startFromPage(context: Context, goal: String, conversationId: String) =
@@ -465,10 +483,22 @@ class TaskService : Service() {
         }
 
         /** [start] 发出的请求带的几项;没有的不带。 */
-        internal fun startExtras(goal: String, conversationId: String?, messageId: String?, brief: String?,
-            fromPage: Boolean = false): List<Pair<String, String>> =
-            listOfNotNull(EXTRA_GOAL to (if (fromPage) goal else PageValues.plain(goal)), conversationId?.let { EXTRA_CONVERSATION to it },
-                messageId?.let { EXTRA_MESSAGE_ID to it }, brief?.let { EXTRA_BRIEF to PageValues.plain(it) })
+        internal fun startExtras(
+            goal: String,
+            conversationId: String?,
+            messageId: String?,
+            brief: String?,
+            fromPage: Boolean = false,
+            provenance: RunProvenance = RunProvenance(),
+        ): List<Pair<String, String>> =
+            listOfNotNull(
+                EXTRA_GOAL to (if (fromPage) goal else PageValues.plain(goal)),
+                conversationId?.let { EXTRA_CONVERSATION to it },
+                messageId?.let { EXTRA_MESSAGE_ID to it },
+                brief?.let { EXTRA_BRIEF to PageValues.plain(it) },
+                provenance.origin.takeIf { it != RunOrigin.Ui }?.let { EXTRA_ORIGIN to it.name },
+                provenance.attendance.takeIf { it != Attendance.Present }?.let { EXTRA_ATTENDANCE to it.name },
+            )
 
         /**
          * 用户明确选了「排队」:先在调用方把原话写进持久账本,再让服务认领。

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="origin_access_title">送信元ごとのアクセス</string>
+    <string name="origin_access_sub">所有者以外のタスク送信元が利用できる機能を制御します。変更は次のタスクから適用されます。</string>
+    <string name="origin_access_origin_external_mcp">外部 MCP</string>
+    <string name="origin_access_origin_external_mcp_desc">接続されたパソコンやリモート AI クライアントから MCP 経由で Mika に送られるタスクです。</string>
+    <string name="origin_access_origin_trigger">無人トリガー</string>
+    <string name="origin_access_origin_trigger_desc">リアルタイムの操作なしで実行されるスケジュール済みタスクとバックグラウンドトリガーです。</string>
+    <string name="origin_access_origin_guest_chat">非所有者 / グループチャット</string>
+    <string name="origin_access_origin_guest_chat_desc">グループチャットや端末所有者以外からのメッセージです。</string>
+    <string name="origin_access_origin_read_only">読み取り専用実行</string>
+    <string name="origin_access_origin_read_only_desc">読み取り専用のタスクと条件チェックです。</string>
+    <string name="origin_access_cap_normal_tasks">通常タスク</string>
+    <string name="origin_access_cap_phone_control">端末操作</string>
+    <string name="origin_access_cap_settings_read">設定の読み取り</string>
+    <string name="origin_access_cap_settings_write">設定の変更</string>
+    <string name="origin_access_cap_diagnostics_read">診断情報の読み取り</string>
+    <string name="origin_access_cap_file_access">ファイルアクセス</string>
+    <string name="origin_access_hard_limits_title">恒久的な安全制限</string>
+    <string name="origin_access_limit_safety">リモートでの自律モードや root コマンドは禁止されています</string>
+    <string name="origin_access_limit_confirm">破壊的な変更はアプリ内での確認が必須です</string>
+    <string name="origin_access_limit_secrets">シークレットは読み取り時に伏せられ、ログには一切記録されません</string>
+    <string name="origin_access_limit_token">受信 MCP は常にトークン認証を必須とします</string>
+    <string name="origin_access_limit_owner_only">これらの切り替えはアプリ内またはローカルの所有者チャットからのみ変更できます</string>
+    <string name="origin_access_reset">デフォルトに戻す</string>
+</resources>

@@ -31,7 +31,13 @@ object MikaLog {
     internal var clock: () -> Long = System::currentTimeMillis
     /** 原样转给 logcat;电脑上跑单测时 android.util.Log 不可用,吞掉。 */
     internal var logcat: (level: Char, tag: String, msg: String, tr: Throwable?) -> Unit = { level, tag, msg, tr ->
-        runCatching { if (level == 'E') Log.e(tag, msg, tr) else Log.w(tag, msg, tr) }
+        runCatching {
+            when (level) {
+                'E' -> Log.e(tag, msg, tr)
+                'W' -> Log.w(tag, msg, tr)
+                else -> Log.i(tag, msg, tr)
+            }
+        }
     }
 
     /** 进程起来时调一次:定下目录,把上一个进程的 recent.log 留成 previous.log。 */
@@ -44,6 +50,8 @@ object MikaLog {
             if (recent.isFile) recent.renameTo(File(d, PREVIOUS).also { it.delete() })
         }
     }
+
+    fun i(tag: String, msg: String) = add('I', tag, msg, null)
 
     fun w(tag: String, msg: String, tr: Throwable? = null) = add('W', tag, msg, tr)
 

@@ -320,6 +320,7 @@ fun SettingsScreen(
             onOpenProactive = { page = SettingsPage.Proactive },
             readNotices = remember { (context.applicationContext as com.wangzan101.mika.MikaApp).proactive.enabled }.collectAsState().value,
             computerAccess = mcpOn, connectedAis = mcpClients.size + mcpTokenClients.size, onOpenComputerAccess = { page = SettingsPage.ComputerAccess },
+            onOpenOriginAccess = { page = SettingsPage.OriginAccess },
             mcpServersCount = mcpServerList?.size, onOpenMcpServers = { page = SettingsPage.McpServers },
             memorySummary = rememberMemorySummary(remember { MemoryRuntime.of(context) }).value,
             onOpenMemory = onOpenMemory, onOpenSkills = onOpenSkills,
@@ -339,6 +340,7 @@ fun SettingsScreen(
             pluginsCount = pluginRecords.size, onOpenPlugins = { page = SettingsPage.Plugins },
             showRoot = rootState.suPresent, rootCommands = rootState.commands, onOpenRoot = { page = SettingsPage.Root },
             showDeveloper = showDeveloper, onOpenDeveloper = { page = SettingsPage.Developer },
+            onOpenConfigAudit = { page = SettingsPage.ConfigAudit },
             onBack = back,
             scrollState = pageScrolls.of(SettingsPage.Advanced),
         )
@@ -447,6 +449,7 @@ fun SettingsScreen(
         SettingsPage.Sandbox -> SandboxScreen(onBack = back)
         SettingsPage.SelfCheck -> SelfCheckScreen(status, onBack = back)
         SettingsPage.ComputerAccess -> McpScreen(mcp, onBack = back, onOpenConversation = onOpenConversation)
+        SettingsPage.OriginAccess -> OriginAccessScreen(onBack = back)
         SettingsPage.McpServers -> mcpServers?.let { McpServersScreen(it, onBack = back) }
         SettingsPage.Root -> RootScreen(helperRow = status.sdkInt >= Prerequisites.MIN_SDK, onBack = back)
         SettingsPage.Developer -> DeveloperOptionsScreen(
@@ -473,6 +476,7 @@ fun SettingsScreen(
             onOpenPermission = { openPermission(SettingsPage.Proactive, it) })
         SettingsPage.ProactiveDiag -> com.wangzan101.mika.proactive.ui.ProactiveDiagScreen(onBack = back)
         SettingsPage.Backup -> BackupScreen(onBack = back)
+        SettingsPage.ConfigAudit -> ConfigAuditScreen(onBack = back, scrollState = pageScrolls.of(SettingsPage.ConfigAudit))
     }
     }
     }
@@ -546,6 +550,7 @@ internal fun SettingsContent(
     /** 经授权接入的 AI 有几个:开着、有的时候行尾写它,否则写开没开。 */
     connectedAis: Int = 0,
     onOpenComputerAccess: () -> Unit = {},
+    onOpenOriginAccess: () -> Unit = {},
     /** 加了几个 MCP 服务器;为空时不显示这一行。在「能力」里。 */
     mcpServersCount: Int? = null,
     onOpenMcpServers: () -> Unit = {},
@@ -643,6 +648,9 @@ internal fun SettingsContent(
                     RowChevron()
                 }
             }
+            ListRow(MikaIcons.Shield, stringResource(R.string.origin_access_title), onClick = onOpenOriginAccess) {
+                RowChevron()
+            }
         }
 
         // Mika 是谁、记得什么:人格(行尾是现在在用的,主界面上没有别的地方显示它)、记忆
@@ -723,6 +731,7 @@ fun AdvancedSettingsContent(
     onOpenRoot: () -> Unit = {},
     showDeveloper: Boolean = false,
     onOpenDeveloper: () -> Unit = {},
+    onOpenConfigAudit: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
 ) {
     PageScaffold(stringResource(R.string.settings_advanced), onBack, scrollState = scrollState) {
@@ -760,6 +769,9 @@ fun AdvancedSettingsContent(
             }
             if (showDeveloper) {
                 ListRow(MikaIcons.Code, stringResource(R.string.settings_developer), first = take(), onClick = onOpenDeveloper) { RowChevron() }
+            }
+            ListRow(MikaIcons.Clock, stringResource(R.string.config_audit_title), stringResource(R.string.config_audit_row_sub), first = take(), onClick = onOpenConfigAudit) {
+                RowChevron()
             }
         }
     }

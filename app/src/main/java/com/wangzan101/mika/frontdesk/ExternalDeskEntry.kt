@@ -26,6 +26,9 @@ import com.wangzan101.mika.core.remote.ClientHolds
 import com.wangzan101.mika.core.remote.ExternalDesk
 import com.wangzan101.mika.core.remote.RemoteUploads
 import com.wangzan101.mika.core.remote.Upload
+import com.wangzan101.mika.core.run.Attendance
+import com.wangzan101.mika.core.run.RunOrigin
+import com.wangzan101.mika.core.run.RunProvenance
 import com.wangzan101.mika.core.workspace.runSuspendCatching
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.i18n.tr
@@ -104,14 +107,20 @@ class ExternalDeskEntry(
         val startedAt = System.currentTimeMillis()
         val write = if (brain != null) {
             writes.launch(scope, caller.key, id, runId) {
-                line.queue.withLock { line.reply(brain, text, runId, startedAt, object : DeskTurnSink {}, via = caller.label) }
+                line.queue.withLock {
+                    line.reply(brain, text, runId, startedAt, object : DeskTurnSink {}, via = caller.label, provenance = EXTERNAL_PROVENANCE)
+                }
             }
         } else {
             // 带附件的一句和 Mika 里一样不经前台模型,直接派成一件新任务;文件先放进这段对话,再复制进那件任务
             val files = withContext(Dispatchers.IO) { importUploads(id, attachments) }
             val goal = ChatReduce.withAttachments(text, files)
             writes.launch(scope, caller.key, id, runId) {
-                val (tasks, failure) = line.dispatchFiles(line.remember(text), text.ifBlank { files.first().first.substringAfterLast('/') }) { child ->
+                val (tasks, failure) = line.dispatchFiles(
+                    line.remember(text),
+                    text.ifBlank { files.first().first.substringAfterLast('/') },
+                    provenance = EXTERNAL_PROVENANCE,
+                ) { child ->
                     copyInto(id, child, files)?.let { ChatReduce.withAttachments(text, it) }
                 }
                 line.queue.withLock {
@@ -347,6 +356,7 @@ class ExternalDeskEntry(
 
     private companion object {
         const val TAG = "MikaExternalDesk"
+        val EXTERNAL_PROVENANCE = RunProvenance(RunOrigin.Mcp, Attendance.Reachable)
         const val INBOX = "inbox"
         const val CHUNK = 128 * 1024
         const val LIST_SIZE = 20

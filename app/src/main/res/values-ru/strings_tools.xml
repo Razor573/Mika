@@ -110,4 +110,6 @@
     <string name="tool_task_memory_timeline">Прочитать шаги прошлой задачи</string>
     <string name="tool_task_memory_step">Прочитать шаг прошлой задачи</string>
     <string name="tool_update_directory_description">Обновить описание папки</string>
+    <string name="tool_search_settings">Поиск настроек</string>
+    <string name="tool_get_setting">Прочитать настройку</string>
 </resources>

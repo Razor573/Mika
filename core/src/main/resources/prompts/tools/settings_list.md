@@ -1,3 +1,3 @@
-List Mika's own settings that may be changed: each key, a readable label, the current value and, when the value must be one of a few, the choices. Model, API keys, network access for commands and anything that deletes data are never listed.
+List Mika's settings from the settings registry, optionally filtered by category (models, credentials, mcp, schedules, phone, access, appearance, language, capsule, voice, calls, channels, proactive, memory, personas, search, network, sandbox, plugins, updates, developer).
 
-Call it before settings_set, and only when the user asks to change how Mika behaves ("be faster", "don't mute the apps", "switch to dark mode").
+Returns each setting's ID, name, category, type, sensitivity (normal, sensitive, destructive, read_only), effect timing, and current value. Secrets are never returned—only status such as "set" or "not set". Use settings_search to find a specific setting quickly, and settings_get to read full details before changing it.

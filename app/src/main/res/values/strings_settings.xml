@@ -232,4 +232,17 @@
     <string name="provider_header_invalid_value">Enter a nonempty ASCII value without line breaks.</string>
     <string name="provider_custom_headers_saved">Headers saved</string>
     <string name="provider_custom_headers_failed">Couldn’t save headers. Try again.</string>
+    <string name="config_audit_title">Settings change log</string>
+    <string name="config_audit_row_sub">History of changes Mika made from chat</string>
+    <string name="config_audit_sub">Local record of settings changes requested in chat. Secrets and API keys are never stored here.</string>
+    <string name="config_audit_empty">No settings changes recorded yet.</string>
+    <string name="config_audit_recent">Recent changes · %1$d</string>
+    <string name="config_audit_clear">Clear history</string>
+    <string name="config_audit_clear_title">Clear settings change log?</string>
+    <string name="config_audit_clear_body">This removes the local history of chat configuration changes. Your actual settings are not changed.</string>
+    <string name="config_audit_applied">Applied</string>
+    <string name="config_audit_confirmed">Confirmed</string>
+    <string name="config_audit_denied">Cancelled</string>
+    <string name="config_audit_blocked">Blocked</string>
+    <string name="config_audit_rejected">Invalid</string>
 </resources>

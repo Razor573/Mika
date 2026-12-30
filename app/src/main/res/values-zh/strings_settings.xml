@@ -214,4 +214,17 @@
     <string name="provider_header_invalid_value">请填写非空的 ASCII 值，不能换行。</string>
     <string name="provider_custom_headers_saved">请求头已保存</string>
     <string name="provider_custom_headers_failed">请求头保存失败，请重试。</string>
+    <string name="config_audit_title">设置变更记录</string>
+    <string name="config_audit_row_sub">Mika 在对话里修改设置的历史</string>
+    <string name="config_audit_sub">本地记录你在对话里让 Mika 修改的设置。API Key 与密钥绝不会记在这里。</string>
+    <string name="config_audit_empty">还没有设置变更记录。</string>
+    <string name="config_audit_recent">最近变更 · %1$d</string>
+    <string name="config_audit_clear">清空记录</string>
+    <string name="config_audit_clear_title">清空设置变更记录？</string>
+    <string name="config_audit_clear_body">这只会删掉本地变更历史，不会改动你现在的各项设置。</string>
+    <string name="config_audit_applied">已生效</string>
+    <string name="config_audit_confirmed">已确认</string>
+    <string name="config_audit_denied">已取消</string>
+    <string name="config_audit_blocked">已拦截</string>
+    <string name="config_audit_rejected">无效</string>
 </resources>

@@ -1,6 +1,9 @@
 package com.wangzan101.mika.task
 
 import com.wangzan101.mika.core.miniapp.PageValues
+import com.wangzan101.mika.core.run.Attendance
+import com.wangzan101.mika.core.run.RunOrigin
+import com.wangzan101.mika.core.run.RunProvenance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -24,5 +27,21 @@ class TaskServiceBriefTest {
         assertEquals("查 牛奶", TaskService.startExtras(asked, "c1", null, brief = asked).toMap()[TaskService.EXTRA_GOAL])
         assertEquals("查 牛奶", TaskService.startExtras(asked, "c1", null, brief = asked).toMap()[TaskService.EXTRA_BRIEF])
         assertEquals(asked, TaskService.startExtras(asked, "c1", null, null, fromPage = true).toMap()[TaskService.EXTRA_GOAL])
+    }
+
+    @Test fun startExtrasPropagatesNonDefaultProvenance() {
+        val defaultExtras = TaskService.startExtras("g", "c1", null, null).toMap()
+        assertFalse(TaskService.EXTRA_ORIGIN in defaultExtras)
+        assertFalse(TaskService.EXTRA_ATTENDANCE in defaultExtras)
+
+        val mcpExtras = TaskService.startExtras(
+            "g",
+            "c1",
+            null,
+            null,
+            provenance = RunProvenance(RunOrigin.Mcp, Attendance.Reachable),
+        ).toMap()
+        assertEquals(RunOrigin.Mcp.name, mcpExtras[TaskService.EXTRA_ORIGIN])
+        assertEquals(Attendance.Reachable.name, mcpExtras[TaskService.EXTRA_ATTENDANCE])
     }
 }

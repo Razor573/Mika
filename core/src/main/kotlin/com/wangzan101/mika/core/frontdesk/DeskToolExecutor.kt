@@ -4,6 +4,7 @@ import com.wangzan101.mika.core.model.ModelName
 import com.wangzan101.mika.core.net.scalar
 import com.wangzan101.mika.core.agent.QuoteMessage
 import com.wangzan101.mika.core.agent.TaskState
+import com.wangzan101.mika.core.run.RunProvenance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.add
@@ -42,8 +43,8 @@ class DeskToolExecutor(
     /** 查重和登记要连着做,否则同一句话并发派两次会都派出去。 */
     private val dispatching = Mutex()
 
-    suspend fun execute(name: String, args: JsonObject): JsonObject = when (name) {
-        DeskTools.DISPATCH -> dispatch(args)
+    suspend fun execute(name: String, args: JsonObject, provenance: RunProvenance = RunProvenance()): JsonObject = when (name) {
+        DeskTools.DISPATCH -> dispatch(args, provenance)
         DeskTools.ADD -> withVerifiedTask(args) { id, words ->
             val passed = withResult(words, args)
             withResultStatus(accepted(tasks.steer(id, passed.first)), passed.second)
@@ -86,7 +87,7 @@ class DeskToolExecutor(
     private fun withResultStatus(result: JsonObject, passed: String?): JsonObject =
         if (passed == null) result else JsonObject(result + (DeskTools.RESULT_OF to JsonPrimitive(passed)))
 
-    private suspend fun dispatch(args: JsonObject): JsonObject {
+    private suspend fun dispatch(args: JsonObject, provenance: RunProvenance): JsonObject {
         val fragment = args.scalar("words").orEmpty()
         val words = verifiedWords(args) ?: return wordsRejected()
         val note = args.scalar("note").orEmpty()
@@ -100,8 +101,13 @@ class DeskToolExecutor(
                 return@withLock buildJsonObject { put("status", "already_dispatched"); put("task_id", it.taskId) }
             }
             val passed = withResult(words, args)
+            val resultRef = args.scalar(DeskTools.RESULT_OF)?.trim()?.takeIf { passed.second == "attached" }
             val outcome = try {
-                tasks.dispatch(passed.first, note, conversationId, resultOf = args.scalar(DeskTools.RESULT_OF)?.trim()?.takeIf { passed.second == "attached" })
+                if (provenance == RunProvenance()) {
+                    tasks.dispatch(passed.first, note, conversationId, resultOf = resultRef)
+                } else {
+                    tasks.dispatch(passed.first, note, conversationId, resultOf = resultRef, provenance = provenance)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -126,10 +132,19 @@ class DeskToolExecutor(
      * 不空时照样要过核对(只有文件、没写话时交给后台的只有代码写的文件行);[prepare] 见 [DeskTaskPort.dispatchWithFiles]。
      * 结果和 dispatch_task 同形。不查重:每次带的文件不同。放文件期间不占派单的锁,前台照样能派别的。
      */
-    suspend fun dispatchWithFiles(typed: String, title: String, prepare: suspend (child: String) -> String?): JsonObject {
+    suspend fun dispatchWithFiles(
+        typed: String,
+        title: String,
+        provenance: RunProvenance = RunProvenance(),
+        prepare: suspend (child: String) -> String?,
+    ): JsonObject {
         val words = if (typed.isBlank()) typed else this.words.said(typed) ?: return wordsRejected()
         val outcome = try {
-            tasks.dispatchWithFiles(conversationId, prepare)
+            if (provenance == RunProvenance()) {
+                tasks.dispatchWithFiles(conversationId, prepare)
+            } else {
+                tasks.dispatchWithFiles(conversationId, provenance, prepare)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

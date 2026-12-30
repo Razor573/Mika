@@ -214,4 +214,17 @@
     <string name="provider_header_invalid_value">줄바꿈 없이 비어 있지 않은 ASCII 값을 입력하세요.</string>
     <string name="provider_custom_headers_saved">헤더를 저장했습니다</string>
     <string name="provider_custom_headers_failed">헤더를 저장하지 못했습니다. 다시 시도하세요.</string>
+    <string name="config_audit_title">설정 변경 기록</string>
+    <string name="config_audit_row_sub">채팅에서 Mika가 변경한 설정 기록</string>
+    <string name="config_audit_sub">채팅에서 요청한 설정 변경의 로컬 기록입니다. API 키와 비밀 값은 저장되지 않습니다.</string>
+    <string name="config_audit_empty">기록된 설정 변경이 아직 없습니다.</string>
+    <string name="config_audit_recent">최근 변경 · %1$d</string>
+    <string name="config_audit_clear">기록 지우기</string>
+    <string name="config_audit_clear_title">설정 변경 기록을 지울까요?</string>
+    <string name="config_audit_clear_body">로컬 설정 변경 기록만 삭제되며 현재 설정은 바뀌지 않습니다.</string>
+    <string name="config_audit_applied">적용됨</string>
+    <string name="config_audit_confirmed">확인됨</string>
+    <string name="config_audit_denied">취소됨</string>
+    <string name="config_audit_blocked">차단됨</string>
+    <string name="config_audit_rejected">잘못됨</string>
 </resources>

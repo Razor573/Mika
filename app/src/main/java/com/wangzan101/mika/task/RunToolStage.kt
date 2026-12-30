@@ -18,6 +18,24 @@ import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.run.RunSpec
+import com.wangzan101.mika.core.screen.uistate.ActionResult
+import com.wangzan101.mika.core.screen.uistate.AppCopy
+import com.wangzan101.mika.core.screen.uistate.AppWait
+import com.wangzan101.mika.core.screen.uistate.KeyModifier
+import com.wangzan101.mika.core.screen.uistate.ScreenCheck
+import com.wangzan101.mika.core.screen.uistate.ScreenEvent
+import com.wangzan101.mika.core.screen.uistate.ScreenPort
+import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
+import com.wangzan101.mika.core.screen.uistate.SystemAction
+import com.wangzan101.mika.core.screen.uistate.SystemActionResult
+import com.wangzan101.mika.core.screen.uistate.SystemCommandResult
+import com.wangzan101.mika.core.screen.uistate.VisibleTextLine
+import com.wangzan101.mika.core.screen.uistate.WheelOutcome
+import com.wangzan101.mika.core.screen.visual.FrameGrid
+import com.wangzan101.mika.core.self.EffectiveOriginAccess
+import com.wangzan101.mika.core.self.OriginAccessPolicy
+import com.wangzan101.mika.core.self.ReadOnlySelfConfig
+import com.wangzan101.mika.settings.OriginAccessStore
 import com.wangzan101.mika.channel.AndroidChannelOwnerPort
 import com.wangzan101.mika.core.run.ChildAgentRunner
 import com.wangzan101.mika.core.screen.vision.VisionService
@@ -44,6 +62,94 @@ internal fun allowsDeviceFiles(runSpec: RunSpec): Boolean {
 
 internal fun allowsFolderGrants(status: SandboxStatus, runSpec: RunSpec) =
     status !is SandboxStatus.Unsupported && allowsDeviceFiles(runSpec)
+
+/** Resolve effective per-origin capability grants and denials for a run. */
+internal fun resolveOriginAccess(
+    runSpec: RunSpec,
+    conditionCheck: Boolean,
+    policy: OriginAccessPolicy = OriginAccessPolicy(),
+): EffectiveOriginAccess = policy.resolve(runSpec, conditionCheck)
+
+/** Owner-only by default; non-owner origins receive selfConfig only when enabled in [OriginAccessPolicy]. */
+internal fun allowsSelfConfig(
+    runSpec: RunSpec,
+    conditionCheck: Boolean,
+    policy: OriginAccessPolicy = OriginAccessPolicy(),
+): Boolean {
+    val access = policy.resolve(runSpec, conditionCheck)
+    return access.settingsRead || access.settingsWrite
+}
+
+/** Wraps [ScreenPort] to allow read-only inspection while blocking phone mutation/control actions. */
+private class ReadOnlyPhoneScreenPort(private val delegate: ScreenPort) : ScreenPort {
+    private val blocked = ActionResult.Failed(
+        reason = "phone_control_disabled",
+        hint = "Phone control is disabled for this origin in Origin access settings.",
+    )
+
+    override val appAccess get() = delegate.appAccess
+    override suspend fun checkAppAccess() = delegate.checkAppAccess()
+    override suspend fun ensureDisplay(): ActionResult = delegate.ensureDisplay()
+    override suspend fun snapshot(): ScreenSnapshot = delegate.snapshot()
+    override suspend fun peek(): ScreenSnapshot = delegate.peek()
+    override suspend fun screenshotPng(): ByteArray? = delegate.screenshotPng()
+    override suspend fun readVisibleText(): List<VisibleTextLine>? = delegate.readVisibleText()
+    override suspend fun uiRevision(): Long? = delegate.uiRevision()
+    override suspend fun waitStable(timeoutMs: Long): Boolean = delegate.waitStable(timeoutMs)
+    override suspend fun awaitChange(timeoutMs: Long): Boolean = delegate.awaitChange(timeoutMs)
+    override suspend fun waitFor(condition: String, value: String?, timeoutMs: Long): Boolean =
+        delegate.waitFor(condition, value, timeoutMs)
+    override suspend fun nextEvent(kind: String, packageName: String?, timeoutMs: Long): ScreenEvent? =
+        delegate.nextEvent(kind, packageName, timeoutMs)
+    override suspend fun watchEvents(kind: String, packageName: String?, durationMs: Long, maxEvents: Int): List<ScreenEvent> =
+        delegate.watchEvents(kind, packageName, durationMs, maxEvents)
+    override suspend fun listApps(): List<Pair<String, String>> = delegate.listApps()
+    override suspend fun otherProfiles(): Map<String, List<String>> = delegate.otherProfiles()
+    override suspend fun appCopies(): List<AppCopy> = delegate.appCopies()
+    override suspend fun checkScreen(): ScreenCheck? = delegate.checkScreen()
+    override suspend fun isProtected(): Boolean = delegate.isProtected()
+    override fun uiChanges(): kotlinx.coroutines.flow.Flow<Unit> = delegate.uiChanges()
+    override suspend fun frameGrid(): FrameGrid? = delegate.frameGrid()
+
+    override suspend fun tapRef(ref: String, snapshotId: String): ActionResult = blocked
+    override suspend fun tapXY(x: Int, y: Int): ActionResult = blocked
+    override suspend fun doubleTapRef(ref: String, snapshotId: String): ActionResult = blocked
+    override suspend fun doubleTapXY(x: Int, y: Int): ActionResult = blocked
+    override suspend fun longPressRef(ref: String, snapshotId: String, holdMs: Long): ActionResult = blocked
+    override suspend fun longPressXY(x: Int, y: Int, holdMs: Long): ActionResult = blocked
+    override suspend fun typeText(ref: String?, snapshotId: String?, text: String): ActionResult = blocked
+    override suspend fun clearText(ref: String?, snapshotId: String?): ActionResult = blocked
+    override suspend fun typeAt(x: Int, y: Int, text: String): ActionResult = blocked
+    override suspend fun clearAt(x: Int, y: Int): ActionResult = blocked
+    override suspend fun scroll(ref: String?, snapshotId: String?, down: Boolean): ActionResult = blocked
+    override suspend fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long): ActionResult = blocked
+    override suspend fun idleScroll(fraction: Double): Boolean = false
+    override suspend fun gesture(paths: List<List<Pair<Int, Int>>>, durationMs: Long): ActionResult = blocked
+    override suspend fun back(): ActionResult = blocked
+    override suspend fun pressKey(keyCode: Int): ActionResult = blocked
+    override suspend fun pressChord(modifiers: Set<KeyModifier>, keyCode: Int): ActionResult = blocked
+    override suspend fun openApp(packageName: String, cold: Boolean): ActionResult = blocked
+    override suspend fun openAppCopy(packageName: String, userId: Int, cold: Boolean): ActionResult = blocked
+    override suspend fun awaitAppFree(packageName: String, userId: Int?, timeoutMs: Long): AppWait = AppWait.Unsupported
+    override suspend fun openLink(action: String?, uri: String?, packageName: String?): ActionResult = blocked
+    override suspend fun shareText(packageName: String, text: String): ActionResult = blocked
+    override val canShareAudio: Boolean = false
+    override suspend fun shareAudio(packageName: String, path: String, text: String?): ActionResult = blocked
+    override val canShareImage: Boolean = false
+    override suspend fun shareImage(packageName: String, path: String, text: String?): ActionResult = blocked
+    override val canShareVideo: Boolean = false
+    override suspend fun shareVideo(packageName: String, path: String, text: String?): ActionResult = blocked
+    override suspend fun systemAction(action: SystemAction): SystemActionResult = SystemActionResult(blocked)
+    override suspend fun bulkCalendarInsert(events: List<SystemAction.AddCalendarEvent>): SystemActionResult =
+        SystemActionResult(blocked)
+    override suspend fun setWheel(ref: String, snapshotId: String, value: String): WheelOutcome =
+        WheelOutcome(false, null, null, 0, "none", error = "phone_control_disabled")
+    override suspend fun systemCommand(command: String): SystemCommandResult? = null
+    override suspend fun takeUserApp(): ActionResult = blocked
+    override suspend fun presentToUser(): ActionResult = blocked
+    override suspend fun clickSkip(key: Int): Boolean = false
+    override suspend fun tapSkip(x: Int, y: Int): Boolean = false
+}
 
 // 运行装配:工具分发器
 internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: RunPhone, mem: RunMemory, rec: RunRecord, pr: RunPrompt, web: LazyWebPort?): RunTools {
@@ -87,6 +193,15 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     }
     // 各来源能拿到哪些能力统一查 OriginCapabilities;下面只再叠加本次运行的条件
     val allowed = OriginCapabilities.of(provenance)
+    val originAccess = resolveOriginAccess(runSpec, conditionCheck, OriginAccessStore.get(service).policy())
+    originAccess.origin?.let { origin ->
+        MikaLog.i(
+            "OriginAccess",
+            "origin=${origin.id} granted=${originAccess.grants.joinToString(",") { it.id }} denied=${originAccess.denials.joinToString(",") { it.id }}",
+        )
+    }
+    val phoneAllowed = originAccess.isOwner || originAccess.phoneControl
+    val effectivePhone = if (phoneAllowed) accessedPhone else ReadOnlyPhoneScreenPort(accessedPhone)
     // 询问 / 自主:电脑交来的、对话里有通知提醒(别人写的字)的任务不管开关,照样先问;
     // 评测给了自动回答确认的,是在测确认关卡,也按询问跑
     val evalAsks = env.evalHooks.autoDecideConfirmation != null
@@ -120,7 +235,7 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
                 WebStack.childPort(service, childSpec.id.value, metrics.widthPixels, metrics.heightPixels,
                     metrics.densityDpi, childResources, env.evalHooks.webAssetLoaders)
             } else web
-            val childTools = toolDispatcher(accessedPhone, model.capabilities.vision,
+            val childTools = toolDispatcher(effectivePhone, model.capabilities.vision,
                 web = childWeb, webPacing = { pace.pagePacing() }, webPlacePace = { PlacePace.of(catalog.sitePace(it)) },
                 webIdleScroll = { IdleScroll(Random.Default) },
                 appPacing = { pace.appPacing() }, appTempo = { pace.of(it).tempo }, appCapped = { pace.capped(it) }, appIdleScroll = { IdleScroll(Random.Default) },
@@ -153,13 +268,28 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
             resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
     } else null
-    val folders = if (allowsFolderGrants(sandbox.status(), runSpec)) sandbox.folderFiles as? GrantedFolderFiles else null
+    val allowDeviceFiles = if (originAccess.origin != null) {
+        originAccess.fileAccess && allowed.deviceImports && !runSpec.readOnly
+    } else {
+        allowsDeviceFiles(runSpec)
+    }
+    val folders = if (allowDeviceFiles && sandbox.status() !is SandboxStatus.Unsupported) {
+        sandbox.folderFiles as? GrantedFolderFiles
+    } else null
     // 相册里找到的文件复制进工作区:读媒体同一项权限,定时、渠道任务也能用
     val mediaImports = deviceImports ?: if (!runSpec.readOnly) {
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
             resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
     } else null
-    val tools = toolDispatcher(accessedPhone, model.capabilities.vision, catalog, recordFrames = true,
+    val fullSelfConfig = if (originAccess.settingsWrite || originAccess.settingsRead) {
+        com.wangzan101.mika.settings.SelfConfigImpl.full(service, key)
+    } else null
+    val ownerSelfConfig = when {
+        originAccess.settingsWrite -> fullSelfConfig
+        originAccess.settingsRead -> fullSelfConfig?.let { ReadOnlySelfConfig(it) }
+        else -> null
+    }
+    val tools = toolDispatcher(effectivePhone, model.capabilities.vision, catalog, recordFrames = true,
         vision = visionService,
         phoneData = (service.application as MikaApp).phoneData.takeIf { !conditionCheck },
         mediaImporter = mediaImports?.takeIf { !conditionCheck }?.let { imports ->
@@ -172,10 +302,10 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
             }
         },
         phoneCalls = (service.application as MikaApp).callPort.takeIf {
-            !conditionCheck && (service.application as MikaApp).calls.settings.state.value.enabled
+            !conditionCheck && phoneAllowed && (service.application as MikaApp).calls.settings.state.value.enabled
         },
-        // settings_list、settings_set 一直给;能改的只有 SelfConfigImpl 列出的几项可逆偏好
-        selfConfig = com.wangzan101.mika.settings.SelfConfigImpl(FeatureFlags.get(service)),
+        // Settings registry gated by OriginAccessPolicy.
+        selfConfig = ownerSelfConfig,
         stableRefs = true, inlineScreen = true,
         adaptiveVision = true,
         deepLinks = speed.deepLinks, memory = memory, profile = if (memory != null) memoryRuntime.profile() else null,
@@ -196,7 +326,7 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         workspacePath = web?.let { { p: String -> sandbox.uploadCheck(workspaceKey, p) } },
         // 同项目对话共用 p:<projectId>,其余按对话隔离
         sandbox = sandbox, workspace = { workspaceKey.wire },
-        deviceFiles = deviceImports?.takeIf { allowsDeviceFiles(runSpec) }?.let { imports ->
+        deviceFiles = deviceImports?.takeIf { allowDeviceFiles }?.let { imports ->
             AndroidDeviceFiles(phoneServices.hub, com.wangzan101.mika.settings.DeviceDirectoryStore.get(service), imports, folders)
         },
         audio = audioPort,

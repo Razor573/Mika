@@ -223,4 +223,17 @@
     <string name="provider_header_invalid_value">Введите непустое значение ASCII без переноса строк.</string>
     <string name="provider_custom_headers_saved">Заголовки сохранены</string>
     <string name="provider_custom_headers_failed">Не удалось сохранить заголовки. Повторите попытку.</string>
+    <string name="config_audit_title">Журнал изменений настроек</string>
+    <string name="config_audit_row_sub">История настроек, изменённых Mika через чат</string>
+    <string name="config_audit_sub">Локальная история изменений настроек из чата. API-ключи и секреты здесь никогда не сохраняются.</string>
+    <string name="config_audit_empty">Изменения настроек ещё не записаны.</string>
+    <string name="config_audit_recent">Недавние изменения · %1$d</string>
+    <string name="config_audit_clear">Очистить историю</string>
+    <string name="config_audit_clear_title">Очистить журнал изменений?</string>
+    <string name="config_audit_clear_body">Будет удалена только локальная история. Текущие настройки останутся без изменений.</string>
+    <string name="config_audit_applied">Применено</string>
+    <string name="config_audit_confirmed">Подтверждено</string>
+    <string name="config_audit_denied">Отменено</string>
+    <string name="config_audit_blocked">Заблокировано</string>
+    <string name="config_audit_rejected">Неверно</string>
 </resources>

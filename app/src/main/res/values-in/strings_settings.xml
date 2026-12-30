@@ -214,4 +214,17 @@
     <string name="provider_header_invalid_value">Masukkan nilai ASCII yang tidak kosong tanpa baris baru.</string>
     <string name="provider_custom_headers_saved">Header disimpan</string>
     <string name="provider_custom_headers_failed">Gagal menyimpan header. Coba lagi.</string>
+    <string name="config_audit_title">Riwayat perubahan pengaturan</string>
+    <string name="config_audit_row_sub">Riwayat pengaturan yang diubah Mika dari obrolan</string>
+    <string name="config_audit_sub">Catatan lokal perubahan pengaturan yang diminta di obrolan. Kunci API dan rahasia tidak pernah disimpan di sini.</string>
+    <string name="config_audit_empty">Belum ada perubahan pengaturan yang dicatat.</string>
+    <string name="config_audit_recent">Perubahan terbaru · %1$d</string>
+    <string name="config_audit_clear">Hapus riwayat</string>
+    <string name="config_audit_clear_title">Hapus riwayat perubahan pengaturan?</string>
+    <string name="config_audit_clear_body">Ini hanya menghapus riwayat lokal. Pengaturan Anda saat ini tidak berubah.</string>
+    <string name="config_audit_applied">Diterapkan</string>
+    <string name="config_audit_confirmed">Dikonfirmasi</string>
+    <string name="config_audit_denied">Dibatalkan</string>
+    <string name="config_audit_blocked">Diblokir</string>
+    <string name="config_audit_rejected">Tidak valid</string>
 </resources>

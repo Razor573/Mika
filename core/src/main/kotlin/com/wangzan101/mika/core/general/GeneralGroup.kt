@@ -8,6 +8,7 @@ internal object GeneralGroup {
         Wait, ViewPastScreens, ViewUserScreen, AskUser, RequestConfirmation, HandToUser, HandleObstacle, EndNotDone,
         KnowledgeSearch, KnowledgeRead, SkillSearch, SkillRead, SkillSave, SkillImportTool, MemorySearch, MemorySave, MemoryEdit, ProfileEdit, HistoryRead, NoticesRead, WebSearchTool, WebFetchTool, ScheduleTask, SpawnAgent,
         TaskMemorySearch, TaskMemoryTimeline, TaskMemoryStepRead,
-        com.wangzan101.mika.core.self.SettingsList, com.wangzan101.mika.core.self.SettingsSet,
+        com.wangzan101.mika.core.self.SettingsList, com.wangzan101.mika.core.self.SettingsSearch,
+        com.wangzan101.mika.core.self.SettingsGet, com.wangzan101.mika.core.self.SettingsSet,
     ) + com.wangzan101.mika.core.self.SelfGroup.tools
 }

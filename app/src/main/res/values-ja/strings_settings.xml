@@ -214,4 +214,17 @@
     <string name="provider_header_invalid_value">改行を含まない空でない ASCII 値を入力してください。</string>
     <string name="provider_custom_headers_saved">ヘッダーを保存しました</string>
     <string name="provider_custom_headers_failed">ヘッダーを保存できませんでした。もう一度お試しください。</string>
+    <string name="config_audit_title">設定変更履歴</string>
+    <string name="config_audit_row_sub">チャットから Mika が変更した設定の履歴</string>
+    <string name="config_audit_sub">チャットで依頼された設定変更のローカル履歴です。API キーや秘密情報は記録されません。</string>
+    <string name="config_audit_empty">設定変更履歴はまだありません。</string>
+    <string name="config_audit_recent">最近の変更 · %1$d</string>
+    <string name="config_audit_clear">履歴を消去</string>
+    <string name="config_audit_clear_title">設定変更履歴を消去しますか？</string>
+    <string name="config_audit_clear_body">チャット設定変更のローカル履歴を削除します。現在の設定値は変わりません。</string>
+    <string name="config_audit_applied">適用済み</string>
+    <string name="config_audit_confirmed">確認済み</string>
+    <string name="config_audit_denied">キャンセル</string>
+    <string name="config_audit_blocked">ブロック</string>
+    <string name="config_audit_rejected">無効</string>
 </resources>
