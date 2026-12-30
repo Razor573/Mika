@@ -231,4 +231,19 @@
     <string name="settings_connections_access">连接与访问</string>
     <string name="settings_personalization">个性化</string>
     <string name="settings_data_maintenance">数据与维护</string>
+    <string name="local_models_title">本地模型</string>
+    <string name="local_models_folder_title">共享模型文件夹</string>
+    <string name="local_models_folder_pick">选择</string>
+    <string name="local_models_import">导入模型文件</string>
+    <string name="local_models_stt_group">离线语音识别</string>
+    <string name="local_models_llm_group">端侧轻量模型</string>
+    <string name="local_models_download">下载</string>
+    <string name="local_models_pause">暂停</string>
+    <string name="local_models_resume">继续</string>
+    <string name="local_models_delete">删除</string>
+    <string name="local_models_installed">已安装</string>
+    <string name="local_models_weak_phone">低配机友好</string>
+    <string name="local_models_mid_range">中端机型</string>
+    <string name="local_models_flagship">旗舰机型</string>
+    <string name="local_models_verifying">正在校验...</string>
 </resources>

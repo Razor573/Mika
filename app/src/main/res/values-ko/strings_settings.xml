@@ -231,4 +231,19 @@
     <string name="settings_connections_access">연결 및 액세스</string>
     <string name="settings_personalization">개인 설정</string>
     <string name="settings_data_maintenance">데이터 및 관리</string>
+    <string name="local_models_title">로컬 모델</string>
+    <string name="local_models_folder_title">공유 모델 폴더</string>
+    <string name="local_models_folder_pick">선택</string>
+    <string name="local_models_import">모델 파일 가져오기</string>
+    <string name="local_models_stt_group">오프라인 음성 인식</string>
+    <string name="local_models_llm_group">온디바이스 경량 모델</string>
+    <string name="local_models_download">다운로드</string>
+    <string name="local_models_pause">일시정지</string>
+    <string name="local_models_resume">재개</string>
+    <string name="local_models_delete">삭제</string>
+    <string name="local_models_installed">설치됨</string>
+    <string name="local_models_weak_phone">저사양 기기 권장</string>
+    <string name="local_models_mid_range">중급 기기</string>
+    <string name="local_models_flagship">플래그십</string>
+    <string name="local_models_verifying">확인 중...</string>
 </resources>

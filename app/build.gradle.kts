@@ -176,6 +176,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.xz)
+    implementation(libs.commons.compress)
     implementation(libs.commonmark)
     implementation(libs.haze)
     implementation(libs.commonmark.ext.gfm.tables)

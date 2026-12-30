@@ -240,4 +240,19 @@
     <string name="settings_connections_access">Подключения и доступ</string>
     <string name="settings_personalization">Персонализация</string>
     <string name="settings_data_maintenance">Данные и обслуживание</string>
+    <string name="local_models_title">Локальные модели</string>
+    <string name="local_models_folder_title">Общая папка моделей</string>
+    <string name="local_models_folder_pick">Выбрать</string>
+    <string name="local_models_import">Импортировать файл модели</string>
+    <string name="local_models_stt_group">Офлайн-распознавание речи</string>
+    <string name="local_models_llm_group">Лёгкие модели на устройстве</string>
+    <string name="local_models_download">Скачать</string>
+    <string name="local_models_pause">Пауза</string>
+    <string name="local_models_resume">Продолжить</string>
+    <string name="local_models_delete">Удалить</string>
+    <string name="local_models_installed">Установлено</string>
+    <string name="local_models_weak_phone">Для слабых телефонов</string>
+    <string name="local_models_mid_range">Средний класс</string>
+    <string name="local_models_flagship">Флагман</string>
+    <string name="local_models_verifying">Проверка...</string>
 </resources>

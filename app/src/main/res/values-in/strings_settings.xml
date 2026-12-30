@@ -231,4 +231,19 @@
     <string name="settings_connections_access">Koneksi dan akses</string>
     <string name="settings_personalization">Personalisasi</string>
     <string name="settings_data_maintenance">Data dan pemeliharaan</string>
+    <string name="local_models_title">Model lokal</string>
+    <string name="local_models_folder_title">Folder model bersama</string>
+    <string name="local_models_folder_pick">Pilih</string>
+    <string name="local_models_import">Impor file model</string>
+    <string name="local_models_stt_group">Pengenalan suara offline</string>
+    <string name="local_models_llm_group">Model ringan di perangkat</string>
+    <string name="local_models_download">Unduh</string>
+    <string name="local_models_pause">Jeda</string>
+    <string name="local_models_resume">Lanjutkan</string>
+    <string name="local_models_delete">Hapus</string>
+    <string name="local_models_installed">Terpasang</string>
+    <string name="local_models_weak_phone">Ramah ponsel ringan</string>
+    <string name="local_models_mid_range">Kelas menengah</string>
+    <string name="local_models_flagship">Flagship</string>
+    <string name="local_models_verifying">Memverifikasi...</string>
 </resources>

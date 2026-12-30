@@ -231,4 +231,19 @@
     <string name="settings_connections_access">接続とアクセス</string>
     <string name="settings_personalization">カスタマイズ</string>
     <string name="settings_data_maintenance">データとメンテナンス</string>
+    <string name="local_models_title">ローカルモデル</string>
+    <string name="local_models_folder_title">共有モデルフォルダー</string>
+    <string name="local_models_folder_pick">選択</string>
+    <string name="local_models_import">モデルファイルをインポート</string>
+    <string name="local_models_stt_group">オフライン音声認識</string>
+    <string name="local_models_llm_group">オンデバイス軽量モデル</string>
+    <string name="local_models_download">ダウンロード</string>
+    <string name="local_models_pause">一時停止</string>
+    <string name="local_models_resume">再開</string>
+    <string name="local_models_delete">削除</string>
+    <string name="local_models_installed">インストール済み</string>
+    <string name="local_models_weak_phone">軽量端末向け</string>
+    <string name="local_models_mid_range">ミドルレンジ</string>
+    <string name="local_models_flagship">フラッグシップ</string>
+    <string name="local_models_verifying">検証中...</string>
 </resources>

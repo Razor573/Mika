@@ -92,6 +92,7 @@ import com.wangzan101.mika.capsule.ui.CapsuleEntriesScreen
 import com.wangzan101.mika.capsule.ui.CapsuleScreen
 import com.wangzan101.mika.capsule.ui.CapsuleSettingsCopy
 import com.wangzan101.mika.files.ui.DeviceDirectoriesScreen
+import com.wangzan101.mika.localmodel.ui.LocalModelScreen
 import com.wangzan101.mika.mcp.ui.McpScreen
 import com.wangzan101.mika.mcp.ui.McpServersScreen
 import com.wangzan101.mika.memory.ui.Link
@@ -310,6 +311,7 @@ fun SettingsScreen(
             mainModel = roles.main?.let { id -> configs.firstOrNull { it.id == id } }?.let(ProviderConnection::displayName)
                 ?: roles.mainGroup?.let { id -> groups.firstOrNull { it.id == id }?.name },
             onBack = onBack, onProblem = onProblem, onOpenModels = onOpenModels,
+            onOpenLocalModels = { page = SettingsPage.LocalModels },
             onOpenPhoneOps = { page = SettingsPage.PhoneOps },
             permissions = permissionsSummary(status), onOpenPermissions = { page = SettingsPage.Permissions },
             onOpenMessagingChannels = { page = SettingsPage.MessagingChannels },
@@ -477,6 +479,7 @@ fun SettingsScreen(
         SettingsPage.ProactiveDiag -> com.wangzan101.mika.proactive.ui.ProactiveDiagScreen(onBack = back)
         SettingsPage.Backup -> BackupScreen(onBack = back)
         SettingsPage.ConfigAudit -> ConfigAuditScreen(onBack = back, scrollState = pageScrolls.of(SettingsPage.ConfigAudit))
+        SettingsPage.LocalModels -> LocalModelScreen(onBack = back)
     }
     }
     }
@@ -532,6 +535,7 @@ internal fun SettingsContent(
     onBack: () -> Unit,
     onProblem: (Problem) -> Unit,
     onOpenModels: () -> Unit,
+    onOpenLocalModels: () -> Unit = {},
     onOpenPhoneOps: () -> Unit = {},
     /** 「权限」一行右边写的(全部已开启 / 几项要处理);为空时不显示这一行。 */
     permissions: Pair<String, ValueTone>? = null,
@@ -598,6 +602,9 @@ internal fun SettingsContent(
         GroupCard {
             ListRow(MikaIcons.Spark, stringResource(R.string.settings_model), first = true, onClick = onOpenModels) {
                 RowValue(mainModel ?: stringResource(R.string.settings_not_set))
+                RowChevron()
+            }
+            ListRow(MikaIcons.Cube, stringResource(R.string.local_models_title), onClick = onOpenLocalModels) {
                 RowChevron()
             }
             // 网页搜索的入口在「模型」页里(设置搜索照样能直接搜到)

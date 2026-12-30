@@ -44,6 +44,7 @@ internal object SettingsSearchIndex {
         modelRoute("image_model", SettingsModelRoute.Image, R.string.role_image),
         modelRoute("video_model", SettingsModelRoute.Video, R.string.role_video),
         SettingsSearchEntry("web_search", Page(SettingsPage.WebSearch), R.string.web_search_title, listOf(MODEL)),
+        SettingsSearchEntry("local_models", Page(SettingsPage.LocalModels), R.string.local_models_title, listOf(MODEL)),
 
         SettingsSearchEntry("phone_ops", Page(SettingsPage.PhoneOps), R.string.settings_phone_ops, emptyList()),
         SettingsSearchEntry(

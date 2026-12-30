@@ -249,4 +249,19 @@
     <string name="settings_connections_access">Connections and access</string>
     <string name="settings_personalization">Personalization</string>
     <string name="settings_data_maintenance">Data and maintenance</string>
+    <string name="local_models_title">Local models</string>
+    <string name="local_models_folder_title">Shared models folder</string>
+    <string name="local_models_folder_pick">Choose</string>
+    <string name="local_models_import">Import model file</string>
+    <string name="local_models_stt_group">Offline speech recognition</string>
+    <string name="local_models_llm_group">On-device Light models</string>
+    <string name="local_models_download">Download</string>
+    <string name="local_models_pause">Pause</string>
+    <string name="local_models_resume">Resume</string>
+    <string name="local_models_delete">Delete</string>
+    <string name="local_models_installed">Installed</string>
+    <string name="local_models_weak_phone">Weak-phone friendly</string>
+    <string name="local_models_mid_range">Mid-range</string>
+    <string name="local_models_flagship">Flagship</string>
+    <string name="local_models_verifying">Verifying...</string>
 </resources>

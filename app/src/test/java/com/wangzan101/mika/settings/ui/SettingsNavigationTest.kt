@@ -36,7 +36,7 @@ class SettingsNavigationTest {
             SettingsPage.Advanced, SettingsPage.PhoneOps,
             SettingsPage.MessagingChannels, SettingsPage.Capsule,
             SettingsPage.Language, SettingsPage.Recommendations,
-            SettingsPage.Proactive, SettingsPage.Backup, SettingsPage.Permissions,
+            SettingsPage.Proactive, SettingsPage.Backup, SettingsPage.Permissions, SettingsPage.LocalModels,
         )) assertEquals("$page 应返回设置首页", SettingsPage.Home, page.parent())
 
         for (page in listOf(

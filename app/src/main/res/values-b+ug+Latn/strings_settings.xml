@@ -233,4 +233,19 @@
     <string name="settings_connections_access">Ulinish we ziyaret</string>
     <string name="settings_personalization">Xaslashturush</string>
     <string name="settings_data_maintenance">Sanliq melumat we asrash</string>
+    <string name="local_models_title">Yerlik modëllar</string>
+    <string name="local_models_folder_title">Ortaq modël höjjet qisquchi</string>
+    <string name="local_models_folder_pick">Tallash</string>
+    <string name="local_models_import">Modël höjjiti ekirish</string>
+    <string name="local_models_stt_group">Torsiz awaz tonush</string>
+    <string name="local_models_llm_group">Üskünidiki yënik modëllar</string>
+    <string name="local_models_download">Chüshürüsh</string>
+    <string name="local_models_pause">Waqitliq toxtitish</string>
+    <string name="local_models_resume">Dawamlashturush</string>
+    <string name="local_models_delete">Öchürüsh</string>
+    <string name="local_models_installed">Qachilandi</string>
+    <string name="local_models_weak_phone">Töwen seplimige mas</string>
+    <string name="local_models_mid_range">Ottura derijilik</string>
+    <string name="local_models_flagship">Yuqiri derijilik</string>
+    <string name="local_models_verifying">Tekshürüwatidu...</string>
 </resources>

@@ -246,4 +246,19 @@
     <string name="settings_connections_access">الاتصالات والوصول</string>
     <string name="settings_personalization">التخصيص</string>
     <string name="settings_data_maintenance">البيانات والصيانة</string>
+    <string name="local_models_title">النماذج المحلية</string>
+    <string name="local_models_folder_title">مجلد النماذج المشترك</string>
+    <string name="local_models_folder_pick">اختيار</string>
+    <string name="local_models_import">استيراد ملف نموذج</string>
+    <string name="local_models_stt_group">التعرف على الكلام دون إنترنت</string>
+    <string name="local_models_llm_group">النماذج الخفيفة على الجهاز</string>
+    <string name="local_models_download">تنزيل</string>
+    <string name="local_models_pause">إيقاف مؤقت</string>
+    <string name="local_models_resume">استئناف</string>
+    <string name="local_models_delete">حذف</string>
+    <string name="local_models_installed">مثبّت</string>
+    <string name="local_models_weak_phone">مناسب للهواتف الضعيفة</string>
+    <string name="local_models_mid_range">فئة متوسطة</string>
+    <string name="local_models_flagship">فئة رائدة</string>
+    <string name="local_models_verifying">جارٍ التحقق...</string>
 </resources>
