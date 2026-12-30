@@ -11,7 +11,7 @@
     <string name="jev_apply_note">Saqlighandin këyin yëngi wezipidin bashlap küchke ige bolidu.</string>
     <string name="jev_test">Ulinishni sinash</string>
     <string name="jev_test_note">Peqet muqim bir jümle salam ewetilidu, söhbitingiz, ëkraningiz yaki eslimingiz ewetilmeydu.</string>
-    <string name="jev_details">Google aldin belgilimisi Gemini Developer API (generativelanguage.googleapis.com) ni ishlitidu, modëli gemini-decision-1; eng köp 1,000 so\'al, 256K kontëkist. API achquchi bu tëlëfonda shifirlinip saqlinidu. Asasiy modël, resim körüsh modëli we yënik modël yenila ayrim-ayrim seplinidu, bu yerning tesirige uchrimaydu.</string>
+    <string name="jev_details">Google aldin belgilimisi Gemini Developer API (generativelanguage.googleapis.com) ni ishlitidu, modëli gemini-decision-2; eng köp 1,000 so\'al, 256K kontëkist. API achquchi bu tëlëfonda shifirlinip saqlinidu. Asasiy modël, resim körüsh modëli we yënik modël yenila ayrim-ayrim seplinidu, bu yerning tesirige uchrimaydu.</string>
     <string name="jev_test_success">Ulinish muweppeqiyetlik boldi, birikme sinaqta toghra tallandi.</string>
     <string name="jev_test_failed">Sinaq meghlup boldi, ulanma, modël, API Key we torni tekshürüng.</string>
     <string name="jev_saved">Saqlandi, yëngi wezipiler bu tengsheklerni ishlitidu.</string>

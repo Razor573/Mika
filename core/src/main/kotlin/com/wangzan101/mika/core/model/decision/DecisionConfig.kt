@@ -18,7 +18,9 @@ data class DecisionConfig(
 ) {
     companion object {
         const val GOOGLE_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/decisions"
-        const val GOOGLE_MODEL = "gemini-decision-1"
+        const val GOOGLE_MODEL = "gemini-decision-2"
+        const val GOOGLE_LEGACY_MODEL = "gemini-decision-1"
+        val GOOGLE_MODELS: List<String> = listOf(GOOGLE_MODEL, GOOGLE_LEGACY_MODEL)
         const val TYPE_SAFE_ENDPOINT = "https://api.typesafe.ai/v1/systemone"
         const val OPEN_ROUTER_ENDPOINT = "https://openrouter.ai/api/v1/systemone"
         const val ALIYUN_TOKEN_PLAN_ENDPOINT = "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/systemone"
@@ -41,8 +43,13 @@ data class DecisionConfig(
                 url.encodedPath.trimEnd('/').endsWith("/decisions")
         }
 
+        fun isGoogleModel(model: String): Boolean {
+            val trimmed = model.trim()
+            return trimmed == GOOGLE_MODEL || trimmed == GOOGLE_LEGACY_MODEL || trimmed.startsWith("gemini-decision-")
+        }
+
         fun inferredProtocol(endpoint: String, model: String): DecisionProtocol =
-            if (model.trim() == GOOGLE_MODEL || isGoogleEndpoint(endpoint)) {
+            if (isGoogleModel(model) || isGoogleEndpoint(endpoint)) {
                 DecisionProtocol.Google
             } else {
                 DecisionProtocol.SystemOne

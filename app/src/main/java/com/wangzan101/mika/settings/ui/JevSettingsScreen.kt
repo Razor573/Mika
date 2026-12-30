@@ -59,7 +59,12 @@ enum class JevPreset(val endpoint: String?, val model: String?, val protocol: De
     Custom(null, null, null);
 
     companion object {
-        fun of(config: DecisionConfig) = entries.firstOrNull { it.endpoint == config.endpoint && it.model == config.model } ?: Custom
+        fun of(config: DecisionConfig) = entries.firstOrNull {
+            it.endpoint == config.endpoint && (
+                it.model == config.model ||
+                    (it == Google && config.model in DecisionConfig.GOOGLE_MODELS)
+                )
+        } ?: Custom
     }
 }
 
@@ -211,6 +216,22 @@ fun JevSettingsContent(
                     JevPreset.Custom -> stringResource(R.string.preset_custom)
                 }
                 SelectChip(label, preset == p, { if (!busy) onPreset(p) }, Modifier.testTag("jev-preset-${p.name}"))
+            }
+        }
+        if (config.protocol == DecisionProtocol.Google) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DecisionConfig.GOOGLE_MODELS.forEach { modelId ->
+                    SelectChip(
+                        modelId,
+                        config.model.trim() == modelId,
+                        { if (!busy) onConfig(config.copy(model = modelId)) },
+                        Modifier.testTag("jev-google-model-$modelId"),
+                    )
+                }
             }
         }
         val endpointNote = if (config.protocol == DecisionProtocol.Google) R.string.jev_google_endpoint_note else R.string.jev_endpoint_note
