@@ -58,6 +58,8 @@ class AccessibilityRepair(
     /** 用户亲手在系统设置里关掉了 Mika 的服务(要跨进程记着:关掉后 Mika 被杀再起来也不能写回)。 */
     private val userOff: UserOffStore = UserOffStore.InMemory(),
     private val now: () -> Long = System::currentTimeMillis,
+    /** 用户暂停了 Mika 时为 true(读持久化的暂停标记):即使助手状态还没跟上,也不自动打开无障碍。 */
+    private val paused: () -> Boolean = { false },
 ) {
     /** 记「用户亲手关掉了」;App 存在偏好里,测试用内存的。 */
     interface UserOffStore {
@@ -78,23 +80,33 @@ class AccessibilityRepair(
         val service: A11yObservation,
         val helper: BuiltinShellStatus,
         val unlocked: Boolean,
+        val paused: Boolean,
     )
 
     /**
      * 一直看着,直到被取消。修的过程中状态的变化(包括自己去掉又加回)按最新的一份再判断一次。
      * [unlocked] 是开机后用户解锁过没有;没解锁时不修,解锁时它的变化让这里再判断一次。
+     * [pausedState] 是「暂停 Mika」的实时状态:暂停期间不修、也不把暂停关掉的无障碍当成用户亲手关掉;恢复时立刻重新判断。
      */
     suspend fun watch(
         service: StateFlow<A11yObservation>,
         helper: StateFlow<BuiltinShellStatus>,
         unlocked: StateFlow<Boolean> = MutableStateFlow(true),
+        pausedState: StateFlow<Boolean> = MutableStateFlow(false),
     ) {
         var exhausted = false
         var wasEnabled: Boolean? = null
         // 这个进程亲眼看到它从列表里没了(可能是用户在系统设置里关掉的);回到列表才清掉。
         // 没了和断开常常分两次到,要一直记着,不能只看相邻两次
         var removedWhileWatching = false
-        combine(service, helper, unlocked, ::WatchInputs).conflate().collect { (s, h, u) ->
+        combine(service, helper, unlocked, pausedState, ::WatchInputs).conflate().collect { (s, h, u, p) ->
+            if (p || paused() || h == BuiltinShellStatus.Paused) {
+                // 暂停期间无障碍由「暂停 Mika」关掉(或本来就关着):绝不记成用户亲手关掉,也不动已有的 userOff 状态。
+                removedWhileWatching = false
+                wasEnabled = s.enabled
+                exhausted = false
+                return@collect
+            }
             if (wasEnabled == true && !s.enabled) removedWhileWatching = true
             if (s.enabled) removedWhileWatching = false
             wasEnabled = s.enabled
@@ -107,6 +119,13 @@ class AccessibilityRepair(
             try {
                 _phase.value = RepairPhase.Pending
                 delay(GRACE_MS)
+                // 等待期间用户暂停了 Mika:不记成用户亲手关掉,也不写回。
+                if (pausedState.value || paused() || helper.value == BuiltinShellStatus.Paused) {
+                    removedWhileWatching = false
+                    wasEnabled = service.value.enabled
+                    exhausted = false
+                    return@collect
+                }
                 // 之前看到没了、或等的这段时间里没了(先断开、后出列表),过了等待时间还没回来:当亲手关掉,记下来不再写回
                 if ((removedWhileWatching || s.enabled) && !service.value.enabled) {
                     userOff.value = true
@@ -122,7 +141,9 @@ class AccessibilityRepair(
     }
 
     private fun eligible(s: A11yObservation, h: BuiltinShellStatus, unlocked: Boolean) =
-        s.stuck && unlocked &&
+        // 暂停时绝不自动把无障碍打开:暂停本身就关掉了它,自动修好等于把暂停取消了。
+        // 恢复后照常修;修不成时恢复页再请用户去系统设置里打开。
+        !paused() && s.stuck && unlocked && h != BuiltinShellStatus.Paused &&
             (direct() || h == BuiltinShellStatus.Running) && consent().wants(RecoveryCapability.Accessibility) && !userOff.value
 
     private suspend fun repair(
@@ -139,6 +160,7 @@ class AccessibilityRepair(
                 if (!eligible(s, helper.value, unlocked.value)) return Result.Interrupted
             }
             val result = restart(GAP_MS * attempt)
+            if (paused() || helper.value == BuiltinShellStatus.Paused) return Result.Interrupted
             error = (result as? PermissionResult.Failed)?.detail
             if (result == PermissionResult.Done &&
                 withTimeoutOrNull(CONNECT_TIMEOUT_MS) { service.first { it.connected } } != null

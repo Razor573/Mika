@@ -7,6 +7,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.cap.phone.a11y.breadthFirst
 import com.wangzan101.mika.cap.phone.setup.SettingsPageDriver.Step
+import com.wangzan101.mika.settings.MikaPause
 import kotlinx.coroutines.delay
 
 /** Continues a phone setup explicitly started by the user in Mika. */
@@ -61,7 +62,7 @@ internal object DeveloperOptionsNavigator {
     }
 
     fun hasForegroundSettings(service: ScreenAccessibility): Boolean {
-        if (ScreenAccessibility.instance.value !== service) return false
+        if (MikaPause.get(service).paused() || ScreenAccessibility.instance.value !== service) return false
         val driver = SettingsPageDriver.of(service) ?: return false
         return driver.look()?.page != null
     }
@@ -85,6 +86,7 @@ internal object DeveloperOptionsNavigator {
         val developerLabels = developerTitles + driver.strings("development_settings_title")
         val targetLabels = profile.targetLabels + driver.strings(*profile.targetResourceNames.toTypedArray())
         val targetIds = profile.targetResourceNames.mapTo(mutableSetOf()) { "$settings:id/$it" }
+        if (MikaPause.get(context).paused()) return false
         val resolver = context.contentResolver
         val mayScrollOn = if (profile.start == DeveloperOptionsStart.DeveloperOptions) developerLabels else aboutLabels
         var onIntermediatePage = false

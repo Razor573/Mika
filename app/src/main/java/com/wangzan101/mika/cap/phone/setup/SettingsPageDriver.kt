@@ -14,6 +14,7 @@ import com.wangzan101.mika.cap.phone.a11y.breadthFirst
 import com.wangzan101.mika.cap.phone.a11y.injectClick
 import com.wangzan101.mika.cap.phone.a11y.selfAndAncestors
 import com.wangzan101.mika.device.SystemPackages
+import com.wangzan101.mika.settings.MikaPause
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -63,9 +64,10 @@ internal class SettingsPageDriver(private val service: ScreenAccessibility, pm: 
      * 每轮之间等多久由 [step] 定([Step.Wait])。
      */
     suspend fun poll(timeoutMs: Long, intervalMs: Long, step: suspend () -> Step): Boolean = withContext(Dispatchers.Default) {
+        val pause = MikaPause.get(service)
         withTimeoutOrNull(timeoutMs) {
             delay(intervalMs)
-            while (ScreenAccessibility.instance.value === service) {
+            while (!pause.paused() && ScreenAccessibility.instance.value === service) {
                 when (val next = step()) {
                     Step.Done -> return@withTimeoutOrNull true
                     Step.GiveUp -> return@withTimeoutOrNull false

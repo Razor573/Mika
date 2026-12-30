@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">%1$d qimmet bu kichik ep bilen mas kelmeydu, qoshulghandin këyin bosh qaldurulidu.</string>
     <string name="miniapp_import_data_skipped">%1$d xatirining choqum toldurulidighan türi mas kelmeydu, ekirilmeydu.</string>
+    <string name="miniapp_paused">Muka waqitliq toxtitildi: bu yerde normal körgili we xatiriligili bolidu, Muka bilen AI gha tapshurulghan ishlar eslige kelgendin këyin qilinidu.</string>
 </resources>

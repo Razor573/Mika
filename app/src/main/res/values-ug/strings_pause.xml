@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pause_title">مۇكانى ۋاقىتلىق توختىتىش</string>
+    <string name="pause_state_active">ئىجرا بولۇۋاتىدۇ</string>
+    <string name="pause_paused_title">مۇكا ۋاقىتلىق توختىتىلدى</string>
+    <string name="pause_paused_body">ئەسلىگە كەلتۈرگۈچە ۋەزىپە ئىجرا بولمايدۇ، پىلانلار ئاتلىنىدۇ، تېلېفون ياردەمچىسى توختاپ تۇرىدۇ.</string>
+    <string name="pause_active_title">مۇكا ئىجرا بولۇۋاتىدۇ</string>
+    <string name="pause_resumed">مۇكا ئەسلىگە كەلدى.</string>
+    <string name="pause_a11y_restoring">مۇكانىڭ قولايلىق مۇلازىمىتىنى قايتا ئېچىۋاتىدۇ…</string>
+    <string name="pause_wireless_label">سىمسىز تەڭشەش</string>
+    <string name="pause_helper_running">ئىجرا بولۇۋاتىدۇ</string>
+    <string name="pause_helper_paused">ۋاقىتلىق توختىتىلدى</string>
+    <string name="pause_helper_not_running">ئىجرا بولمايۋاتىدۇ</string>
+    <string name="pause_helper_connecting">ئۇلىنىۋاتىدۇ…</string>
+    <string name="pause_tasks_stopped">ئىجرا بولۇۋاتقان ۋە نۆۋەت ساقلاۋاتقان ۋەزىپىلەر توختىتىلدى.</string>
+    <string name="pause_done">قولايلىق مۇلازىمىتى ۋە سىمسىز تەڭشەش تاقالدى، تېلېفون ياردەمچىسى توختىتىلدى.</string>
+    <string name="pause_a11y_manual">بۇ يەردىن قولايلىق مۇلازىمىتىنى تاقىغىلى بولمىدى. قولايلىق تەڭشىكىنى ئېچىپ مۇكانى تاقاڭ.</string>
+    <string name="pause_wireless_manual">بۇ يەردىن سىمسىز تەڭشەشنى تاقىغىلى بولمىدى. ئىجادكار تاللانمىلىرىنى ئېچىپ ئۇنى تاقاڭ.</string>
+    <string name="pause_save_failed">بۇ ئۆزگەرتىشنى ساقلىغىلى بولمىدى، شۇڭا ھېچنەرسە ئۆزگەرمىدى. قايتا سىناڭ.</string>
+    <string name="pause_step_a11y">قولايلىق تەڭشىكىدە مۇكانى قايتا ئېچىڭ</string>
+    <string name="pause_step_wireless">ئىجادكار تاللانمىلىرىدا سىمسىز تەڭشەشنى قايتا ئېچىڭ</string>
+    <string name="pause_step_repair">تېلېفون ياردەمچىسىنى قايتا جۈپلەڭ</string>
+    <string name="pause_reconnect">تېلېفون ياردەمچىسىنى ھازىر قايتا ئۇلاش</string>
+    <string name="pause_blocked_task">مۇكا ۋاقىتلىق توختىتىلدى، بۇ ۋەزىپە باشلانمىدى. ئالدى بىلەن تەڭشەكتە مۇكانى ئەسلىگە كەلتۈرۈڭ.</string>
+    <string name="pause_blocked_plan">مۇكا ۋاقىتلىق توختىتىلدى، بۇ پىلان ئىجرا بولمىدى.</string>
+    <string name="pause_blocked_workflow">مۇكا ۋاقىتلىق توختىتىلدى، بۇ خىزمەت ئېقىمى ئىجرا بولمىدى. ئالدى بىلەن تەڭشەكتە مۇكانى ئەسلىگە كەلتۈرۈڭ.</string>
+    <string name="pause_channel_reply">مۇكا تېلېفوندا ۋاقىتلىق توختىتىلدى، بۇ ۋەزىپە باشلانمىدى. مۇكا ئەسلىگە كەلگەندىن كېيىن قايتا يوللاڭ.</string>
+    <string name="plans_skipped_paused">مۇكا ۋاقىتلىق توختىتىلغاندا ئاتلاندى</string>
+    <string name="workflow_stopped_paused">مۇكا ۋاقىتلىق توختىتىلغانلىقتىن توختىدى</string>
+    <string name="pause_card_active">ۋاقىتلىق توختاتقاندىن كېيىن ئەسلىگە كەلتۈرگۈچە يېڭى ۋەزىپە قوبۇل قىلمايدۇ، پىلانلارنى ئىجرا قىلمايدۇ.</string>
+    <string name="pause_card_paused">ۋەزىپە قوبۇل قىلمايدۇ، پىلانلار ئاتلىنىدۇ.</string>
+    <string name="pause_button">ۋاقىتلىق توختىتىش</string>
+    <string name="pause_resume_button">ئەسلىگە كەلتۈرۈش</string>
+    <string name="pause_safe_hint">ھېچنەرسە ئۆچۈرۈلمەيدۇ، جۈپلەشمۇ ساقلىنىپ قالىدۇ.</string>
+    <string name="pause_steps_label">بىرقانچە قەدەم قالدى</string>
+    <string name="pause_used_label">مۇكا ئىشلىتىدىغانلىرى</string>
+</resources>

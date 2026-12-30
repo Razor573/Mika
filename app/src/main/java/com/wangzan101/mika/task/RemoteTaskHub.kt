@@ -12,6 +12,9 @@ import com.wangzan101.mika.core.mcp.McpTaskLink
 import com.wangzan101.mika.core.remote.RemoteSteer
 import com.wangzan101.mika.core.remote.RemoteTask
 import com.wangzan101.mika.core.remote.RemoteTaskError
+import com.wangzan101.mika.settings.MikaPause
+import com.wangzan101.mika.core.run.PauseFlag
+import com.wangzan101.mika.core.remote.refuseRemote
 import com.wangzan101.mika.core.remote.RemoteTaskFiles
 import com.wangzan101.mika.core.remote.RemoteTaskPage
 import com.wangzan101.mika.core.remote.RemoteTaskService
@@ -33,6 +36,8 @@ class RemoteTaskHub(
     private val context: Context,
     private val runs: () -> List<TaskRun> = { (context.applicationContext as com.wangzan101.mika.MikaApp).taskState.runs.value },
     private val clock: () -> Long = System::currentTimeMillis,
+    /** 用户暂停了 Mika:查过重发之后、记回执之前拒([refuseRemote])。 */
+    private val pause: PauseFlag = MikaPause.get(context),
 ) : McpTaskHost, RemoteTasks, RemoteRunIndex {
     private val receipts by lazy { RemoteTaskReceipts(context) }
     /** 旧版按令牌摘要记的任务交给令牌位;USB 和网络令牌各在自己的设置启动时调一次。 */
@@ -78,6 +83,8 @@ class RemoteTaskHub(
         // 电脑交来的字:去掉小应用页面值的标记(从 Mika 拷出去的字可能带着,见 PageValues),不能被当成页面填进来的值
         val goal = PageValues.plain(said)
         val id = requestId ?: UUID.randomUUID().toString()
+        // 带附件的要先用掉上传的文件:暂停时在这之前就拒,文件留着,恢复后同一请求还能再发
+        if (attachments.isNotEmpty()) refuseWhilePaused()
         val task = if (attachments.isEmpty()) launch(owner, id, goal, conversation, Attendance.Reachable)
             else startWithFiles(owner, id, goal, conversation, attachments)
         StartOutcome.Started(task)
@@ -109,6 +116,7 @@ class RemoteTaskHub(
         if (owner != null && conversation != null && !receipts.conversationAvailable(conversation, owner))
             throw RemoteTaskError.General(RemoteTaskError.Code.NOT_FOUND, "Conversation not found")
         receipts.find(id, goal, conversation, fileRequest, owner)?.let { return current(it) }
+        refuseWhilePaused()
         val task = RemoteTask(id, target ?: RemoteTaskService.newConversation(), goal, clock(), null, owner = owner)
         receipts.insert(task, newChat = conversation == null, fileRequest = fileRequest)
         try { TaskService.startMcp(context, goal, task.conversation, id, attendance) }
@@ -118,6 +126,9 @@ class RemoteTaskHub(
         }
         return task
     }
+
+    /** 用户在手机上暂停了 Mika:不记回执、不排队,明确拒绝;恢复后要电脑重新发。 */
+    private fun refuseWhilePaused() = pause.refuseRemote()
 
     fun claimStart(id: String): Boolean = try {
         receipts.claimStart(id)

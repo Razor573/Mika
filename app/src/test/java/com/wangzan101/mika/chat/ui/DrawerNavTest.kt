@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DrawerNavTest {
-    private val keys = listOf("connect", "channels", "saved", "plans", "files", "browser", "mini", "calls", "teach")
+    private val keys = listOf("connect", "channels", "saved", "plans", "files", "browser", "mini", "calls", "teach", "pause")
 
     @Test
     fun firstOpenUsesDefaultOrder() {
@@ -16,7 +16,7 @@ class DrawerNavTest {
     fun savedOrderDropsUnknownAndAppendsNew() {
         val saved = listOf("connect", "calls", "gone", NAV_DIVIDER, "saved")
         assertEquals(
-            listOf("connect", "calls", NAV_DIVIDER, "saved", "channels", "plans", "files", "browser", "mini", "teach"),
+            listOf("connect", "calls", NAV_DIVIDER, "saved", "channels", "plans", "files", "browser", "mini", "teach", "pause"),
             normalizeNavOrder(saved, keys),
         )
     }
@@ -26,11 +26,11 @@ class DrawerNavTest {
     fun earlierSavedOrderGetsTheNewOnesOnTopOnce() {
         val before = listOf("saved", "plans", "files", NAV_DIVIDER, "browser", "mini", "calls", "teach")
         val raised = normalizeNavOrder(before, keys)
-        assertEquals(listOf("connect", "channels", "browser", "saved", "plans", "files", NAV_DIVIDER, "mini", "calls", "teach"), raised)
+        assertEquals(listOf("connect", "channels", "browser", "saved", "plans", "files", NAV_DIVIDER, "mini", "calls", "teach", "pause"), raised)
         // 之后他把它们拖进「更多」,存下来就照他的
         val moved = unpinNav(unpinNav(raised, "connect"), "channels")
         assertEquals(moved, normalizeNavOrder(moved, keys))
-        assertEquals(listOf("browser", "saved", "plans", "files", NAV_DIVIDER, "channels", "connect", "mini", "calls", "teach"), moved)
+        assertEquals(listOf("browser", "saved", "plans", "files", NAV_DIVIDER, "channels", "connect", "mini", "calls", "teach", "pause"), moved)
     }
 
     /** 拖动:挪到哪一位就在哪一位,越过分界线就是放进或拿出侧栏。 */
@@ -38,15 +38,15 @@ class DrawerNavTest {
     fun movingAcrossDividerPinsAndUnpins() {
         val order = DefaultNavOrder
         val pinned = moveNav(order, "calls", 1)
-        assertEquals(listOf("connect", "calls", "channels", "browser", "saved", "plans", NAV_DIVIDER, "files", "mini", "teach"), pinned)
+        assertEquals(listOf("connect", "calls", "channels", "browser", "saved", "plans", NAV_DIVIDER, "files", "mini", "teach", "pause"), pinned)
         val unpinned = moveNav(order, "saved", order.size - 1)
-        assertEquals(listOf("connect", "channels", "browser", "plans", NAV_DIVIDER, "files", "mini", "calls", "teach", "saved"), unpinned)
+        assertEquals(listOf("connect", "channels", "browser", "plans", NAV_DIVIDER, "files", "mini", "calls", "teach", "pause", "saved"), unpinned)
     }
 
     /** 无障碍:放到侧栏是侧栏里最后一个,移走是「更多」里第一个。 */
     @Test
     fun pinAndUnpinLandNextToDivider() {
-        assertEquals(listOf("connect", "channels", "browser", "saved", "plans", "teach", NAV_DIVIDER, "files", "mini", "calls"), pinNav(DefaultNavOrder, "teach"))
-        assertEquals(listOf("connect", "channels", "browser", "plans", NAV_DIVIDER, "saved", "files", "mini", "calls", "teach"), unpinNav(DefaultNavOrder, "saved"))
+        assertEquals(listOf("connect", "channels", "browser", "saved", "plans", "teach", NAV_DIVIDER, "files", "mini", "calls", "pause"), pinNav(DefaultNavOrder, "teach"))
+        assertEquals(listOf("connect", "channels", "browser", "plans", NAV_DIVIDER, "saved", "files", "mini", "calls", "teach", "pause"), unpinNav(DefaultNavOrder, "saved"))
     }
 }

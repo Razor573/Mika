@@ -172,4 +172,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">%1$d values that don\'t fit this mini app will be left empty.</string>
     <string name="miniapp_import_data_skipped">%1$d records whose required value doesn\'t fit will be skipped.</string>
+    <string name="miniapp_paused">Mika is paused. You can still view and record here; anything handed to Mika or AI waits until you resume.</string>
 </resources>

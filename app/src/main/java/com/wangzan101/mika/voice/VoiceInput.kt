@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import com.wangzan101.mika.i18n.AppLanguage
+import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.voice.model.SttProtocol
 import com.wangzan101.mika.voice.model.SttSelection
 import com.wangzan101.mika.voice.model.SttSelectionController
@@ -37,6 +38,7 @@ class VoiceInput(
     private val autoPack: (speechTag: String?) -> String? = { tag -> OnDeviceAuto.installedPack(voiceModels, tag) },
     /** 没指定识别语言时用的语言:跟 App 界面语言。 */
     private val appSpeechTag: () -> String = { SystemSpeech.speechTag(AppLanguage.current(context)) },
+    private val isPaused: () -> Boolean = { runCatching { MikaPause.get(context).paused() }.getOrDefault(false) },
 ) : VoiceSource {
     private val context = context.applicationContext
 
@@ -84,6 +86,7 @@ class VoiceInput(
      * 没有录音权限、引擎用不了时,给出只发一个 Failed 的会话,界面按同一套处理。
      */
     override fun start(language: String?): SpeechSession {
+        if (isPaused()) return FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off))
         val tag by lazy { language ?: appSpeechTag() }
         val spec = try {
             catalogSpec { tag }

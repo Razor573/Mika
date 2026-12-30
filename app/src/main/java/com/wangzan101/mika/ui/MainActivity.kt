@@ -394,7 +394,7 @@ class MainActivity : ComponentActivity() {
             Fix.OpenPairingChannel -> openChannelSettings(PairingNotifier.ensureChannel(this).id)
             Fix.AddModel -> Unit // 设置页自己处理
             // 换页由 MikaRoot 处理
-            Fix.OpenPhoneSetup, Fix.OpenPhoneHelper, Fix.RepairPhoneHelper -> Unit
+            Fix.OpenPhoneSetup, Fix.OpenPhoneHelper, Fix.RepairPhoneHelper, Fix.OpenPause -> Unit
             Fix.RetryPhoneHelper -> phone.pairing.scope.launch {
                 phone.sharedShell.reconnect()
                 phone.shellControl.retry()
@@ -606,6 +606,10 @@ private fun MikaRoot(
             // Shizuku 没装、没授权:去手机操作页,Shizuku 那一行就在连接方式里
             Fix.OpenPhoneHelper -> {
                 settingsOpen = SettingsPage.PhoneOps
+                nav.push(Route.Settings)
+            }
+            Fix.OpenPause -> {
+                settingsOpen = SettingsPage.Pause
                 nav.push(Route.Settings)
             }
             else -> activityFix(fix)
@@ -1127,6 +1131,7 @@ private fun MikaRoot(
                 // 和设置里那两行进的是同一页,在它上面返回就回到侧栏
                 onConnectAi = { settingsOpen = SettingsPage.ComputerAccess; openFromSidebar(Route.Settings) },
                 onChannels = { settingsOpen = SettingsPage.MessagingChannels; openFromSidebar(Route.Settings) },
+                onPause = { settingsOpen = SettingsPage.Pause; openFromSidebar(Route.Settings) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,
                 operationRun = app.taskState::run,
                 chatActive = nav.current == Route.Chat,

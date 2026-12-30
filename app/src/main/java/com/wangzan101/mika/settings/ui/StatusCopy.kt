@@ -23,6 +23,7 @@ enum class Fix {
     OpenAppInfo,
     // 内置助手
     OpenPhoneSetup, RepairPhoneHelper, RetryPhoneHelper, OpenPhoneHelper,
+    OpenPause,
     OpenAboutPhone, OpenDeveloperOptions, OpenUsbDebugging, OpenWirelessDebugging, OpenWifi,
 }
 
@@ -71,6 +72,12 @@ object StatusCopy {
     fun accessibilityUnavailable(enabled: Boolean): String =
         tr(if (enabled) R.string.task_a11y_not_running else R.string.task_no_a11y)
 
+    fun accessibilityValue(s: AccessibilityState): Pair<String, com.wangzan101.mika.ui.components.ValueTone> = when (s) {
+        AccessibilityState.On -> tr(R.string.state_on) to com.wangzan101.mika.ui.components.ValueTone.Ok
+        AccessibilityState.Off -> tr(R.string.state_off) to com.wangzan101.mika.ui.components.ValueTone.Bad
+        AccessibilityState.EnabledNotRunning -> tr(R.string.pause_helper_not_running) to com.wangzan101.mika.ui.components.ValueTone.Bad
+    }
+
     /** 不用说明、点了直接修的问题。 */
     fun directFix(p: Problem): Fix? = when (p) {
         Problem.NotificationsOff -> Fix.AllowNotifications
@@ -78,6 +85,7 @@ object StatusCopy {
         Problem.NoModel -> Fix.AddModel
         // 引导页把每一步都讲清楚了,不再弹说明
         is Problem.PhoneHelper -> when {
+            p.status == BuiltinShellStatus.Paused -> Fix.OpenPause
             PhoneSetupCopy.canReconnect(p.status) -> Fix.RetryPhoneHelper
             (p.status as? BuiltinShellStatus.Failed)?.reason == BuiltinShellFailure.ShizukuNotInstalled ||
                 (p.status as? BuiltinShellStatus.Failed)?.reason == BuiltinShellFailure.ShizukuPermissionNeeded -> Fix.OpenPhoneHelper
@@ -116,6 +124,7 @@ object StatusCopy {
         is Problem.PhoneHelper -> when (val st = p.status) {
             BuiltinShellStatus.NotPaired -> BannerCopy(tr(R.string.banner_not_paired), tr(R.string.banner_not_paired_detail), tr(R.string.chat_go_settings))
             BuiltinShellStatus.WirelessDebuggingOff -> BannerCopy(tr(R.string.banner_wireless_off), tr(R.string.banner_wireless_off_detail), tr(R.string.heads_up_action))
+            BuiltinShellStatus.Paused -> BannerCopy(tr(R.string.pause_paused_title), tr(R.string.pause_paused_body), tr(R.string.pause_resume_button))
             BuiltinShellStatus.Connecting -> BannerCopy(tr(R.string.banner_connecting), tr(R.string.banner_connecting_detail), tr(R.string.view))
             is BuiltinShellStatus.Failed ->
                 if (st.reason == BuiltinShellFailure.NoWifi) BannerCopy(tr(R.string.banner_paused), PhoneSetupCopy.NO_WIFI_LINE, tr(R.string.view))

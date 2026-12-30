@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pause_title">Mukani waqitliq toxtitish</string>
+    <string name="pause_state_active">Ijra boluwatidu</string>
+    <string name="pause_paused_title">Muka waqitliq toxtitildi</string>
+    <string name="pause_paused_body">Eslige keltürgüche wezipe ijra bolmaydu, pilanlar atlinidu, tëlëfon yardemchisi toxtap turidu.</string>
+    <string name="pause_active_title">Muka ijra boluwatidu</string>
+    <string name="pause_resumed">Muka eslige keldi.</string>
+    <string name="pause_a11y_restoring">Mukaning qolayliq mulazimitini qayta ëchiwatidu…</string>
+    <string name="pause_wireless_label">Simsiz tengshesh</string>
+    <string name="pause_helper_running">Ijra boluwatidu</string>
+    <string name="pause_helper_paused">Waqitliq toxtitildi</string>
+    <string name="pause_helper_not_running">Ijra bolmaywatidu</string>
+    <string name="pause_helper_connecting">Uliniwatidu…</string>
+    <string name="pause_tasks_stopped">Ijra boluwatqan we nöwet saqlawatqan wezipiler toxtitildi.</string>
+    <string name="pause_done">Qolayliq mulazimiti we simsiz tengshesh taqaldi, tëlëfon yardemchisi toxtitildi.</string>
+    <string name="pause_a11y_manual">Bu yerdin qolayliq mulazimitini taqighili bolmidi. Qolayliq tengshikini ëchip Mukani taqang.</string>
+    <string name="pause_wireless_manual">Bu yerdin simsiz tengsheshni taqighili bolmidi. Ijadkar tallanmilirini ëchip uni taqang.</string>
+    <string name="pause_save_failed">Bu özgertishni saqlighili bolmidi, shunga hëchnerse özgermidi. Qayta sinang.</string>
+    <string name="pause_step_a11y">Qolayliq tengshikide Mukani qayta ëching</string>
+    <string name="pause_step_wireless">Ijadkar tallanmilirida simsiz tengsheshni qayta ëching</string>
+    <string name="pause_step_repair">Tëlëfon yardemchisini qayta jüpleng</string>
+    <string name="pause_reconnect">Tëlëfon yardemchisini hazir qayta ulash</string>
+    <string name="pause_blocked_task">Muka waqitliq toxtitildi, bu wezipe bashlanmidi. Aldi bilen tengshekte Mukani eslige keltürüng.</string>
+    <string name="pause_blocked_plan">Muka waqitliq toxtitildi, bu pilan ijra bolmidi.</string>
+    <string name="pause_blocked_workflow">Muka waqitliq toxtitildi, bu xizmet ëqimi ijra bolmidi. Aldi bilen tengshekte Mukani eslige keltürüng.</string>
+    <string name="pause_channel_reply">Muka tëlëfonda waqitliq toxtitildi, bu wezipe bashlanmidi. Muka eslige kelgendin këyin qayta yollang.</string>
+    <string name="plans_skipped_paused">Muka waqitliq toxtitilghanda atlandi</string>
+    <string name="workflow_stopped_paused">Muka waqitliq toxtitilghanliqtin toxtidi</string>
+    <string name="pause_card_active">Waqitliq toxtatqandin këyin eslige keltürgüche yëngi wezipe qobul qilmaydu, pilanlarni ijra qilmaydu.</string>
+    <string name="pause_card_paused">Wezipe qobul qilmaydu, pilanlar atlinidu.</string>
+    <string name="pause_button">Waqitliq toxtitish</string>
+    <string name="pause_resume_button">Eslige keltürüsh</string>
+    <string name="pause_safe_hint">Hëchnerse öchürülmeydu, jüpleshmu saqlinip qalidu.</string>
+    <string name="pause_steps_label">Birqanche qedem qaldi</string>
+    <string name="pause_used_label">Muka ishlitidighanliri</string>
+</resources>

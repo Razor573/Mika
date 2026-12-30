@@ -29,11 +29,16 @@ class AccessibilityRepairTest {
         val result: PermissionResult = PermissionResult.Done,
         var direct: Boolean = false,
         unlocked: Boolean = true,
+        paused: Boolean = false,
         val userOff: AccessibilityRepair.UserOffStore = AccessibilityRepair.UserOffStore.InMemory(),
     ) {
         val userUnlocked = MutableStateFlow(unlocked)
         val service = MutableStateFlow(initial)
         val helper = MutableStateFlow(helperStatus)
+        val pausedState = MutableStateFlow(paused)
+        var paused: Boolean
+            get() = pausedState.value
+            set(value) { pausedState.value = value }
         val restarts = mutableListOf<Long>()
         lateinit var scope: TestScope
 
@@ -49,11 +54,12 @@ class AccessibilityRepairTest {
             direct = { direct },
             userOff = userOff,
             now = { scope.currentTime },
+            paused = { pausedState.value },
         )
 
         fun start(s: TestScope) {
             scope = s
-            s.backgroundScope.launch { repair.watch(service, helper, userUnlocked) }
+            s.backgroundScope.launch { repair.watch(service, helper, userUnlocked, pausedState) }
             s.runCurrent()
         }
     }
@@ -310,6 +316,103 @@ class AccessibilityRepairTest {
         advanceTimeBy(25_001)
         assertTrue(wait.isCompleted)
         assertNull(wait.await())
+    }
+
+    @Test
+    fun pausedStatusBlocksRepairEvenWithDirectWritePermission() = runTest {
+        val rig = Rig(helperStatus = BuiltinShellStatus.Paused, direct = true).also { it.start(this) }
+        advanceTimeBy(AccessibilityRepair.GRACE_MS + 20_000)
+        runCurrent()
+        assertTrue(rig.restarts.isEmpty())
+        assertEquals(A11yObservation(enabled = true, connected = false), rig.service.value)
+    }
+
+    @Test
+    fun pausedCallbackBlocksRepairEvenWhenHelperStatusIsNotPaused() = runTest {
+        val rig = Rig(
+            helperStatus = BuiltinShellStatus.Failed(BuiltinShellFailure.ShizukuNotRunning),
+            direct = true,
+            paused = true,
+        ).also { it.start(this) }
+        advanceTimeBy(AccessibilityRepair.GRACE_MS + 20_000)
+        runCurrent()
+        assertTrue(rig.restarts.isEmpty())
+        assertEquals(A11yObservation(enabled = true, connected = false), rig.service.value)
+    }
+
+    @Test
+    fun pauseDisablingAccessibilityDoesNotMarkUserOffAndResumeRepairsCleanly() = runTest {
+        // 正常暂停:无障碍原本开着,先标暂停再由暂停关掉无障碍;不能误记成用户在系统设置里关掉,恢复后自动修回
+        val rig = Rig(initial = on, helperStatus = BuiltinShellStatus.Running, direct = true).also { it.start(this) }
+        rig.paused = true
+        rig.helper.value = BuiltinShellStatus.Paused
+        runCurrent()
+        rig.service.value = off
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertTrue(rig.restarts.isEmpty())
+        assertFalse(rig.userOff.value)
+
+        // 恢复:不依赖其他信号变化也能立刻修回无障碍
+        rig.paused = false
+        rig.helper.value = BuiltinShellStatus.Running
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS)
+        assertFalse(rig.userOff.value)
+        assertEquals(1, rig.restarts.size)
+        assertEquals(on, rig.service.value)
+    }
+
+    @Test
+    fun directResumeTurnsAccessibilityBackOnEvenWithoutHelperStateChange() = runTest {
+        // 有直接写设置权限、但未配对助手时:只靠暂停状态从 true 变回 false 就重新触发修复
+        val rig = Rig(initial = on, helperStatus = BuiltinShellStatus.NotPaired, direct = true).also { it.start(this) }
+        rig.paused = true
+        runCurrent()
+        rig.service.value = off
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertTrue(rig.restarts.isEmpty())
+        assertFalse(rig.userOff.value)
+
+        rig.paused = false
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS)
+        assertFalse(rig.userOff.value)
+        assertEquals(1, rig.restarts.size)
+        assertEquals(on, rig.service.value)
+    }
+
+    @Test
+    fun pausingDuringGraceWindowDoesNotMarkUserOffAndResumeRepairsCleanly() = runTest {
+        val rig = Rig(initial = on, helperStatus = BuiltinShellStatus.Running, direct = true).also { it.start(this) }
+        rig.service.value = stuck
+        advanceTimeBy(1_000)
+        // 等待窗口中途点了暂停,接着无障碍被暂停关掉
+        rig.paused = true
+        rig.helper.value = BuiltinShellStatus.Paused
+        rig.service.value = off
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertTrue(rig.restarts.isEmpty())
+        assertFalse(rig.userOff.value)
+
+        rig.paused = false
+        rig.helper.value = BuiltinShellStatus.Running
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS)
+        assertEquals(1, rig.restarts.size)
+        assertEquals(on, rig.service.value)
+    }
+
+    @Test
+    fun pausingDoesNotFightExistingUserOffState() = runTest {
+        // 用户未暂停时在系统设置里关掉无障碍:记下 userOff,之后即使暂停也不覆盖、不写回
+        val rig = Rig(initial = on, helperStatus = BuiltinShellStatus.Running, direct = true).also { it.start(this) }
+        rig.service.value = off
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertTrue(rig.userOff.value)
+        assertTrue(rig.restarts.isEmpty())
+
+        rig.paused = true
+        rig.helper.value = BuiltinShellStatus.Paused
+        advanceTimeBy(AccessibilityRepair.WORST_CASE_MS * 2)
+        assertTrue(rig.userOff.value)
+        assertTrue(rig.restarts.isEmpty())
     }
 
     @Test

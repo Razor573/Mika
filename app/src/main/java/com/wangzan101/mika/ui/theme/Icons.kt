@@ -319,6 +319,8 @@ object MikaIcons {
     )
     /** 实心:播放(操作回放)。 */
     val Play = filled("play", "M8 5 v14 l11 -7 z")
+    /** 暂停:两道竖线(暂停 Mika)。 */
+    val Pause = stroke("pause", "M9 6 v12", "M15 6 v12")
     /** 全屏:两个斜向往外的箭头。 */
     val Expand = stroke("expand", "M14 4 h6 v6", "M10 20 h-6 v-6", "M20 4 l-7 7", "M4 20 l7 -7")
     /** 退出全屏:两个斜向往里的箭头。 */

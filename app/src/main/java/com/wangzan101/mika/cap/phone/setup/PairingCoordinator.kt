@@ -15,6 +15,7 @@ import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
 import com.wangzan101.mika.core.device.shell.PairingCode
 import com.wangzan101.mika.core.device.shell.PairingDiscovery
 import com.wangzan101.mika.cap.phone.shell.SystemIntents
+import com.wangzan101.mika.settings.MikaPause
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineStart
@@ -74,7 +75,7 @@ class PairingCoordinator(context: Context, private val control: BuiltinShellCont
 
     @Synchronized
     private fun resumeDiscoveryAfterClosedWindow() {
-        if (watch?.isActive == true &&
+        if (watch?.isActive == true && !control.paused &&
             control.status.value == BuiltinShellStatus.Failed(BuiltinShellFailure.PairingWindowClosed) &&
             control.pairingDiscovery.value == PairingDiscovery.Idle
         ) {
@@ -87,6 +88,10 @@ class PairingCoordinator(context: Context, private val control: BuiltinShellCont
 
     @Synchronized
     private fun begin(discover: Boolean) {
+        if (MikaPause.get(app).paused()) {
+            end()
+            return
+        }
         deadline.extend()
         if (discover) control.startDiscovery()
         if (watch?.isActive == true) {
@@ -106,7 +111,7 @@ class PairingCoordinator(context: Context, private val control: BuiltinShellCont
                     val status = control.status.value
                     // 配对码错误的状态发布前,引擎先保留收到答复的端口。
                     val discovery = control.pairingDiscovery.value
-                    PairingNotice.follow(status, discovery, r, pending)
+                    PairingNotice.follow(status, discovery, r, pending, paused = MikaPause.get(app).paused())
                 }
                     .distinctUntilChanged()
                     .onEach { (notice, done) -> Log.i(TAG, "notice ${notice?.let { it::class.simpleName } ?: "none"} (discovery ${control.pairingDiscovery.value}, status ${control.status.value})${if (done) "; done" else ""}") }

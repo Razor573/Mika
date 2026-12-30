@@ -11,6 +11,7 @@ import com.wangzan101.mika.cap.phone.a11y.ScreenAccessibility
 import com.wangzan101.mika.cap.phone.a11y.breadthFirst
 import com.wangzan101.mika.cap.phone.a11y.selfAndAncestors
 import com.wangzan101.mika.cap.phone.setup.SettingsPageDriver.Step
+import com.wangzan101.mika.settings.MikaPause
 
 /** 用户从 Mika 发起配对后，打开无线调试和配对窗口。系统 WLAN 提示由用户确认。 */
 internal object WirelessPairingNavigator {
@@ -34,6 +35,7 @@ internal object WirelessPairingNavigator {
         onConfirmation: (Boolean) -> Unit,
     ): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        if (MikaPause.get(context).paused()) return false
         val service = ScreenAccessibility.instance.value ?: return false
         val pm = context.packageManager
         val driver = SettingsPageDriver.of(service, pm) ?: return false

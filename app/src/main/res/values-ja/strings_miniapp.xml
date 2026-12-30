@@ -169,4 +169,5 @@
     <!-- Imported data: values left empty and records skipped because they don't fit the manifest. -->
     <string name="miniapp_import_data_nulled">このミニアプリに合わない値が %1$d 個あり、空欄になります。</string>
     <string name="miniapp_import_data_skipped">必須項目が合わない記録 %1$d 件は取り込まれません。</string>
+    <string name="miniapp_paused">Mika は一時停止中です。ここでの閲覧や記録はいつもどおりできます。Mika や AI に任せる作業は再開後に行います。</string>
 </resources>

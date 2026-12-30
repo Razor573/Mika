@@ -8,9 +8,10 @@ import com.wangzan101.mika.core.device.shell.BuiltinShellFix
 import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
 import com.wangzan101.mika.core.device.shell.PhoneSetupFlow
 import com.wangzan101.mika.cap.phone.shell.SystemIntents
+import com.wangzan101.mika.settings.MikaPause
 
 /**
- * 自动协助的结果:[Done] 做完或不用做;[Stopped] 用户离开了设置或无障碍断了,没去点;[Failed] 点到一半没找到要点的地方;
+ * 自动协助的结果:[Done] 做完或不用做;[Stopped] 用户暂停、离开了设置或无障碍断了,没去点;[Failed] 点到一半没找到要点的地方;
  * [NeedsComputer] 系统里没有无线调试:开发者选项和 USB 调试已经打开,剩下的要用电脑运行一次启动命令。
  */
 internal enum class AssistOutcome { Done, Stopped, Failed, NeedsComputer }
@@ -41,7 +42,8 @@ private suspend fun assist(
 ): AssistOutcome {
     val app = service.applicationContext
     val resolver = app.contentResolver
-    fun canContinue(from: Context) = ScreenAccessibility.instance.value === service &&
+    val pause = MikaPause.get(app)
+    fun canContinue(from: Context) = !pause.paused() && ScreenAccessibility.instance.value === service &&
         (from !== service || DeveloperOptionsNavigator.hasForegroundSettings(service))
 
     var from = source

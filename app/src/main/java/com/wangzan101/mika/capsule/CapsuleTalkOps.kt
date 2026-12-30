@@ -5,6 +5,7 @@ import androidx.compose.runtime.setValue
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.voice.ui.VoiceCopy
 import com.wangzan101.mika.voice.HoldToTalk
 import com.wangzan101.mika.voice.SpeechChoice
@@ -19,6 +20,7 @@ import com.wangzan101.mika.capsule.CapsuleController.Companion.NOTE_LONG_MS
 // 胶囊:按住说话与说话结果、提示条
 /** 此刻能不能在胶囊上说话:有面板窗口、不是「你来处理」那一条、语音输入没设成不用。 */
 internal fun CapsuleController.canTalk(): Boolean = panelWindow != null && !isBar() && !edgeHidden &&
+    !MikaPause.get(context).paused() &&
     (context.applicationContext as MikaApp).speech.choice.value != SpeechChoice.Off
 
 /** 扇形「说话」在听:没有手指按着,面板上有能点的「取消」([cancelTalk])。 */
@@ -45,6 +47,7 @@ internal fun CapsuleController.toggleTalk() {
  * 没有录音权限(胶囊弹不了权限框)、语音输入用不了时不录,胶囊上说一句,点一下打开 Mika。
  */
 internal fun CapsuleController.beginTalk(byTouch: Boolean, into: CardView.Chat? = null) {
+    if (MikaPause.get(context).paused()) return
     val v = view ?: return
     // 松开后还在转时可以重新按:上一段由 talk.begin 丢掉
     if (capturing || (talk.active && !talk.released) || !canTalk()) return
