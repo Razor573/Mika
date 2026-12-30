@@ -39,6 +39,7 @@ import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.diag.MikaLog
 import com.wangzan101.mika.localmodel.LiteRtLmChatModel
@@ -376,7 +377,7 @@ class DictationController(
         }
 
         internal fun redactAttemptDetail(detail: String): String =
-            Redactor.text(detail).replace(Regex("\\s+"), " ").trim().take(MAX_ATTEMPT_DETAIL_CHARS)
+            Redactor.text(detail).replace(Regex("\\s+"), " ").trim().takeWhole(MAX_ATTEMPT_DETAIL_CHARS)
 
         internal fun selectVertexAudioModel(models: List<ListedModel>?): String {
             val eligible = models.orEmpty()

@@ -883,7 +883,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             if (snap.recentAttempts.isNotEmpty()) {
                 val formatted = snap.recentAttempts.joinToString("; ") { attempt ->
                     val status = if (attempt.ok) "ok" else "fail"
-                    val cleanDetail = Redactor.text(attempt.detail).replace(Regex("\\s+"), " ").trim().take(120)
+                    val cleanDetail = Redactor.text(attempt.detail).replace(Regex("\\s+"), " ").trim().takeWhole(120)
                     if (cleanDetail.isEmpty()) "${attempt.tier}:$status" else "${attempt.tier}:$status($cleanDetail)"
                 }
                 add("dictation.recent_attempts=$formatted")
