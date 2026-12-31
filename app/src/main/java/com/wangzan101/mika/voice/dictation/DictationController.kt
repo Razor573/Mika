@@ -694,10 +694,28 @@ class DictationController(
             var senseVoiceLanguage: String = "",
         )
 
+        @Volatile private var cachedTinyAsr: com.wangzan101.mika.voice.ondevice.TinyAsrEngine? = null
+
+        private fun tinyAsrFor(folder: File): com.wangzan101.mika.voice.ondevice.TinyAsrEngine =
+            cachedTinyAsr ?: synchronized(this) {
+                cachedTinyAsr ?: com.wangzan101.mika.voice.ondevice.TinyAsrEngine(folder).also { cachedTinyAsr = it }
+            }
+
         private fun localOnDeviceEngine(context: Context): DictationEngine = DictationEngine { pcm, language, _ ->
             var localFailure: String? = null
+            val modelsFolder = LocalModelStore.get(context).folder()
+            val tinyAsr = runCatching { tinyAsrFor(modelsFolder) }.getOrNull()
+            if (tinyAsr != null && tinyAsr.isAvailable && tinyAsr.hasInstalledModels()) {
+                try {
+                    return@DictationEngine tinyAsr.transcribe(pcm, language)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    localFailure = e.message ?: e::class.simpleName ?: "tinyasr_failed"
+                }
+            }
             val localModel = runCatching {
-                findLocalSherpaModel(LocalModelStore.get(context).folder())
+                findLocalSherpaModel(modelsFolder)
             }.getOrNull()
             if (localModel != null) {
                 try {

@@ -289,8 +289,8 @@ class LocalModelStore(
         const val DEFAULT_MARGIN_MB = 100
         const val PAUSED_ERROR = "Mika is paused. Resume Mika before modifying local models."
 
-        val SUPPORTED_EXTENSIONS = listOf(".litertlm", ".onnx", ".gguf")
-        private val SUPPORTED_FILE_SUFFIXES = listOf(".litertlm", ".onnx", ".gguf", ".tar.bz2")
+        val SUPPORTED_EXTENSIONS = listOf(".litertlm", ".onnx", ".gguf", ".tzf")
+        private val SUPPORTED_FILE_SUFFIXES = listOf(".litertlm", ".onnx", ".gguf", ".tar.bz2", ".tzf", ".tzf.gz", ".bin.gz", ".onnx.gz")
 
         @Volatile private var instance: LocalModelStore? = null
 

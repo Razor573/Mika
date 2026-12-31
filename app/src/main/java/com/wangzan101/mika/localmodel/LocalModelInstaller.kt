@@ -30,6 +30,7 @@ import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.GZIPInputStream
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
@@ -301,8 +302,10 @@ class LocalModelInstaller(
                 return
             }
 
-            val isTarBz2 = entry.downloadUrl.lowercase(Locale.ROOT).endsWith(".tar.bz2") ||
+            val urlLower = entry.downloadUrl.lowercase(Locale.ROOT)
+            val isTarBz2 = urlLower.endsWith(".tar.bz2") ||
                 entry.format.equals("tar.bz2", ignoreCase = true)
+            val isGzipFile = !isTarBz2 && (urlLower.endsWith(".gz") || entry.format.lowercase(Locale.ROOT).endsWith(".gz"))
             val completedBytes = if (isTarBz2) {
                 if (!LocalModelStore.isValidEntryId(entry.id)) {
                     part.delete()
@@ -336,6 +339,68 @@ class LocalModelInstaller(
                 } catch (e: Throwable) {
                     LocalModelStore.deleteTreeNoFollow(extractingDir)
                     if (isPaused() || _states.value[entry.id]?.status == LocalDownloadState.Status.Paused) {
+                        updateState(
+                            entry.id,
+                            LocalDownloadState(
+                                status = LocalDownloadState.Status.Paused,
+                                bytesDownloaded = if (part.isFile) part.length() else 0L,
+                                totalBytes = expectedTotal,
+                                error = null,
+                            ),
+                        )
+                        return
+                    }
+                    part.delete()
+                    throw e
+                }
+                totalRegularFileBytes(finalDir)
+            } else if (isGzipFile) {
+                if (!LocalModelStore.isValidEntryId(entry.id)) {
+                    part.delete()
+                    throw IllegalStateException("Invalid model entry id: ${entry.id}")
+                }
+                val modelsDir = target.parentFile ?: store.folder()
+                val extractingDir = File(modelsDir, "${entry.id}.extracting")
+                val finalDir = File(modelsDir, entry.id)
+                val baseName = entry.downloadUrl.substringAfterLast('/').substringBefore('?').removeSuffix(".gz")
+                    .ifBlank { "${entry.id}.tzf" }
+                updateState(
+                    entry.id,
+                    LocalDownloadState(
+                        status = LocalDownloadState.Status.Verifying,
+                        bytesDownloaded = part.length(),
+                        totalBytes = part.length(),
+                    ),
+                )
+                try {
+                    LocalModelStore.deleteTreeNoFollow(extractingDir)
+                    extractingDir.mkdirs()
+                    val outFile = File(extractingDir, baseName)
+                    GZIPInputStream(BufferedInputStream(part.inputStream())).use { gzip ->
+                        FileOutputStream(outFile).use { output ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) {
+                                if (!coroutineContext.isActive) throw CancellationException("Gunzip cancelled")
+                                if (isPaused()) throw IllegalStateException(PAUSED_ERROR)
+                                val n = gzip.read(buf)
+                                if (n < 0) break
+                                output.write(buf, 0, n)
+                            }
+                        }
+                    }
+                    if (finalDir.exists()) LocalModelStore.deleteTreeNoFollow(finalDir)
+                    if (!extractingDir.renameTo(finalDir)) {
+                        extractingDir.copyRecursively(finalDir, overwrite = true)
+                        LocalModelStore.deleteTreeNoFollow(extractingDir)
+                    }
+                    if (target.exists()) target.delete()
+                    part.delete()
+                } catch (e: CancellationException) {
+                    LocalModelStore.deleteTreeNoFollow(extractingDir)
+                    throw e
+                } catch (e: Throwable) {
+                    LocalModelStore.deleteTreeNoFollow(extractingDir)
+                    if (isPaused()) {
                         updateState(
                             entry.id,
                             LocalDownloadState(
