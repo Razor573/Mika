@@ -153,7 +153,8 @@ internal object SettingsList : AgentTool {
     override val risk = Risk.Read
     override val concurrency = Concurrency.ParallelSafe
 
-    override fun available(ctx: ToolContext) = ctx.config.selfConfig != null
+    override fun available(ctx: ToolContext) =
+        ctx.config.selfConfig != null && ctx.config.selfConfig !is WriteOnlySelfConfig
 
     override val def = ToolDef(
         SETTINGS_LIST,
@@ -187,7 +188,8 @@ internal object SettingsSearch : AgentTool {
     override val risk = Risk.Read
     override val concurrency = Concurrency.ParallelSafe
 
-    override fun available(ctx: ToolContext) = ctx.config.selfConfig != null
+    override fun available(ctx: ToolContext) =
+        ctx.config.selfConfig != null && ctx.config.selfConfig !is WriteOnlySelfConfig
 
     override val def = ToolDef(
         SETTINGS_SEARCH,
@@ -220,7 +222,8 @@ internal object SettingsGet : AgentTool {
     override val risk = Risk.Read
     override val concurrency = Concurrency.ParallelSafe
 
-    override fun available(ctx: ToolContext) = ctx.config.selfConfig != null
+    override fun available(ctx: ToolContext) =
+        ctx.config.selfConfig != null && ctx.config.selfConfig !is WriteOnlySelfConfig
 
     override val def = ToolDef(
         SETTINGS_GET,

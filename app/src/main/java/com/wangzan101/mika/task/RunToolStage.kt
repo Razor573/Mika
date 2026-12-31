@@ -35,6 +35,7 @@ import com.wangzan101.mika.core.screen.visual.FrameGrid
 import com.wangzan101.mika.core.self.EffectiveOriginAccess
 import com.wangzan101.mika.core.self.OriginAccessPolicy
 import com.wangzan101.mika.core.self.ReadOnlySelfConfig
+import com.wangzan101.mika.core.self.WriteOnlySelfConfig
 import com.wangzan101.mika.settings.OriginAccessStore
 import com.wangzan101.mika.channel.AndroidChannelOwnerPort
 import com.wangzan101.mika.core.run.ChildAgentRunner
@@ -264,15 +265,15 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     val selfPort = if (allowed.selfPort && !conditionCheck) {
         (service.application as? MikaApp)?.let { app -> com.wangzan101.mika.self.AndroidSelfPort(app, conversationId, key) }
     } else null
-    val deviceImports = if (allowed.deviceImports && !runSpec.readOnly) {
-        DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
-            resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
-    } else null
     val allowDeviceFiles = if (originAccess.origin != null) {
-        originAccess.fileAccess && allowed.deviceImports && !runSpec.readOnly
+        originAccess.fileAccess && !runSpec.readOnly
     } else {
         allowsDeviceFiles(runSpec)
     }
+    val deviceImports = if (allowDeviceFiles) {
+        DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
+            resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
+    } else null
     val folders = if (allowDeviceFiles && sandbox.status() !is SandboxStatus.Unsupported) {
         sandbox.folderFiles as? GrantedFolderFiles
     } else null
@@ -285,14 +286,15 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         com.wangzan101.mika.settings.SelfConfigImpl.full(service, key)
     } else null
     val ownerSelfConfig = when {
-        originAccess.settingsWrite -> fullSelfConfig
+        originAccess.settingsWrite && originAccess.settingsRead -> fullSelfConfig
+        originAccess.settingsWrite -> fullSelfConfig?.let { WriteOnlySelfConfig(it) }
         originAccess.settingsRead -> fullSelfConfig?.let { ReadOnlySelfConfig(it) }
         else -> null
     }
     val tools = toolDispatcher(effectivePhone, model.capabilities.vision, catalog, recordFrames = true,
         vision = visionService,
-        phoneData = (service.application as MikaApp).phoneData.takeIf { !conditionCheck },
-        mediaImporter = mediaImports?.takeIf { !conditionCheck }?.let { imports ->
+        phoneData = (service.application as MikaApp).phoneData.takeIf { !conditionCheck && phoneAllowed },
+        mediaImporter = mediaImports?.takeIf { !conditionCheck && phoneAllowed }?.let { imports ->
             val phoneData = (service.application as MikaApp).phoneData
             com.wangzan101.mika.core.cap.phonedata.MediaImporter { id, workspace ->
                 val (uri, name) = phoneData.mediaSource(id)

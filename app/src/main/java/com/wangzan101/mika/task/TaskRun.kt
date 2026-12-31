@@ -786,6 +786,17 @@ class TaskRun(
             if (conditionCheck && web == null) return TaskState.Failed(tr(R.string.fail_no_web), FailKind.Environment)
             lendPage(a, m, ph, web)
             val pr = assemblePrompt(a, priorTurns)
+            val originAccess = resolveOriginAccess(
+                pr.runSpec,
+                conditionCheck,
+                com.wangzan101.mika.settings.OriginAccessStore.get(service).policy(),
+            )
+            if (!originAccess.isOwner && !originAccess.normalTasks) {
+                originAccess.origin?.let { origin ->
+                    MikaLog.i("OriginAccess", "origin=${origin.id} denied=normal_tasks")
+                }
+                return TaskState.Failed("Normal tasks are disabled for this origin in Settings.", FailKind.Environment)
+            }
             val t = assembleTools(a, m, ph, mem, rec, pr, web)
             val agent = assembleAgent(a, m, ph, taskGate, mem, rec, pr, web, t, priorTurns)
             assembleTakeover(a, agent, ph, t)

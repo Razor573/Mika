@@ -588,3 +588,23 @@ class ReadOnlySelfConfig(private val delegate: SelfConfig) : SelfConfig {
         const val WRITE_DISABLED_REASON = "Settings write is disabled for this origin."
     }
 }
+
+class WriteOnlySelfConfig(private val delegate: SelfConfig) : SelfConfig {
+    override fun categories(): List<String> = emptyList()
+
+    override fun list(category: String?): List<SettingSnapshot> = emptyList()
+
+    override fun search(query: String, limit: Int): List<SettingSnapshot> = emptyList()
+
+    override fun get(id: String): SettingSnapshot? = null
+
+    override fun options(): List<SelfConfig.Option> = emptyList()
+
+    override fun apply(id: String, value: String, confirmed: Boolean, source: String): SettingWriteOutcome =
+        delegate.apply(id, value, confirmed, source)
+
+    override fun set(key: String, value: String): String? = delegate.set(key, value)
+
+    override fun recordConfirmationDenied(id: String, value: String, source: String) =
+        delegate.recordConfirmationDenied(id, value, source)
+}
