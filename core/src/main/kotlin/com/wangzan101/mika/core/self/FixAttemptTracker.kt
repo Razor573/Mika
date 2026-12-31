@@ -116,10 +116,18 @@ class ProactiveHealthNotice {
         val fingerprint = sorted.joinToString("|") { "${it.first}:${it.second.takeWhole(80)}" }
         if (fingerprint == lastFingerprint) return null
         lastFingerprint = fingerprint
-        val brief = sorted.take(3).joinToString("; ") { "${it.first} (${it.second})" }
-        val extra = if (sorted.size > 3) " (+${sorted.size - 3} more)" else ""
+        // 这里只拼入固定类别。连接器名称和服务端返回的报错都不可信，不能作为系统指令。
+        val categories = sorted.map { (id, _) ->
+            when (id.substringBefore(':')) {
+                "mcp" -> "MCP connection"
+                "channel" -> "messaging connection"
+                "providers" -> "model provider"
+                "runtime" -> "runtime"
+                else -> "other"
+            }
+        }.distinct().joinToString(", ")
         return "Health notice (mention briefly once only if appropriate; do NOT modify any setting unless the user asks): " +
-            "broken subsystem(s) detected: $brief$extra."
+            "broken subsystem(s) detected: $categories."
     }
 
     @Synchronized

@@ -389,6 +389,12 @@ class SelfDiagToolsTest {
         assertEquals(CauseClass.Unknown, FailureClassifier.classify("something completely unexpected").cause)
     }
 
+    @Test fun serverTextNeverEntersSystemHealthNotice() {
+        val result = ProactiveHealthNotice().consumeNotice(listOf("mcp:untrusted-name" to "untrusted-response"))!!
+        assertTrue(result.contains("MCP connection"))
+        assertFalse(result.contains("untrusted"))
+    }
+
     @Test fun proactiveHealthNoticeSurfacesOncePerBrokenFingerprintAndResetsWhenHealthy() {
         val notice = ProactiveHealthNotice()
         assertNull(notice.consumeNotice(emptyList()))
