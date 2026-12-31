@@ -529,13 +529,20 @@ class DictationSettingsAndControllerTest {
     }
 
     @Test
-    fun bundledCatalogAssetParsesAllSevenVerifiedModels() {
+    fun bundledCatalogAssetParsesAllVerifiedModels() {
         val assetFile = File("src/main/assets/local-models/catalog.json")
         assertTrue("Expected catalog.json at ${assetFile.absolutePath}", assetFile.isFile)
         val entries = LocalModelCatalog.parse(assetFile.readText())
-        assertEquals(7, entries.size)
+        assertEquals(13, entries.size)
         assertTrue(LocalModelCatalog.validateCatalog(entries).isEmpty())
-        val expectedIds = LocalModelCatalog.bundledDefaults().map { it.id }.toSet()
+        val expectedIds = LocalModelCatalog.bundledDefaults().map { it.id }.toSet() + setOf(
+            "tinyasr-vad",
+            "tinyasr-tinylid",
+            "tinyasr-en-ru-uk",
+            "tinyasr-en-es-it-pt",
+            "tinyasr-tr-az",
+            "tinyasr-zh",
+        )
         assertEquals(expectedIds, entries.map { it.id }.toSet())
     }
 

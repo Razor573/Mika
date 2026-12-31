@@ -28,7 +28,7 @@ fi
 
 rustup target add aarch64-linux-android >/dev/null 2>&1 || true
 
-cd "$ROOT_DIR/native/tinyasr-jni"
+cd "$ROOT_DIR/tools/tinyasr/jni"
 CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$LINKER" \
   cargo build --release --target aarch64-linux-android
 

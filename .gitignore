@@ -31,4 +31,4 @@ docs/design/prototypes/readme-draft/preview.html
 docs/design/prototypes/readme-draft/takes/
 docs/design/prototypes/readme-draft/hero/real/
 
-native/tinyasr-jni/target/
+tools/tinyasr/jni/target/
