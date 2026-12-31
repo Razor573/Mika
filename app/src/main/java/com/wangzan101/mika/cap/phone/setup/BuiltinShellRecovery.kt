@@ -107,10 +107,18 @@ class BuiltinShellRecovery(
                         runCatching { write(current.orEmpty()) }
                         throw e
                     }
+                    if (MikaPause.get(app).paused()) {
+                        runCatching { write(AccessibilityList.without(read(), me)) }
+                        return@withContext
+                    }
                 }
             } else {
                 if (MikaPause.get(app).paused()) return@withContext PermissionResult.Failed("paused")
                 write(AccessibilityList.with(current, me))
+                if (MikaPause.get(app).paused()) {
+                    runCatching { write(AccessibilityList.without(read(), me)) }
+                    return@withContext PermissionResult.Failed("paused")
+                }
             }
             if (MikaPause.get(app).paused()) PermissionResult.Failed("paused") else PermissionResult.Done
         } catch (e: CancellationException) {

@@ -93,14 +93,30 @@ class PendingUploads(
 
     private fun <T> consume(owner: String, ids: List<String>, use: (List<Upload>) -> T): T {
         if (ids.size !in 1..MAX_FILES || ids.distinct().size != ids.size) invalid("Invalid attachment selection")
-        val files = synchronized(this) {
-            val selected = ids.map { lookup(owner, it).upload }
-            if (selected.sumOf { it.size } > MAX_BYTES) conflict("Attachments exceed the transfer limit")
-            if (selected.any { !it.path.isFile || it.path.length() != it.size }) conflict("Attachment upload is incomplete")
+        val taken = synchronized(this) {
+            val selected = ids.map { id -> id to lookup(owner, id) }
+            if (selected.sumOf { it.second.upload.size } > MAX_BYTES) conflict("Attachments exceed the transfer limit")
+            if (selected.any { !it.second.upload.path.isFile || it.second.upload.path.length() != it.second.upload.size }) {
+                conflict("Attachment upload is incomplete")
+            }
             ids.forEach(entries::remove)
             selected
         }
-        return try { use(files) } finally { files.forEach { it.path.delete() } }
+        val files = taken.map { it.second.upload }
+        var preserveForRetry = false
+        return try {
+            use(files)
+        } catch (e: RemoteTaskError.General) {
+            if (e.code == RemoteTaskError.Code.UNAVAILABLE) {
+                preserveForRetry = true
+                synchronized(this) {
+                    taken.forEach { (id, entry) -> entries[id] = entry }
+                }
+            }
+            throw e
+        } finally {
+            if (!preserveForRetry) files.forEach { it.path.delete() }
+        }
     }
 
     private fun lookup(owner: String, id: String): Entry {
