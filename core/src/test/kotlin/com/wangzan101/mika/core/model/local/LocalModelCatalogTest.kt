@@ -20,6 +20,12 @@ class LocalModelCatalogTest {
             "parakeet-tdt-0.6b-v3-int8",
             "qwen3-0.6b-int4",
             "gemma-4-e2b-it",
+            "tinyasr-vad",
+            "tinyasr-tinylid",
+            "tinyasr-en-ru-uk",
+            "tinyasr-en-es-it-pt",
+            "tinyasr-tr-az",
+            "tinyasr-zh",
         )
         assertEquals(expectedIds.size, defaults.size)
         for (id in expectedIds) {
