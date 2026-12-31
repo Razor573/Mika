@@ -93,12 +93,10 @@ internal object ToolSchemaGuard {
 
         // Local adapter IllegalArgumentException (e.g. ChatAdapter.schemaOf)
         if (error is IllegalArgumentException) {
-            val raw = scrubReason(error.message.orEmpty())
-            val named = LOCAL_BAD_JSON_TOOL.find(raw)?.groupValues?.getOrNull(1)
-            val target = named?.let { n -> activeSpecs.firstOrNull { it.name == n } }
-                ?: activeSpecs.firstOrNull { !isProtected(it.name) && it.name in raw }
+            val named = LOCAL_BAD_JSON_TOOL.find(error.message.orEmpty())?.groupValues?.get(1)
+            val target = activeSpecs.firstOrNull { it.name == named }
             if (target != null && !isProtected(target.name)) {
-                return listOf(ExcludedTool(target.name, mcpServerId(target.name, capabilityOf(target.name)), raw))
+                return listOf(ExcludedTool(target.name, mcpServerId(target.name, capabilityOf(target.name)), "invalid JSON schema"))
             }
             return emptyList()
         }
@@ -111,21 +109,24 @@ internal object ToolSchemaGuard {
 
         val low = rawDetail.lowercase(Locale.ROOT)
         if (!looksLikeToolDeclarationError(low)) return emptyList()
-        val reason = scrubReason(rawDetail)
+        // 只用服务商原文定位工具；它可能含请求内容，不能复制进模型提示、回复或日志。
+        val reason = "tool schema rejected (HTTP ${error.status})"
 
         // 1. Exact declaration index in Gemini (`function_declarations[N]` / `functionDeclarations[N]`)
         //    or OpenAI/Anthropic (`tools[N].function...` / `tools.N.input_schema...`).
-        val indexed = extractToolIndex(rawDetail)?.let { activeSpecs.getOrNull(it) }
-        if (indexed != null && !isProtected(indexed.name)) {
+        val index = extractToolIndex(rawDetail)
+        if (index != null) {
+            val indexed = activeSpecs.getOrNull(index) ?: return emptyList()
+            if (isProtected(indexed.name)) return emptyList()
             return expandForTarget(indexed, activeSpecs, capabilityOf, isProtected, priorExcludedServers, reason)
         }
 
         // 2. Explicit tool name cited inside the error body (prefer longest / MCP names first).
         val byName = activeSpecs
-            .filterNot { isProtected(it.name) }
             .sortedByDescending { it.name.length }
             .firstOrNull { spec -> containsIdentifier(rawDetail, spec.name) }
         if (byName != null) {
+            if (isProtected(byName.name)) return emptyList()
             return expandForTarget(byName, activeSpecs, capabilityOf, isProtected, priorExcludedServers, reason)
         }
 
@@ -183,6 +184,7 @@ internal object ToolSchemaGuard {
     }
 
     private fun looksLikeToolDeclarationError(low: String): Boolean {
+        if (NON_TOOL_ERROR_MARKERS.any { it in low }) return false
         val hasExplicitToolPath =
             "function_declarations" in low ||
                 "functiondeclarations" in low ||
@@ -191,8 +193,6 @@ internal object ToolSchemaGuard {
                 GENERIC_TOOL_INDEX.containsMatchIn(low) ||
                 BARE_TOOL_INDEX.containsMatchIn(low)
         if (hasExplicitToolPath) return true
-
-        if (NON_TOOL_ERROR_MARKERS.any { it in low }) return false
 
         val mentionsSchema = "schema" in low || "parameters" in low || "properties" in low
         val mentionsRejection = "unknown name" in low ||
@@ -235,9 +235,6 @@ internal object ToolSchemaGuard {
         }
         return null
     }
-
-    private fun scrubReason(raw: String): String =
-        Redactor.text(raw).replace(Regex("\\s+"), " ").trim().takeWhole(220)
 
     /** Bounded, secret-redacted diagnostic summary for RunEvent.State("tool_schema_excluded", ...). */
     fun formatLogDetail(exclusions: List<ExcludedTool>): String {

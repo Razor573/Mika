@@ -218,7 +218,20 @@ class ToolSchemaGuardTest {
         // Even if an index points at protected settings_list (index 0), settings_list is NEVER excluded.
         val protectedIdxErr = ModelError.Server(400, "Unknown name at 'tools[0].function_declarations[0].parameters'")
         val fallback = ToolSchemaGuard.identifyOffendingTools(protectedIdxErr, specs, capOf, isProtected, emptySet())
-        assertFalse(fallback.any { it.name == "settings_list" || it.name == "settings_set" })
+        assertTrue("A protected schema error must not disable unrelated MCP tools", fallback.isEmpty())
+        for (other in listOf(
+            IllegalArgumentException("unknown argument for mcp_github__push_files"),
+            ModelError.Server(400, "Invalid schema for function settings_set"),
+            ModelError.Server(400, "Invalid value at messages[0].tools[2].name"),
+        )) {
+            assertTrue(ToolSchemaGuard.identifyOffendingTools(other, specs, capOf, isProtected, emptySet()).isEmpty())
+        }
+        val detail = ModelError.Server(400, "Invalid schema at tools[2].function.parameters: private request text")
+        val excluded = ToolSchemaGuard.identifyOffendingTools(detail, specs, capOf, isProtected, emptySet())
+        assertEquals(listOf("mcp_github__push_files"), excluded.map { it.name })
+        assertFalse(ToolSchemaGuard.formatModelNotice(excluded).contains("private request text"))
+        assertFalse(ToolSchemaGuard.formatUserNote(excluded).contains("private request text"))
+        assertFalse(ToolSchemaGuard.formatLogDetail(excluded).contains("private request text"))
 
         // Pre-flight invalid JSON catches corrupt MCP tool schemas without touching protected tools.
         val invalidSpecs = listOf(
