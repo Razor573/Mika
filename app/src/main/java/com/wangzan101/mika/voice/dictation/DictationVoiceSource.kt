@@ -9,10 +9,12 @@ import com.wangzan101.mika.voice.PcmRecorder
 import com.wangzan101.mika.voice.ProviderSpeech
 import com.wangzan101.mika.voice.Recorder
 import com.wangzan101.mika.voice.SessionEvents
+import com.wangzan101.mika.voice.SpeechChoice
 import com.wangzan101.mika.voice.SpeechEngineSpec
 import com.wangzan101.mika.voice.SpeechEvent
 import com.wangzan101.mika.voice.SpeechFailure
 import com.wangzan101.mika.voice.SpeechSession
+import com.wangzan101.mika.voice.SpeechSettings
 import com.wangzan101.mika.voice.VoiceSource
 import com.wangzan101.mika.voice.Wav
 import com.wangzan101.mika.voice.model.VoiceModelError
@@ -33,12 +35,28 @@ class DictationVoiceSource(
     private val controllerProvider: () -> DictationController = { DictationController.shared(context) },
     private val isPaused: () -> Boolean = { false },
     private val recorderProvider: () -> Recorder = { PcmRecorder() },
+    private val speechSettings: SpeechSettings? = null,
+    private val legacyVoiceInput: VoiceSource? = null,
 ) : VoiceSource {
     private val appContext = context.applicationContext ?: context
 
+    private fun dictationEnabled(): Boolean =
+        runCatching { DictationSettings.get(appContext).state.value.enabled }.getOrDefault(true)
+
+    private fun delegateToLegacy(): VoiceSource? {
+        val choice = speechSettings?.choice?.value
+        if (choice is SpeechChoice.Off) return null
+        if (!dictationEnabled()) return legacyVoiceInput
+        return if (choice != null && choice !is SpeechChoice.Auto) legacyVoiceInput else null
+    }
+
     override fun spec(): SpeechEngineSpec {
         if (isPaused()) return SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
-        if (!DictationSettings.get(appContext).state.value.enabled) {
+        if (speechSettings?.choice?.value is SpeechChoice.Off) {
+            return SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
+        }
+        delegateToLegacy()?.let { return it.spec() }
+        if (!dictationEnabled()) {
             return SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
         }
         return SpeechEngineSpec.OnDevice("dictation-ladder")
@@ -46,6 +64,13 @@ class DictationVoiceSource(
 
     override fun start(language: String?): SpeechSession {
         if (isPaused()) return FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off))
+        if (speechSettings?.choice?.value is SpeechChoice.Off) {
+            return FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off))
+        }
+        delegateToLegacy()?.let { return it.start(language) }
+        if (!dictationEnabled()) {
+            return FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off))
+        }
         if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return FailedSession(SpeechFailure.NoPermission)
         }

@@ -4,9 +4,12 @@ package com.wangzan101.mika.voice.dictation
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioFormat
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -652,21 +655,57 @@ class DictationController(
                 ?: throw IllegalStateException("local_stt_store_unavailable")
             val catalog = env.voicePackCatalog?.invoke()
                 ?: throw IllegalStateException("local_stt_catalog_unavailable")
-            val pack = catalog.packs.firstNotNullOfOrNull { packStore.installedAny(it) }
-                ?: throw IllegalStateException("local_stt_pack_not_installed")
+            val installedEntries = catalog.packs.mapNotNull { entry ->
+                packStore.installedAny(entry)?.let { installed -> entry to installed }
+            }
+            if (installedEntries.isEmpty()) {
+                throw IllegalStateException("local_stt_pack_not_installed")
+            }
+            val normalizedLang = language?.trim()?.lowercase(Locale.ROOT)?.substringBefore('-')?.substringBefore('_')
+            val chosen = if (!normalizedLang.isNullOrEmpty()) {
+                installedEntries.firstOrNull { (entry, _) ->
+                    entry.languages.any {
+                        it.equals(normalizedLang, ignoreCase = true) ||
+                            it.equals("multilingual", ignoreCase = true)
+                    }
+                }?.second
+            } else null
+            val pack = chosen ?: installedEntries.first().second
             val engine = OnDeviceEngines.shared.engine(pack)
             engine.transcribe(pcm, language)
         }
 
-        private fun androidRecognizerEngine(context: Context): DictationEngine = DictationEngine { _, language, onPartial ->
+        private fun androidRecognizerEngine(context: Context): DictationEngine = DictationEngine { pcm, language, onPartial ->
             if (!SpeechRecognizer.isRecognitionAvailable(context)) {
                 throw IllegalStateException("android_recognizer_unavailable")
             }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                throw IllegalStateException("android_recognizer_buffered_audio_unsupported")
+            }
+            val pipe = ParcelFileDescriptor.createPipe()
+            val readEnd = pipe[0]
+            val writeEnd = pipe[1]
+            val pcmBytes = ByteArray(pcm.size * 2).also { out ->
+                for (i in pcm.indices) {
+                    val sample = pcm[i].toInt()
+                    out[i * 2] = (sample and 0xFF).toByte()
+                    out[i * 2 + 1] = ((sample ushr 8) and 0xFF).toByte()
+                }
+            }
+            val writerThread = Thread {
+                runCatching {
+                    ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { it.write(pcmBytes) }
+                }
+            }.apply { isDaemon = true; start() }
             suspendCancellableCoroutine { cont ->
                 val mainHandler = Handler(Looper.getMainLooper())
+                fun closeRead() {
+                    runCatching { readEnd.close() }
+                }
                 mainHandler.post {
                     val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
                     cont.invokeOnCancellation {
+                        closeRead()
                         mainHandler.post {
                             runCatching { recognizer.cancel() }
                             runCatching { recognizer.destroy() }
@@ -687,10 +726,12 @@ class DictationController(
                         override fun onResults(results: Bundle?) {
                             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                                 ?.firstOrNull().orEmpty()
+                            closeRead()
                             runCatching { recognizer.destroy() }
                             if (cont.isActive) cont.resume(text)
                         }
                         override fun onError(error: Int) {
+                            closeRead()
                             runCatching { recognizer.destroy() }
                             if (cont.isActive) {
                                 cont.resumeWithException(IllegalStateException("android_recognizer_error_$error"))
@@ -700,6 +741,10 @@ class DictationController(
                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, readEnd)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16_000)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
                         if (!language.isNullOrBlank()) {
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                         }
