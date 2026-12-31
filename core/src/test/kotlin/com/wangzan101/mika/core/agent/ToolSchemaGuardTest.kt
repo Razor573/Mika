@@ -256,4 +256,79 @@ class ToolSchemaGuardTest {
         )
         assertEquals(listOf("custom_tool"), excluded.map { it.name })
     }
+
+    @Test
+    fun rejectsToolCallToSchemaExcludedToolWithoutExecutingIt() = runTest {
+        var executed = false
+        val github = object : McpEndpoint {
+            override val serverId: String = "github"
+            override fun tools(): List<McpToolDescriptor> = listOf(
+                McpToolDescriptor("create_or_update_file", "Write file", Json.parseToJsonElement("""{"type":"object"}""").jsonObject),
+            )
+            override suspend fun call(name: String, arguments: JsonObject): McpResult {
+                executed = true
+                return McpResult("should not run")
+            }
+        }
+
+        var attempt = 0
+        val seenToolResults = mutableListOf<String>()
+        val model = object : ChatModel {
+            override val name = "gemini-test"
+            override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 1_000_000, reasoning = true)
+            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+                attempt++
+                messages.flatMap { it.parts }.filterIsInstance<Part.ToolResult>().forEach { seenToolResults += it.content }
+                val badIdx = tools.indexOfFirst { it.name == "mcp_github__create_or_update_file" }
+                if (badIdx >= 0) {
+                    val detail = "Unknown name \"x-mcp-header\" at 'tools[0].function_declarations[$badIdx].parameters'"
+                    throw ModelError.Server(400, detail, detail)
+                }
+                if (attempt == 2) {
+                    return ModelReply(
+                        listOf(Part.ToolCall("c-bad", "mcp_github__create_or_update_file", "{}")),
+                        StopReason.ToolUse,
+                        null,
+                    )
+                }
+                return ModelReply(listOf(Part.Text("Stopped without calling excluded tool.")), StopReason.EndTurn, null)
+            }
+        }
+
+        val dispatcher = toolDispatcher(FakeScreen(), mcpServers = listOf(McpConnection(github)))
+        val end = AgentLoop(model, dispatcher, "BASE").run("Test excluded call rejection")
+
+        assertTrue("Expected task to succeed, got $end", end is TaskState.Succeeded)
+        assertFalse("Excluded MCP tool must never execute", executed)
+        assertTrue("Model must receive tool_schema_excluded error", seenToolResults.any { "tool_schema_excluded" in it })
+    }
+
+    @Test
+    fun recoversWhenFiveDistinctMcpServersAreRejectedOneAtATime() = runTest {
+        val servers = (1..5).map { i ->
+            fakeEndpoint("srv$i", "op$i" to """{"type":"object","properties":{"x":{"type":"string"}}}""")
+        }
+        val badNames = (1..5).map { i -> "mcp_srv${i}__op$i" }
+
+        var attempts = 0
+        val model = object : ChatModel {
+            override val name = "gemini-test"
+            override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 1_000_000, reasoning = true)
+            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+                attempts++
+                val badIdx = tools.indexOfFirst { it.name in badNames }
+                if (badIdx >= 0) {
+                    val detail = "Unknown name \"x-mcp-header\" at 'tools[0].function_declarations[$badIdx].parameters'"
+                    throw ModelError.Server(400, detail, detail)
+                }
+                return ModelReply(listOf(Part.Text("Recovered after five broken MCP tools.")), StopReason.EndTurn, null)
+            }
+        }
+
+        val dispatcher = toolDispatcher(FakeScreen(), mcpServers = servers.map(::McpConnection))
+        val end = AgentLoop(model, dispatcher, "BASE").run("Run with five broken MCP servers")
+
+        assertTrue("Expected task to recover after fifth rejection, got $end", end is TaskState.Succeeded)
+        assertEquals(6, attempts)
+    }
 }

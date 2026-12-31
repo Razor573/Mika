@@ -105,6 +105,9 @@ internal class ModelCaller(
     /** 本任务中已排除的坏 schema 工具列表;供循环在最终回复里如实告知用户。 */
     val schemaExclusions: List<ToolSchemaGuard.ExcludedTool> get() = excludedTools.values.toList()
 
+    /** Returns true when a tool was excluded from requests because its schema was rejected. */
+    fun isToolExcluded(name: String): Boolean = name in excludedTools
+
     private fun isProtectedTool(name: String): Boolean = tools.verb(name) in ToolSchemaGuard.PROTECTED_VERBS
 
     private fun recordExclusions(items: List<ToolSchemaGuard.ExcludedTool>) {
@@ -431,9 +434,7 @@ internal class ModelCaller(
                 if (again) { anchors.clear(); overflowRewrote = true }
                 if (!again) throw e
             } catch (e: IllegalArgumentException) {
-                val offending = if (schemaRetries < ToolSchemaGuard.MAX_SCHEMA_RETRIES) {
-                    ToolSchemaGuard.identifyOffendingTools(e, activeSpecs, tools::capabilityOf, ::isProtectedTool, excludedServers)
-                } else emptyList()
+                val offending = nextSchemaExclusions(e, activeSpecs, schemaRetries)
                 if (offending.isNotEmpty()) {
                     onText?.invoke("")
                     recordExclusions(offending)
@@ -442,14 +443,12 @@ internal class ModelCaller(
                 }
                 throw e
             } catch (e: ModelError) {
-                if (schemaRetries < ToolSchemaGuard.MAX_SCHEMA_RETRIES) {
-                    val offending = ToolSchemaGuard.identifyOffendingTools(e, activeSpecs, tools::capabilityOf, ::isProtectedTool, excludedServers)
-                    if (offending.isNotEmpty()) {
-                        onText?.invoke("")
-                        recordExclusions(offending)
-                        schemaRetries++
-                        continue
-                    }
+                val offending = nextSchemaExclusions(e, activeSpecs, schemaRetries)
+                if (offending.isNotEmpty()) {
+                    onText?.invoke("")
+                    recordExclusions(offending)
+                    schemaRetries++
+                    continue
                 }
                 onText?.invoke("")
                 // 限流记进全局冷却、其余按退避,规则和前台共用 [ModelRetry]
@@ -460,6 +459,30 @@ internal class ModelCaller(
                 retrier.pause(e, wait)
             }
         }
+    }
+
+    private fun nextSchemaExclusions(
+        error: Throwable,
+        activeSpecs: List<ToolSpec>,
+        schemaRetries: Int,
+    ): List<ToolSchemaGuard.ExcludedTool> {
+        val offending = ToolSchemaGuard.identifyOffendingTools(
+            error, activeSpecs, tools::capabilityOf, ::isProtectedTool, excludedServers,
+        )
+        if (offending.isEmpty()) return emptyList()
+        if (schemaRetries < ToolSchemaGuard.MAX_SCHEMA_RETRIES) return offending
+        // After individual isolation retries, drop any remaining non-protected MCP tools in one step
+        // so five or more broken MCP servers still recover without hitting a hard retry wall.
+        val remainingMcp = activeSpecs
+            .filter { !isProtectedTool(it.name) && ToolSchemaGuard.mcpServerId(it.name, tools.capabilityOf(it.name)) != null }
+            .map { spec ->
+                ToolSchemaGuard.ExcludedTool(
+                    name = spec.name,
+                    serverId = ToolSchemaGuard.mcpServerId(spec.name, tools.capabilityOf(spec.name)),
+                    reason = offending.first().reason,
+                )
+            }
+        return (offending + remainingMcp).distinctBy { it.name }
     }
 
     /** 这次请求对成员的要求:要不要工具、有没有图、估算多大。 */
