@@ -2,6 +2,10 @@ package com.wangzan101.mika.core.self
 
 import com.wangzan101.mika.core.assembly.toolDispatcher
 import com.wangzan101.mika.core.model.Part
+import com.wangzan101.mika.core.run.RunId
+import com.wangzan101.mika.core.run.RunOrigin
+import com.wangzan101.mika.core.run.RunProvenance
+import com.wangzan101.mika.core.run.RunSpec
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.tool.ActionPass
 import com.wangzan101.mika.core.tool.AskPort
@@ -267,6 +271,22 @@ class SelfDiagToolsTest {
         assertTrue(snapRes.contains("\"value\":\"key set\""))
     }
 
+    @Test fun externalDiagnosticsCannotReadSettingsOrLaunchProcesses() = runBlocking {
+        val spec = RunSpec(id = RunId("external"), goal = "status", threadId = "test", provenance = RunProvenance(RunOrigin.Mcp))
+        for (config in listOf(null, WriteOnlySelfConfig(testRegistry()))) {
+            val diag = FakeSelfDiag()
+            val tools = toolDispatcher(FakeScreen(), runSpec = spec, selfConfig = config, selfDiag = diag)
+            val names = tools.definitions().map { it.name }
+            assertTrue(DIAG_HEALTH in names)
+            assertFalse(DIAG_CONFIG_SNAPSHOT in names)
+            val static = tools.executeRead(Part.ToolCall("status", DIAG_CONNECTION, "{}")).content
+            assertTrue(static["ok"]!!.jsonPrimitive.boolean)
+            val probe = tools.executeRead(Part.ToolCall("probe", DIAG_CONNECTION, """{"verify":true}""")).content
+            assertTrue(probe.toString().contains("owner_required"))
+            assertEquals(0, diag.liveProbes)
+        }
+    }
+
     @Test fun liveProbeRateLimitStopsRetryStormsAtThree() = runBlocking {
         val fakeDiag = FakeSelfDiag()
         val d = toolDispatcher(FakeScreen(), selfConfig = testRegistry(), selfDiag = fakeDiag)
@@ -313,7 +333,8 @@ class SelfDiagToolsTest {
 
         // Destructive fix declined -> not applied.
         d.ctx.ask = object : AskPort {
-            override suspend fun awaitAnswer(prompt: String, options: List<String>?) = "Cancel"
+            override suspend fun awaitAnswer(prompt: String, options: List<String>?) = error("use phone confirmation")
+            override suspend fun awaitOwnerAnswer(prompt: String, options: List<String>?) = "Cancel"
         }
         val declined = d.execute(
             Part.ToolCall("d1", SETTINGS_SET, """{"id":"mcp.server.clear_all","value":"confirm"}"""),
@@ -324,7 +345,8 @@ class SelfDiagToolsTest {
 
         // Destructive fix explicitly confirmed -> applied.
         d.ctx.ask = object : AskPort {
-            override suspend fun awaitAnswer(prompt: String, options: List<String>?) = "Confirm"
+            override suspend fun awaitAnswer(prompt: String, options: List<String>?) = error("use phone confirmation")
+            override suspend fun awaitOwnerAnswer(prompt: String, options: List<String>?) = "Confirm"
         }
         val confirmed = d.execute(
             Part.ToolCall("d2", SETTINGS_SET, """{"id":"mcp.server.clear_all","value":"confirm"}"""),

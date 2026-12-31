@@ -252,6 +252,13 @@ class SelfDiagImplTest {
             ),
         )
 
+        val disabled = downCfg.copy(id = "disabled", name = "Disabled", enabled = false)
+        mcpStore.add(disabled).getOrThrow()
+        val skipped = diag.diagnoseConnection("mcp", "disabled", verify = true).single()
+        assertEquals("disabled", skipped.state)
+        assertFalse(skipped.verifiedLive)
+        assertFalse(mcpStore.health.value.containsKey(disabled.id))
+
         // 3. MCP launcher argument bug (Everything) -> LauncherOrEnv, Settings shows failed!
         val evBefore = diag.diagnoseConnection("mcp", evCfg.id, verify = true).single()
         assertEquals("failed", evBefore.state)
@@ -348,6 +355,17 @@ class SelfDiagImplTest {
             ),
         )
 
+        val diagnosticsOnly = SelfDiagImpl(MikaDiagDeps(
+            selfConfig = null, runs = fakeRuns, schedules = { fakeSchedules },
+            auditEntries = { error("audit needs settings read access") },
+        ))
+        assertTrue(diagnosticsOnly.configSnapshot("all").entries.isEmpty())
+        for (id in listOf("run-a11y", "schedule:${fakeSchedules.windows.single().key}")) {
+            val report = diagnosticsOnly.diagnoseRun(id)!!
+            assertTrue(report.relevantConfig.isEmpty())
+            assertTrue(report.correlatedSettingsChanges.isEmpty())
+        }
+
         // 6 & 7. Accessibility off + Paused state reflected cleanly in health check.
         val health = diag.health()
         assertEquals(HealthLevel.Broken, health.overall)
@@ -368,7 +386,8 @@ class SelfDiagImplTest {
         val schedDiag = diag.diagnoseRun(schedFailures.single().runId)
         assertNotNull(schedDiag)
         assertEquals(CauseClass.Paused, schedDiag!!.causeClass)
-        assertTrue(schedDiag.manualAction.orEmpty().contains("Pause Mika"))
+        assertTrue(schedDiag.manualAction.orEmpty().contains("Open Mika"))
+        assertFalse(schedDiag.manualAction.orEmpty().contains("Pause Mika"))
 
         // Log search is bounded and secret-redacted.
         val logs = diag.searchLogs("run-a11y", windowHours = 24, limit = 10, maxChars = 4000)

@@ -60,7 +60,7 @@ object FailureClassifier {
                 cause = CauseClass.Paused,
                 confidence = EvidenceConfidence.Confirmed,
                 summary = "Mika is currently paused, so phone automation, helper recovery, and scheduled tasks are blocked.",
-                manualAction = "Unpause manually in Settings > Pause Mika (Mika cannot unpause itself).",
+                manualAction = "Open Mika and check the task status before retrying.",
             )
         }
 

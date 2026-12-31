@@ -118,7 +118,7 @@ interface McpDiagPort {
  * Every dependency is optional/injectable so JVM tests can simulate every failure class cleanly.
  */
 data class MikaDiagDeps(
-    val selfConfig: SelfConfig,
+    val selfConfig: SelfConfig?,
     val providers: ProviderStore? = null,
     val providerProbe: ProviderProbePort? = null,
     val mcp: McpDiagPort? = null,
@@ -134,7 +134,7 @@ data class MikaDiagDeps(
     val clock: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
-        fun fromApp(context: Context, selfConfig: SelfConfig): MikaDiagDeps {
+        fun fromApp(context: Context, selfConfig: SelfConfig?): MikaDiagDeps {
             val appCtx = context.applicationContext
             val app = appCtx as MikaApp
             val phone = PhoneServices.of(app)
@@ -316,6 +316,9 @@ data class MikaDiagDeps(
  */
 class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
 
+    // 设置授权与诊断授权独立，历史审计也包含设置值。
+    private fun readableAuditEntries() = if (deps.selfConfig == null) emptyList() else deps.auditEntries()
+
     override suspend fun health(): HealthReport {
         val now = deps.clock()
         val paused = deps.isPaused()
@@ -328,7 +331,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 status = HealthLevel.Degraded,
                 summary = "Mika is paused; phone automation, helper recovery, and scheduled tasks are halted.",
                 evidence = listOf("mika.paused=true"),
-                manualAction = "Unpause manually in Settings > Pause Mika when ready (Mika cannot unpause itself).",
+                manualAction = "Open Mika and check the task status before retrying.",
             )
         } else {
             SubsystemHealth(
@@ -568,16 +571,16 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
         // Relevant redacted config from Phase 1 settings registry.
         val relevantConfig = linkedMapOf<String, String>()
         listOf("model.main", "model.reasoning_effort.main", "mika.paused", "network.proxy", "credentials.status", "permissions.status")
-            .forEach { key -> deps.selfConfig.get(key)?.let { relevantConfig[it.definition.id] = Redactor.text(it.currentValue) } }
+            .forEach { key -> deps.selfConfig?.get(key)?.let { relevantConfig[it.definition.id] = Redactor.text(it.currentValue) } }
         if (subsystem == "mcp") {
-            deps.selfConfig.get("mcp.servers")?.let { relevantConfig["mcp.servers"] = Redactor.text(it.currentValue) }
+            deps.selfConfig?.get("mcp.servers")?.let { relevantConfig["mcp.servers"] = Redactor.text(it.currentValue) }
         }
 
         // Correlate Phase 1 SettingsAuditLog changes within [startedAtMs - 24h, endedAtMs + 5m].
         val endMs = summary.endedAtMs ?: summary.startedAtMs
         val auditWindowStart = summary.startedAtMs - 24 * 3_600_000L
         val auditWindowEnd = endMs + 5 * 60_000L
-        val correlated = deps.auditEntries()
+        val correlated = readableAuditEntries()
             .filter { it.timestampMs in auditWindowStart..auditWindowEnd }
             .take(10)
             .map { e ->
@@ -697,10 +700,10 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
         val now = deps.clock()
         val normalized = scope.trim().lowercase(Locale.ROOT)
         val snapshots = if (normalized.isEmpty() || normalized == "all") {
-            deps.selfConfig.list(null)
+            deps.selfConfig?.list(null).orEmpty()
         } else {
             val wanted = normalized.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-            wanted.flatMap { cat -> deps.selfConfig.list(cat) }.distinctBy { it.definition.id }
+            wanted.flatMap { cat -> deps.selfConfig?.list(cat).orEmpty() }.distinctBy { it.definition.id }
         }
         val entries = snapshots.map { snap ->
             ConfigSnapshotEntry(
@@ -877,7 +880,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 status = HealthLevel.Degraded,
                 summary = "Paused (accessibility=${phone.accessibility.name.lowercase(Locale.ROOT)}, helper=$helperName).",
                 evidence = evidence,
-                manualAction = "Unpause manually in Settings > Pause Mika.",
+                manualAction = "Open Mika and check the task status before retrying.",
             )
             phone.accessibility != AccessibilityState.On -> SubsystemHealth(
                 subsystem = "accessibility_and_helper",
@@ -1077,7 +1080,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 s.name.lowercase(Locale.ROOT).contains(filter)
         }
         return matched.map { cfg ->
-            val liveResult = if (verify) mcp.testViaSettingsPath(cfg) else null
+            val liveResult = if (verify && cfg.enabled) mcp.testViaSettingsPath(cfg) else null
             val health = mcp.health()[cfg.id]
             val missingSecrets = mcp.missingRequiredSecrets(cfg)
             val needsConsent = !mcp.packageAccepted(cfg)
@@ -1094,7 +1097,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                     },
             ).takeIf { it.isNotBlank() }
 
-            val ok = liveResult?.isSuccess ?: (health?.ok == true)
+            val ok = cfg.enabled && (liveResult?.isSuccess ?: (health?.ok == true))
             val toolsCount = liveResult?.getOrNull()?.tools?.size ?: health?.takeIf { it.ok }?.tools?.size
             val state = when {
                 ok -> "connected"
@@ -1103,14 +1106,13 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 else -> "untested"
             }
             val settingsPathStatus = when {
+                !cfg.enabled -> "Settings shows: Off"
                 health != null && health.ok -> "Settings shows: Connected (${health.tools.size} tools)"
                 health != null && !health.ok -> "Settings shows: Connection failed: ${Redactor.text(health.message.orEmpty())}"
-                !cfg.enabled -> "Settings shows: Off"
                 else -> "Settings shows: On (not yet tested)"
             }
             val evidence = buildList {
                 add("transport=${cfg.transport} auth=${cfg.auth} enabled=${cfg.enabled}")
-                if (cfg.transport == "stdio") add("command=${Redactor.text(cfg.command)}") else add("url=${Redactor.text(cfg.url)}")
                 cfg.presetId?.let { add("preset_id=$it") }
                 add(settingsPathStatus)
                 lastError?.let { add("error=$it") }
@@ -1142,7 +1144,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 causeClass = cls.cause,
                 confidence = cls.confidence,
                 evidence = evidence,
-                verifiedLive = verify,
+                verifiedLive = liveResult != null,
                 settingsPathStatus = settingsPathStatus,
                 suggestedFix = if (ok) null else cls.suggestedFix,
                 manualAction = if (ok) null else cls.manualAction,
@@ -1201,9 +1203,6 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             }
             val evidence = buildList {
                 add("kind=${p.kind.name} credential=${if (hasCred) "set" else "missing"}")
-                if (p.baseUrl.isNotBlank()) {
-                    add("base_url=${Redactor.text(p.baseUrl)}")
-                }
                 lastErr?.let { add("error=$it") }
             }
             ConnectionDiagnosis(
@@ -1280,11 +1279,11 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             origin = "schedule",
             failurePoint = "scheduled trigger dispatch (${trig?.id ?: window.triggerId})",
             errorDetails = listOf(reason),
-            relevantConfig = buildMap {
+            relevantConfig = if (deps.selfConfig == null) emptyMap() else buildMap {
                 put("schedules.exact_alarm_permission", sched.canScheduleExactly.toString())
                 put("mika.paused", deps.isPaused().toString())
             },
-            correlatedSettingsChanges = deps.auditEntries()
+            correlatedSettingsChanges = readableAuditEntries()
                 .filter { it.timestampMs in (window.dueAtMs - 24 * 3_600_000L)..(window.claimedAtMs + 5 * 60_000L) }
                 .take(5)
                 .map { AuditCorrelation(it.timestampMs, it.settingId, it.settingName, Redactor.text(it.oldValue), Redactor.text(it.newValue), it.outcome, Redactor.text(it.note)) },
@@ -1368,7 +1367,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 }
         }
 
-        fun full(context: Context, selfConfig: SelfConfig): SelfDiagImpl =
+        fun full(context: Context, selfConfig: SelfConfig?): SelfDiagImpl =
             SelfDiagImpl(MikaDiagDeps.fromApp(context, selfConfig))
     }
 }

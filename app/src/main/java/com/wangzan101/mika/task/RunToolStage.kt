@@ -279,7 +279,7 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
             resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
     } else null
-    val fullSelfConfig = if (originAccess.settingsWrite || originAccess.settingsRead || originAccess.diagnosticsRead) {
+    val fullSelfConfig = if (originAccess.settingsWrite || originAccess.settingsRead) {
         com.wangzan101.mika.settings.SelfConfigImpl.full(service, key)
     } else null
     val ownerSelfConfig = when {
@@ -288,8 +288,8 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         originAccess.settingsRead -> fullSelfConfig?.let { ReadOnlySelfConfig(it) }
         else -> null
     }
-    val ownerSelfDiag = if (originAccess.diagnosticsRead && fullSelfConfig != null) {
-        com.wangzan101.mika.diag.SelfDiagImpl.full(service, fullSelfConfig)
+    val ownerSelfDiag = if (originAccess.diagnosticsRead) {
+        com.wangzan101.mika.diag.SelfDiagImpl.full(service, ownerSelfConfig.takeIf { originAccess.settingsRead })
     } else null
     val tools = toolDispatcher(effectivePhone, model.capabilities.vision, catalog, recordFrames = true,
         vision = visionService,
