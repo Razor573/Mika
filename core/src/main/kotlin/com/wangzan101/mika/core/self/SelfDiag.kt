@@ -460,11 +460,9 @@ internal object DiagConnection : AgentTool {
             if (run != null && !OriginAccessPolicy().resolve(run, conditionCheck = false).isOwner) {
                 return fail("owner_required", "Only the owner can start live connection checks. Use verify=false to read status.")
             }
-            val probeKey = "${effectiveType ?: "all"}:${targetId ?: "*"}"
-            when (val decision = ctx.fixTracker.recordProbeAttempt(probeKey)) {
-                is AttemptDecision.LimitReached -> return fail("probe_limit_reached", decision.message)
-                is AttemptDecision.Allowed -> Unit
-            }
+            val targets = diagPort(ctx).diagnoseConnection(effectiveType, targetId, verify = false)
+            val limit = ctx.fixTracker.reserveProbes(targets)
+            if (limit != null) return fail("probe_limit_reached", limit.message)
         }
         val items = diagPort(ctx).diagnoseConnection(effectiveType, targetId, verify)
         return ok {

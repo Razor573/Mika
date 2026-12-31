@@ -296,6 +296,10 @@ class SelfDiagToolsTest {
             assertTrue("probe ${i + 1} should succeed: $res", res["ok"]!!.jsonPrimitive.boolean)
         }
         val fourth = d.executeRead(Part.ToolCall("p4", DIAG_CONNECTION, args)).content.toString()
+        for (alias in listOf("""{"target_id":"every","verify":true}""", """{"verify":true}""")) {
+            val blocked = d.executeRead(Part.ToolCall("alias", DIAG_CONNECTION, alias)).content
+            assertTrue(blocked.toString().contains("probe_limit_reached"))
+        }
         assertTrue("4th probe must be rejected to prevent retry storm: $fourth", fourth.contains("probe_limit_reached"))
         assertEquals(3, fakeDiag.liveProbes)
     }
