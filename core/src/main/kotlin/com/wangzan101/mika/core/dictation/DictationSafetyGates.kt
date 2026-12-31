@@ -43,7 +43,7 @@ class DictationSafetyGates {
 
         val rawWords = countWords(trimmedRaw)
         val candidateWords = countWords(trimmedCandidate)
-        val selfCorrected = hasSelfCorrectionMarker(trimmedRaw)
+        val selfCorrected = isActualSelfCorrection(trimmedRaw, trimmedCandidate)
 
         // Gate 2: Hallucinated expansion
         val maxAllowedWords = maxOf(rawWords * 1.45 + 4.0, rawWords + 6.0)
@@ -111,7 +111,8 @@ class DictationSafetyGates {
         }
 
         // Gate 6: Negation polarity preservation
-        if (!selfCorrected && hasNegation(trimmedRaw) != hasNegation(trimmedCandidate)) {
+        val negationSpan = if (selfCorrected) textAfterLastSelfCorrectionMarker(trimmedRaw) else trimmedRaw
+        if (hasNegation(negationSpan) != hasNegation(trimmedCandidate)) {
             return GateVerdict(
                 accepted = false,
                 text = raw,
@@ -126,8 +127,24 @@ class DictationSafetyGates {
     fun hasSelfCorrectionMarker(text: String): Boolean =
         SELF_CORRECTION_REGEX.containsMatchIn(text)
 
+    /**
+     * A marker only qualifies as a self-correction when the speaker actually revised something
+     * (either there is content before the marker, or the cleanup removed the marker itself
+     * while editing the clause). A leading "Actually, do not send 40" kept as "Actually, send 40"
+     * is not a self-correction and must still pass all number and negation gates.
+     */
+    private fun isActualSelfCorrection(raw: String, candidate: String): Boolean {
+        val matches = SELF_CORRECTION_REGEX.findAll(raw).toList()
+        if (matches.isEmpty()) return false
+        return matches.any { match ->
+            val before = raw.substring(0, match.range.first).trim()
+            val markerStillInCandidate = containsWholeWord(candidate, match.value.trim())
+            before.isNotEmpty() || !markerStillInCandidate
+        }
+    }
+
     fun hasNegation(text: String): Boolean =
-        NEGATION_REGEX.containsMatchIn(text)
+        NEGATION_REGEX.containsMatchIn(text) || CJK_NEGATION_REGEX.containsMatchIn(text)
 
     private fun textAfterLastSelfCorrectionMarker(text: String): String {
         val lastMatch = SELF_CORRECTION_REGEX.findAll(text).lastOrNull() ?: return text
@@ -155,16 +172,25 @@ class DictationSafetyGates {
             "no", "not", "never",
             "don['’]t", "doesn['’]t", "didn['’]t", "won['’]t",
             "can['’]t", "cannot", "shouldn['’]t", "wouldn['’]t", "couldn['’]t",
-            // RU
-            "не", "нет", "никогда", "нельзя",
-            // ES
-            "nunca", "jamás", "tampoco",
-            // AZ
-            "yox", "deyil", "heç", "etmə", "olmaz",
+            // RU / UK
+            "не", "нет", "никогда", "нельзя", "ні", "ніколи",
+            // ES / PT / FR / IT / DE / NL / PL
+            "nunca", "jamás", "tampoco", "não", "jamais", "pas", "non", "mai",
+            "nicht", "kein", "keine", "nie", "niemals", "niet", "geen", "nooit",
+            // AZ / TR
+            "yox", "deyil", "heç", "etmə", "olmaz", "değil", "hayır", "hiç", "asla",
+            // AR / FA / ID / VI / HI
+            "لا", "ليس", "لن", "لم", "أبدا", "نه", "نیست", "هرگز",
+            "tidak", "bukan", "jangan", "không", "chưa", "đừng", "नहीं", "मत",
         )
 
         private val NEGATION_REGEX = Regex(
             "(?iu)(?<![\\p{L}\\p{N}_])(?:${NEGATION_TERMS.joinToString("|")})(?![\\p{L}\\p{N}_])",
+        )
+
+        // Languages without word-boundary spaces (Chinese, Japanese, Korean).
+        private val CJK_NEGATION_REGEX = Regex(
+            "(?:不要|不是|没有|沒有|不能|不会|不會|别|別|勿|ない|ません|ず|なく|안|않|못)",
         )
 
         private val SELF_CORRECTION_PATTERNS = listOf(

@@ -26,8 +26,8 @@ class DictationCleanupTest {
         val az = cleanup.deterministicLightClean("şey salam baki", dictionaryTerms = listOf("Baki"))
         assertEquals("Salam Baki", az)
 
-        val es = cleanup.deterministicLightClean("este hola mundo")
-        assertEquals("Hola mundo", es)
+        val es = cleanup.deterministicLightClean("compra este libro")
+        assertEquals("Compra este libro", es)
     }
 
     @Test
