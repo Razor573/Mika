@@ -256,6 +256,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         com.wangzan101.mika.voice.dictation.DictationVoiceSource(
             context = this,
             legacyVoiceInput = com.wangzan101.mika.voice.VoiceInput(this, speech),
+            isPaused = { com.wangzan101.mika.settings.MikaPause.get(this).paused() },
         )
     }
 

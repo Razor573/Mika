@@ -152,6 +152,7 @@ data class MikaDiagDeps(
                 permissions = { readPermissions(app, phone) },
                 schedules = { readSchedules(appCtx) },
                 storage = { readStorage(app) },
+                isPaused = { com.wangzan101.mika.settings.MikaPause.get(appCtx).paused() },
             )
         }
 

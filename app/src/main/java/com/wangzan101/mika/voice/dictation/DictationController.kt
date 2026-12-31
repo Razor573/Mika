@@ -501,7 +501,7 @@ class DictationController(
 
             return DictationController(
                 settings = settings,
-                isPaused = { false },
+                isPaused = { runCatching { com.wangzan101.mika.settings.MikaPause.get(appCtx).paused() }.getOrDefault(false) },
                 localSttInstalledProvider = {
                     runCatching {
                         val env = VoiceModelEnvironment.get(appCtx)

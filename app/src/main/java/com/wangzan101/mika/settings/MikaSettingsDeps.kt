@@ -236,7 +236,7 @@ data class MikaSettingsDeps(
                 mcpInbound = liveMcpInbound(app),
                 originAccess = OriginAccessStore.get(appCtx),
                 schedules = liveSchedules(appCtx),
-                pause = null,
+                pause = livePause(appCtx),
                 approvals = app.approvals,
                 approvalControl = app.approvalControl,
                 appAccess = app.appAccess,
@@ -268,6 +268,19 @@ data class MikaSettingsDeps(
             override fun setEnabled(id: String, enabled: Boolean): Boolean = TriggerRuntime.setEnabled(ctx, id, enabled)
             override fun remove(id: String) = TriggerRuntime.remove(ctx, id)
             override fun canScheduleExactly(): Boolean = TriggerRuntime.canScheduleExactly(ctx)
+        }
+
+        private fun livePause(appCtx: Context): PauseSettingsPort = object : PauseSettingsPort {
+            override fun isPaused(): Boolean = MikaPause.get(appCtx).paused()
+            override fun statusSummary(): String =
+                if (MikaPause.get(appCtx).paused()) "Paused (resume from Pause Mika in Settings)" else "Active"
+            override fun pauseFromChat(): Boolean =
+                runCatching {
+                    runBlocking(Dispatchers.IO) {
+                        com.wangzan101.mika.task.MikaPauseControl.create(appCtx).pause()
+                    }
+                    MikaPause.get(appCtx).paused()
+                }.getOrDefault(false)
         }
 
         private fun liveMcpInbound(app: MikaApp): McpInboundPort = object : McpInboundPort {
