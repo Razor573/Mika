@@ -280,6 +280,18 @@ class DecisionSettingsTest {
         }
     }
 
+    @Test fun customDecisionEndpointKeepsItsConfiguredModel() {
+        val endpoint = "https://proxy.example/v1beta/decisions"
+        val record = """{"enabled":true,"endpoint":"$endpoint","model":"gemini-decision-1","protocol":"Google","apiKey":"custom-key"}"""
+        val file = tmp.root.resolve("decision-model.bin")
+        val bytes = cipher.encrypt(record.toByteArray())
+        file.writeBytes(bytes)
+        val settings = DecisionSettings(tmp.root, cipher)
+        assertEquals(DecisionConfig.GOOGLE_LEGACY_MODEL, settings.state.value.model)
+        assertEquals(endpoint, settings.state.value.endpoint)
+        assertTrue(bytes.contentEquals(file.readBytes()))
+    }
+
     @Test fun oneTimeMigrationUpgradesLegacyDecision1AndRespectsManualRollback() {
         val legacyRecord = """{"enabled":true,"endpoint":"${DecisionConfig.GOOGLE_ENDPOINT}","model":"gemini-decision-1","protocol":"Google","apiKey":"AIza-legacy-key"}"""
             .toByteArray(Charsets.UTF_8)

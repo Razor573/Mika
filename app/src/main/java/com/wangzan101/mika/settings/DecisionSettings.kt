@@ -61,6 +61,7 @@ class DecisionSettings(
         val record = runCatching { read() }.getOrNull() ?: return DecisionConfig()
         if (!record.v2Migrated &&
             record.config.protocol == DecisionProtocol.Google &&
+            record.config.endpoint == DecisionConfig.GOOGLE_ENDPOINT &&
             record.config.model == DecisionConfig.GOOGLE_LEGACY_MODEL
         ) {
             val migrated = record.config.copy(model = DecisionConfig.GOOGLE_MODEL)
