@@ -54,7 +54,7 @@ sealed interface TaskState {
         val reason: String, val message: String,
         val item: String? = null, val amount: String? = null, val address: String? = null,
     ) : TaskState
-    data class WaitingInput(val prompt: String, val options: List<String>? = null) : TaskState
+    data class WaitingInput(val prompt: String, val options: List<String>? = null, val ownerOnly: Boolean = false) : TaskState
     /**
      * 等用户同意一次要花钱或工具声明要问的操作;用 [AgentLoop.answerConfirmation] 回答,等到回答、取消或超时(超时按不同意)。
      * [taskWide] 时卡片多给「这次任务内同类都允许」(见 [com.wangzan101.mika.core.action.Risk.taskWide]),否则只能同意这一次。

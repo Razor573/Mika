@@ -6,4 +6,7 @@ package com.wangzan101.mika.core.tool
  */
 internal interface AskPort {
     suspend fun awaitAnswer(prompt: String, options: List<String>?): String?
+
+    /** 只在手机上确认。没有机主确认入口的实现按拒绝处理。 */
+    suspend fun awaitOwnerAnswer(prompt: String, options: List<String>?): String? = null
 }

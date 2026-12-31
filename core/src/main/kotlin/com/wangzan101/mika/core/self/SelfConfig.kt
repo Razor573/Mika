@@ -256,7 +256,7 @@ internal object SettingsSet : AgentTool {
     /** Does not touch device screen; modifies Mika's own configuration. */
     override val offScreen = true
 
-    override fun available(ctx: ToolContext) = ctx.config.selfConfig != null
+    override fun available(ctx: ToolContext) = ctx.config.selfConfig != null && ctx.config.selfConfig !is ReadOnlySelfConfig
 
     override val def = ToolDef(
         SETTINGS_SET,
@@ -298,7 +298,7 @@ internal object SettingsSet : AgentTool {
                     appendLine("Current: ${first.currentDisplay}")
                     append("New: ${first.proposedDisplay}")
                 }
-                val reply = ask.awaitAnswer(prompt, listOf(OPTION_CONFIRM, OPTION_CANCEL))
+                val reply = ask.awaitOwnerAnswer(prompt, listOf(OPTION_CONFIRM, OPTION_CANCEL))
                 if (!isConfirmedReply(reply)) {
                     cfg.recordConfirmationDenied(id, value, source = source)
                     return fail(

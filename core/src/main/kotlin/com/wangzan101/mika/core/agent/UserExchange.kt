@@ -105,20 +105,22 @@ internal class UserExchange(
     }
 
     /** 等用户回答追问,最多 [inputTimeoutMs];超时返回 null。用户的回答可能是验证码一类,不记。 */
-    suspend fun awaitAnswer(prompt: String, options: List<String>?): String? {
+    suspend fun awaitAnswer(prompt: String, options: List<String>?, ownerOnly: Boolean = false): String? {
         if (provenance.attendance == Attendance.Unattended) return null
         val pending = CompletableDeferred<String>().also { inputReply = it }
         val ask = ask(Delivery.Ask.Kind.Input, prompt)
-        activeAsk = ask
-        setState(TaskState.WaitingInput(prompt, options))
-        emit(RunEvent.State(now(), "waiting_input", detail(prompt)))
+        // 机主确认仅由手机的状态订阅呈现，不向消息渠道发布问题或可回答的编号。
+        activeAsk = ask.takeUnless { ownerOnly }
+        setState(TaskState.WaitingInput(prompt, options, ownerOnly))
+        val eventDetail = if (ownerOnly) "owner_confirmation" else detail(prompt)
+        emit(RunEvent.State(now(), "waiting_input", eventDetail))
         return try {
-            if (announce(ask) == DeliveryState.Failed) null
+            if (!ownerOnly && announce(ask) == DeliveryState.Failed) null
             else withTimeoutOrNull(inputTimeoutMs) { pending.await() }
         } finally {
             inputReply = null
-            resolve(ask)
-        }.also { if (it == null) emit(RunEvent.State(now(), "no_answer", detail(prompt))) else utterances()?.add(UserWords.said(com.wangzan101.mika.core.screen.user.UserScreenMessage.parse(it).words, tools)) }?.let { answerText(it) }
+            if (!ownerOnly) resolve(ask)
+        }.also { if (it == null) emit(RunEvent.State(now(), "no_answer", eventDetail)) else utterances()?.add(UserWords.said(com.wangzan101.mika.core.screen.user.UserScreenMessage.parse(it).words, tools)) }?.let { answerText(it) }
     }
 
     suspend fun input(o: Outcome.Input, running: TaskState): ToolExecution {

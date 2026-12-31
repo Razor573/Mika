@@ -265,11 +265,8 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     val selfPort = if (allowed.selfPort && !conditionCheck) {
         (service.application as? MikaApp)?.let { app -> com.wangzan101.mika.self.AndroidSelfPort(app, conversationId, key) }
     } else null
-    val allowDeviceFiles = if (originAccess.origin != null) {
-        originAccess.fileAccess && !runSpec.readOnly
-    } else {
-        allowsDeviceFiles(runSpec)
-    }
+    // 附件授权不能扩大主线对设备目录、子任务和只读任务的限制。
+    val allowDeviceFiles = originAccess.fileAccess && allowsDeviceFiles(runSpec)
     val deviceImports = if (allowDeviceFiles) {
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
             resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
@@ -278,7 +275,7 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         sandbox.folderFiles as? GrantedFolderFiles
     } else null
     // 相册里找到的文件复制进工作区:读媒体同一项权限,定时、渠道任务也能用
-    val mediaImports = deviceImports ?: if (!runSpec.readOnly) {
+    val mediaImports = deviceImports ?: if (!runSpec.readOnly && originAccess.fileAccess) {
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
             resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
     } else null

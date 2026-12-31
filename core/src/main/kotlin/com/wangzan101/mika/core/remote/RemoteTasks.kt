@@ -92,7 +92,7 @@ object RemoteStatus {
             state.reason.waitingSeat -> RUNNING
             else -> PAUSED
         }
-        is TaskState.WaitingInput -> WAITING_FOR_ANSWER
+        is TaskState.WaitingInput -> if (state.ownerOnly) WAITING_ON_PHONE else WAITING_FOR_ANSWER
         is TaskState.WaitingConfirmation, is TaskState.WaitingTakeover -> WAITING_ON_PHONE
         is TaskState.Succeeded -> DONE
         is TaskState.Failed -> FAILED
@@ -121,7 +121,10 @@ object RemoteStatus {
                 s.reason.why.takeIf { it.isNotBlank() }?.let { put("progress", it) }
                 if (s.reason.needsYou) put("note", ON_PHONE_NOTE)
             }
-            is TaskState.WaitingInput -> {
+            is TaskState.WaitingInput -> if (s.ownerOnly) {
+                put("waiting_for", "confirmation")
+                put("note", ON_PHONE_NOTE)
+            } else {
                 put("question", s.prompt)
                 s.options?.takeIf { it.isNotEmpty() }?.let { o -> putJsonArray("options") { o.forEach { add(it) } } }
                 put("note", "Mika is asking a question. Answer this question remotely or on the phone.")
@@ -155,7 +158,7 @@ object RemoteStatus {
                 file.sha256?.let { put("sha256", it) }
             }) }
         }
-        put("answerable", s is TaskState.WaitingInput)
+        put("answerable", status == WAITING_FOR_ANSWER)
         if (t.steers.isNotEmpty()) putJsonArray("steers") {
             t.steers.forEach { add(buildJsonObject { put("message_id", it.messageId); put("state", it.state) }) }
         }

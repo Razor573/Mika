@@ -101,8 +101,9 @@ class SettingsToolsTest {
     }
 
     private fun askReturning(reply: String?, captured: MutableList<String>? = null): AskPort = object : AskPort {
-        override suspend fun awaitAnswer(question: String, options: List<String>?): String? {
-            captured?.add(question)
+        override suspend fun awaitAnswer(prompt: String, options: List<String>?): String? = error("use phone confirmation")
+        override suspend fun awaitOwnerAnswer(prompt: String, options: List<String>?): String? {
+            captured?.add(prompt)
             return reply
         }
     }

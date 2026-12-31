@@ -71,6 +71,13 @@ internal class TaskRunControl(
     fun skip(waitKey: Int?) { takeover()?.let { t -> scope.launch { t.skip(waitKey) } } }
     fun putAside(waitKey: Int?) { takeover()?.let { t -> scope.launch { t.putAside(waitKey) } } }
 
+    /** 绑定原问题的编号，避免异步投递的普通回答误中下一次机主确认。 */
+    fun answerRemote(text: String): Boolean {
+        val ask = activeAsk?.takeIf { it.kind == Delivery.Ask.Kind.Input } ?: return false
+        scope.launch { answerFromChannel(text, ask.askId) }
+        return true
+    }
+
     /** 回答提问;已经不在等(超时后才答、已答过)时调 [tooLate] 告诉用户这条回答没用上。 */
     fun answer(text: String, tooLate: () -> Unit) {
         if (loop() == null) return

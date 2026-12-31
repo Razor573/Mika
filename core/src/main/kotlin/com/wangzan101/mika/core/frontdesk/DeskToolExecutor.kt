@@ -43,16 +43,30 @@ class DeskToolExecutor(
     /** 查重和登记要连着做,否则同一句话并发派两次会都派出去。 */
     private val dispatching = Mutex()
 
-    suspend fun execute(name: String, args: JsonObject, provenance: RunProvenance = RunProvenance()): JsonObject = when (name) {
-        DeskTools.DISPATCH -> dispatch(args, provenance)
+    suspend fun execute(name: String, args: JsonObject): JsonObject = when (name) {
+        DeskTools.DISPATCH -> dispatch(args)
         DeskTools.ADD -> withVerifiedTask(args) { id, words ->
             val passed = withResult(words, args)
             withResultStatus(accepted(tasks.steer(id, passed.first)), passed.second)
         }
-        DeskTools.ANSWER -> withVerifiedTask(args) { id, words -> accepted(tasks.answer(id, words)) }
+        DeskTools.ANSWER -> answer(args, owner = true)
         DeskTools.CANCEL -> cancel(args)
         DeskTools.READ_RESULT -> readResult(args)
         else -> status("unsupported")
+    }
+
+    /** 来源只作用于这次调用。同一对话的手机输入和外部消息会复用这个执行器。 */
+    suspend fun execute(name: String, args: JsonObject, provenance: RunProvenance): JsonObject = when (name) {
+        DeskTools.DISPATCH -> dispatch(args, provenance)
+        DeskTools.ANSWER -> answer(args, provenance.ownerTask)
+        else -> execute(name, args)
+    }
+
+    private fun answer(args: JsonObject, owner: Boolean) = withVerifiedTask(args) { id, words ->
+        val question = tasks.state(id)?.value as? TaskState.WaitingInput
+        if (!owner && question?.ownerOnly == true) {
+            status("owner_required")
+        } else accepted(tasks.answer(id, words))
     }
 
     /** 一件已办完的任务的完整结果和它交给用户的文件(文字文档带全文),整篇给,不分段。 */
@@ -87,7 +101,7 @@ class DeskToolExecutor(
     private fun withResultStatus(result: JsonObject, passed: String?): JsonObject =
         if (passed == null) result else JsonObject(result + (DeskTools.RESULT_OF to JsonPrimitive(passed)))
 
-    private suspend fun dispatch(args: JsonObject, provenance: RunProvenance): JsonObject {
+    private suspend fun dispatch(args: JsonObject, provenance: RunProvenance = RunProvenance()): JsonObject {
         val fragment = args.scalar("words").orEmpty()
         val words = verifiedWords(args) ?: return wordsRejected()
         val note = args.scalar("note").orEmpty()

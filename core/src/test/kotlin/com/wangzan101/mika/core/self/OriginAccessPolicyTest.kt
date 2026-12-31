@@ -209,6 +209,14 @@ class OriginAccessPolicyTest {
         assertEquals("Settings write is disabled for this origin.", setErr)
         assertEquals("standard", pace)
         assertTrue(audit.isEmpty())
+
+        val writeOnly = WriteOnlySelfConfig(backing)
+        val write = writeOnly.apply("phone.operating_pace", "fast", source = "external_mcp")
+        assertTrue(write is SettingWriteOutcome.Applied)
+        assertEquals("fast", pace)
+        assertEquals("[hidden]", (write as SettingWriteOutcome.Applied).oldDisplay)
+        assertEquals("[hidden]", write.newDisplay)
+        assertEquals("external_mcp", audit.single().source)
     }
 
     @Test

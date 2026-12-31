@@ -144,9 +144,9 @@ class RemoteTaskHub(
 
     override fun answer(id: String, text: String): Boolean {
         val run = live(id) ?: return false
-        if (run.state.value !is TaskState.WaitingInput) return false
-        run.answer(PageValues.plain(text)) {}
-        return true
+        val input = run.state.value as? TaskState.WaitingInput ?: return false
+        if (input.ownerOnly) return false
+        return run.answerRemote(PageValues.plain(text))
     }
 
     override fun cancel(id: String): Boolean {

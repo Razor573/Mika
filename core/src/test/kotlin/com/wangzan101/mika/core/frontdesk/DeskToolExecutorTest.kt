@@ -157,6 +157,18 @@ class DeskToolExecutorTest {
     }
 
     @Test
+    fun externalAnswersCannotApproveAnOwnerSettingChange() = runBlocking {
+        dispatch()
+        val external = com.wangzan101.mika.core.run.RunProvenance(com.wangzan101.mika.core.run.RunOrigin.Mcp)
+        val input = args("task_id" to "t1", "words" to "确认")
+        port.states["t1"] = MutableStateFlow(TaskState.WaitingInput("change", ownerOnly = true))
+        assertEquals("owner_required", executor().execute(DeskTools.ANSWER, input, external).str("status"))
+        assertTrue(port.answered.isEmpty())
+        port.states.getValue("t1").value = TaskState.WaitingInput("ordinary question", listOf("Confirm", "Cancel"))
+        assertEquals("ok", executor().execute(DeskTools.ANSWER, input, external).str("status"))
+    }
+
+    @Test
     fun answerAndAddRequireVerifiedWords() {
         dispatch()
         said = { null }

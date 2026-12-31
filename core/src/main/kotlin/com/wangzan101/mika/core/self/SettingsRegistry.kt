@@ -263,6 +263,12 @@ class SettingsRegistry(
 
         val normalized = validation.normalized
         val effSensitivity = entry.effectiveSensitivity?.invoke(oldDisplay, normalized) ?: def.sensitivity
+        // 外部来源不能代填密钥。破坏性操作走下方的机主确认流程。
+        if (source !in OWNER_WRITE_SOURCES && isSecretBearing(def, effSensitivity)) {
+            val reason = "This setting requires the owner to make the change in Mika."
+            logAudit(def, effSensitivity, oldDisplay, "[blocked]", SettingsAuditOutcome.BlockedGuardrail, def.effect, reason, source)
+            return SettingWriteOutcome.Blocked(def.id, def.name, reason)
+        }
         if (effSensitivity == SettingSensitivity.ReadOnly) {
             val reason = def.readOnlyReason ?: "Setting '${def.id}' cannot be modified with this value."
             logAudit(def, effSensitivity, oldDisplay, "[blocked]", SettingsAuditOutcome.BlockedGuardrail, def.effect, reason, source)
@@ -600,10 +606,17 @@ class WriteOnlySelfConfig(private val delegate: SelfConfig) : SelfConfig {
 
     override fun options(): List<SelfConfig.Option> = emptyList()
 
-    override fun apply(id: String, value: String, confirmed: Boolean, source: String): SettingWriteOutcome =
-        delegate.apply(id, value, confirmed, source)
-
-    override fun set(key: String, value: String): String? = delegate.set(key, value)
+    override fun apply(id: String, value: String, confirmed: Boolean, source: String): SettingWriteOutcome {
+        // 仅写授权不允许读回旧值、新值或包含当前值的预览。完整变更仍保留在机主的本地审计记录中。
+        val origin = source.takeUnless { it in SettingsRegistry.OWNER_WRITE_SOURCES } ?: "write_only"
+        return when (val result = delegate.apply(id, value, confirmed, origin)) {
+            is SettingWriteOutcome.Applied -> result.copy(oldDisplay = "[hidden]", newDisplay = "[hidden]", note = null)
+            is SettingWriteOutcome.ConfirmationRequired -> SettingWriteOutcome.Blocked(id, result.name, "Owner confirmation required.")
+            is SettingWriteOutcome.Invalid -> result.copy(reason = "Invalid setting value.")
+            is SettingWriteOutcome.Blocked -> result.copy(reason = "This change is not allowed.")
+            is SettingWriteOutcome.NotFound -> result
+        }
+    }
 
     override fun recordConfirmationDenied(id: String, value: String, source: String) =
         delegate.recordConfirmationDenied(id, value, source)

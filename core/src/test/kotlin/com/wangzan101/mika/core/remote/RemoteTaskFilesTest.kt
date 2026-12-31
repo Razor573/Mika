@@ -59,6 +59,13 @@ class RemoteTaskFilesTest {
                 return object : RemoteTasks by scoped { override val fileAccess = access.scope(owner) }
             }
         }
+        val policy = com.wangzan101.mika.core.self.OriginAccessPolicy()
+            .capabilitiesFor(com.wangzan101.mika.core.self.AccessOrigin.ExternalMcp)
+        val noFiles = tasks.restrictedBy(policy.copy(fileAccess = false))
+        assertNull(noFiles.fileAccess)
+        assertTrue(noFiles.start("test", null, attachments = listOf("id")) is StartOutcome.Refused)
+        assertTrue(tasks.restrictedBy(policy.copy(normalTasks = false)).start("test", null) is StartOutcome.Refused)
+        assertSame(access, tasks.restrictedBy(policy).fileAccess)
         val host = RemoteHost(tasks, { "unit-file-test" }, 0, false, "test", protocol = McpEndpoint)
         fun read(id: String, offset: Int = 0, auth: Boolean = true): HttpResponse = host.handle(HttpRequest("GET",
             "/api/v1/tasks/$id/files/csv", if (auth) mapOf("authorization" to "Bearer unit-file-test") else emptyMap(),

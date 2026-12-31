@@ -229,6 +229,8 @@ class AgentLoop(
     /** 自身工具的当次同意:复用等用户回答的那条路,同一次工具调用里等,不分成两步。 */
     internal val askPort = object : AskPort {
         override suspend fun awaitAnswer(prompt: String, options: List<String>?) = user.awaitAnswer(prompt, options)
+        override suspend fun awaitOwnerAnswer(prompt: String, options: List<String>?) =
+            user.awaitAnswer(prompt, options, ownerOnly = true)
     }
     init { tools.ctx.ask = askPort }
     internal val replay = routes?.let { RouteReplay(it, tools, ::awaitGate, { r -> gateState = r; _state.value = r }, ::emit, clock) }

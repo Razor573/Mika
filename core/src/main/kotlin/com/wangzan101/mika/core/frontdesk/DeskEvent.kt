@@ -42,7 +42,8 @@ object DeskEvents {
                 previous is TaskState.Running -> progressLine(previous.narration, next.narration)?.let { DeskEvent.Progress(taskId, it) }
                 else -> null
             }
-            is TaskState.WaitingInput -> DeskEvent.NeedsAnswer(taskId, next.prompt, next.options)
+            is TaskState.WaitingInput -> if (next.ownerOnly) DeskEvent.NeedsAction(taskId, ActionKind.Confirm)
+                else DeskEvent.NeedsAnswer(taskId, next.prompt, next.options)
             is TaskState.WaitingConfirmation -> DeskEvent.NeedsAction(taskId, ActionKind.Confirm)
             is TaskState.WaitingTakeover -> DeskEvent.NeedsAction(taskId, ActionKind.Takeover)
             is TaskState.Held -> if (next.reason.needsYou) DeskEvent.NeedsAction(taskId, ActionKind.Prerequisite) else null

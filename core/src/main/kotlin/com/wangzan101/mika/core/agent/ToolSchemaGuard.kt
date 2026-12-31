@@ -27,6 +27,8 @@ internal object ToolSchemaGuard {
     /** Core settings and completion verbs that must remain usable even under MCP schema failure. */
     val PROTECTED_VERBS: Set<Verb> = setOf(
         Verb.SettingsList,
+        Verb.SettingsSearch,
+        Verb.SettingsGet,
         Verb.SettingsSet,
         Verb.EndNotDone,
     )
