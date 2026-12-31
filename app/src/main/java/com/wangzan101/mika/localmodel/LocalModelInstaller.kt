@@ -82,7 +82,7 @@ class LocalModelInstaller(
             return
         }
         if (activeJobs[entry.id]?.isActive == true) return
-        if (!store.hasEnoughFreeSpace(entry.sizeMb)) {
+        if (!store.hasEnoughFreeSpaceFor(entry)) {
             updateState(
                 entry.id,
                 LocalDownloadState(
@@ -177,84 +177,89 @@ class LocalModelInstaller(
 
         var activeCall: Call? = null
         try {
-            val reqBuilder = Request.Builder().url(entry.downloadUrl)
-            if (existingBytes > 0L) {
-                reqBuilder.header("Range", "bytes=$existingBytes-")
-            }
-            val call = client.newCall(reqBuilder.build())
-            activeCall = call
-            activeCalls[entry.id] = call
-            var pausedMidFlight = false
-            call.execute().use { response ->
-                val code = response.code
-                if (code !in setOf(200, 206)) {
-                    throw IllegalStateException("HTTP $code downloading ${entry.id}")
+            val alreadyVerified = existingBytes > 0L &&
+                entry.sha256.isNotBlank() &&
+                runCatching { sha256Hex(part).equals(entry.sha256.trim(), ignoreCase = true) }.getOrDefault(false)
+            if (!alreadyVerified) {
+                val reqBuilder = Request.Builder().url(entry.downloadUrl)
+                if (existingBytes > 0L) {
+                    reqBuilder.header("Range", "bytes=$existingBytes-")
                 }
-                val body = response.body ?: throw IllegalStateException("Empty response body for ${entry.id}")
-                val append = code == 206 && existingBytes > 0L
-                val startOffset = if (append) existingBytes else 0L
-                val contentLength = body.contentLength()
-                val total = when {
-                    contentLength > 0L -> startOffset + contentLength
-                    else -> expectedTotal
-                }
+                val call = client.newCall(reqBuilder.build())
+                activeCall = call
+                activeCalls[entry.id] = call
+                var pausedMidFlight = false
+                call.execute().use { response ->
+                    val code = response.code
+                    if (code !in setOf(200, 206)) {
+                        throw IllegalStateException("HTTP $code downloading ${entry.id}")
+                    }
+                    val body = response.body ?: throw IllegalStateException("Empty response body for ${entry.id}")
+                    val append = code == 206 && existingBytes > 0L
+                    val startOffset = if (append) existingBytes else 0L
+                    val contentLength = body.contentLength()
+                    val total = when {
+                        contentLength > 0L -> startOffset + contentLength
+                        else -> expectedTotal
+                    }
 
-                target.parentFile?.mkdirs()
-                var written = startOffset
-                body.byteStream().use { input ->
-                    FileOutputStream(part, append).use { output ->
-                        val buffer = ByteArray(32 * 1024)
-                        while (true) {
-                            if (isPaused()) {
-                                output.flush()
-                                pausedMidFlight = true
-                                break
+                    target.parentFile?.mkdirs()
+                    var written = startOffset
+                    body.byteStream().use { input ->
+                        FileOutputStream(part, append).use { output ->
+                            val buffer = ByteArray(32 * 1024)
+                            while (true) {
+                                if (isPaused()) {
+                                    output.flush()
+                                    pausedMidFlight = true
+                                    break
+                                }
+                                if (!coroutineContext.isActive) throw CancellationException("Download cancelled")
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                output.write(buffer, 0, read)
+                                written += read
+                                updateState(
+                                    entry.id,
+                                    LocalDownloadState(
+                                        status = LocalDownloadState.Status.Downloading,
+                                        bytesDownloaded = written,
+                                        totalBytes = total,
+                                    ),
+                                )
                             }
-                            if (!coroutineContext.isActive) throw CancellationException("Download cancelled")
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            written += read
-                            updateState(
-                                entry.id,
-                                LocalDownloadState(
-                                    status = LocalDownloadState.Status.Downloading,
-                                    bytesDownloaded = written,
-                                    totalBytes = total,
-                                ),
-                            )
+                            output.flush()
                         }
-                        output.flush()
+                    }
+                    if (pausedMidFlight) {
+                        updateState(
+                            entry.id,
+                            LocalDownloadState(
+                                status = LocalDownloadState.Status.Paused,
+                                bytesDownloaded = written,
+                                totalBytes = total,
+                                error = null,
+                            ),
+                        )
                     }
                 }
-                if (pausedMidFlight) {
+                activeCalls.remove(entry.id, call)
+                activeCall = null
+                if (pausedMidFlight || isPaused()) {
                     updateState(
                         entry.id,
                         LocalDownloadState(
                             status = LocalDownloadState.Status.Paused,
-                            bytesDownloaded = written,
-                            totalBytes = total,
+                            bytesDownloaded = if (part.isFile) part.length() else existingBytes,
+                            totalBytes = expectedTotal,
                             error = null,
                         ),
                     )
+                    return
                 }
             }
-            activeCalls.remove(entry.id, call)
-            activeCall = null
-            if (pausedMidFlight || isPaused()) {
-                updateState(
-                    entry.id,
-                    LocalDownloadState(
-                        status = LocalDownloadState.Status.Paused,
-                        bytesDownloaded = if (part.isFile) part.length() else existingBytes,
-                        totalBytes = expectedTotal,
-                        error = null,
-                    ),
-                )
-                return
-            }
 
-            if (entry.sha256.isNotBlank()) {
+            if (entry.sha256.isNotBlank() && !alreadyVerified) {
                 updateState(
                     entry.id,
                     LocalDownloadState(
@@ -319,7 +324,13 @@ class LocalModelInstaller(
                     ),
                 )
                 try {
-                    extractTarBz2(part, extractingDir)
+                    val ctx = coroutineContext
+                    val checkAbort: () -> Unit = {
+                        if (!ctx.isActive) throw CancellationException("Extraction cancelled")
+                        if (isPaused()) throw IllegalStateException(PAUSED_ERROR)
+                    }
+                    extractTarBz2(part, extractingDir, checkAbort)
+                    checkAbort()
                     if (finalDir.exists()) {
                         LocalModelStore.deleteTreeNoFollow(finalDir)
                     }
@@ -418,7 +429,11 @@ class LocalModelInstaller(
             ).also { sharedInstance = it }
         }
 
-        internal fun extractTarBz2(archive: File, extractingDir: File): Int {
+        internal fun extractTarBz2(
+            archive: File,
+            extractingDir: File,
+            checkAbort: () -> Unit = {},
+        ): Int {
             LocalModelStore.deleteTreeNoFollow(extractingDir)
             if (!extractingDir.mkdirs() && !extractingDir.isDirectory) {
                 throw IllegalStateException("Could not create extraction directory: ${extractingDir.absolutePath}")
@@ -457,7 +472,9 @@ class LocalModelInstaller(
 
             // Pass 2: stream-extract allowed files into extractingDir.
             openTarBz2(archive).use { tar ->
+                val copyBuf = ByteArray(64 * 1024)
                 while (true) {
+                    checkAbort()
                     val tarEntry = tar.nextEntry ?: break
                     val rawSegments = validateAndSplitTarPath(tarEntry.name) ?: continue
                     if (!isRegularTarFile(tarEntry)) continue
@@ -489,7 +506,12 @@ class LocalModelInstaller(
                         StandardOpenOption.TRUNCATE_EXISTING,
                         StandardOpenOption.WRITE,
                     ).use { output ->
-                        tar.copyTo(output, bufferSize = 64 * 1024)
+                        while (true) {
+                            checkAbort()
+                            val n = tar.read(copyBuf)
+                            if (n < 0) break
+                            output.write(copyBuf, 0, n)
+                        }
                     }
                     extractedFiles++
                 }

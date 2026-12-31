@@ -2,6 +2,8 @@ package com.wangzan101.mika.localmodel.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -90,8 +92,17 @@ fun LocalModelScreen(
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
                 )
             }
-            store.setFolderUri(uri.toString(), uri.lastPathSegment)
-            leftoversVersion++
+            val resolvedPath = resolvePrimaryTreePath(uri)
+            if (resolvedPath != null) {
+                store.setFolderUri(uri.toString(), resolvedPath)
+                leftoversVersion++
+            } else {
+                Toast.makeText(
+                    context,
+                    "Please choose a folder on internal shared storage.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
         }
     }
 
@@ -103,10 +114,10 @@ fun LocalModelScreen(
                 runCatching {
                     val fileName = queryDisplayName(context, uri) ?: "imported.litertlm"
                     val tempFile = File(context.cacheDir, fileName)
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        tempFile.outputStream().use { output -> input.copyTo(output) }
-                    } ?: throw IllegalStateException("Could not open selected file")
                     try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            tempFile.outputStream().use { output -> input.copyTo(output) }
+                        } ?: throw IllegalStateException("Could not open selected file")
                         val baseId = fileName.substringBeforeLast('.').ifBlank { "custom-model" }
                         store.importModel(baseId, tempFile)
                     } finally {
@@ -429,4 +440,14 @@ private fun queryDisplayName(context: android.content.Context, uri: Uri): String
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) cursor.getString(0) else null
     }
+}.getOrNull()
+
+private fun resolvePrimaryTreePath(uri: Uri): String? = runCatching {
+    val docId = DocumentsContract.getTreeDocumentId(uri)
+    val parts = docId.split(':', limit = 2)
+    if (parts.isEmpty() || !parts[0].equals("primary", ignoreCase = true)) return@runCatching null
+    val base = Environment.getExternalStorageDirectory()
+    val rel = parts.getOrNull(1)?.trim('/')?.takeIf { it.isNotEmpty() }
+    val resolved = if (rel == null) base else File(base, rel)
+    resolved.canonicalPath
 }.getOrNull()

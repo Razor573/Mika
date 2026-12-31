@@ -84,6 +84,13 @@ class LocalModelStore(
         return freeBytes >= requiredBytes
     }
 
+    fun hasEnoughFreeSpaceFor(entry: LocalModelEntry, marginMb: Int = DEFAULT_MARGIN_MB): Boolean {
+        val isArchive = entry.downloadUrl.lowercase(Locale.ROOT).endsWith(".tar.bz2") ||
+            entry.format.equals("tar.bz2", ignoreCase = true)
+        val peakMb = if (isArchive) entry.sizeMb.coerceAtLeast(0) * 3 else entry.sizeMb.coerceAtLeast(0)
+        return hasEnoughFreeSpace(peakMb, marginMb)
+    }
+
     /**
      * Imports a user-supplied model file (.litertlm, .onnx, .gguf) into the managed folder.
      */
