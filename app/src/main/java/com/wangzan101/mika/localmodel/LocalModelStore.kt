@@ -90,11 +90,20 @@ class LocalModelStore(
         return freeBytes >= requiredBytes
     }
 
-    fun hasEnoughFreeSpaceFor(entry: LocalModelEntry, marginMb: Int = DEFAULT_MARGIN_MB): Boolean {
+    fun hasEnoughFreeSpaceFor(
+        entry: LocalModelEntry,
+        existingPartBytes: Long = 0L,
+        marginMb: Int = DEFAULT_MARGIN_MB,
+    ): Boolean {
+        val archiveBytes = entry.sizeMb.coerceAtLeast(0).toLong() * BYTES_PER_MB
+        val alreadyOnDisk = existingPartBytes.coerceIn(0L, archiveBytes)
+        val remainingDownloadBytes = archiveBytes - alreadyOnDisk
         val isArchive = entry.downloadUrl.lowercase(Locale.ROOT).endsWith(".tar.bz2") ||
             entry.format.equals("tar.bz2", ignoreCase = true)
-        val peakMb = if (isArchive) entry.sizeMb.coerceAtLeast(0) * 3 else entry.sizeMb.coerceAtLeast(0)
-        return hasEnoughFreeSpace(peakMb, marginMb)
+        val extractionBytes = if (isArchive) archiveBytes * 2L else 0L
+        val requiredBytes = remainingDownloadBytes + extractionBytes + marginMb.coerceAtLeast(0).toLong() * BYTES_PER_MB
+        val freeBytes = runCatching { freeBytesProvider(folder()) }.getOrDefault(0L)
+        return freeBytes >= requiredBytes
     }
 
     /**

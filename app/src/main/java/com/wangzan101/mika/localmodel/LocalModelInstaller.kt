@@ -68,8 +68,9 @@ class LocalModelInstaller(
     private val activeCalls = ConcurrentHashMap<String, Call>()
 
     fun download(entry: LocalModelEntry) {
+        val target = store.targetFileFor(entry)
+        val part = File(target.parentFile, "${target.name}.part")
         if (isPaused()) {
-            val part = File(store.targetFileFor(entry).let { it.parentFile }, "${store.targetFileFor(entry).name}.part")
             updateState(
                 entry.id,
                 LocalDownloadState(
@@ -82,7 +83,8 @@ class LocalModelInstaller(
             return
         }
         if (activeJobs[entry.id]?.isActive == true) return
-        if (!store.hasEnoughFreeSpaceFor(entry)) {
+        val existingPartBytes = if (part.isFile) part.length().coerceAtLeast(0L) else 0L
+        if (!store.hasEnoughFreeSpaceFor(entry, existingPartBytes)) {
             updateState(
                 entry.id,
                 LocalDownloadState(
@@ -180,6 +182,19 @@ class LocalModelInstaller(
             val alreadyVerified = existingBytes > 0L &&
                 entry.sha256.isNotBlank() &&
                 runCatching { sha256Hex(part).equals(entry.sha256.trim(), ignoreCase = true) }.getOrDefault(false)
+            if (!coroutineContext.isActive) throw CancellationException("Download cancelled")
+            if (isPaused() || _states.value[entry.id]?.status == LocalDownloadState.Status.Paused) {
+                updateState(
+                    entry.id,
+                    LocalDownloadState(
+                        status = LocalDownloadState.Status.Paused,
+                        bytesDownloaded = if (part.isFile) part.length() else existingBytes,
+                        totalBytes = expectedTotal,
+                        error = null,
+                    ),
+                )
+                return
+            }
             if (!alreadyVerified) {
                 val reqBuilder = Request.Builder().url(entry.downloadUrl)
                 if (existingBytes > 0L) {
@@ -362,6 +377,19 @@ class LocalModelInstaller(
                 }
                 totalRegularFileBytes(finalDir)
             } else {
+                if (!coroutineContext.isActive) throw CancellationException("Download cancelled")
+                if (isPaused() || _states.value[entry.id]?.status == LocalDownloadState.Status.Paused) {
+                    updateState(
+                        entry.id,
+                        LocalDownloadState(
+                            status = LocalDownloadState.Status.Paused,
+                            bytesDownloaded = if (part.isFile) part.length() else 0L,
+                            totalBytes = expectedTotal,
+                            error = null,
+                        ),
+                    )
+                    return
+                }
                 if (target.exists()) target.delete()
                 if (!part.renameTo(target)) {
                     part.copyTo(target, overwrite = true)

@@ -86,6 +86,18 @@ fun LocalModelScreen(
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
+            val hasActiveDownload = downloads.values.any {
+                it.status == LocalDownloadState.Status.Downloading ||
+                    it.status == LocalDownloadState.Status.Verifying
+            }
+            if (hasActiveDownload) {
+                Toast.makeText(
+                    context,
+                    "Pause or wait for active downloads before changing the folder.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                return@rememberLauncherForActivityResult
+            }
             runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
@@ -455,11 +467,17 @@ private fun queryDisplayName(context: android.content.Context, uri: Uri): String
 }.getOrNull()
 
 private fun resolvePrimaryTreePath(uri: Uri): String? = runCatching {
+    if (uri.authority != "com.android.externalstorage.documents") return@runCatching null
     val docId = DocumentsContract.getTreeDocumentId(uri)
     val parts = docId.split(':', limit = 2)
     if (parts.isEmpty() || !parts[0].equals("primary", ignoreCase = true)) return@runCatching null
     val base = Environment.getExternalStorageDirectory()
+    val baseCanonical = base.canonicalPath
     val rel = parts.getOrNull(1)?.trim('/')?.takeIf { it.isNotEmpty() }
+    if (rel != null && rel.split('/').any { it == ".." }) return@runCatching null
     val resolved = if (rel == null) base else File(base, rel)
-    resolved.canonicalPath
+    val resolvedCanonical = resolved.canonicalPath
+    val underBase = resolvedCanonical == baseCanonical ||
+        resolvedCanonical.startsWith(baseCanonical + File.separator)
+    if (underBase) resolvedCanonical else null
 }.getOrNull()
