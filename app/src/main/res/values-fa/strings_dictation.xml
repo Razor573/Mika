@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">بسته صوتی آفلاین برای این زبان‌ها نصب نیست: %1$s</string>
     <string name="dictation_none_selected">هیچ‌کدام</string>
     <string name="dictation_save">ذخیره</string>
+    <string name="dictation_cloud">دیکتهٔ ابری</string>
+    <string name="dictation_cloud_note">در حالت خودکار ممکن است صدا و متن به Gemini، Groq یا سرویس گفتار سیستم ارسال شود.</string>
 </resources>

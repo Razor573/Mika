@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">Chưa cài gói giọng nói ngoại tuyến cho: %1$s</string>
     <string name="dictation_none_selected">Không có</string>
     <string name="dictation_save">Lưu</string>
+    <string name="dictation_cloud">Đọc chính tả trên đám mây</string>
+    <string name="dictation_cloud_note">Ở chế độ tự động, âm thanh và bản chép lời có thể được gửi đến Gemini, Groq hoặc dịch vụ giọng nói của hệ thống.</string>
 </resources>

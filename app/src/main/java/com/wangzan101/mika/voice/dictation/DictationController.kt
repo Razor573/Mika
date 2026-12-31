@@ -35,7 +35,6 @@ import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.diag.MikaLog
-import com.wangzan101.mika.memory.MemoryRuntime
 import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderStore
@@ -174,6 +173,10 @@ class DictationController(
             return pausedState
         }
 
+        if (!settings.enabled) {
+            lastError = DISABLED_ERROR
+            return DictationUiState(recording = false, error = DISABLED_ERROR).also { _uiState.value = it }
+        }
         runCatching { memorySeeder() }
         val totalStartMs = clockMs()
         val cfg = settings.state.value
@@ -418,7 +421,6 @@ class DictationController(
         private const val GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
         private const val GROQ_STT_MODEL = "whisper-large-v3-turbo"
         private const val GROQ_CLEANUP_MODEL = "llama-3.1-8b-instant"
-        private const val MLKIT_GENAI_SPEECH_CLASS = "com.google.mlkit.genai.speechrecognition.SpeechRecognition"
         private const val MAX_RECENT_ATTEMPTS = 10
         private const val MAX_ATTEMPT_DETAIL_CHARS = 120
         private const val DEFAULT_GOOGLE_AUDIO_MODEL = "gemini-2.5-flash"
@@ -516,13 +518,6 @@ class DictationController(
                 },
                 enginesProvider = { buildAndroidEngines(appCtx, settings, providers) },
                 cleanupLlmProvider = { provider -> buildCleanupCaller(settings, providers, provider) },
-                memorySeeder = {
-                    val items = runCatching { MemoryRuntime.of(appCtx).store().items.value }.getOrDefault(emptyList())
-                    if (items.isNotEmpty()) {
-                        settings.dictionary.seedFromMemory(items)
-                        settings.persistDictionary()
-                    }
-                },
                 attemptStore = attemptStore,
                 clockMs = { SystemClock.elapsedRealtime() },
             )
@@ -533,9 +528,6 @@ class DictationController(
             settings: DictationSettings,
             providers: ProviderStore?,
         ): Map<DictationTier, DictationEngine> = buildMap {
-            if (isMlKitGenAiAvailable()) {
-                put(DictationTier.MlKitGenAi, mlKitGenAiEngine(context))
-            }
             if (providers != null && findGoogleProvider(providers) != null) {
                 put(DictationTier.CloudGoogle, googleSttEngine(providers))
             }
@@ -544,21 +536,6 @@ class DictationController(
             }
             put(DictationTier.LocalOnDevice, localOnDeviceEngine(context))
             put(DictationTier.AndroidRecognizer, androidRecognizerEngine(context))
-        }
-
-        private fun isMlKitGenAiAvailable(): Boolean = runCatching {
-            Class.forName(MLKIT_GENAI_SPEECH_CLASS)
-            true
-        }.getOrDefault(false)
-
-        private fun mlKitGenAiEngine(context: Context): DictationEngine = DictationEngine { _, _, _ ->
-            // Reflective bridge: only reached if ML Kit GenAI SpeechRecognition is present on device.
-            val clazz = Class.forName(MLKIT_GENAI_SPEECH_CLASS)
-            val getClient = clazz.methods.firstOrNull { it.name == "getClient" }
-                ?: throw IllegalStateException("mlkit_genai_unavailable")
-            runCatching { getClient.invoke(null, context) }
-                .getOrElse { throw IllegalStateException("mlkit_genai_unavailable", it) }
-            throw IllegalStateException("mlkit_genai_session_unimplemented")
         }
 
         private fun findGoogleProvider(store: ProviderStore): Provider? =
@@ -704,7 +681,15 @@ class DictationController(
                     runCatching { readEnd.close() }
                 }
                 mainHandler.post {
-                    val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                    if (!cont.isActive) {
+                        closeRead()
+                        return@post
+                    }
+                    val recognizer = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrElse {
+                        closeRead()
+                        if (cont.isActive) cont.resumeWithException(it)
+                        return@post
+                    }
                     cont.invokeOnCancellation {
                         closeRead()
                         mainHandler.post {
@@ -750,7 +735,11 @@ class DictationController(
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                         }
                     }
-                    recognizer.startListening(intent)
+                    runCatching { recognizer.startListening(intent) }.onFailure {
+                        closeRead()
+                        runCatching { recognizer.destroy() }
+                        if (cont.isActive) cont.resumeWithException(it)
+                    }
                 }
             }
         }

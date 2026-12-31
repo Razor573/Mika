@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">Torsiz awaz boliki qachilanmighan tillar: %1$s</string>
     <string name="dictation_none_selected">Yoq</string>
     <string name="dictation_save">Saqlash</string>
+    <string name="dictation_cloud">Bulutta awazni yéziqqa aylandurush</string>
+    <string name="dictation_cloud_note">Aptomatik halette awaz we tékist Gemini، Groq yaki sistémining awaz mulazimitige yollinishi mumkin.</string>
 </resources>

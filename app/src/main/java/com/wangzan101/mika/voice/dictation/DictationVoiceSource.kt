@@ -9,12 +9,12 @@ import com.wangzan101.mika.voice.PcmRecorder
 import com.wangzan101.mika.voice.ProviderSpeech
 import com.wangzan101.mika.voice.Recorder
 import com.wangzan101.mika.voice.SessionEvents
-import com.wangzan101.mika.voice.SpeechChoice
+import com.wangzan101.mika.voice.model.SttSelection
+import com.wangzan101.mika.voice.model.VoiceModelEnvironment
 import com.wangzan101.mika.voice.SpeechEngineSpec
 import com.wangzan101.mika.voice.SpeechEvent
 import com.wangzan101.mika.voice.SpeechFailure
 import com.wangzan101.mika.voice.SpeechSession
-import com.wangzan101.mika.voice.SpeechSettings
 import com.wangzan101.mika.voice.VoiceSource
 import com.wangzan101.mika.voice.Wav
 import com.wangzan101.mika.voice.model.VoiceModelError
@@ -35,42 +35,27 @@ class DictationVoiceSource(
     private val controllerProvider: () -> DictationController = { DictationController.shared(context) },
     private val isPaused: () -> Boolean = { false },
     private val recorderProvider: () -> Recorder = { PcmRecorder() },
-    private val speechSettings: SpeechSettings? = null,
+    private val enabled: () -> Boolean = { DictationSettings.get(context).state.value.enabled },
+    private val autoSelected: () -> Boolean = {
+        val catalog = VoiceModelEnvironment.get(context).catalog.state.value
+        catalog.usable && catalog.selections.stt == SttSelection.Auto
+    },
     private val legacyVoiceInput: VoiceSource? = null,
 ) : VoiceSource {
     private val appContext = context.applicationContext ?: context
 
-    private fun dictationEnabled(): Boolean =
-        runCatching { DictationSettings.get(appContext).state.value.enabled }.getOrDefault(true)
-
-    private fun delegateToLegacy(): VoiceSource? {
-        val choice = speechSettings?.choice?.value
-        if (choice is SpeechChoice.Off) return null
-        if (!dictationEnabled()) return legacyVoiceInput
-        return if (choice != null && choice !is SpeechChoice.Auto) legacyVoiceInput else null
-    }
+    // 目录是语音输入的唯一选择来源。关闭、指定离线包和指定服务商都交给原来的入口。
+    internal fun active(): Boolean = runCatching { enabled() && autoSelected() }.getOrDefault(false)
 
     override fun spec(): SpeechEngineSpec {
         if (isPaused()) return SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
-        if (speechSettings?.choice?.value is SpeechChoice.Off) {
-            return SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
-        }
-        delegateToLegacy()?.let { return it.spec() }
-        if (!dictationEnabled()) {
-            return SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
-        }
-        return SpeechEngineSpec.OnDevice("dictation-ladder")
+        if (!active()) return legacyVoiceInput?.spec() ?: SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
+        return SpeechEngineSpec.Dictation
     }
 
     override fun start(language: String?): SpeechSession {
         if (isPaused()) return FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off))
-        if (speechSettings?.choice?.value is SpeechChoice.Off) {
-            return FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off))
-        }
-        delegateToLegacy()?.let { return it.start(language) }
-        if (!dictationEnabled()) {
-            return FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off))
-        }
+        if (!active()) return legacyVoiceInput?.start(language) ?: FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off))
         if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return FailedSession(SpeechFailure.NoPermission)
         }

@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">تورسىز ئاۋاز بولىقى قاچىلانمىغان تىللار: %1$s</string>
     <string name="dictation_none_selected">يوق</string>
     <string name="dictation_save">ساقلاش</string>
+    <string name="dictation_cloud">بۇلۇتتا ئاۋازنى يېزىققا ئايلاندۇرۇش</string>
+    <string name="dictation_cloud_note">ئاپتوماتىك ھالەتتە ئاۋاز ۋە تېكىست Gemini، Groq ياكى سىستېمىنىڭ ئاۋاز مۇلازىمىتىگە يوللىنىشى مۇمكىن.</string>
 </resources>

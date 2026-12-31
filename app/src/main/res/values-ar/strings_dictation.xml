@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">لا توجد حزمة صوتية دون اتصال مثبّتة لـ: %1$s</string>
     <string name="dictation_none_selected">لا شيء</string>
     <string name="dictation_save">حفظ</string>
+    <string name="dictation_cloud">الإملاء السحابي</string>
+    <string name="dictation_cloud_note">في الوضع التلقائي، قد يُرسل الصوت والنص إلى Gemini أو Groq أو خدمة الكلام في النظام.</string>
 </resources>

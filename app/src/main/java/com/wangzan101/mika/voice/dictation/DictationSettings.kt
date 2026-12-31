@@ -28,7 +28,7 @@ import java.util.Base64
 import java.util.Locale
 
 data class DictationConfig(
-    val enabled: Boolean = true,
+    val enabled: Boolean = false,
     val inputMode: String = INPUT_HOLD,
     val cloudProvider: String = CLOUD_GOOGLE,
     val cloudTimeoutMs: Long = DEFAULT_CLOUD_TIMEOUT_MS,
@@ -221,7 +221,7 @@ class DictationSettings(
             DictationLanguages.parseLanguageList(storedLanguages)
         }
         return DictationConfig(
-            enabled = prefs.getBoolean(KEY_ENABLED, true),
+            enabled = prefs.getBoolean(KEY_ENABLED, false),
             inputMode = prefs.getString(KEY_INPUT_MODE, DictationConfig.INPUT_HOLD)
                 ?.takeIf { it in DictationConfig.INPUT_MODES } ?: DictationConfig.INPUT_HOLD,
             cloudProvider = prefs.getString(KEY_CLOUD_PROVIDER, DictationConfig.CLOUD_GOOGLE)

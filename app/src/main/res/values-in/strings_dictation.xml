@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">Paket suara offline belum terpasang untuk: %1$s</string>
     <string name="dictation_none_selected">Tidak ada</string>
     <string name="dictation_save">Simpan</string>
+    <string name="dictation_cloud">Dikte cloud</string>
+    <string name="dictation_cloud_note">Dalam mode otomatis, audio dan transkrip dapat dikirim ke Gemini, Groq, atau layanan suara sistem.</string>
 </resources>

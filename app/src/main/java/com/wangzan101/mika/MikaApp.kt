@@ -249,7 +249,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     val voice: com.wangzan101.mika.voice.VoiceSource by lazy {
         com.wangzan101.mika.voice.dictation.DictationVoiceSource(
             context = this,
-            speechSettings = speech,
             legacyVoiceInput = com.wangzan101.mika.voice.VoiceInput(this, speech),
         )
     }

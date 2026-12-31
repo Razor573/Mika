@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">オフライン音声パックが未インストール: %1$s</string>
     <string name="dictation_none_selected">なし</string>
     <string name="dictation_save">保存</string>
+    <string name="dictation_cloud">クラウド音声入力</string>
+    <string name="dictation_cloud_note">自動モードでは音声や文字起こしが Gemini、Groq、またはシステムの音声サービスに送信されることがあります。</string>
 </resources>

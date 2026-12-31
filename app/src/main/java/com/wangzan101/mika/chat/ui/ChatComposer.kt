@@ -166,8 +166,10 @@ internal fun Composer(
     val ime = WindowInsets.ime
     val nav = WindowInsets.navigationBars
     val dictation = remember(context) { runCatching { DictationSettings.get(context) }.getOrNull() }
-    val dictationCfg = dictation?.state?.collectAsState()?.value
-    val dictationController = remember(context) { runCatching { DictationController.shared(context) }.getOrNull() }
+    val dictationCfg = dictation?.state?.collectAsState()?.value?.takeIf {
+        it.enabled && (voice as? com.wangzan101.mika.voice.dictation.DictationVoiceSource)?.active() == true
+    }
+    val dictationController = if (dictationCfg != null) remember(context) { DictationController.shared(context) } else null
     val dictationUi = dictationController?.uiState?.collectAsState()?.value
     val tapToTalk = dictationCfg?.inputMode == DictationConfig.INPUT_TAP
     val allowDirectVoiceSend = dictationCfg == null || (!dictationCfg.reviewBeforeSend && dictationCfg.autoSend)

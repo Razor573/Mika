@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">Нет установленного офлайн-пакета для: %1$s</string>
     <string name="dictation_none_selected">Нет</string>
     <string name="dictation_save">Сохранить</string>
+    <string name="dictation_cloud">Облачная диктовка</string>
+    <string name="dictation_cloud_note">В авторежиме аудио и текст могут отправляться в Gemini, Groq или системную службу распознавания речи.</string>
 </resources>

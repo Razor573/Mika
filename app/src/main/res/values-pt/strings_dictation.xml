@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">Nenhum pacote de voz offline instalado para: %1$s</string>
     <string name="dictation_none_selected">Nenhum</string>
     <string name="dictation_save">Salvar</string>
+    <string name="dictation_cloud">Ditado na nuvem</string>
+    <string name="dictation_cloud_note">No modo automático, o áudio e o texto podem ser enviados ao Gemini, Groq ou serviço de voz do sistema.</string>
 </resources>

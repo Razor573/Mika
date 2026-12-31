@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">No installed offline voice pack for: %1$s</string>
     <string name="dictation_none_selected">None</string>
     <string name="dictation_save">Save</string>
+    <string name="dictation_cloud">Cloud dictation</string>
+    <string name="dictation_cloud_note">In Auto mode, audio and transcripts may go to Gemini, Groq or the system speech service.</string>
 </resources>

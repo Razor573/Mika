@@ -51,7 +51,7 @@ class DictationSettingsAndControllerTest {
     @Test
     fun dictationSettingsDefaultsMatchSpec() {
         val ds = newDictationSettings()
-        assertTrue(ds.enabled)
+        assertFalse(ds.enabled)
         assertEquals("hold", ds.inputMode)
         assertEquals("google", ds.cloudProvider)
         assertEquals(8_000L, ds.cloudTimeoutMs)
@@ -85,7 +85,7 @@ class DictationSettingsAndControllerTest {
 
     @Test
     fun controllerStrictlyRefusesWhenPaused() = runTest {
-        val ds = newDictationSettings()
+        val ds = newDictationSettings().apply { enabled = true }
         var paused = true
         var engineCalled = false
         val controller = DictationController(
@@ -164,7 +164,7 @@ class DictationSettingsAndControllerTest {
 
     @Test
     fun controllerUndoRevertsCleanedTextToRawText() = runTest {
-        val ds = newDictationSettings()
+        val ds = newDictationSettings().apply { enabled = true }
         ds.cleanupProvider = DictationConfig.CLEANUP_GOOGLE
 
         val controller = DictationController(
@@ -196,7 +196,7 @@ class DictationSettingsAndControllerTest {
 
     @Test
     fun multilingualUtterancesSendNoLanguageHintAndLogDetectedLanguage() = runTest {
-        val ds = newDictationSettings()
+        val ds = newDictationSettings().apply { enabled = true }
         assertTrue(ds.autoDetectLanguage)
         assertEquals("", ds.languages)
         ds.languages = "az,en,ru,es"
@@ -252,7 +252,7 @@ class DictationSettingsAndControllerTest {
 
     @Test
     fun selfCorrectionCleanupPassesSafetyGates() = runTest {
-        val ds = newDictationSettings()
+        val ds = newDictationSettings().apply { enabled = true }
         ds.cleanupProvider = DictationConfig.CLEANUP_GOOGLE
         val attemptStore = DictationAttemptStore(File(tmp.newFolder("dictation-sc"), "attempts-v1.json"))
 
@@ -287,7 +287,7 @@ class DictationSettingsAndControllerTest {
 
     @Test
     fun rawTranscriptFiresBeforeCleanupCompletesAndRecordsStageLatency() = runTest {
-        val ds = newDictationSettings()
+        val ds = newDictationSettings().apply { enabled = true }
         ds.cleanupProvider = DictationConfig.CLEANUP_GOOGLE
         ds.storeHistory = true
         val attemptStore = DictationAttemptStore(File(tmp.newFolder("dictation-lat"), "attempts-v1.json"))
@@ -450,7 +450,7 @@ class DictationSettingsAndControllerTest {
 
     @Test
     fun ladderFallsBackAcrossEveryTierToAndroidRecognizerAndRunsCleanup() = runTest {
-        val ds = newDictationSettings()
+        val ds = newDictationSettings().apply { enabled = true }
         ds.cleanupProvider = DictationConfig.CLEANUP_GOOGLE
 
         val visited = mutableListOf<DictationTier>()
@@ -515,7 +515,7 @@ class DictationSettingsAndControllerTest {
 
     @Test
     fun allTiersFailedProducesPlainRedactedErrorNamingTriedTiers() = runTest {
-        val ds = newDictationSettings()
+        val ds = newDictationSettings().apply { enabled = true }
         val leakedKey = "sk-1234567890abcdefghijklmnop"
         val leakedBearer = "Bearer eyJhbGciOiJIUzI1NiJ9.abcdef.ghijkl"
         val controller = DictationController(
@@ -564,6 +564,26 @@ class DictationSettingsAndControllerTest {
     }
 
     @Test
+    fun cloudDictationRequiresBothOptInAndAutomaticSelection() = runTest {
+        val context = object : ContextWrapper(null) {
+            override fun getApplicationContext(): Context = this
+        }
+        val ds = newDictationSettings()
+        var auto = true
+        val source = DictationVoiceSource(context, enabled = { ds.enabled }, autoSelected = { auto })
+        val off = SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
+        assertEquals(off, source.spec())
+        ds.enabled = true
+        assertEquals(SpeechEngineSpec.Dictation, source.spec())
+        auto = false
+        assertEquals(off, source.spec())
+        assertEquals(SpeechEvent.Failed(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off)), source.start().events.first())
+        ds.enabled = false
+        val controller = DictationController(ds, isPaused = { false }, enginesProvider = { error("must not start") })
+        assertEquals(DictationController.DISABLED_ERROR, controller.finish(ShortArray(1000)).error)
+    }
+
+    @Test
     fun dictationVoiceSourceBlocksWhenPaused() = runTest {
         val fakeContext = object : ContextWrapper(null) {
             override fun getApplicationContext(): Context = this
@@ -591,7 +611,7 @@ class DictationSettingsAndControllerTest {
             override fun getApplicationContext(): Context = this
             override fun checkSelfPermission(permission: String): Int = PackageManager.PERMISSION_GRANTED
         }
-        val ds = newDictationSettings()
+        val ds = newDictationSettings().apply { enabled = true }
         val cleanupGate = CompletableDeferred<String>()
         val controller = DictationController(
             settings = ds,
@@ -612,8 +632,11 @@ class DictationSettingsAndControllerTest {
             controllerProvider = { controller },
             isPaused = { false },
             recorderProvider = { fakeRecorder },
+            enabled = { ds.enabled },
+            autoSelected = { true },
         )
 
+        assertEquals(SpeechEngineSpec.Dictation, source.spec())
         val session = source.start("en")
         session.release()
         val events = mutableListOf<SpeechEvent>()
@@ -635,7 +658,7 @@ class DictationSettingsAndControllerTest {
 
     @Test
     fun healthSnapshotReportsLocalSttAndSelectedLanguages() {
-        val ds = newDictationSettings()
+        val ds = newDictationSettings().apply { enabled = true }
         val controller = DictationController(
             settings = ds,
             isPaused = { false },

@@ -53,8 +53,17 @@ import com.wangzan101.mika.voice.dictation.DictationSettings
 import java.util.Locale
 
 @Composable
+internal fun rememberDictationEnabled(): Boolean {
+    val context = LocalContext.current
+    val settings = remember(context) { DictationSettings.get(context) }
+    return settings.state.collectAsState().value.enabled
+}
+
+@Composable
 internal fun DictationSettingsSection(
     installedFamilies: Set<String>,
+    autoSelected: Boolean,
+    selectAuto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -72,13 +81,25 @@ internal fun DictationSettingsSection(
 
     Column(modifier = modifier.fillMaxWidth()) {
         GroupLabel(tr(R.string.dictation_section_title))
+        val active = autoSelected && cfg.enabled
+        val change: (Boolean) -> Unit = { enable ->
+            settings.enabled = enable
+            if (enable && !autoSelected) selectAuto()
+        }
         GroupCard {
+            ListRow(
+                icon = MikaIcons.Spark,
+                title = tr(R.string.dictation_cloud),
+                subtitle = tr(R.string.dictation_cloud_note),
+                first = true,
+                onClick = { change(!active) },
+                modifier = Modifier.testTag("dictation-cloud-row"),
+            ) { MikaSwitch(checked = active, onCheckedChange = change) }
             ListRow(
                 icon = MikaIcons.Globe,
                 title = tr(R.string.dictation_languages_title),
                 subtitle = (if (cfg.autoDetectLanguage) tr(R.string.dictation_auto_detect_on) else tr(R.string.dictation_auto_detect_off)) +
                     " · " + (selectedLabel ?: tr(R.string.dictation_none_selected)),
-                first = true,
                 onClick = { showLanguagePicker = true },
                 modifier = Modifier.testTag("dictation-languages-row"),
             ) {

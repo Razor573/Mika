@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">尚未安装离线语音包的语言：%1$s</string>
     <string name="dictation_none_selected">无</string>
     <string name="dictation_save">保存</string>
+    <string name="dictation_cloud">云端听写</string>
+    <string name="dictation_cloud_note">自动模式下，录音和转写文字可能发送给 Gemini、Groq 或系统语音服务。</string>
 </resources>

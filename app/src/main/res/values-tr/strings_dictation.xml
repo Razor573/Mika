@@ -12,4 +12,6 @@
     <string name="dictation_missing_offline_hint">Çevrimdışı ses paketi yüklü olmayan diller: %1$s</string>
     <string name="dictation_none_selected">Yok</string>
     <string name="dictation_save">Kaydet</string>
+    <string name="dictation_cloud">Bulut üzerinden dikte</string>
+    <string name="dictation_cloud_note">Otomatik modda ses ve metin Gemini, Groq veya sistem ses hizmetine gönderilebilir.</string>
 </resources>
