@@ -93,15 +93,27 @@ fun LocalModelScreen(
                 )
             }
             val resolvedPath = resolvePrimaryTreePath(uri)
-            if (resolvedPath != null) {
-                store.setFolderUri(uri.toString(), resolvedPath)
-                leftoversVersion++
-            } else {
-                Toast.makeText(
+            val hasAllFilesAccess = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
+                android.os.Environment.isExternalStorageManager()
+            val writable = resolvedPath != null && hasAllFilesAccess && runCatching {
+                val dir = File(resolvedPath)
+                (dir.isDirectory || dir.mkdirs()) && dir.canWrite()
+            }.getOrDefault(false)
+            when {
+                resolvedPath == null -> Toast.makeText(
                     context,
                     "Please choose a folder on internal shared storage.",
                     Toast.LENGTH_SHORT,
                 ).show()
+                !writable -> Toast.makeText(
+                    context,
+                    "All files access is needed before Mika can write to that folder.",
+                    Toast.LENGTH_LONG,
+                ).show()
+                else -> {
+                    store.setFolderUri(uri.toString(), resolvedPath)
+                    leftoversVersion++
+                }
             }
         }
     }
@@ -112,17 +124,17 @@ fun LocalModelScreen(
             importing = true
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val fileName = queryDisplayName(context, uri) ?: "imported.litertlm"
-                    val tempFile = File(context.cacheDir, fileName)
-                    try {
-                        context.contentResolver.openInputStream(uri)?.use { input ->
-                            tempFile.outputStream().use { output -> input.copyTo(output) }
-                        } ?: throw IllegalStateException("Could not open selected file")
-                        val baseId = fileName.substringBeforeLast('.').ifBlank { "custom-model" }
-                        store.importModel(baseId, tempFile)
-                    } finally {
-                        tempFile.delete()
-                    }
+                    val rawName = queryDisplayName(context, uri) ?: "imported.litertlm"
+                    val safeName = rawName.substringAfterLast('/').substringAfterLast('\\').trim()
+                    val baseId = safeName
+                        .substringBeforeLast('.')
+                        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                        .trim('.')
+                        .takeIf { it.isNotBlank() && !it.contains("..") }
+                        ?: "custom-model"
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        store.importModelStream(baseId, safeName, input)
+                    } ?: throw IllegalStateException("Could not open selected file")
                 }
             }
             importing = false

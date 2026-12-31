@@ -46,9 +46,15 @@ class LocalModelStore(
 
     fun folder(): File {
         val customPath = prefs?.getString(KEY_FOLDER_PATH, null)?.trim()?.takeIf { it.isNotEmpty() }
-        val dir = if (customPath != null) File(customPath) else defaultDir
-        if (!dir.exists()) dir.mkdirs()
-        return dir
+        if (customPath != null) {
+            val customDir = File(customPath)
+            if ((customDir.isDirectory || customDir.mkdirs()) && customDir.canWrite()) {
+                return customDir
+            }
+            MikaLog.w(TAG, "Custom local model folder is not writable, falling back to default: $customPath")
+        }
+        if (!defaultDir.exists()) defaultDir.mkdirs()
+        return defaultDir
     }
 
     fun folderUri(): String? = prefs?.getString(KEY_FOLDER_URI, null)?.trim()?.takeIf { it.isNotEmpty() }
@@ -95,16 +101,26 @@ class LocalModelStore(
      * Imports a user-supplied model file (.litertlm, .onnx, .gguf) into the managed folder.
      */
     fun importModel(entryId: String, sourceFile: File): File {
+        require(sourceFile.isFile) { "Source model file does not exist: ${sourceFile.absolutePath}" }
+        return sourceFile.inputStream().use { input ->
+            importModelStream(entryId, sourceFile.name, input)
+        }
+    }
+
+    /**
+     * Streams a user-supplied model directly into the managed folder without an extra staging copy.
+     */
+    fun importModelStream(entryId: String, fileName: String, input: java.io.InputStream): File {
         if (isPaused()) {
             throw IllegalStateException(PAUSED_ERROR)
         }
-        require(entryId.isNotBlank() && !entryId.contains('/') && !entryId.contains('\\')) {
+        require(isValidEntryId(entryId)) {
             "Invalid model entry id: $entryId"
         }
-        require(sourceFile.isFile) { "Source model file does not exist: ${sourceFile.absolutePath}" }
-        val ext = extractSupportedExtension(sourceFile.name)
+        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+        val ext = extractSupportedExtension(safeName)
             ?: throw IllegalArgumentException(
-                "Unsupported model file extension '${sourceFile.name}'. Allowed: ${SUPPORTED_EXTENSIONS.joinToString(", ")}",
+                "Unsupported model file extension '$safeName'. Allowed: ${SUPPORTED_EXTENSIONS.joinToString(", ")}",
             )
 
         val dir = folder()
@@ -114,10 +130,8 @@ class LocalModelStore(
         val target = File(dir, "$entryId$ext")
         val tmp = File(dir, "$entryId$ext.tmp")
         try {
-            sourceFile.inputStream().use { input ->
-                tmp.outputStream().use { output ->
-                    input.copyTo(output, bufferSize = 64 * 1024)
-                }
+            tmp.outputStream().use { output ->
+                input.copyTo(output, bufferSize = 64 * 1024)
             }
             if (target.exists()) target.delete()
             if (!tmp.renameTo(target)) {
