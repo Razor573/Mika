@@ -11,6 +11,8 @@ val gitHash: String = runCatching {
     providers.exec { commandLine("git", "rev-parse", "--short=7", "HEAD") }.standardOutput.asText.get().trim()
 }.getOrNull()?.takeIf { it.isNotEmpty() } ?: "dev"
 
+val mikaCompanion = providers.gradleProperty("mikaCompanion").isPresent
+
 android {
     namespace = "com.wangzan101.mika"
     compileSdk = 36
@@ -19,6 +21,9 @@ android {
         applicationId = "com.wangzan101.mika"
         minSdk = 29
         targetSdk = 35
+        val domiCert = providers.gradleProperty("domiSigningSha256").orNull.orEmpty().lowercase().replace(":", "")
+        require(domiCert.isEmpty() || domiCert.matches(Regex("[a-f0-9]{64}")))
+        buildConfigField("String", "DOMI_CERT", "\"$domiCert\"")
         versionCode = 76
         versionName = "0.1.75"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -54,7 +59,7 @@ android {
             isEnable = gradle.startParameter.taskNames.any { Regex("(?i)(perf|release)").containsMatchIn(it) }
             reset()
             include("arm64-v8a")
-            isUniversalApk = true
+            isUniversalApk = !mikaCompanion
         }
     }
     // 自带的运行环境(assets/runtime/rootfs.tar.xz,tools/sandbox/build-runtime.py 生成)已是 xz,不再压一遍
@@ -82,6 +87,11 @@ android {
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/tailscale/jniLibs"))
 
     buildTypes {
+        // Optional side-by-side QA build. Never replace the user's existing installation.
+        if (mikaCompanion) getByName("release") {
+            applicationIdSuffix = ".link"
+            resValue("string", "app_name", "Mika 联调")
+        }
         // 真机验收时并排安装,保留发行版和用户数据;默认构建标识不变。
         if (providers.gradleProperty("devInstall").isPresent) getByName("debug") {
             applicationIdSuffix = ".dev"
@@ -223,7 +233,9 @@ val signReleaseApks by tasks.registering {
     val apksigner = android.sdkDirectory.resolve("build-tools/${android.buildToolsVersion}/apksigner")
     doLast {
         val out = dir.get().asFile
-        mapOf("universal" to "Mika-v$version.apk", "arm64-v8a" to "Mika-v$version-arm64.apk").forEach { (abi, name) ->
+        val outputs = if (mikaCompanion) mapOf("arm64-v8a" to "Mika-link-v$version-arm64.apk")
+            else mapOf("universal" to "Mika-v$version.apk", "arm64-v8a" to "Mika-v$version-arm64.apk")
+        outputs.forEach { (abi, name) ->
             val signed = out.resolve(name)
             val process = ProcessBuilder(
                 apksigner.path, "sign",

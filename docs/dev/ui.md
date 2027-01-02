@@ -264,3 +264,9 @@
   数量用复数资源,日期、星期、月份按 `uiLocale()` 写。
   工具的说法按工具的动作(`Verb`)查资源(`ToolLabels.BY_VERB`;同一动作在不同界面说法不同的按工具名查 `BY_NAME`)。每个内置工具都要有对应条目(`ToolLabelsTest` 核对),只有插件等外来工具显示声明里的 label 或工具名。
   只翻界面:内置的 App 知识、技能、提示词照旧是中文;模型写的回答、提问、标题跟着用户说话的语言。
+
+### Domi 一键接入
+
+首次选择模型和设置中的模型页都能连接 Domi。用账号登录的列表也能直接选择 WorkBuddy 等订阅。DomiEntryActivity 是从 Domi 主动打开 Mika 的入口，只接受来自已核验 Domi 的 Activity Result 请求。两端均校验当前签名证书，连接配置只由 Domi 的 MikaLinkActivity 返回。Mika 原样保留服务商前缀，加密保存本机专用密钥，主模型切换沿用工具调用验证。断开时移除 Mika 本地配置，撤销已发出的密钥需在 Domi 中操作。
+
+构建 Mika 时用 Gradle 属性 `domiSigningSha256` 指定 Domi 当前签名证书的 SHA-256 指纹。未配置或签名不符时禁止传输密钥。正式发布前应配置正式证书，联调证书只用于本地构建。两个项目均传入 `-PmikaCompanion` 可并排安装已签名的 Mika 联调包。下载仅使用 [Domi 官方仓库](https://github.com/wangzan101/Domi) 的最新正式发布，签名和包名通过验证后交给系统安装。

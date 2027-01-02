@@ -5,6 +5,8 @@ import com.wangzan101.mika.ui.components.MikaSheet
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -119,7 +121,10 @@ internal fun AccountsSheet(ui: ModelSetupUi, onOpen: (SignInKind) -> Unit, openP
                 tr(R.string.vendor_signin_note), Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
                 style = MikaType.Caption, color = c.ink2, textAlign = TextAlign.Center,
             )
-            AccountSignInGroup(ui, onOpen, openProvider)
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                AccountSignInGroup(ui, onOpen, openProvider)
+                com.wangzan101.mika.domi.DomiSources(leave = dismiss)
+            }
         }
     }
 }

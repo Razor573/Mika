@@ -235,7 +235,9 @@ fun ModelSetupScreen(
         // 从服务商页面进详情时留着 showProviders:返回落回服务商页面,不是模型页
         openProvider = {
             if (ui.formOpen) vm.closeForm()
-            openProvider = it
+            if (ui.providers.any { p -> p.id == it && p.signIn == com.wangzan101.mika.settings.DOMI_LOGIN }) {
+                com.wangzan101.mika.domi.DomiRequest.open(detail = true)
+            } else openProvider = it
             allModels = false
         }, pickRole = { picking = it },
         openDirectory = { providersFilter = it; showProviders = true },
@@ -610,7 +612,7 @@ fun ModelSetupContent(
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).windowInsetsPadding(WindowInsets.ime)) {
             TopBar(if (onboarding) ModelSetupCopy.TITLE else ModelsCopy.TITLE, MikaIcons.Back, onBack, stringResource(R.string.back))
             Column(Modifier.weight(1f).verticalScroll(scrollState).padding(horizontal = 16.dp)) {
-                if (onboarding) {
+                if (onboarding && ui.providers.isNotEmpty()) {
                     PageIntro(ModelSetupCopy.LEAD)
                 }
                 // 上手时先连服务商再选模型;设置里先看用途
@@ -623,6 +625,7 @@ fun ModelSetupContent(
                     }
                 } else {
                     // 服务商入口的副标题:写服务商数,池里有多把 Key 时再带上 Key 数
+                    com.wangzan101.mika.domi.DomiCard(connected = ui.providers.any { it.signIn == com.wangzan101.mika.settings.DOMI_LOGIN })
                     val providerSubtitle = KeyPoolCopy.providersSubtitle(
                         ui.providers.size,
                         ui.providers.sumOf { p -> ui.providerKeyMap[p.id]?.size ?: 0 },

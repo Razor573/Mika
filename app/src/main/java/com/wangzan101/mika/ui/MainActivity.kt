@@ -243,6 +243,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == com.wangzan101.mika.domi.WAKE) return
         if (Build.VERSION.SDK_INT >= 35) {
             setIntent(intent, runCatching { currentCaller }.getOrNull())
         } else {
@@ -794,6 +795,12 @@ private fun MikaRoot(
         if (onboarding == null && requestedConversation == null) {
             Onboarding.start(onboardingInputs())?.let(::goOnboarding)
         }
+    }
+    com.wangzan101.mika.domi.DomiHost(store) {
+        if (onboarding == OnboardingStep.Model || onboarding == OnboardingStep.Welcome) {
+            onboardingState.markModelSetupDone()
+            goOnboarding(Onboarding.next(OnboardingStep.Model, onboardingInputs()))
+        } else nav.reset()
     }
     val phoneSetupNeed by phoneSetup.needed.collectAsState()
     // 页面有自己的返回处理时(设置页里的子页、侧栏)由它们先接;这里只管退回上一页

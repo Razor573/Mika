@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Center the 72-unit Domi mark in the adaptive icon's 108-unit canvas. -->
+    <group android:translateX="18" android:translateY="18">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M21.3 13.5H37.5C49.926 13.5 60 23.574 60 36S49.926 58.5 37.5 58.5H21.3C17.903 58.5 15.15 55.747 15.15 52.35V19.65C15.15 16.253 17.903 13.5 21.3 13.5Z
+                M33.25 39.75C33.25 36.851 30.899 34.5 28 34.5S22.75 36.851 22.75 39.75S25.101 45 28 45S33.25 42.649 33.25 39.75Z
+                M49 32.25C49 29.351 46.649 27 43.75 27S38.5 29.351 38.5 32.25S40.851 37.5 43.75 37.5S49 35.149 49 32.25Z"/>
+    </group>
+</vector>
