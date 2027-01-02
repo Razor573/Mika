@@ -410,7 +410,6 @@ class TaskService : Service() {
         /** 群里那一轮的群 id(见 ChannelPeer.group);私聊不带。 */
         internal const val EXTRA_PEER_GROUP = "peer_group"
         internal const val EXTRA_PEER_REPLY_REFERENCE = "peer_reply_reference"
-        internal const val EXTRA_ORIGIN = "origin"
         internal const val EXTRA_TRIGGER_CHANNEL_THREAD = "trigger_channel_thread"
         internal const val EXTRA_CHANNEL_MESSAGE_ID = "channel_message_id"
         internal const val EXTRA_ANSWER = "answer"

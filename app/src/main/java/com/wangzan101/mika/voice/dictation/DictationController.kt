@@ -1052,41 +1052,29 @@ class DictationController(
             }
             CleanupProvider.Google -> {
                 val localGemma = localModels?.let(::resolveLocalGemmaModel)
-                when {
-                    localGemma != null && settings.lightProviderMode == LightProviderMode.Local -> {
-                        val router = LocalLightRouter(
-                            mode = { LightProviderMode.Local },
-                            localModel = { localGemma },
-                            cloudModel = { null },
+                val localCleanup: (suspend (String, String) -> String)? = localGemma?.let { model ->
+                    val router = LocalLightRouter(
+                        mode = { LightProviderMode.Local },
+                        localModel = { model },
+                        cloudModel = { null },
+                    )
+                    val call: suspend (String, String) -> String = { system, user ->
+                        val reply = router.askSmallTask(
+                            kind = SmallTaskKind.DictationCleanup,
+                            system = system,
+                            messages = listOf(Message(Role.User, listOf(Part.Text(user)), Author.User)),
                         )
-                        { system, user ->
-                            val reply = router.askSmallTask(
-                                kind = SmallTaskKind.DictationCleanup,
-                                system = system,
-                                messages = listOf(Message(Role.User, listOf(Part.Text(user)), Author.User)),
-                            )
-                            reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
-                        }
+                        reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
                     }
+                    call
+                }
+                when {
+                    localCleanup != null && settings.lightProviderMode == LightProviderMode.Local -> localCleanup
                     providers != null && findVertexProvider(providers) != null ->
                         { system, user -> callVertexFastCleanup(providers, system, user) }
                     providers != null && findGoogleProvider(providers) != null ->
                         { system, user -> callGoogleFastCleanup(providers, system, user) }
-                    localGemma != null && settings.lightProviderMode == LightProviderMode.Auto -> {
-                        val router = LocalLightRouter(
-                            mode = { LightProviderMode.Local },
-                            localModel = { localGemma },
-                            cloudModel = { null },
-                        )
-                        { system, user ->
-                            val reply = router.askSmallTask(
-                                kind = SmallTaskKind.DictationCleanup,
-                                system = system,
-                                messages = listOf(Message(Role.User, listOf(Part.Text(user)), Author.User)),
-                            )
-                            reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
-                        }
-                    }
+                    localCleanup != null && settings.lightProviderMode == LightProviderMode.Auto -> localCleanup
                     else -> null // Only the selected Google/Vertex service or local on-device model may receive the transcript.
                 }
             }
