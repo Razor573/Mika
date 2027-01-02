@@ -70,4 +70,7 @@
     <string name="voicecall_settings">Awaz tengshiki</string>
     <string name="voicecall_bar">Sözlishiwatidu · sözlishishke qaytish</string>
     <string name="voicecall_last_call">Aldinqi qëtimqi sözlishish · %1$s</string>
+    <string name="voicecall_camera_share">Arqa kamérani sözlishish modéligha hembéhrilesh</string>
+    <string name="voicecall_camera_stop">Kaméra hembéhrileshni toxtitish</string>
+    <string name="voicecall_camera_unavailable">Kamérani ishletkili bolmaydu. Awazliq sözlishish dawamlishidu.</string>
 </resources>

@@ -188,5 +188,6 @@ private class TaskRunDesk(private val app: MikaApp, private val run: TaskRun) : 
     override val runId: String? get() = run.runId.value
     override fun steer(words: String): Boolean = steerLocally(words, run::steer) { run.steers.value }
     override fun answer(words: String) = TaskService.answer(app, words, run.key)
+    override suspend fun answerQuestion(words: String, expected: TaskState.WaitingInput) = run.answerQuestion(words, expected)
     override fun cancel() = TaskService.cancel(app, run.key)
 }

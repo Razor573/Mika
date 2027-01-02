@@ -1,5 +1,7 @@
 # 自托管远程 CLI / MCP
 
+要从手机派任务给电脑上的 Agent，参见[桌面桥接与 Google Workspace 配置](../../tools/mcp/README.md)。
+
 首版范围：单用户、单设备、单网关进程。网关提供 HTTPS CLI / MCP 转发，手机主动连接 WSS；不需要手机公网入站端口或额外 VPN。部署代码与英文说明见 [companions/relay/README.md](../../companions/relay/README.md)。
 
 ## 部署与配对

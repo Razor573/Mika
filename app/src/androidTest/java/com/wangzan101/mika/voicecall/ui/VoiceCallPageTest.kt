@@ -116,6 +116,14 @@ class VoiceCallPageTest {
 
     /** 假实时会话:事件由测试喂;记下工具结果。 */
     private class FakeRealtime : CallRealtimeSession {
+        var camera = false
+        override val capabilities get() = com.wangzan101.mika.calls.RealtimeCapabilities(camera = camera)
+        val frameTimes = java.util.concurrent.CopyOnWriteArrayList<Long>()
+        override fun sendCameraFrame(jpeg: ByteArray): Boolean {
+            check(jpeg.size in 4..16_384 && jpeg[0] == (-1).toByte() && jpeg[1] == (-40).toByte())
+            frameTimes.add(SystemClock.elapsedRealtime())
+            return true
+        }
         private val incoming = Channel<RealtimeEvent>(Channel.UNLIMITED)
         override val events: Flow<RealtimeEvent> = flow { for (event in incoming) emit(event) }
         val toolResults = mutableListOf<Pair<String, JsonObject>>()
@@ -302,6 +310,36 @@ class VoiceCallPageTest {
         call.session.end(EndReason.Hangup)
     }
 
+    /** 需在有测试镜头、已给权限的模拟器上显式启用。用测试接收端验帧,不连真实服务商。 */
+    @Test fun cameraStartsOnlyOnRequestAndStopsOnMuteAndPause() {
+        org.junit.Assume.assumeTrue(androidx.test.platform.app.InstrumentationRegistry.getArguments()
+            .getString("testCamera") == "true")
+        val call = Call(connect = { rt.apply { camera = true } })
+        show(call)
+        reachActive(call)
+        val toggle = compose.onNodeWithTag("voicecall-camera")
+        toggle.assertIsDisplayed()
+        compose.onNodeWithTag("voicecall-camera-preview").assertDoesNotExist()
+        assertTrue(call.rt.frameTimes.isEmpty())
+        toggle.performClick()
+        compose.waitUntil(15_000) { call.rt.frameTimes.size >= 2 }
+        assertTrue(call.rt.frameTimes[1] - call.rt.frameTimes[0] >= 990)
+        compose.onNodeWithTag("voicecall-mute").performClick()
+        compose.onNodeWithTag("voicecall-camera-preview").assertDoesNotExist()
+        compose.onNodeWithTag("voicecall-mute").performClick()
+        compose.onNodeWithTag("voicecall-camera-preview").assertDoesNotExist()
+        val count = call.rt.frameTimes.size
+        toggle.performClick()
+        compose.waitUntil(15_000) { call.rt.frameTimes.size > count }
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        compose.onNodeWithTag("voicecall-camera-preview").assertDoesNotExist()
+        val stopped = call.rt.frameTimes.size
+        Thread.sleep(1_200)
+        assertTrue(stopped == call.rt.frameTimes.size)
+        call.session.end(EndReason.Hangup)
+    }
+
     @Test fun micLevelSwitchesBallToWave() {
         val call = Call(connect = { rt })
         show(call)
@@ -410,8 +448,9 @@ class VoiceCallPageTest {
             if (attempts.incrementAndGet() == 1) throw RealtimeException(RealtimeException.Kind.TIMEOUT) else rt
         })
         show(call)
-        // 第一次失败:错误文案(顶栏状态 + 错误卡各一条) + 就地重试
+        // 错误只出现一次，用户可以在同一张卡上重试。
         awaitText("连接超时，再试一次")
+        compose.onNodeWithText("连接超时，再试一次").assertIsDisplayed()
         compose.onNodeWithTag("voicecall-retry").performClick()
         reachActive(call)
         compose.onNodeWithText("在听你说").assertIsDisplayed()
@@ -424,7 +463,8 @@ class VoiceCallPageTest {
         show(call)
         reachActive(call)
         awaitState(call.session) { it == VoiceCallState.Ended(EndReason.Idle, idleMinutes = 1) }
-        compose.onNodeWithText("1 分钟没有动静，通话已结束", substring = true).assertIsDisplayed()
+        // 顶栏给出结束原因,详情还带有通话时长。按完整原因匹配顶栏。
+        compose.onNodeWithText("1 分钟没有动静，通话已结束").assertIsDisplayed()
     }
 
     @Test fun collapseInvokesCallback() {

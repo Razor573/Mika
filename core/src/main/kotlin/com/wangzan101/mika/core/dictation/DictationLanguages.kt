@@ -3,7 +3,7 @@ package com.wangzan101.mika.core.dictation
 import java.util.Locale
 
 enum class DictationTierSupport(val id: String, val label: String) {
-    Vertex("vertex", "Vertex"),
+    Google("google", "Gemini"),
     Groq("groq", "Groq"),
     Whisper("whisper", "Whisper"),
     Dolphin("dolphin", "Dolphin"),
@@ -21,7 +21,7 @@ data class DictationLanguage(
 
 object DictationLanguages {
     private val CLOUD_AND_ANDROID = setOf(
-        DictationTierSupport.Vertex,
+        DictationTierSupport.Google,
         DictationTierSupport.Groq,
         DictationTierSupport.Android,
     )

@@ -55,4 +55,10 @@
     <string name="chat_context_references">Bellek, bilgi ve beceriler</string>
     <string name="chat_context_runtime">Çalışma durumu ve bildirimler</string>
     <string name="chat_context_tools">Araç çağrıları, sonuçları ve görüntüler</string>
+    <string name="chat_context_estimate">Son bağlam ≈ %1$s</string>
+    <string name="chat_fold">Sohbet bağlamını sıkıştır</string>
+    <string name="chat_fold_hint">Son iki konuşma turu korunur, öncekiler cihazda kısaltılır. Sohbet geçmişi değişmez.</string>
+    <string name="chat_fold_saved">Kaydedildi. Sonraki istekte uygulanacak.</string>
+    <string name="chat_fold_unchanged">Şimdilik sıkıştırılacak başka geçmiş yok.</string>
+    <string name="chat_fold_failed">Kaydedilemedi. Tekrar deneyin.</string>
 </resources>

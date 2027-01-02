@@ -107,7 +107,7 @@ class VoiceCatalogViewModel(
     private val onStopAudio: () -> Unit = {},
 ) {
     val catalog: VoiceCatalogStore = environment.catalog
-    val snapshot: StateFlow<VoiceCatalogSnapshot> = catalog.state
+    val snapshot: StateFlow<VoiceCatalogSnapshot> = catalog.editableState
 
     /** The migration failure, if the one-time legacy migration did not complete. */
     val migrationError: VoiceModelError? get() = environment.migrationError

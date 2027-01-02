@@ -328,6 +328,66 @@ class LocalModelInstallerTest {
         assertTrue(store.incompleteDownloads().isEmpty())
     }
 
+    @Test
+    fun abandonedTempImportFilesAreTrackedAndCleaned() {
+        File(modelsDir, "gemma-4-e2b-it.litertlm.tmp").writeBytes(ByteArray(180))
+        File(modelsDir, "whisper-tiny.tar.bz2.part").writeBytes(ByteArray(120))
+
+        val list = store.incompleteDownloads()
+        assertEquals(2, list.size)
+        assertEquals(300L, store.leftoverBytes())
+
+        val tempItem = list.first { it.id == "gemma-4-e2b-it" }
+        assertEquals(180L, tempItem.bytes)
+        assertFalse(tempItem.hasPartFile)
+        assertTrue(tempItem.hasTempFile)
+
+        val freedTemp = store.clearIncomplete("gemma-4-e2b-it")
+        assertEquals(180L, freedTemp)
+        assertFalse(File(modelsDir, "gemma-4-e2b-it.litertlm.tmp").exists())
+        assertEquals(120L, store.leftoverBytes())
+    }
+
+    @Test
+    fun cancelledDownloadDoesNotReportFailedState() = runBlocking {
+        val payload = ByteArray(256 * 1024) { (it % 251).toByte() }
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody(Buffer().write(payload))
+                .throttleBody(8 * 1024L, 120L, TimeUnit.MILLISECONDS),
+        )
+
+        val entry = sampleEntry(
+            id = "cancel-me",
+            url = server.url("/cancel-me.litertlm").toString(),
+            sha256 = sha256(payload),
+        ).copy(format = ".litertlm", role = LocalModelRole.Llm)
+
+        installer.download(entry)
+        withTimeout(5_000L) {
+            installer.states.first { states ->
+                states[entry.id]?.status == LocalDownloadState.Status.Downloading
+            }
+        }
+        installer.cancel(entry.id)
+        delay(250L)
+
+        val after = installer.states.value[entry.id]
+        assertTrue(
+            "Cancelled download must not transition to Failed, got: $after",
+            after == null || after.status != LocalDownloadState.Status.Failed,
+        )
+    }
+
+    @Test
+    fun customSharedModelFolderRequiresAndroid11AllFilesAccess() {
+        assertFalse(com.wangzan101.mika.localmodel.ui.canUseCustomSharedModelFolder(sdkInt = 29, isExternalStorageManager = true))
+        assertFalse(com.wangzan101.mika.localmodel.ui.canUseCustomSharedModelFolder(sdkInt = 29, isExternalStorageManager = false))
+        assertFalse(com.wangzan101.mika.localmodel.ui.canUseCustomSharedModelFolder(sdkInt = 30, isExternalStorageManager = false))
+        assertTrue(com.wangzan101.mika.localmodel.ui.canUseCustomSharedModelFolder(sdkInt = 30, isExternalStorageManager = true))
+    }
+
     private suspend fun awaitTerminalState(entryId: String): LocalDownloadState =
         withTimeout(10_000L) {
             installer.states.first { states ->

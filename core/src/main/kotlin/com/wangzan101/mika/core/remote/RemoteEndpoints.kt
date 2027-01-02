@@ -2,6 +2,9 @@ package com.wangzan101.mika.core.remote
 
 import com.wangzan101.mika.core.device.DeviceAccess
 import com.wangzan101.mika.core.model.takeWhole
+import com.wangzan101.mika.core.self.AccessOrigin
+import com.wangzan101.mika.core.self.OriginAccessPolicy
+import com.wangzan101.mika.core.self.OriginCapabilitySet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -46,6 +49,7 @@ class RemoteEndpoints(
     private val desk: ExternalDesk? = null,
     /** 凭访问令牌连进来的 AI 记在这(让 AI 用 Mika 页列出来);为 null 时不记。 */
     private val tokenClients: TokenClients? = null,
+    private val access: () -> OriginCapabilitySet = { OriginAccessPolicy.DEFAULTS.getValue(AccessOrigin.ExternalMcp) },
 ) {
     private val companionApi = companion?.let(::CompanionApi)
     private val clients = LinkedHashMap<String, Long>()
@@ -58,17 +62,19 @@ class RemoteEndpoints(
         // Relay adapters do not carry the phone's bearer token. They still get one isolated task namespace,
         // never the internal unscoped view.
         val owner = req.accessOwner ?: "relay"
+        val grants = access()
+        val controlled = deviceAccess && grants.phoneControl
         val scopedTasks = tasks.scope(owner).let { scoped ->
             log?.let { RemoteTaskLog.origin(req).let { (via, from) -> LoggedRemoteTasks(scoped, it, via, from) } } ?: scoped
         }
-        val service = RemoteTaskService(scopedTasks, records = records?.scope(owner), paused = paused)
+        val service = RemoteTaskService(scopedTasks.restrictedBy(grants), records = records?.scope(owner), paused = paused)
         // 亮屏/通话/小应用:MCP 工具和 HTTP 接口用同一份
-        val phone = PhoneTools(device.takeIf { deviceAccess }, calls.takeIf { deviceAccess }, miniapps(), miniappInstall, paused)
-        if (protocol != null && req.path == protocol.path) return protocol.handle(req, service, phone, desk, serverVersion) { seen(req, it) }
+        val phone = PhoneTools(device.takeIf { controlled }, calls.takeIf { controlled }, miniapps(), miniappInstall, paused)
+        if (protocol != null && req.path == protocol.path) return protocol.handle(req, service, phone, desk?.restrictedBy(grants), serverVersion) { seen(req, it) }
         if (req.path == RemoteTaskApi.ROOT || req.path.startsWith("${RemoteTaskApi.ROOT}/")) {
             seen(req, req.header("x-mika-client")?.takeWhole(64))
             if (companionApi != null && CompanionApi.owns(req.path)) return companionApi.handle(req)
-            val api = RemoteTaskApi(service, serverVersion, device.takeIf { deviceAccess }, history, companion = companion != null, phone = phone)
+            val api = RemoteTaskApi(service, serverVersion, device.takeIf { controlled }, history, companion = companion != null, phone = phone)
             return api.handle(req)
         }
         return RemoteTaskApi.error(404, "not_found", "No such endpoint")
@@ -93,5 +99,37 @@ class RemoteEndpoints(
             // 自己的令牌本身就认得是哪个 AI:只用这次请求自己报的名字,不拿同一来源猜的名字覆盖它记下的
             tokenClients?.seen(if (req.accessGrant != null) name else known, RemoteTaskLog.origin(req).first, req.accessGrant,
                 usb = req.accessOwner == RemoteOwnership.USB)
+    }
+}
+
+// 在协议分流前按本次请求的授权收窄已按令牌隔离的任务和附件，不影响查看进度、取消任务。
+internal fun RemoteTasks.restrictedBy(grants: OriginCapabilitySet): RemoteTasks {
+    if (grants.normalTasks && grants.fileAccess) return this
+    val source = this
+    return object : RemoteTasks by source {
+        override val fileAccess get() = source.fileAccess.takeIf { grants.fileAccess }
+        override fun start(goal: String, conversation: String?, requestId: String?, attachments: List<String>): StartOutcome {
+            if (!grants.normalTasks) return StartOutcome.Refused("External tasks are disabled.")
+            if (!grants.fileAccess && attachments.isNotEmpty()) return StartOutcome.Refused("File access is disabled.")
+            return source.start(goal, conversation, requestId, attachments)
+        }
+    }
+}
+
+internal fun ExternalDesk.restrictedBy(grants: OriginCapabilitySet): ExternalDesk {
+    if (grants.normalTasks && grants.fileAccess) return this
+    val source = this
+    return object : ExternalDesk by source {
+        override val uploads get() = source.uploads.takeIf { grants.fileAccess }
+        override suspend fun send(caller: ExternalDesk.Caller, text: String, conversation: String?, new: Boolean,
+            attachments: List<String>, waitMs: Long): ExternalDesk.Reply {
+            if (!grants.normalTasks) throw ExternalDesk.Refused("External tasks are disabled.")
+            if (!grants.fileAccess && attachments.isNotEmpty()) throw ExternalDesk.Refused("File access is disabled.")
+            return source.send(caller, text, conversation, new, attachments, waitMs)
+        }
+        override fun file(conversation: String, id: String, offset: Long): ExternalDesk.FileChunk {
+            if (!grants.fileAccess) throw ExternalDesk.Refused("File access is disabled.")
+            return source.file(conversation, id, offset)
+        }
     }
 }

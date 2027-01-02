@@ -94,7 +94,7 @@ import kotlin.math.roundToInt
 /** 分组小标题:13 / 500,辅助文字色。往里缩 16,和卡片里的图标、文字起点对齐(不停在卡片外沿)。 */
 @Composable
 fun GroupLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(start = 16.dp, top = 6.dp, bottom = 8.dp), style = MikaType.Label, color = MikaTheme.colors.ink3)
+    Text(text, modifier.padding(start = 16.dp, top = 6.dp, bottom = 8.dp), style = MikaType.Label.copy(fontWeight = FontWeight.SemiBold), color = MikaTheme.colors.ink2)
 }
 
 /** 分组下面的说明,和卡片里的文字对齐。 */
@@ -231,7 +231,7 @@ fun FoldRow(
             Column(Modifier.weight(1f).padding(vertical = 11.dp)) {
                 Text(title, style = MikaType.Body, color = if (enabled) c.ink else c.ink3)
                 if (!subtitle.isNullOrEmpty()) {
-                    Text(subtitle, Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.ink3)
+                    Text(subtitle, Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.ink2)
                 }
             }
             Row(
@@ -242,7 +242,7 @@ fun FoldRow(
                 if (!trailingText.isNullOrEmpty()) {
                     val valColor = when (trailingTone) {
                         ValueTone.Plain -> c.ink3
-                        ValueTone.Ok -> if (LocalPlainList.current) c.ink3 else c.ok
+                        ValueTone.Ok -> c.ok
                         ValueTone.Warn -> c.warn
                         ValueTone.Bad -> c.bad
                         ValueTone.Link -> c.ink
@@ -398,7 +398,7 @@ fun ListRow(
                     Text(titleTag, Modifier.padding(start = 8.dp).background(c.fill, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
                         style = MikaType.Caption, color = c.ink2, maxLines = 1)
                 }
-                if (!sub.isNullOrEmpty()) Text(sub, Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.ink3)
+                if (!sub.isNullOrEmpty()) Text(sub, Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.ink2)
                 if (!detail.isNullOrEmpty()) Text(detail, Modifier.padding(top = 2.dp), style = MikaType.Hint, color = detailColor.takeOrElse { c.ink3 })
             }
         },
@@ -482,7 +482,7 @@ fun RowScope.RowValue(text: String, tone: ValueTone = ValueTone.Plain, modifier:
         color = when (tone) {
             ValueTone.Plain -> c.ink3
             // 简约列表里「正常」不上色,只有要你处理的才有颜色
-            ValueTone.Ok -> if (LocalPlainList.current) c.ink3 else c.ok
+            ValueTone.Ok -> c.ok
             ValueTone.Warn -> c.warn
             ValueTone.Bad -> c.bad
             ValueTone.Link -> c.ink
@@ -544,7 +544,7 @@ fun RadioRow(
         RadioMark(selected, enabled)
         Column(Modifier.weight(1f).padding(vertical = 9.dp)) {
             Text(title, style = titleStyle, color = if (enabled) c.ink else c.ink3)
-            if (!sub.isNullOrEmpty()) Text(sub, Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.ink3)
+            if (!sub.isNullOrEmpty()) Text(sub, Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.ink2)
             if (below != null) Box(Modifier.padding(top = 4.dp)) { below() }
         }
         trailing()

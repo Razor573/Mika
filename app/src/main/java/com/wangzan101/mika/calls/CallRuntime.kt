@@ -96,6 +96,10 @@ data class CallRuntimeState(
     val lockedDialPreparing: Boolean = false,
     val lockedDialDetail: CallText? = null,
 ) {
+    /** 助手刚连上或刚换通道时还没有结果,不能把正在探测算成失败。 */
+    val audioProbeFailure: CallText?
+        get() = audioDetail?.takeIf { prepared && shellConnected && !audioReady }
+
     override fun toString(): String =
         "CallRuntimeState(prepared=$prepared, phase=$phase, direction=$direction, aiActive=$aiActive, pendingAutoAnswer=$pendingAutoAnswer)"
 }
@@ -315,6 +319,7 @@ class CallRuntime(internal val app: MikaApp) {
         unobservedManagedCall = settings.state.value.enabled && liveCalls().isEmpty() && managedCallPresent() == true
         publish()
         maybeStartAutoAnswer()
+        state.value.audioProbeFailure?.let { return@onMain fail(it) }
         if (state.value.prepared) ok(CallMsg.REFRESH_READY())
         else fail(CallMsg.NOT_READY())
     }
@@ -354,7 +359,11 @@ class CallRuntime(internal val app: MikaApp) {
                 armed = error == null && access.ready()
                 readSims()
                 if (error != null) return@withLock report(error)
-                probeAudio()
+                if (!probeAudio()) {
+                    // 电话管理权限已生效。音频失败单独展示,不要留下“准备成功”或过期的失败原因。
+                    detail = null
+                    return@withLock fail(audioDetail ?: CallMsg.DEVICE_AUDIO_NOT_READY())
+                }
                 detail = CallText.raw(app.getString(R.string.calls_prepare_done))
                 ok(detail ?: CallText.raw(""))
             } finally {

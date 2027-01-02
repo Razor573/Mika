@@ -29,7 +29,7 @@
     <string name="capsule_entries_status_detail">Bir görev sürerken veya yeni bittiğinde en üstte</string>
     <string name="capsule_entries_hide_detail">Her zaman en altta</string>
     <string name="capsule_entries_auto_foot">Bu ikisini Mika kendisi yerleştirir. Değiştirilemez veya kaldırılamaz.</string>
-    <string name="capsule_entries_fixed">Dört kısayolunuz</string>
+    <string name="capsule_entries_fixed">Kısayollar (1–4)</string>
     <string name="capsule_entries_fixed_foot">Başka bir kısayolla değiştirmek için bir satıra dokunun. Sıralamak için tutamacı sürükleyin.</string>
     <string name="capsule_entries_swap">“%1$s” yerine</string>
     <string name="capsule_entries_deleted">Silinmiş kayıtlı görev</string>

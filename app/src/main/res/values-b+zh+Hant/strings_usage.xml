@@ -54,4 +54,10 @@
     <string name="chat_context_references">記憶、知識與技能</string>
     <string name="chat_context_tools">工具呼叫、結果與圖片</string>
     <string name="chat_context_runtime">執行狀態與提示</string>
+    <string name="chat_context_estimate">上次上下文約 %1$s</string>
+    <string name="chat_fold">壓縮聊天上下文</string>
+    <string name="chat_fold_hint">保留最近兩輪原文，在本機縮短更早的對話。聊天記錄不變。</string>
+    <string name="chat_fold_saved">已儲存，下次聊天請求生效。</string>
+    <string name="chat_fold_unchanged">暫時沒有可繼續壓縮的歷史。</string>
+    <string name="chat_fold_failed">儲存失敗，請重試。</string>
 </resources>

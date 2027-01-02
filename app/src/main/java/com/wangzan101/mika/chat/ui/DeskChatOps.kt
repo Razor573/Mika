@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 
+import com.wangzan101.mika.core.frontdesk.DeskTaskView
 import com.wangzan101.mika.R
 import com.wangzan101.mika.chat.BranchWorkspace
 import com.wangzan101.mika.chat.RetryAttachmentStatus
@@ -143,6 +144,10 @@ internal class ChatDesk(private val vm: ChatViewModel, private val session: Chat
         vm.scope.launch(vm.io) { deps.desk(id).answer(taskId, words) }
     }
 
+    suspend fun answerQuestion(id: String, view: DeskTaskView, words: String): Boolean = withContext(vm.io) {
+        _ui.value.conversationId == id && deps.desk(id).answerQuestion(view, words)
+    }
+
     /** 进度条或问题卡上点了停止:停下屏上这条会话派出的任务 [taskId]。 */
     fun cancel(taskId: String) {
         val id = _ui.value.conversationId ?: return
@@ -153,7 +158,7 @@ internal class ChatDesk(private val vm: ChatViewModel, private val session: Chat
     fun stopAll() {
         val id = _ui.value.conversationId ?: return
         line(id).stopReplies()
-        _ui.value.deskTasks.forEach { cancel(it.taskId) }
+        _ui.value.deskTasks.filter { it.inProgress }.forEach { cancel(it.taskId) }
     }
 
     fun start() {
@@ -392,7 +397,7 @@ internal class DeskChatOps(
             is DeskEvent.Started, is DeskEvent.Queued, is DeskEvent.Progress,
             is DeskEvent.NeedsAnswer, is DeskEvent.NeedsAction -> return true
             // 等回话锁时被停掉会让结果既不进对话也不交兜底,所以不进 [replies]
-            is DeskEvent.Succeeded -> return line.queue.withLock { result(event.taskId, DeskNotifier.rowText(report).orEmpty()) }
+            is DeskEvent.Succeeded -> return line.queue.withLock { result(event.taskId, DeskNotifier.rowText(report).orEmpty(), event) }
             // 停下的:任务补写的交代原文写成一行,和办好了一样不经前台模型转述
             is DeskEvent.Cancelled -> return event.note?.let { note -> line.queue.withLock { result(event.taskId, note) } } ?: true
             else -> Unit
@@ -458,13 +463,15 @@ internal class DeskChatOps(
     }
 
     /** 办好了的结果原文写成一行汇报(页面换走了就不写,返回 false 交给兜底)。 */
-    private suspend fun result(taskId: String, text: String): Boolean {
+    private suspend fun result(taskId: String, text: String, result: DeskEvent.Succeeded? = null): Boolean {
         if (!page.showing(conversationId) || text.isBlank()) return false
         val runId = newRunId()
         val at = vm.clock()
         _ui.update {
             if (it.conversationId != conversationId) it
-            else it.copy(exchanges = it.exchanges + Exchange("", emptyList(), ExchangeStatus.Done(text, null), live = true, runId = runId,
+            else it.copy(exchanges = it.exchanges + Exchange("", emptyList(), ExchangeStatus.Done(
+                text, null, verified = result?.verified != false, note = result?.note, unconfirmed = result?.unconfirmed.orEmpty(),
+            ), live = true, runId = runId,
                 startedAt = at, deskReply = text, deskTasks = listOf(taskId)))
         }
         autoRead(runId)
@@ -475,6 +482,7 @@ internal class DeskChatOps(
                 it.copy(files = output.files, miniapps = output.miniapps, photos = output.photos, videos = output.videos, audios = output.audios)
             }
             line.persist(Turn("", text, DeskTurn.REPORT_STATUS, runId = runId, atMs = at, deskTasks = listOf(taskId), miniapps = output.miniapps,
+                verified = result?.verified, note = result?.note, unconfirmed = result?.unconfirmed.orEmpty(),
                 photos = output.photos, videos = output.videos, audios = output.audios), output.files)
         }
         return true

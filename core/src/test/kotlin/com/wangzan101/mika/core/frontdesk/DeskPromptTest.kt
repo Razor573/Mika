@@ -73,6 +73,7 @@ class DeskPromptTest {
         assertTrue(prompt.contains(LlmBrain.BACKGROUND_PREFIX.substringBefore('.').trimStart('[')))
         assertTrue(prompt.contains("[update]"))
         assertTrue(prompt.contains("result arrived]"))
+        for (note in listOf(LlmBrain.NOT_STARTED_NOTE, LlmBrain.REFUSED_NOTE)) assertTrue(prompt.contains(note.substringBefore(']') + "]"))
     }
 
     @Test fun userPromptIsStableAcrossCalls() {

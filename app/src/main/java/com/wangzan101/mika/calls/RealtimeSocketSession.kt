@@ -159,6 +159,13 @@ abstract class RealtimeSocketSession internal constructor(
 
     // ---- 发送和事件
 
+    /** 可丢的相机帧不排队等重发,给语音留出余量。拥塞不触发整通电话的错误处理。 */
+    protected fun tryVideo(frame: String): Boolean {
+        val connection = socket ?: return false
+        return phase == Phase.ACTIVE && connection.queueSize() + frame.length <= MAX_SEND_QUEUE_BYTES * 3 / 4 &&
+            connection.send(frame)
+    }
+
     /** 发一帧。socket 的待发队列超过上限算背压,发不出去算断线,两种都结束会话并返回 false。 */
     protected fun send(frame: String): Boolean {
         val connection = socket

@@ -1,6 +1,14 @@
 package com.wangzan101.mika.chat.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.test.platform.app.InstrumentationRegistry
+import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.core.agent.Turn
+import com.wangzan101.mika.core.model.usage.RequestComposition
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -50,6 +58,62 @@ class ConversationUsageContentDeviceTest {
     private fun ProviderStore.oneModel(name: String, host: String, model: String): Pair<Provider, String> {
         val p = connect(name, ProviderConfig.Kind.OpenAiCompat, "https://$host.test/v1", "key", listOf(ListedModel(model)))
         return p to ensureConfig(p.id, model, caps)!!
+    }
+
+    @Test fun chatWindowAndManualFoldFollowOnlyTheSelectedConversation() {
+        val conversations = ConversationStore.shared(InstrumentationRegistry.getInstrumentation().targetContext)
+        val first = conversations.newConversation()
+        val second = conversations.newConversation()
+        val id = mutableStateOf<String?>(first)
+        val snapshot = RequestComposition("chat", 1, 8000, 100, 1900, 0, 0, 0)
+        val providers = store()
+        try {
+            repeat(4) { i ->
+                conversations.append(first, Turn("question $i", "字".repeat(800), "desk", runId = "r$i"))
+            }
+            val original = conversations.turns(first)
+            conversations.meter(first).request(snapshot, desk = true)
+            conversations.meter(first).request(snapshot.copy(dialogue = 7100))
+            conversations.meter(second).request(snapshot.copy(window = 0), desk = true)
+            // 磁盘流和按钮异步回写都会换布局。由测试逐帧推进,避免测试时钟在测量期间再推进一帧。
+            compose.mainClock.autoAdvance = false
+            compose.setContent {
+                MikaTheme(dark = false) {
+                    id.value?.let { current ->
+                        Column {
+                            ChatContextPercent(current, conversations, desk = true)
+                            key(current) { ConversationUsageContent(current, {}, {}, providers, desk = true) }
+                        }
+                    }
+                }
+            }
+            fun waitFor(text: String) = compose.waitUntil(10_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }
+            waitFor("25%")
+            waitFor("压缩聊天上下文")
+            compose.onNodeWithTag("chat-context-percent").assertTextEquals("25%")
+            compose.onNodeWithTag("chat-fold").assertIsDisplayed().performClick()
+            waitFor("已保存，下次聊天请求生效。")
+            assertTrue(conversations.deskHistory(first).second == 2)
+            assertTrue(conversations.turns(first) == original)
+            compose.runOnIdle { id.value = second }
+            waitFor("压缩聊天上下文")
+            compose.onNodeWithTag("chat-context-percent").assertDoesNotExist()
+            compose.onNodeWithTag("chat-fold-result").assertDoesNotExist()
+            compose.onNodeWithTag("chat-fold").performClick()
+            waitFor("暂时没有可继续压缩的历史。")
+            assertTrue(conversations.deskHistory(second).second == 0)
+        } finally {
+            // 先退出页面并停掉用量订阅,避免删测试记录时触发下一帧布局。
+            compose.runOnIdle { id.value = null }
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = true
+            conversations.delete(first)
+            conversations.delete(second)
+        }
     }
 
     private fun show(store: ProviderStore?) {

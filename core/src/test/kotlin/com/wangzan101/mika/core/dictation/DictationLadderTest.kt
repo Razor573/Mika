@@ -36,16 +36,16 @@ class DictationLadderTest {
     }
 
     @Test
-    fun executesInDefaultOrderWithVertexPreferred() = runTest {
+    fun executesInDefaultOrderWithGooglePreferred() = runTest {
         val visited = mutableListOf<DictationTier>()
         val engines = mapOf(
             DictationTier.MlKitGenAi to DictationEngine { _, _, _ ->
                 visited += DictationTier.MlKitGenAi
                 throw RuntimeException("mlkit unavailable")
             },
-            DictationTier.CloudVertex to DictationEngine { _, _, _ ->
-                visited += DictationTier.CloudVertex
-                throw RuntimeException("vertex 503")
+            DictationTier.CloudGoogle to DictationEngine { _, _, _ ->
+                visited += DictationTier.CloudGoogle
+                throw RuntimeException("gemini 503")
             },
             DictationTier.CloudGroq to DictationEngine { _, _, _ ->
                 visited += DictationTier.CloudGroq
@@ -73,7 +73,7 @@ class DictationLadderTest {
         assertEquals(
             listOf(
                 DictationTier.MlKitGenAi,
-                DictationTier.CloudVertex,
+                DictationTier.CloudGoogle,
                 DictationTier.CloudGroq,
                 DictationTier.LocalOnDevice,
             ),
@@ -92,9 +92,9 @@ class DictationLadderTest {
         val visited = mutableListOf<DictationTier>()
         val ladder = DictationLadder(
             engines = mapOf(
-                DictationTier.CloudVertex to DictationEngine { _, _, _ ->
-                    visited += DictationTier.CloudVertex
-                    "from vertex"
+                DictationTier.CloudGoogle to DictationEngine { _, _, _ ->
+                    visited += DictationTier.CloudGoogle
+                    "from gemini"
                 },
                 DictationTier.CloudGroq to DictationEngine { _, _, _ ->
                     visited += DictationTier.CloudGroq
@@ -105,9 +105,9 @@ class DictationLadderTest {
         )
 
         val result = ladder.transcribe(sampleAudio)
-        assertEquals("from vertex", result.text)
-        assertEquals(DictationTier.CloudVertex, result.tier)
-        assertEquals(listOf(DictationTier.CloudGroq, DictationTier.CloudVertex), visited)
+        assertEquals("from gemini", result.text)
+        assertEquals(DictationTier.CloudGoogle, result.tier)
+        assertEquals(listOf(DictationTier.CloudGroq, DictationTier.CloudGoogle), visited)
     }
 
     @Test
@@ -115,7 +115,7 @@ class DictationLadderTest {
         var fakeTime = 1_000L
         val ladder = DictationLadder(
             engines = mapOf(
-                DictationTier.CloudVertex to DictationEngine { _, _, _ ->
+                DictationTier.CloudGoogle to DictationEngine { _, _, _ ->
                     delay(10_000L)
                     "too late"
                 },
@@ -145,6 +145,23 @@ class DictationLadderTest {
     }
 
     @Test
+    fun androidRecognizerWithoutCallbackTimesOut() = runTest {
+        var cancelled = false
+        val engine = DictationEngine { _, _, _ ->
+            try { kotlinx.coroutines.awaitCancellation() } finally { cancelled = true }
+        }
+        val ladder = DictationLadder(mapOf(DictationTier.AndroidRecognizer to engine))
+        try {
+            ladder.transcribe(sampleAudio)
+            fail("Expected a timeout")
+        } catch (e: DictationException) {
+            assertTrue(cancelled)
+            assertTrue(e.attempts.single().timedOut)
+            assertEquals(DictationTier.AndroidRecognizer, e.attempts.single().tier)
+        }
+    }
+
+    @Test
     fun rethrowsCancellationException() = runTest {
         val ladder = DictationLadder(
             engines = mapOf(
@@ -169,7 +186,7 @@ class DictationLadderTest {
     fun throwsDictationExceptionWhenAllTiersFail() = runTest {
         val ladder = DictationLadder(
             engines = mapOf(
-                DictationTier.CloudVertex to DictationEngine { _, _, _ -> "" },
+                DictationTier.CloudGoogle to DictationEngine { _, _, _ -> "" },
                 DictationTier.AndroidRecognizer to DictationEngine { _, _, _ ->
                     throw IllegalStateException("mic busy")
                 },
@@ -181,7 +198,7 @@ class DictationLadderTest {
             fail("Expected DictationException")
         } catch (e: DictationException) {
             assertEquals(2, e.attempts.size)
-            assertEquals(DictationTier.CloudVertex, e.attempts[0].tier)
+            assertEquals(DictationTier.CloudGoogle, e.attempts[0].tier)
             assertEquals("empty_transcript", e.attempts[0].error)
             assertEquals(DictationTier.AndroidRecognizer, e.attempts[1].tier)
             assertEquals("mic busy", e.attempts[1].error)

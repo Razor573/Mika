@@ -217,7 +217,7 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
         null -> item is ArcItem.Status || item is ArcItem.Result
         LaunchEntry.AskScreen, LaunchEntry.Type, LaunchEntry.NewChat, LaunchEntry.Favorites -> true
         LaunchEntry.Saved -> saved != null && CapsuleLauncher.savedAction(saved) == SavedAction.Fill
-        LaunchEntry.Talk, LaunchEntry.VoiceCall, LaunchEntry.Teach, LaunchEntry.OpenMika, LaunchEntry.MiniApp -> false
+        LaunchEntry.Talk, LaunchEntry.VoiceCall, LaunchEntry.Teach, LaunchEntry.OpenMika, LaunchEntry.Settings, LaunchEntry.MiniApp -> false
     }
     // 先立起 launching:扇形一收起胶囊就要回来,这一下它得接着让开
     if (toCard) launching = true
@@ -247,6 +247,7 @@ internal fun CapsuleController.onArcItem(item: ArcItem) {
             LaunchEntry.VoiceCall -> actions.voiceChat()
             LaunchEntry.Teach -> openTeach()
             LaunchEntry.OpenMika -> open(null)
+            LaunchEntry.Settings -> openCapsuleSettings()
             LaunchEntry.MiniApp -> openMiniApp(item.slot.taskId)
         }
     }

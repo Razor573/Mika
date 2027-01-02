@@ -456,17 +456,19 @@ internal object DiagConnection : AgentTool {
         val targetId = a.str("target_id")
         val verify = a.bool("verify", false)
         if (verify) {
-            val probeKey = "${effectiveType ?: "all"}:${targetId ?: "*"}"
-            when (val decision = ctx.fixTracker.recordProbeAttempt(probeKey)) {
-                is AttemptDecision.LimitReached -> return fail("probe_limit_reached", decision.message)
-                is AttemptDecision.Allowed -> Unit
+            val run = ctx.config.runSpec
+            if (run != null && !OriginAccessPolicy().resolve(run, conditionCheck = false).isOwner) {
+                return fail("owner_required", "Only the owner can start live connection checks. Use verify=false to read status.")
             }
+            val targets = diagPort(ctx).diagnoseConnection(effectiveType, targetId, verify = false)
+            val limit = ctx.fixTracker.reserveProbes(targets)
+            if (limit != null) return fail("probe_limit_reached", limit.message)
         }
         val items = diagPort(ctx).diagnoseConnection(effectiveType, targetId, verify)
         return ok {
             effectiveType?.let { put("target_type", it) }
             targetId?.let { put("target_id", it) }
-            put("verified_live", verify)
+            put("verified_live", items.isNotEmpty() && items.all { it.verifiedLive })
             put("count", items.size)
             putJsonArray("connections") {
                 items.forEach { c ->
@@ -502,7 +504,8 @@ internal object DiagConfigSnapshot : AgentTool {
     override val risk = Risk.Read
     override val concurrency = Concurrency.ParallelSafe
 
-    override fun available(ctx: ToolContext) = ctx.config.selfDiag != null
+    override fun available(ctx: ToolContext) =
+        ctx.config.selfDiag != null && ctx.config.selfConfig != null && ctx.config.selfConfig !is WriteOnlySelfConfig
 
     override val def = ToolDef(
         DIAG_CONFIG_SNAPSHOT,

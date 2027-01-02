@@ -57,6 +57,41 @@ class ScreenElementTableTest {
         }
     }
 
+    @Test fun fullScreenOnlyOmitsRolesThatCanBeReadFromUniqueElementRefs() {
+        val elements = buildJsonArray {
+            repeat(50) { i -> addJsonObject {
+                put("ref", "@e${if (i == 49) 48 else i}")
+                put("role", "Button"); put("name", "Item $i")
+            } }
+        }
+        val nodes = buildJsonArray {
+            repeat(51) { i -> addJsonObject {
+                put("role", if (i == 0) "EditText" else "Button"); put("ref", "@e$i")
+                put("checked", false); put("clickable", true)
+            } }
+        }
+        val raw = buildJsonObject {
+            put("snapshotId", "s1"); put("elements", elements)
+            putJsonArray("tree") {
+                addJsonObject {
+                    put("id", 0)
+                    putJsonArray("nodes") { addJsonObject { put("role", "List"); put("children", nodes) } }
+                }
+            }
+        }
+        val packed = Json.parseToJsonElement(ScreenElementTable.text(raw)).jsonObject
+        val root = packed.getValue("tree").jsonArray.single().jsonObject.getValue("nodes").jsonArray.single().jsonObject
+        assertEquals(JsonPrimitive("List"), root["role"])
+        val children = root.getValue("children").jsonArray
+        for (i in nodes.indices) {
+            val node = nodes[i].jsonObject
+            assertEquals(if (i in 1..47) JsonObject(node - "role") else node, children[i])
+        }
+        assertEquals(elements, unpack(packed))
+        val prior = JsonObject(packed + ("tree" to raw.getValue("tree")))
+        assertTrue(TokenEstimate.of(packed.toString()) < TokenEstimate.of(prior.toString()))
+    }
+
     @Test fun firstObservationSupportsRefTapAndRawSourceRemainsInRecord() = runTest {
         assertTrue("elementTables" in observeAndTap())
     }

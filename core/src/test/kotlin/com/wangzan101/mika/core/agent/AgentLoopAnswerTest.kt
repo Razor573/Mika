@@ -50,6 +50,34 @@ class AgentLoopAnswerTest {
         assertTrue("$r", r is TaskState.Succeeded && !r.reviewed && !r.verified && !r.doubtful)
     }
 
+    /** 判「没动手就收尾」的假模型:每次回同一个判词。 */
+    private fun checked(main: FakeModel, judge: FakeModel) =
+        AgentLoop(main, toolDispatcher(FakeScreen()), "BASE", followThrough = FollowThrough(judge))
+
+    // 什么工具都没调就说做不了、或说这就去做(#1633:带屏幕的一句不经前台,直接到这里):退回一次;再说一遍就照收
+    @Test fun answerThatDidNothingIsSentBackOnce() = runTest {
+        for ((verdict, key) in listOf("REFUSED" to "refused_untried_nudge", "STARTED_NOTHING" to "promised_nothing_nudge")) {
+            val main = FakeModel(text("抱歉，我没法操作你的手机"), observe(), text(GROUNDED))
+            val r = checked(main, FakeModel(text(verdict))).run("打开微信回复他") as TaskState.Succeeded
+            assertEquals(GROUNDED, r.answer)
+            assertEquals(Feedback[key], main.lastNotice(1))
+        }
+        val judge = FakeModel(text("REFUSED"))
+        val main = FakeModel(text("抱歉，我没法操作你的手机"), text("真的做不了：没有权限"))
+        assertEquals("真的做不了：没有权限", (checked(main, judge).run("打开微信回复他") as TaskState.Succeeded).answer)
+        assertEquals(1, judge.requests.size)
+    }
+
+    // 判词说没问题、或动过手之后的回答:照常交出;动过手的不问
+    @Test fun ordinaryAnswersAreNotSentBack() = runTest {
+        val chat = FakeModel(text("你好!有什么可以帮你?"))
+        assertEquals("你好!有什么可以帮你?", (checked(chat, FakeModel(text("FINE"))).run("你好") as TaskState.Succeeded).answer)
+        assertEquals(1, chat.requests.size)
+        val judge = FakeModel(text("REFUSED"))
+        checked(FakeModel(observe(), text("没找到，做不了")), judge).run("打开微信回复他")
+        assertEquals(0, judge.requests.size)
+    }
+
     // 用户同意了一次操作,模型却没做就回了话:提醒一次照做或说明为什么不做;第二次照常收下,不再提醒
     @Test fun approvalThenTextIsNudgedOnce() = runTest {
         val main = FakeModel(

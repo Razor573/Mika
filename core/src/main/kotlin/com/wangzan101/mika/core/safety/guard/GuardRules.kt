@@ -17,7 +17,7 @@ package com.wangzan101.mika.core.safety.guard
  * | 在两三个状态之间兜圈(整圈数) | 3、4 | 步数上限的 1/5(至少 6) |
  * | 连续 N 个动作没到过任何新状态 | 8、16 | 步数上限的 1/2(至少 24) |
  *
- * 不知道步数上限时按 [DEFAULT_BUDGET] 算。
+ * 未设步数上限时按 [DEFAULT_BUDGET] 算。周期门槛不得超过轨迹能容纳的完整圈数。
  */
 internal object GuardRules {
     /** 计数到了阶梯的哪一级:[threshold] 是这一级的门槛。 */
@@ -41,18 +41,23 @@ internal object GuardRules {
 
     /** 兜圈最多看几个状态一圈。 */
     const val MAX_CYCLE = 3
+    const val TRAIL_KEEP = 64
 
     /** 回到同一状态的阶梯([budget] 是任务的步数上限)。 */
     fun sameStateLadder(budget: Int?) = listOf(3, 6, lateStop(budget, 4, 10))
 
     /** 兜圈的阶梯(整圈数)。 */
-    fun cycleLadder(budget: Int?) = listOf(3, 4, lateStop(budget, 5, 6))
+    fun cycleLadder(budget: Int?) = listOf(3, 4, lateStop(budget, 5, 6).coerceAtMost(TRAIL_KEEP / MAX_CYCLE))
 
     /** 连续没到过新状态的动作数的阶梯。 */
     fun noNewStateLadder(budget: Int?) = listOf(8, 16, lateStop(budget, 2, 24))
 
     /** 安全网的门槛:步数上限的 1/[divisor],至少 [floor](要远在提醒之后)。 */
-    fun lateStop(budget: Int?, divisor: Int, floor: Int): Int = maxOf(floor, (budget ?: DEFAULT_BUDGET) / divisor)
+    fun lateStop(budget: Int?, divisor: Int, floor: Int): Int {
+        // AgentLoop.UNLIMITED_STEPS 只表示任务可以一直做,不能把兜圈的叫停线也推到几亿次。
+        val finite = budget?.takeUnless { it == Int.MAX_VALUE } ?: DEFAULT_BUDGET
+        return maxOf(floor, finite / divisor)
+    }
 
     /**
      * 计数 [count] 在阶梯 [ladder](升序,最后一级叫停)上到了哪一级。还没到第一级,或这一级([warnedAt] 是已提醒到的门槛)已提醒过为 null;

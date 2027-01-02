@@ -1,5 +1,9 @@
 package com.wangzan101.mika.chat.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -55,7 +59,20 @@ internal fun LazyListScope.deskExchange(
         }
     }
     item("r$index") {
-        JumpHighlight(highlightKey == "r$index", reduceMotion) { DeskReply(ex, "r$index", conversationId, reduceMotion, gapAbove) }
+        JumpHighlight(highlightKey == "r$index", reduceMotion) {
+            Column {
+                ex.deskRef?.takeIf { deskReplyShown(ex) }?.let { id ->
+                    val title by produceState<String?>(null, id) {
+                        value = vm.ui.value.deskTasks.firstOrNull { it.taskId == id }?.title ?: vm.deskTaskTitles(listOf(id))[id]
+                    }
+                    title?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, Modifier.clickable { onTaskDetail(id) }.padding(vertical = 8.dp),
+                            style = MikaType.BodyStrong, color = MikaTheme.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                DeskReply(ex, "r$index", conversationId, reduceMotion, gapAbove)
+            }
+        }
     }
     deskTaskCards(cards, highlightKey, reduceMotion, vm, onTaskDetail)
     // 汇报那一行带着后台任务导出的文件(存到「下载/Mika」的),和任务卡片下面一样出文件卡片
@@ -98,7 +115,12 @@ private fun DeskReply(ex: Exchange, key: String, conversationId: String?, reduce
         }
         when {
             text.isNotBlank() && working -> MarkdownText(text, AnswerText.copy(color = c.ink), Modifier.answerSurface(), streaming = true)
-            text.isNotBlank() -> AnswerArea(key, text, Modifier.answerSurface()) { MarkdownText(text, AnswerText.copy(color = c.ink)) }
+            text.isNotBlank() -> AnswerArea(key, text, Modifier.answerSurface()) {
+                Column {
+                    VerificationNotice(ex.status)
+                    MarkdownText(text, AnswerText.copy(color = c.ink))
+                }
+            }
             working -> Thinking(reduceMotion)
         }
         if (!working && remember(text) { outputRefsParsed(text).hasAttachments }) Box(Modifier.padding(top = 6.dp)) {
@@ -109,8 +131,8 @@ private fun DeskReply(ex: Exchange, key: String, conversationId: String?, reduce
             }
         }
         if (ex.status is ExchangeStatus.Failed) {
-            Text(stringResource(R.string.desk_reply_failed), Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.ink3)
-            deskFailureReason(ex)?.let { Text(it, Modifier.padding(top = 2.dp), style = MikaType.Caption, color = c.ink3) }
+            Text(stringResource(R.string.desk_reply_failed), Modifier.padding(top = 6.dp), style = MikaType.BodyStrong, color = c.bad)
+            deskFailureReason(ex)?.let { Text(it, Modifier.padding(top = 4.dp), style = MikaType.Caption, color = c.ink2) }
         }
     }
 }

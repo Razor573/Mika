@@ -32,6 +32,10 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 
 const val DO_STEPS_TOOL = "do_steps"
+
+/** Keep the retry schema and the execution-time allowlist in sync. */
+internal fun allowedBatchTools(names: List<String>, excluded: (String) -> Boolean): List<String> =
+    names.filterNot(excluded)
 private const val MIN_STEPS = 1
 /** 只限制单次调用的资源消耗,不把连续操作的合理长度写成任务规则。 */
 private const val MAX_STEPS = 20

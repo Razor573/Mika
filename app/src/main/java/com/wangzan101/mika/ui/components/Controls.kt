@@ -1,5 +1,7 @@
 package com.wangzan101.mika.ui.components
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -171,9 +173,9 @@ enum class PillTone { Ok, Warn, Neutral, Accent }
 @Composable
 fun StatusPill(text: String, tone: PillTone = PillTone.Neutral, modifier: Modifier = Modifier) {
     val c = MikaTheme.colors
-    // 简约列表:状态写成灰字,只有要你处理的用橙色
-    if (LocalPlainList.current) {
-        Text(text, modifier, style = MikaType.Value, color = if (tone == PillTone.Warn) c.warn else c.ink3, maxLines = 1)
+    // 普通值保持轻量，有状态含义的标签保留文字和底色。
+    if (LocalPlainList.current && tone == PillTone.Neutral) {
+        Text(text, modifier, style = MikaType.Value, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         return
     }
     val (bg, fg) = when (tone) {
@@ -184,7 +186,7 @@ fun StatusPill(text: String, tone: PillTone = PillTone.Neutral, modifier: Modifi
     }
     Text(
         text, modifier.background(bg, MikaShapes.Pill).padding(horizontal = 9.dp, vertical = 3.dp),
-        style = PillText, color = fg, maxLines = 1,
+        style = PillText, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -198,7 +200,7 @@ enum class ButtonKind { Primary, Secondary, Tonal, Text }
 /** 大:页面底部 52;中:卡片里并排 42;小:行内 32 的胶囊。 */
 enum class ButtonSize(val height: Dp, val shape: RoundedCornerShape, val text: TextStyle, val padding: Dp) {
     Large(MikaSize.Button, MikaShapes.Button, MikaType.BodyStrong, 20.dp),
-    Medium(42.dp, MikaShapes.Chip, MikaType.Body.copy(fontWeight = FontWeight.SemiBold), 14.dp),
+    Medium(46.dp, MikaShapes.Chip, MikaType.Body.copy(fontWeight = FontWeight.SemiBold), 14.dp),
     Small(32.dp, MikaShapes.Card, MikaType.Caption.copy(fontWeight = FontWeight.SemiBold), 14.dp),
 }
 
@@ -234,7 +236,7 @@ fun MikaButton(
             .clickable(interactionSource = interactionSource, indication = LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
             .alpha(if (enabled) 1f else 0.45f)
             .then(
-                if (maxLines == 1) Modifier.height(size.height).padding(horizontal = size.padding)
+                if (maxLines == 1) Modifier.heightIn(min = size.height).padding(horizontal = size.padding)
                 else Modifier.heightIn(min = size.height).padding(horizontal = size.padding, vertical = 4.dp),
             ),
         contentAlignment = Alignment.Center,
@@ -256,14 +258,14 @@ fun SegmentedControl(
 ) {
     val c = MikaTheme.colors
     val reduce = MikaTheme.reduceMotion
-    Row(modifier.fillMaxWidth().background(c.fill, SegmentOuter).padding(2.dp)) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).background(c.fill, SegmentOuter).padding(2.dp)) {
         options.forEachIndexed { i, label ->
             val on = i == selected
             val interactionSource = remember { MutableInteractionSource() }
             val pillBg by animateColorAsState(if (on) c.surface else Color.Transparent, MikaMotion.switch(reduce), label = "seg-bg")
             val labelColor by animateColorAsState(if (on) c.ink else c.ink2, MikaMotion.switch(reduce), label = "seg-fg")
             Box(
-                Modifier.weight(1f).height(32.dp)
+                Modifier.weight(1f).fillMaxHeight().heightIn(min = 38.dp)
                     .pressScale(interactionSource = interactionSource, targetScale = 0.98f)
                     .then(
                         if (on) Modifier.shadow(1.dp, SegmentInner, clip = false, ambientColor = c.cardShadow, spotColor = c.cardShadow)
@@ -276,7 +278,7 @@ fun SegmentedControl(
                     .then(if (tags != null) Modifier.testTag(tags[i]) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, style = SegmentText, color = labelColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, style = SegmentText, color = labelColor, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -353,7 +355,7 @@ fun TopBar(
     val c = MikaTheme.colors
     Box(Modifier.fillMaxWidth().pageBackground(background).windowInsetsPadding(WindowInsets.statusBars)) {
         Row(
-            Modifier.fillMaxWidth().height(MikaSize.TopBar).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = MikaSize.TopBar).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {

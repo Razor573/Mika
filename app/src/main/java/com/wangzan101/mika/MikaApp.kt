@@ -204,7 +204,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     /** 人格:命名的自定义提示词层,存在 settings 目录;不加密,不含密钥。 */
     val personas by lazy { com.wangzan101.mika.settings.PersonaStore(java.io.File(filesDir, "settings")) }
 
-    /** Local audit trail of chat self-configuration changes (secrets excluded; Phase 2 diagnostics builds on this). */
+    /** Local audit trail of chat self-configuration changes (secrets excluded). */
     val configAuditLog by lazy { com.wangzan101.mika.settings.SettingsAuditLog.get(this) }
 
     /** Minimal one-time proactive surfacing state for broken subsystems in owner chat (never auto-modifies settings). */
@@ -252,7 +252,13 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     val speech: com.wangzan101.mika.voice.SpeechSettings by lazy { com.wangzan101.mika.voice.SpeechSettings.get(this) }
 
     /** 语音输入的入口,输入框和悬浮胶囊共用。 */
-    val voice: com.wangzan101.mika.voice.VoiceSource by lazy { com.wangzan101.mika.voice.dictation.DictationVoiceSource(this) }
+    val voice: com.wangzan101.mika.voice.VoiceSource by lazy {
+        com.wangzan101.mika.voice.dictation.DictationVoiceSource(
+            context = this,
+            legacyVoiceInput = com.wangzan101.mika.voice.VoiceInput(this, speech),
+            isPaused = { com.wangzan101.mika.settings.MikaPause.get(this).paused() },
+        )
+    }
 
     /** 用 ChatGPT 登录:跑在 App 的作用域里,期间开前台服务撑住进程(见 [com.wangzan101.mika.settings.ChatGptSignIns])。 */
     val chatGptSignIn by lazy {

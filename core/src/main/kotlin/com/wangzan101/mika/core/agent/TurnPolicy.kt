@@ -55,6 +55,12 @@ internal object TurnPolicy {
     /** 用户同意了、或回答了([what]),之后却什么也没做就要交回答:提醒一次照做,或说清为什么不做。 */
     fun followUp(what: String): Notice = Notice(Feedback["followup_source"], Feedback.format("followup_nudge", "what" to what))
 
+    /** 一个动手的工具都没调就要交回答,回答却说在做、或说做不了([gap],见 [FollowThrough]):退回一次去做,或说清为什么不做。 */
+    fun followThrough(gap: FollowThrough.Gap): Notice = Notice(Feedback["followup_source"], Feedback[when (gap) {
+        FollowThrough.Gap.Promised -> "promised_nothing_nudge"
+        FollowThrough.Gap.Refused -> "refused_untried_nudge"
+    }])
+
     /** 步数用完后最后一轮之前的提醒。 */
     fun finalTurn(): Notice = Notice(Feedback["final_source"], Feedback["final_turn"])
 

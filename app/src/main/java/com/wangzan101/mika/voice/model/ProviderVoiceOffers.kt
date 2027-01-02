@@ -34,7 +34,7 @@ object ProviderVoiceOffers {
     fun adopt(catalog: VoiceCatalogStore, provider: Provider, offer: VoiceModel, capability: VoiceCapability): VoiceModelRef {
         require(capability in offer.capabilities) { "Offer does not provide $capability" }
         val service = serviceId(provider.id)
-        val snapshot = catalog.state.value
+        val snapshot = catalog.editableState.value
         if (snapshot.services.none { it.id == service }) {
             catalog.upsertService(VoiceService(service, provider.name, VoiceAccount.ExistingProvider(provider.id)))
         }

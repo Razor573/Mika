@@ -355,6 +355,35 @@ class AgentLoopTest {
         assertEquals(4, always.requests.size)
     }
 
+    @Test fun wakeRetryIsBoundedByFailureTypeTimeAndConfiguredLimit() {
+        val retry = ModelRetry(FIXED_RETRY, waking = true)
+        repeat(4) { assertTrue(retry.waitAfter(ModelError.Network(), "wake", 0) != null) }
+        assertNull(retry.waitAfter(ModelError.Network(), "wake", 0))
+        val mixed = ModelRetry(FIXED_RETRY, waking = true)
+        mixed.waitAfter(ModelError.Server(503), "wake", 0)
+        repeat(2) { mixed.waitAfter(ModelError.Network(), "wake", 0) }
+        assertNull(mixed.waitAfter(ModelError.Network(), "wake", 0))
+        assertNull(ModelRetry(RetryPolicy.NONE, waking = true).waitAfter(ModelError.Network(), "wake", 0))
+        assertNull(ModelRetry(FIXED_RETRY, waking = true).waitAfter(ModelError.Network(), "wake", FIXED_RETRY.taskWaitBudgetMs))
+    }
+
+    @Test fun scheduledFirstRequestCanRecoverAfterNetworkWakeWithoutReplayingTask() = runTest {
+        val scheduled = RunSpec(RunId("trigger1"), "check", "thread",
+            provenance = com.wangzan101.mika.core.run.RunProvenance(com.wangzan101.mika.core.run.RunOrigin.Trigger))
+        val events = mutableListOf<RunEvent>()
+        val model = FakeModel(ModelError.Network(), ModelError.Network(), ModelError.Network(), ModelError.Network(), finish())
+        val result = loop(model, sink = object : RunSink { override fun event(e: RunEvent) { events += e } })
+            .run(scheduled, RunInbox())
+        com.wangzan101.mika.core.testing.assertAnswered(DONE, result)
+        assertEquals(5, model.requests.size)
+        assertEquals(4, events.filterIsInstance<RunEvent.State>().count { it.name == "model_retry" })
+        assertEquals(1, events.filterIsInstance<RunEvent.TaskStarted>().size)
+        val later = FakeModel(tools(call("phone_list_apps")), ModelError.Network(), ModelError.Network(),
+            ModelError.Network(), ModelError.Network(), finish())
+        assertTrue(loop(later).run(scheduled, RunInbox()) is TaskState.Failed)
+        assertEquals(5, later.requests.size)
+    }
+
     @Test fun serverErrorsRetryOnly5xx() = runTest {
         val down = FakeModel(ModelError.Server(500), finish())
         com.wangzan101.mika.core.testing.assertAnswered(DONE, loop(down).run("t"))

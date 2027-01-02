@@ -71,10 +71,15 @@ internal enum class ReadAloudDestination { Legacy, Repair, Models }
 
 internal fun readAloudDestination(catalog: VoiceCatalogSnapshot) = when {
     !catalog.legacyMigrationComplete -> ReadAloudDestination.Legacy
-    // 旧设置的投影可以供运行时朗读，但目录修复前不能写入选择。
-    catalog.error != null -> ReadAloudDestination.Repair
+    catalogNeedsRepair(catalog) -> ReadAloudDestination.Repair
     else -> ReadAloudDestination.Models
 }
+
+/**
+ * 目录已迁移、却读不出来：旧设置的投影可以供运行时用，但目录修复前不能写入选择
+ * （[com.wangzan101.mika.voice.model.VoiceCatalogStore.commit] 会直接抛）。会写目录的语音页遇到这种目录都先去修复，见 [VoiceCatalogScreen]。
+ */
+internal fun catalogNeedsRepair(catalog: VoiceCatalogSnapshot): Boolean = catalog.legacyMigrationComplete && catalog.error != null
 
 @Composable
 internal fun VoiceModelContent(store: ProviderStore, settings: VoiceSettings, onBack: () -> Unit) {

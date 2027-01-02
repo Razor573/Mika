@@ -9,7 +9,7 @@
     <string name="trigger_alarm_title">定时任务需要「闹钟和提醒」权限</string>
     <string name="trigger_alarm_body">没有这个权限，定时任务到点可能不准时，甚至不会启动。点这里去开启。</string>
     <string name="op_failed">操作失败</string>
-    <string name="plans_empty">还没有定时任务\n点右上角 + 新建，或在对话里告诉 Mika 什么时候提醒你、什么时候帮你做事。</string>
+    <string name="plans_empty">还没有定时任务\n新建定时任务，或在对话里告诉 Mika 什么时候提醒你、什么时候帮你做事。</string>
     <string name="plans_footer">也可以在对话里说「每天 8 点……」「降价了告诉我」。</string>
     <string name="plans_open_chat">看对话</string>
     <string name="plans_run_now">立即执行</string>

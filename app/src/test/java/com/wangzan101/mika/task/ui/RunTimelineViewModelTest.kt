@@ -5,6 +5,7 @@ import com.wangzan101.mika.i18n.ChineseTexts
 import com.wangzan101.mika.core.safety.guard.GuardVerdict
 import com.wangzan101.mika.core.safety.guard.Severity
 import com.wangzan101.mika.core.run.record.Redactor
+import com.wangzan101.mika.core.agent.TaskTodo
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.learn.replay.Anchors
 import com.wangzan101.mika.core.learn.replay.Selector
@@ -42,6 +43,17 @@ class RunTimelineViewModelTest {
     }
 
     private fun ready(runId: String) = RunTimelineViewModel(store, runId).load() as TimelineUi.Ready
+
+    @Test fun completedTaskShowsLastTodoListWithoutChangingGoals() {
+        val list = listOf(TaskTodo("check", TaskTodo.Status.Blocked))
+        val id = run("goal") {
+            event(TaskTodo.event(clock, listOf(TaskTodo("earlier", false))))
+            event(TaskTodo.event(clock, list))
+            event(RunEvent.TaskEnded(clock, "failed", "unable to sign in"))
+        }
+        assertEquals(list, ready(id).header.todos)
+        assertTrue(ready(id).header.criteria.isEmpty())
+    }
 
     @Test fun recordedGoalsKeepTheirConfirmationsAfterTheTaskEnds() {
         val criteria = listOf("确认地址", "确认店名", "给出推荐")

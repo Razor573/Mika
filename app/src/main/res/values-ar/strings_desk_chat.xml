@@ -19,11 +19,9 @@
     <string name="desk_need_answer">يحتاج إلى إجابتك · %1$s</string>
     <string name="desk_need_takeover">تولَّ الأمر · %1$s</string>
     <string name="desk_need_handle">يحتاج إليك · %1$s</string>
-    <string name="desk_need_choose_foot">لا شيء منها؟ اكتب بالأسفل أو اضغط مطولًا للتحدث.</string>
     <string name="desk_need_answer_foot">اكتب بالأسفل أو اضغط مطولًا للتحدث.</string>
     <string name="desk_need_takeover_foot">بعد أن تنتهي على الشاشة، سأكمل أنا.</string>
     <string name="desk_need_stop">أوقف هذه المهمة</string>
-    <string name="desk_tray_stop">إيقاف</string>
     <string name="chat_menu_tasks">المهام في هذه المحادثة</string>
     <string name="desk_tasks_empty">لم تُرسَل أي مهام في هذه المحادثة بعد.</string>
     <string name="desk_card_earlier">الخطوات السابقة: %1$d</string>
@@ -31,4 +29,13 @@
     <string name="desk_pill_many">%1$d قيد التنفيذ</string>
     <string name="desk_pill_waiting">· %1$d بانتظارك</string>
     <string name="desk_card_preparing">جاري التحضير</string>
+    <string name="confirm_task_scope">في هذه المهمة فقط، يُسمح بالإجراء نفسه في التطبيق نفسه وعلى الهدف نفسه.</string>
+    <string name="desk_cancel_queue">إلغاء المهمة المنتظرة</string>
+    <string name="desk_type_answer">اكتب ردًا</string>
+    <string name="desk_answering">الرد على %1$s</string>
+    <string name="desk_switch_question">تبديل السؤال</string>
+    <string name="desk_question_closed">لم يعد السؤال متاحًا. لم يتم إرسال الرد.</string>
+    <string name="desk_stop_all">إيقاف الكل</string>
+    <string name="desk_stop_all_prompt">هل تريد إيقاف كل المهام والردود الجارية في هذه المحادثة؟</string>
+    <string name="desk_pending_questions">أسئلة تنتظر ردك</string>
 </resources>

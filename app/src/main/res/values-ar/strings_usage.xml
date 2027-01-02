@@ -59,4 +59,10 @@
     <string name="chat_context_references">الذاكرة والمعرفة والمهارات</string>
     <string name="chat_context_tools">استدعاءات الأدوات والنتائج والصور</string>
     <string name="chat_context_runtime">حالة التشغيل والتنبيهات</string>
+    <string name="chat_context_estimate">السياق السابق ≈ %1$s</string>
+    <string name="chat_fold">ضغط سياق المحادثة</string>
+    <string name="chat_fold_hint">نحتفظ بآخر جولتين كاملتين ونختصر ما سبقهما على الجهاز. لا يتغيّر سجل المحادثة.</string>
+    <string name="chat_fold_saved">تم الحفظ. يسري عند الطلب التالي.</string>
+    <string name="chat_fold_unchanged">لا يوجد المزيد لضغطه حاليًا.</string>
+    <string name="chat_fold_failed">تعذّر الحفظ. أعد المحاولة.</string>
 </resources>

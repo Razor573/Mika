@@ -37,6 +37,25 @@ class ExecutionWindowTest {
         assertEquals(at("2026-11-07T22:00:00Z"), nextExecutionWindowAt(windows, "UTC", at("2026-11-07T02:00:00Z")))
     }
 
+    @Test fun repeatedHourUsesBothOccurrencesOfAnExecutionWindow() {
+        val zone = "America/New_York"
+        fun at(time: String) = Instant.parse("2026-11-01T${time}:00Z").toEpochMilli()
+        val secondTen = at("06:10") // 当地第二次 01:10
+        val early = listOf(ExecutionWindow(60, 90))
+        val late = listOf(ExecutionWindow(90, 120))
+        assertEquals(at("06:30"), nextExecutionWindowAt(late, zone, secondTen))
+        assertEquals(secondTen, nextExecutionWindowAt(early, zone, secondTen))
+        assertEquals(at("06:00"), nextExecutionWindowAt(early, zone, at("05:30")))
+        assertEquals(at("05:45"), nextExecutionWindowAt(late, zone, at("05:45")))
+    }
+
+    @Test fun fallBackCanReopenAnOvernightWindowAtTheTransition() {
+        val windows = listOf(ExecutionWindow(23 * 60, 90, days = listOf(6)))
+        val firstAfterClose = Instant.parse("2026-11-01T05:45:00Z").toEpochMilli()
+        val secondOpening = Instant.parse("2026-11-01T06:00:00Z").toEpochMilli()
+        assertEquals(secondOpening, nextExecutionWindowAt(windows, "America/New_York", firstAfterClose))
+    }
+
     @Test fun dstGapSkipsNonExecutableOpening() {
         val windows = listOf(ExecutionWindow(2 * 60 + 30, 3 * 60))
         val at = Instant.parse("2026-03-08T05:00:00Z").toEpochMilli()

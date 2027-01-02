@@ -2,6 +2,7 @@ package com.wangzan101.mika.core.frontdesk
 
 import com.wangzan101.mika.core.agent.RunProgress
 import com.wangzan101.mika.core.agent.TaskState
+import com.wangzan101.mika.core.agent.TaskTodo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -19,6 +20,9 @@ import kotlinx.coroutines.launch
 
 /** 前台眼里一件任务所处的阶段。 */
 enum class DeskTaskPhase { Running, Queued, NeedsYou, Done, Failed, Cancelled }
+
+/** 一次本机提问的身份。步骤补记、标题更新不应让同一个问题失效，重复问同一句也不能沿用旧答案。 */
+class DeskQuestion internal constructor(internal val input: TaskState.WaitingInput)
 
 /** 一件任务走过的一步。实际做过的动作带上所在轮次 [actionStep],失败时 [text] 里有原因。 */
 data class DeskStep(val text: String, val atMs: Long, val failed: Boolean = false, val actionStep: Int? = null)
@@ -49,6 +53,10 @@ data class DeskTaskView(
     val jumpTo: String? = null,
     /** 卡片只列实际做过的事;任务板的 [steps] 还包含任务自己报的进度和提问。 */
     val actions: List<DeskStep> = emptyList(),
+    val todos: List<TaskTodo> = emptyList(),
+    val waitingUnlock: Boolean = false,
+    val doubtful: Boolean = false,
+    val question: DeskQuestion? = null,
 )
 
 /**
@@ -105,6 +113,16 @@ class FrontDesk(
      * 返回任务收下了没有。
      */
     fun answer(taskId: String, words: String): Boolean = tracks(taskId) && tasks.answer(taskId, words)
+
+    /** 卡片、选项和输入栏都只能回答用户看到的那一次提问。 */
+    suspend fun answerQuestion(view: DeskTaskView, words: String): Boolean {
+        if (words.isBlank() || !tracks(view.taskId)) return false
+        val current = tasks.state(view.taskId)?.value as? TaskState.WaitingInput ?: return false
+        val shown = active.value.firstOrNull { it.taskId == view.taskId } ?: return false
+        if (shown.state != DeskTaskPhase.NeedsYou || shown.question !== view.question ||
+            view.question?.input !== current || shown.need != view.need) return false
+        return tasks.answerQuestion(view.taskId, words, current)
+    }
 
     /** 用户在界面上点了停止这件任务;不归这个前台跟的任务不认。返回停下了没有。 */
     fun cancel(taskId: String): Boolean = tracks(taskId) && tasks.cancel(taskId)
@@ -192,14 +210,20 @@ class FrontDesk(
             }
             val steps = if (moving && line != null && recorded.lastOrNull()?.text != line) recorded + DeskStep(line, now) else recorded
             val startedAt = old?.startedAt ?: now.takeIf { phase != DeskTaskPhase.Queued }
-            val changed = old == null || old.state != phase || old.line != line || old.need != need || added.isNotEmpty()
+            val todos = (state as? TaskState.Running)?.todos ?: old?.todos.orEmpty()
+            val changed = old == null || old.todos != todos || old.state != phase || old.line != line || old.need != need || added.isNotEmpty()
             val view = DeskTaskView(
                 taskId, title, phase, line, null,
                 goal = old?.goal ?: ledger.get(taskId)?.words?.ifBlank { null },
                 startedAt = startedAt, steps = steps, need = need,
                 updatedAt = if (changed) now else old!!.updatedAt,
                 jumpTo = (state as? TaskState.Held)?.reason?.takeIf { it.waitingSeat }?.ref,
-                actions = actions,
+                actions = actions, todos = todos,
+                waitingUnlock = state is TaskState.Held && state.reason.waitingUnlock,
+                question = if (state is TaskState.WaitingInput) {
+                    old?.question?.takeIf { it.input === state } ?: DeskQuestion(state)
+                } else null,
+                doubtful = state is TaskState.Succeeded && (state.doubtful || state.unconfirmed.isNotEmpty()),
             )
             val replaced = if (old != null) list.map { if (it.taskId == taskId) view else it } else list + view
             // 一件任务开始会让后面排队的往前挪,排队位置每次都整体重取。
@@ -212,7 +236,7 @@ class FrontDesk(
         is TaskState.WaitingInput -> DeskNeed(state.prompt.trim().ifBlank { null }, state.options?.takeIf { it.isNotEmpty() })
         is TaskState.WaitingConfirmation -> DeskNeed(deskLine(tasks.confirmationPrompt(state.request)), action = ActionKind.Confirm)
         is TaskState.WaitingTakeover -> DeskNeed(state.message.trim().ifBlank { null }, action = ActionKind.Takeover)
-        is TaskState.Held -> if (state.reason.needsYou) DeskNeed(state.reason.why.trim().ifBlank { null }, action = ActionKind.Prerequisite) else null
+        is TaskState.Held -> if (state.reason.needsYou || state.reason.waitingUnlock) DeskNeed(state.reason.why.trim().ifBlank { null }, action = ActionKind.Prerequisite) else null
         else -> null
     }
 
@@ -265,7 +289,7 @@ fun deskPhaseOf(state: TaskState): DeskTaskPhase = when (state) {
     is TaskState.Running -> DeskTaskPhase.Running
     is TaskState.Held -> when {
         state.reason.queued -> DeskTaskPhase.Queued
-        state.reason.needsYou -> DeskTaskPhase.NeedsYou
+        state.reason.needsYou || state.reason.waitingUnlock -> DeskTaskPhase.NeedsYou
         else -> DeskTaskPhase.Running
     }
     is TaskState.WaitingInput, is TaskState.WaitingConfirmation, is TaskState.WaitingTakeover -> DeskTaskPhase.NeedsYou

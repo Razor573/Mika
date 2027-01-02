@@ -85,6 +85,8 @@ data class RequestComposition(
 data class ConversationUsage(
     val input: Long = 0, val output: Long = 0, val cached: Long = 0, val cacheReportedInput: Long = 0,
     val partial: Boolean = false, val latest: RequestComposition? = null,
+    /** 子任务的请求会记到父对话的 latest,但不能替换前台文字聊天的窗口占用。 */
+    val latestDesk: RequestComposition? = null,
 ) {
     val cacheRate: Double? get() = if (cacheReportedInput > 0) cached.toDouble() / cacheReportedInput else null
 
@@ -102,10 +104,12 @@ class ConversationMeter(private val update: ((ConversationUsage) -> Conversation
     companion object Key : CoroutineContext.Key<ConversationMeter>
 
     fun record(usage: Usage?, attempts: Int) = update { it.add(usage, attempts) }
-    fun request(composition: RequestComposition) = update { it.copy(latest = composition) }
+    fun request(composition: RequestComposition, desk: Boolean = false) = update {
+        it.copy(latest = composition, latestDesk = if (desk) composition else it.latestDesk)
+    }
 
     /** Set at primary agent and user-facing front desk call sites. Auxiliary calls still contribute tokens. */
-    internal class MainRequest(val step: Int) : AbstractCoroutineContextElement(Key) {
+    internal class MainRequest(val step: Int, val desk: Boolean = false) : AbstractCoroutineContextElement(Key) {
         companion object Key : CoroutineContext.Key<MainRequest>
     }
 }

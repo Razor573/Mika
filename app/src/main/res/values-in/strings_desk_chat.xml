@@ -19,11 +19,9 @@
     <string name="desk_need_answer">Perlu jawabanmu · %1$s</string>
     <string name="desk_need_takeover">Ambil alih · %1$s</string>
     <string name="desk_need_handle">Perlu kamu · %1$s</string>
-    <string name="desk_need_choose_foot">Bukan semuanya? Ketik di bawah atau tahan untuk bicara.</string>
     <string name="desk_need_answer_foot">Ketik di bawah atau tahan untuk bicara.</string>
     <string name="desk_need_takeover_foot">Setelah kamu selesai di layar, aku lanjutkan.</string>
     <string name="desk_need_stop">Hentikan tugas ini</string>
-    <string name="desk_tray_stop">Hentikan</string>
     <string name="chat_menu_tasks">Tugas di obrolan ini</string>
     <string name="desk_tasks_empty">Belum ada tugas yang dikirim di obrolan ini.</string>
     <string name="desk_card_earlier">%1$d langkah sebelumnya</string>
@@ -31,4 +29,13 @@
     <string name="desk_pill_many">%1$d sedang berjalan</string>
     <string name="desk_pill_waiting">· %1$d perlu Anda</string>
     <string name="desk_card_preparing">Bersiap</string>
+    <string name="confirm_task_scope">Hanya untuk tugas ini, tindakan yang sama di aplikasi yang sama pada sasaran yang sama.</string>
+    <string name="desk_cancel_queue">Batalkan antrean</string>
+    <string name="desk_type_answer">Ketik jawaban</string>
+    <string name="desk_answering">Menjawab %1$s</string>
+    <string name="desk_switch_question">Ganti pertanyaan</string>
+    <string name="desk_question_closed">Pertanyaan tidak lagi tersedia. Jawaban tidak terkirim.</string>
+    <string name="desk_stop_all">Hentikan semua</string>
+    <string name="desk_stop_all_prompt">Hentikan semua tugas dan balasan yang sedang dibuat di chat ini?</string>
+    <string name="desk_pending_questions">Pertanyaan yang menunggu jawaban</string>
 </resources>

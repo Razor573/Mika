@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">سۆھبەت كۈتۈلۈۋاتىدۇ…</string>
     <string name="calls_cancel_ai_answer">AI نىڭ تېلېفون ئېلىشىنى بىكار قىلىش</string>
     <string name="calls_notification_settings">ئۇقتۇرۇش تەڭشىكىنى ئېچىش</string>
-    <string name="calls_speaker_edit_note">«ئاۋاز تەمبرىنى كۆچۈرۈش» تىن كۆچۈرۈلگەن ئاۋاز تەمبرىنى تاللاڭ. بۇ ئىستوننى بوشاتسىڭىز كۆڭۈلدىكى ئاۋاز تەمبرى ئەسلىگە كېلىدۇ.</string>
+    <string name="calls_speaker_edit_note">كۆچۈرۈلگەن ئاۋاز تەمبرى نومۇرىنى تولدۇرۇڭ؛ ئۇنى Volcengine كونترول تاختىسىنىڭ ئاۋاز تەمبرىنى كۆچۈرۈش بۆلىكىدىن كۆرۈڭ. بۇ ئىستوننى بوشاتسىڭىز كۆڭۈلدىكى ئاۋاز تەمبرى ئەسلىگە كېلىدۇ.</string>
     <string name="calls_greeting_hint">تولدۇرۇلغان مەزمۇن بويىچە ئوقۇپ بېرىلىدۇ؛ بوش قالدۇرۇلسا قارشى تەرەپنىڭ ئاۋۋال سۆزلىشى كۈتۈلىدۇ.</string>
     <string name="calls_notification_handoff">AI سۆزلىشىشتىن چېكىندى، سىستېما تېلېفون كۆرۈنمە يۈزىدە ئۆتكۈزۈۋېلىڭ</string>
     <string name="calls_standby_checking">ئارقا سۇپا تېلېفون شەرتلىرى تەكشۈرۈلۈۋاتىدۇ</string>

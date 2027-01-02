@@ -4,10 +4,12 @@ package com.wangzan101.mika.voice.dictation
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioFormat
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -32,15 +34,15 @@ import com.wangzan101.mika.core.dictation.DictationLadder
 import com.wangzan101.mika.core.dictation.DictationLanguages
 import com.wangzan101.mika.core.dictation.DictationSafetyGates
 import com.wangzan101.mika.core.dictation.DictationTier
-import com.wangzan101.mika.core.model.ListedModel
-import com.wangzan101.mika.core.model.local.LocalLightRouter
-import com.wangzan101.mika.core.model.local.SmallTaskKind
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.ChatModel
+import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.Message
-import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.Role
+import com.wangzan101.mika.core.model.local.LightProviderMode
+import com.wangzan101.mika.core.model.local.LocalLightRouter
+import com.wangzan101.mika.core.model.local.SmallTaskKind
 import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.run.record.Redactor
@@ -52,9 +54,8 @@ import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderStore
+import com.wangzan101.mika.settings.activeApiKey
 import com.wangzan101.mika.settings.hasKey
-import com.wangzan101.mika.settings.modelFor
-import com.wangzan101.mika.settings.providerKey
 import com.wangzan101.mika.settings.vertexTokenProviderFor
 import com.wangzan101.mika.voice.Wav
 import com.wangzan101.mika.voice.model.VoiceModelEnvironment
@@ -107,18 +108,16 @@ data class DictationAttemptLog(
     val detail: String = "",
 )
 
-/** Read-only diagnostic snapshot of dictation & local-model readiness for `diag_health`. */
+/** Read-only diagnostic snapshot of dictation readiness and recent attempts. */
 data class DictationHealthSnapshot(
     val enabled: Boolean,
     val inputMode: String,
     val cloudProvider: String,
     val cleanupProvider: String,
-    val lightProviderMode: String,
     val autoDetectLanguage: Boolean = true,
     val selectedLanguages: List<String> = emptyList(),
     val hasGroqKey: Boolean,
     val localSttInstalled: Boolean,
-    val localGemmaInstalled: Boolean,
     val paused: Boolean,
     val lastTierUsed: String? = null,
     val lastError: String? = null,
@@ -128,8 +127,8 @@ data class DictationHealthSnapshot(
 
 class DictationController(
     private val settings: DictationSettings,
-    private val isPaused: () -> Boolean,
-    private val localModels: LocalModelStore? = null,
+    private val isPaused: () -> Boolean = { false },
+    private val localSttInstalledProvider: () -> Boolean = { false },
     private val enginesProvider: () -> Map<DictationTier, DictationEngine> = { emptyMap() },
     private val cleanupLlmProvider: (CleanupProvider) -> (suspend (String, String) -> String)? = { null },
     private val memorySeeder: () -> Unit = {},
@@ -191,12 +190,17 @@ class DictationController(
             return pausedState
         }
 
+        if (!settings.enabled) {
+            lastError = DISABLED_ERROR
+            return DictationUiState(recording = false, error = DISABLED_ERROR).also { _uiState.value = it }
+        }
+        runCatching { memorySeeder() }
         val totalStartMs = clockMs()
         val cfg = settings.state.value
         val preferredCloud = if (cfg.cloudProvider == DictationConfig.CLOUD_GROQ) {
             DictationTier.CloudGroq
         } else {
-            DictationTier.CloudVertex
+            DictationTier.CloudGoogle
         }
         val sttLanguageHint: String? = if (cfg.autoDetectLanguage) {
             null
@@ -404,16 +408,6 @@ class DictationController(
 
     fun healthSnapshot(): DictationHealthSnapshot {
         val cfg = settings.state.value
-        val installed = localModels?.installedIds().orEmpty()
-        val hasLocalGemma = localModels?.let { resolveLocalLlmFile(it) != null } ?: false
-        val hasLocalStt = localModels?.let { store ->
-            findLocalSherpaModel(store.folder()) != null || installed.any { id ->
-                val isLlm = store.fileFor(id)?.name?.endsWith(".litertlm", ignoreCase = true) == true ||
-                    id.contains("gemma", ignoreCase = true) ||
-                    id.contains("qwen", ignoreCase = true)
-                !isLlm
-            }
-        } ?: false
         val attemptsSnapshot = synchronized(attemptsLock) { recentAttempts.toList() }
         val persistedSnapshot = runCatching {
             attemptStore?.recent(DictationAttemptStore.DEFAULT_MAX_ENTRIES).orEmpty()
@@ -423,12 +417,10 @@ class DictationController(
             inputMode = cfg.inputMode,
             cloudProvider = cfg.cloudProvider,
             cleanupProvider = cfg.cleanupProvider,
-            lightProviderMode = cfg.lightProviderMode.id,
             autoDetectLanguage = cfg.autoDetectLanguage,
             selectedLanguages = cfg.selectedLanguages,
             hasGroqKey = settings.hasGroqApiKey(),
-            localSttInstalled = hasLocalStt,
-            localGemmaInstalled = hasLocalGemma,
+            localSttInstalled = runCatching { localSttInstalledProvider() }.getOrDefault(false),
             paused = isPaused(),
             lastTierUsed = lastTierUsed?.id,
             lastError = lastError,
@@ -441,28 +433,28 @@ class DictationController(
         private const val TAG = "DictationController"
         const val PAUSED_ERROR = "Mika is paused"
         const val DISABLED_ERROR = "Dictation is disabled"
+        private const val DEFAULT_GOOGLE_BASE_URL = "https://generativelanguage.googleapis.com"
         private const val GROQ_TRANSCRIPTION_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
         private const val GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
         private const val GROQ_STT_MODEL = "whisper-large-v3-turbo"
         private const val GROQ_CLEANUP_MODEL = "llama-3.1-8b-instant"
-        private const val MLKIT_GENAI_SPEECH_CLASS = "com.google.mlkit.genai.speechrecognition.SpeechRecognition"
         private const val SHERPA_ABI = "arm64-v8a"
         private const val MAX_RECENT_ATTEMPTS = 10
         private const val MAX_ATTEMPT_DETAIL_CHARS = 120
-        private const val DEFAULT_VERTEX_AUDIO_MODEL = "gemini-2.5-flash"
-        private const val DEFAULT_VERTEX_CLEANUP_MODEL = "gemini-2.5-flash-lite"
-        private val EXCLUDED_VERTEX_AUDIO_MODEL_TOKENS = listOf(
+        private const val DEFAULT_GOOGLE_AUDIO_MODEL = "gemini-2.5-flash"
+        private const val DEFAULT_GOOGLE_CLEANUP_MODEL = "gemini-2.5-flash-lite"
+        private val EXCLUDED_GOOGLE_AUDIO_MODEL_TOKENS = listOf(
             "duplex", "live", "tts", "embedding", "imagen", "veo", "decision", "audio-only", "gemini-3.8",
         )
-        private val PREFERRED_VERTEX_AUDIO_MODELS = listOf(
+        private val PREFERRED_GOOGLE_AUDIO_MODELS = listOf(
             "gemini-2.5-flash",
             "gemini-2.0-flash",
             "gemini-2.5-pro",
         )
-        private val EXCLUDED_VERTEX_CLEANUP_MODEL_TOKENS = listOf(
+        private val EXCLUDED_GOOGLE_CLEANUP_MODEL_TOKENS = listOf(
             "duplex", "live", "tts", "embedding", "imagen", "veo", "decision", "pro", "neon", "hydrogen",
         )
-        private val PREFERRED_VERTEX_CLEANUP_MODELS = listOf(
+        private val PREFERRED_GOOGLE_CLEANUP_MODELS = listOf(
             "gemini-2.5-flash-lite",
             "gemini-2.0-flash-lite",
             "gemini-2.5-flash",
@@ -489,35 +481,42 @@ class DictationController(
         internal fun redactAttemptDetail(detail: String): String =
             Redactor.text(detail).replace(Regex("\\s+"), " ").trim().takeWhole(MAX_ATTEMPT_DETAIL_CHARS)
 
-        internal fun selectVertexAudioModel(models: List<ListedModel>?): String {
+        internal fun googleGenerateContentUrl(baseUrl: String, model: String): String {
+            val base = baseUrl.trim().trimEnd('/').removeSuffix("/v1beta")
+                .ifEmpty { DEFAULT_GOOGLE_BASE_URL }
+            val cleanModel = model.trim().removePrefix("models/")
+            return "$base/v1beta/models/$cleanModel:generateContent"
+        }
+
+        internal fun selectGoogleAudioModel(models: List<ListedModel>?): String {
             val eligible = models.orEmpty()
                 .map { it.id.trim() }
                 .filter { id ->
-                    id.isNotEmpty() && EXCLUDED_VERTEX_AUDIO_MODEL_TOKENS.none { token ->
+                    id.isNotEmpty() && EXCLUDED_GOOGLE_AUDIO_MODEL_TOKENS.none { token ->
                         id.contains(token, ignoreCase = true)
                     }
                 }
-            for (preferred in PREFERRED_VERTEX_AUDIO_MODELS) {
+            for (preferred in PREFERRED_GOOGLE_AUDIO_MODELS) {
                 eligible.firstOrNull { it.equals(preferred, ignoreCase = true) }?.let { return it }
             }
             eligible.firstOrNull { it.contains("flash", ignoreCase = true) }?.let { return it }
-            return DEFAULT_VERTEX_AUDIO_MODEL
+            return DEFAULT_GOOGLE_AUDIO_MODEL
         }
 
-        internal fun selectVertexFastCleanupModel(models: List<ListedModel>?): String {
+        internal fun selectGoogleFastCleanupModel(models: List<ListedModel>?): String {
             val eligible = models.orEmpty()
                 .map { it.id.trim() }
                 .filter { id ->
-                    id.isNotEmpty() && EXCLUDED_VERTEX_CLEANUP_MODEL_TOKENS.none { token ->
+                    id.isNotEmpty() && EXCLUDED_GOOGLE_CLEANUP_MODEL_TOKENS.none { token ->
                         id.contains(token, ignoreCase = true)
                     }
                 }
-            for (preferred in PREFERRED_VERTEX_CLEANUP_MODELS) {
+            for (preferred in PREFERRED_GOOGLE_CLEANUP_MODELS) {
                 eligible.firstOrNull { it.equals(preferred, ignoreCase = true) }?.let { return it }
             }
             eligible.firstOrNull { it.contains("flash-lite", ignoreCase = true) }?.let { return it }
             eligible.firstOrNull { it.contains("flash", ignoreCase = true) }?.let { return it }
-            return DEFAULT_VERTEX_CLEANUP_MODEL
+            return DEFAULT_GOOGLE_CLEANUP_MODEL
         }
 
         fun create(context: Context): DictationController {
@@ -530,10 +529,26 @@ class DictationController(
 
             return DictationController(
                 settings = settings,
-                isPaused = { MikaPause.get(appCtx).paused() },
-                localModels = localStore,
-                enginesProvider = { buildAndroidEngines(appCtx, settings, providers) },
-                cleanupLlmProvider = { provider -> buildCleanupCaller(settings, providers, localStore, provider) },
+                isPaused = { runCatching { MikaPause.get(appCtx).paused() }.getOrDefault(false) },
+                localSttInstalledProvider = {
+                    val hasLocalStoreStt = runCatching {
+                        findLocalSherpaModel(localStore.folder()) != null || localStore.installedIds().any { id ->
+                            val isLlm = localStore.fileFor(id)?.name?.endsWith(".litertlm", ignoreCase = true) == true ||
+                                id.contains("gemma", ignoreCase = true) ||
+                                id.contains("qwen", ignoreCase = true)
+                            !isLlm
+                        }
+                    }.getOrDefault(false)
+                    if (hasLocalStoreStt) true
+                    else runCatching {
+                        val env = VoiceModelEnvironment.get(appCtx)
+                        val store = env.voicePacks ?: return@runCatching false
+                        val catalog = env.voicePackCatalog?.invoke() ?: return@runCatching false
+                        catalog.packs.any { store.installedAny(it) != null }
+                    }.getOrDefault(false)
+                },
+                enginesProvider = { buildAndroidEngines(appCtx, settings, providers, localStore) },
+                cleanupLlmProvider = { provider -> buildCleanupCaller(settings, providers, provider, localStore) },
                 memorySeeder = {
                     val items = runCatching { MemoryRuntime.of(appCtx).store().items.value }.getOrDefault(emptyList())
                     if (items.isNotEmpty()) {
@@ -550,33 +565,22 @@ class DictationController(
             context: Context,
             settings: DictationSettings,
             providers: ProviderStore?,
+            localStore: LocalModelStore,
         ): Map<DictationTier, DictationEngine> = buildMap {
-            if (isMlKitGenAiAvailable()) {
-                put(DictationTier.MlKitGenAi, mlKitGenAiEngine(context))
-            }
-            if (providers != null && findVertexProvider(providers) != null) {
-                put(DictationTier.CloudVertex, vertexSttEngine(providers))
+            if (providers != null) {
+                val hasVertex = findVertexProvider(providers) != null
+                val hasGoogle = findGoogleProvider(providers) != null
+                when {
+                    hasVertex && hasGoogle -> put(DictationTier.CloudGoogle, vertexThenGoogleSttEngine(providers))
+                    hasVertex -> put(DictationTier.CloudGoogle, vertexSttEngine(providers))
+                    hasGoogle -> put(DictationTier.CloudGoogle, googleSttEngine(providers))
+                }
             }
             if (settings.hasGroqApiKey()) {
                 put(DictationTier.CloudGroq, groqSttEngine(settings))
             }
-            put(DictationTier.LocalOnDevice, localOnDeviceEngine(context))
+            put(DictationTier.LocalOnDevice, localOnDeviceEngine(context, localStore))
             put(DictationTier.AndroidRecognizer, androidRecognizerEngine(context))
-        }
-
-        private fun isMlKitGenAiAvailable(): Boolean = runCatching {
-            Class.forName(MLKIT_GENAI_SPEECH_CLASS)
-            true
-        }.getOrDefault(false)
-
-        private fun mlKitGenAiEngine(context: Context): DictationEngine = DictationEngine { _, _, _ ->
-            // Reflective bridge: only reached if ML Kit GenAI SpeechRecognition is present on device.
-            val clazz = Class.forName(MLKIT_GENAI_SPEECH_CLASS)
-            val getClient = clazz.methods.firstOrNull { it.name == "getClient" }
-                ?: throw IllegalStateException("mlkit_genai_unavailable")
-            runCatching { getClient.invoke(null, context) }
-                .getOrElse { throw IllegalStateException("mlkit_genai_unavailable", it) }
-            throw IllegalStateException("mlkit_genai_session_unimplemented")
         }
 
         private fun findVertexProvider(store: ProviderStore): Provider? =
@@ -584,13 +588,27 @@ class DictationController(
                 p.kind == ProviderConfig.Kind.Vertex && store.hasKey(p.id) && p.projectId.isNotBlank()
             }
 
-        private fun vertexSttEngine(store: ProviderStore): DictationEngine = DictationEngine { pcm, _, _ ->
+        private fun findGoogleProvider(store: ProviderStore): Provider? =
+            store.providers.value.firstOrNull { p ->
+                p.kind == ProviderConfig.Kind.Gemini && store.hasKey(p.id)
+            }
+
+        private fun vertexThenGoogleSttEngine(store: ProviderStore): DictationEngine = DictationEngine { pcm, language, onPartial ->
+            try {
+                vertexSttEngine(store).transcribe(pcm, language, onPartial)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                googleSttEngine(store).transcribe(pcm, language, onPartial)
+            }
+        }
+
+        private fun vertexSttEngine(store: ProviderStore): DictationEngine = DictationEngine { pcm, language, _ ->
             withContext(Dispatchers.IO) {
                 val provider = findVertexProvider(store)
                     ?: throw IllegalStateException("vertex_not_configured")
-                val tokenProvider = store.vertexTokenProviderFor(provider.id)
-                val accessToken = tokenProvider.get(fresh = false)
-                val model = selectVertexAudioModel(provider.models)
+                val accessToken = store.vertexTokenProviderFor(provider.id).get(fresh = false)
+                val model = selectGoogleAudioModel(provider.models)
                 val location = VertexEndpoints.normalizeLocation(provider.location)
                 val url = VertexEndpoints.generateContentUrl(
                     projectId = provider.projectId,
@@ -599,7 +617,7 @@ class DictationController(
                 )
                 val wavBytes = encodePcm16kMonoWav(pcm)
                 val audioB64 = Base64.getEncoder().encodeToString(wavBytes)
-                val prompt = "Transcribe this audio verbatim in the spoken language(s). Output only the spoken text."
+                val prompt = googleTranscriptionPrompt(language)
                 val payload = buildJsonObject {
                     put("contents", buildJsonArray {
                         add(buildJsonObject {
@@ -622,10 +640,64 @@ class DictationController(
                     .header("Authorization", "Bearer $accessToken")
                     .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .build()
-                httpClient.newCall(request).execute().use { resp ->
+                httpClient.newCall(request).awaitCancellable { resp ->
                     val bodyStr = resp.body?.string().orEmpty()
                     if (!resp.isSuccessful) {
                         throw IllegalStateException("Vertex STT HTTP ${resp.code}")
+                    }
+                    val root = json.parseToJsonElement(bodyStr).jsonObject
+                    val candidates = root["candidates"]?.jsonArray.orEmpty()
+                    val firstParts = candidates.firstOrNull()?.jsonObject
+                        ?.get("content")?.jsonObject
+                        ?.get("parts")?.jsonArray.orEmpty()
+                    firstParts.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.content }.joinToString("").trim()
+                }
+            }
+        }
+
+        internal fun googleTranscriptionPrompt(language: String?): String {
+            val hint = language?.trim()?.takeIf { it.isNotEmpty() }
+            val instruction = if (hint == null) "in the spoken language(s)" else "in the original language (expected language: $hint)"
+            return "Transcribe this audio verbatim $instruction. Output only the spoken text."
+        }
+
+        private fun googleSttEngine(store: ProviderStore): DictationEngine = DictationEngine { pcm, language, _ ->
+            withContext(Dispatchers.IO) {
+                val provider = findGoogleProvider(store)
+                    ?: throw IllegalStateException("google_not_configured")
+                val apiKey = store.activeApiKey(provider.id)?.trim().orEmpty()
+                if (apiKey.isEmpty()) throw IllegalStateException("google_api_key_missing")
+                val model = selectGoogleAudioModel(provider.models)
+                val url = googleGenerateContentUrl(provider.baseUrl, model)
+                val wavBytes = encodePcm16kMonoWav(pcm)
+                val audioB64 = Base64.getEncoder().encodeToString(wavBytes)
+                val prompt = googleTranscriptionPrompt(language)
+                val payload = buildJsonObject {
+                    put("contents", buildJsonArray {
+                        add(buildJsonObject {
+                            put("role", "user")
+                            put("parts", buildJsonArray {
+                                add(buildJsonObject { put("text", prompt) })
+                                add(buildJsonObject {
+                                    put("inlineData", buildJsonObject {
+                                        put("mimeType", "audio/wav")
+                                        put("data", audioB64)
+                                    })
+                                })
+                            })
+                        })
+                    })
+                }.toString()
+
+                val request = Request.Builder()
+                    .url(url)
+                    .header("x-goog-api-key", apiKey)
+                    .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .build()
+                httpClient.newCall(request).awaitCancellable { resp ->
+                    val bodyStr = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        throw IllegalStateException("Gemini STT HTTP ${resp.code}")
                     }
                     val root = json.parseToJsonElement(bodyStr).jsonObject
                     val candidates = root["candidates"]?.jsonArray.orEmpty()
@@ -663,7 +735,7 @@ class DictationController(
                     .header("Authorization", "Bearer $apiKey")
                     .post(multipart)
                     .build()
-                httpClient.newCall(request).execute().use { resp ->
+                httpClient.newCall(request).awaitCancellable { resp ->
                     val bodyStr = resp.body?.string().orEmpty()
                     if (!resp.isSuccessful) {
                         throw IllegalStateException("Groq STT HTTP ${resp.code}")
@@ -694,10 +766,10 @@ class DictationController(
             var senseVoiceLanguage: String = "",
         )
 
-        private fun localOnDeviceEngine(context: Context): DictationEngine = DictationEngine { pcm, language, _ ->
+        private fun localOnDeviceEngine(context: Context, localStore: LocalModelStore): DictationEngine = DictationEngine { pcm, language, _ ->
             var localFailure: String? = null
             val localModel = runCatching {
-                findLocalSherpaModel(LocalModelStore.get(context).folder())
+                findLocalSherpaModel(localStore.folder())
             }.getOrNull()
             if (localModel != null) {
                 try {
@@ -714,8 +786,22 @@ class DictationController(
                 ?: throw IllegalStateException(localFailure ?: "local_stt_store_unavailable")
             val catalog = env.voicePackCatalog?.invoke()
                 ?: throw IllegalStateException(localFailure ?: "local_stt_catalog_unavailable")
-            val pack = catalog.packs.firstNotNullOfOrNull { packStore.installedAny(it) }
-                ?: throw IllegalStateException(localFailure ?: "local_stt_pack_not_installed")
+            val installedEntries = catalog.packs.mapNotNull { entry ->
+                packStore.installedAny(entry)?.let { installed -> entry to installed }
+            }
+            if (installedEntries.isEmpty()) {
+                throw IllegalStateException(localFailure ?: "local_stt_pack_not_installed")
+            }
+            val normalizedLang = language?.trim()?.lowercase(Locale.ROOT)?.substringBefore('-')?.substringBefore('_')
+            val chosen = if (!normalizedLang.isNullOrEmpty()) {
+                installedEntries.firstOrNull { (entry, _) ->
+                    entry.languages.any {
+                        it.equals(normalizedLang, ignoreCase = true) ||
+                            it.equals("multilingual", ignoreCase = true)
+                    }
+                }?.second
+            } else null
+            val pack = chosen ?: installedEntries.first().second
             val engine = OnDeviceEngines.shared.engine(pack)
             engine.transcribe(pcm, language)
         }
@@ -862,15 +948,45 @@ class DictationController(
             }
         }
 
-        private fun androidRecognizerEngine(context: Context): DictationEngine = DictationEngine { _, language, onPartial ->
+        private fun androidRecognizerEngine(context: Context): DictationEngine = DictationEngine { pcm, language, onPartial ->
             if (!SpeechRecognizer.isRecognitionAvailable(context)) {
                 throw IllegalStateException("android_recognizer_unavailable")
             }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                throw IllegalStateException("android_recognizer_buffered_audio_unsupported")
+            }
+            val pipe = ParcelFileDescriptor.createPipe()
+            val readEnd = pipe[0]
+            val writeEnd = pipe[1]
+            val pcmBytes = ByteArray(pcm.size * 2).also { out ->
+                for (i in pcm.indices) {
+                    val sample = pcm[i].toInt()
+                    out[i * 2] = (sample and 0xFF).toByte()
+                    out[i * 2 + 1] = ((sample ushr 8) and 0xFF).toByte()
+                }
+            }
+            val writerThread = Thread {
+                runCatching {
+                    ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { it.write(pcmBytes) }
+                }
+            }.apply { isDaemon = true; start() }
             suspendCancellableCoroutine { cont ->
                 val mainHandler = Handler(Looper.getMainLooper())
+                fun closeRead() {
+                    runCatching { readEnd.close() }
+                }
                 mainHandler.post {
-                    val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+                    if (!cont.isActive) {
+                        closeRead()
+                        return@post
+                    }
+                    val recognizer = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrElse {
+                        closeRead()
+                        if (cont.isActive) cont.resumeWithException(it)
+                        return@post
+                    }
                     cont.invokeOnCancellation {
+                        closeRead()
                         mainHandler.post {
                             runCatching { recognizer.cancel() }
                             runCatching { recognizer.destroy() }
@@ -891,10 +1007,12 @@ class DictationController(
                         override fun onResults(results: Bundle?) {
                             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                                 ?.firstOrNull().orEmpty()
+                            closeRead()
                             runCatching { recognizer.destroy() }
                             if (cont.isActive) cont.resume(text)
                         }
                         override fun onError(error: Int) {
+                            closeRead()
                             runCatching { recognizer.destroy() }
                             if (cont.isActive) {
                                 cont.resumeWithException(IllegalStateException("android_recognizer_error_$error"))
@@ -904,60 +1022,90 @@ class DictationController(
                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, readEnd)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16_000)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
                         if (!language.isNullOrBlank()) {
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
                         }
                     }
-                    recognizer.startListening(intent)
+                    runCatching { recognizer.startListening(intent) }.onFailure {
+                        closeRead()
+                        runCatching { recognizer.destroy() }
+                        if (cont.isActive) cont.resumeWithException(it)
+                    }
                 }
             }
         }
 
-        private fun buildCleanupCaller(
+        internal fun buildCleanupCaller(
             settings: DictationSettings,
             providers: ProviderStore?,
-            localModels: LocalModelStore,
             provider: CleanupProvider,
+            localModels: LocalModelStore? = null,
         ): (suspend (String, String) -> String)? = when (provider) {
             CleanupProvider.Off -> null
             CleanupProvider.Groq -> {
                 if (!settings.hasGroqApiKey()) null
                 else { system, user -> callGroqChatCleanup(settings.groqApiKey(), system, user) }
             }
-            CleanupProvider.LocalGemma -> {
-                val localGemmaModel = resolveLocalGemmaModel(localModels)
-                val cloudLight = providers?.modelFor(ModelRole.Light)
-                val router = LocalLightRouter(
-                    mode = { settings.lightProviderMode },
-                    localModel = { localGemmaModel },
-                    cloudModel = { cloudLight },
-                )
-                val cleanupFn: suspend (String, String) -> String = { system, user ->
-                    val reply = router.askSmallTask(
-                        kind = SmallTaskKind.DictationCleanup,
-                        system = system,
-                        messages = listOf(Message(Role.User, listOf(Part.Text(user)), Author.User)),
-                    )
-                    reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
-                }
-                cleanupFn
-            }
-            CleanupProvider.Vertex -> {
-                if (providers != null && findVertexProvider(providers) != null) {
-                    { system, user -> callVertexFastCleanup(providers, system, user) }
-                } else {
-                    val light = providers?.modelFor(ModelRole.Light)
-                    if (light == null) null
-                    else { system, user ->
-                        val reply = light.complete(
-                            system = system,
-                            messages = listOf(Message(Role.User, listOf(Part.Text(user)), Author.User)),
-                            tools = emptyList(),
+            CleanupProvider.Google -> {
+                val localGemma = localModels?.let(::resolveLocalGemmaModel)
+                when {
+                    localGemma != null && settings.lightProviderMode == LightProviderMode.Local -> {
+                        val router = LocalLightRouter(
+                            mode = { LightProviderMode.Local },
+                            localModel = { localGemma },
+                            cloudModel = { null },
                         )
-                        reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
+                        { system, user ->
+                            val reply = router.askSmallTask(
+                                kind = SmallTaskKind.DictationCleanup,
+                                system = system,
+                                messages = listOf(Message(Role.User, listOf(Part.Text(user)), Author.User)),
+                            )
+                            reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
+                        }
                     }
+                    providers != null && findVertexProvider(providers) != null ->
+                        { system, user -> callVertexFastCleanup(providers, system, user) }
+                    providers != null && findGoogleProvider(providers) != null ->
+                        { system, user -> callGoogleFastCleanup(providers, system, user) }
+                    localGemma != null && settings.lightProviderMode == LightProviderMode.Auto -> {
+                        val router = LocalLightRouter(
+                            mode = { LightProviderMode.Local },
+                            localModel = { localGemma },
+                            cloudModel = { null },
+                        )
+                        { system, user ->
+                            val reply = router.askSmallTask(
+                                kind = SmallTaskKind.DictationCleanup,
+                                system = system,
+                                messages = listOf(Message(Role.User, listOf(Part.Text(user)), Author.User)),
+                            )
+                            reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }.trim()
+                        }
+                    }
+                    else -> null // Only the selected Google/Vertex service or local on-device model may receive the transcript.
                 }
             }
+        }
+
+        internal fun resolveLocalLlmFile(store: LocalModelStore): File? {
+            val candidates = listOf("gemma-4-e2b-it", "qwen3-0.6b-int4", "gemma-3-1b-it-int4", "gemma-3n-e2b-it-int4")
+            return candidates.firstNotNullOfOrNull { id ->
+                store.fileFor(id)?.takeIf { it.isFile && it.name.endsWith(".litertlm", ignoreCase = true) }
+            } ?: store.installedIds().firstNotNullOfOrNull { id ->
+                store.fileFor(id)?.takeIf { it.isFile && it.name.endsWith(".litertlm", ignoreCase = true) }
+            } ?: store.folder().takeIf { it.isDirectory }
+                ?.listFiles { f -> f.isFile && f.name.endsWith(".litertlm", ignoreCase = true) }
+                ?.firstOrNull()
+        }
+
+        private fun resolveLocalGemmaModel(store: LocalModelStore): ChatModel? {
+            val file: File = resolveLocalLlmFile(store) ?: return null
+            return LiteRtLmChatModel(file)
         }
 
         private suspend fun callVertexFastCleanup(
@@ -968,7 +1116,7 @@ class DictationController(
             val provider = findVertexProvider(store)
                 ?: throw IllegalStateException("vertex_not_configured")
             val accessToken = store.vertexTokenProviderFor(provider.id).get(fresh = false)
-            val model = selectVertexFastCleanupModel(provider.models)
+            val model = selectGoogleFastCleanupModel(provider.models)
             val location = VertexEndpoints.normalizeLocation(provider.location)
             val url = VertexEndpoints.generateContentUrl(
                 projectId = provider.projectId,
@@ -1003,7 +1151,7 @@ class DictationController(
                 .header("Authorization", "Bearer $accessToken")
                 .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
-            httpClient.newCall(request).execute().use { resp ->
+            httpClient.newCall(request).awaitCancellable { resp ->
                 val bodyStr = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) {
                     throw IllegalStateException("Vertex cleanup HTTP ${resp.code}")
@@ -1017,20 +1165,57 @@ class DictationController(
             }
         }
 
-        internal fun resolveLocalLlmFile(store: LocalModelStore): File? {
-            val candidates = listOf("gemma-4-e2b-it", "qwen3-0.6b-int4", "gemma-3-1b-it-int4", "gemma-3n-e2b-it-int4")
-            return candidates.firstNotNullOfOrNull { id ->
-                store.fileFor(id)?.takeIf { it.isFile && it.name.endsWith(".litertlm", ignoreCase = true) }
-            } ?: store.installedIds().firstNotNullOfOrNull { id ->
-                store.fileFor(id)?.takeIf { it.isFile && it.name.endsWith(".litertlm", ignoreCase = true) }
-            } ?: store.folder().takeIf { it.isDirectory }
-                ?.listFiles { f -> f.isFile && f.name.endsWith(".litertlm", ignoreCase = true) }
-                ?.firstOrNull()
-        }
+        private suspend fun callGoogleFastCleanup(
+            store: ProviderStore,
+            system: String,
+            user: String,
+        ): String = withContext(Dispatchers.IO) {
+            val provider = findGoogleProvider(store)
+                ?: throw IllegalStateException("google_not_configured")
+            val apiKey = store.activeApiKey(provider.id)?.trim().orEmpty()
+            if (apiKey.isEmpty()) throw IllegalStateException("google_api_key_missing")
+            val model = selectGoogleFastCleanupModel(provider.models)
+            val url = googleGenerateContentUrl(provider.baseUrl, model)
+            val payload = buildJsonObject {
+                put("systemInstruction", buildJsonObject {
+                    put("parts", buildJsonArray {
+                        add(buildJsonObject { put("text", system) })
+                    })
+                })
+                put("contents", buildJsonArray {
+                    add(buildJsonObject {
+                        put("role", "user")
+                        put("parts", buildJsonArray {
+                            add(buildJsonObject { put("text", user) })
+                        })
+                    })
+                })
+                put("generationConfig", buildJsonObject {
+                    put("temperature", 0.1)
+                    put("maxOutputTokens", 512)
+                    put("thinkingConfig", buildJsonObject {
+                        put("thinkingBudget", 0)
+                    })
+                })
+            }.toString()
 
-        private fun resolveLocalGemmaModel(store: LocalModelStore): ChatModel? {
-            val file: File = resolveLocalLlmFile(store) ?: return null
-            return LiteRtLmChatModel(file)
+            val request = Request.Builder()
+                .url(url)
+                .header("x-goog-api-key", apiKey)
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            httpClient.newCall(request).awaitCancellable { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException("Gemini cleanup HTTP ${resp.code}")
+                }
+                val root = json.parseToJsonElement(bodyStr).jsonObject
+                val candidates = root["candidates"]?.jsonArray.orEmpty()
+                val firstParts = candidates.firstOrNull()?.jsonObject
+                    ?.get("content")?.jsonObject
+                    ?.get("parts")?.jsonArray.orEmpty()
+                firstParts.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.content }.joinToString("").trim()
+            }
         }
 
         private suspend fun callGroqChatCleanup(apiKey: String, system: String, user: String): String =
@@ -1054,7 +1239,7 @@ class DictationController(
                     .header("Authorization", "Bearer $apiKey")
                     .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     .build()
-                httpClient.newCall(req).execute().use { resp ->
+                httpClient.newCall(req).awaitCancellable { resp ->
                     val bodyStr = resp.body?.string().orEmpty()
                     if (!resp.isSuccessful) throw IllegalStateException("Groq cleanup HTTP ${resp.code}")
                     val root = json.parseToJsonElement(bodyStr).jsonObject
@@ -1088,5 +1273,29 @@ class DictationController(
             out.write(pcmBuf.array())
             return out.toByteArray()
         }
+
+        internal suspend fun <T> okhttp3.Call.awaitCancellable(read: (okhttp3.Response) -> T): T =
+            suspendCancellableCoroutine { cont ->
+                cont.invokeOnCancellation { runCatching { cancel() } }
+                enqueue(object : okhttp3.Callback {
+                    override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                        if (cont.isActive) cont.resumeWithException(e)
+                    }
+
+                    override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                        // Keep cancellation attached to the call until the body has been consumed.
+                        val result = try {
+                            response.use {
+                                if (!cont.isActive) return
+                                read(it)
+                            }
+                        } catch (e: Exception) {
+                            if (cont.isActive) cont.resumeWithException(e)
+                            return
+                        }
+                        if (cont.isActive) cont.resume(result)
+                    }
+                })
+            }
     }
 }

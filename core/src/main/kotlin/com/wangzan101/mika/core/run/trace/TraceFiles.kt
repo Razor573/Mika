@@ -27,6 +27,7 @@ data class TraceRow(
     val id: String, val name: String, val step: Long?, val attempt: Long?, val status: String,
     val input: Long?, val cached: Long?, val output: Long?, val durationMs: Long,
     val difference: String?, val contextChange: String?, val captured: Boolean, val toolCallId: String?,
+    val endedAtMs: Long = 0L,
 ) {
     val uncached: Long? get() = if (input != null && cached != null) input - cached else null
 }
@@ -120,7 +121,8 @@ class TraceArchive internal constructor(internal val dir: File, private val disk
             a["gen_ai.usage.output_tokens"]?.intValue,
             TimeUnit.NANOSECONDS.toMillis(span.endTimeUnixNano - span.startTimeUnixNano),
             a["mika.context.first_changed_block"]?.stringValue, a["mika.context.change"]?.stringValue,
-            a["mika.request.captured"]?.boolValue == true, a["gen_ai.tool.call.id"]?.stringValue)
+            a["mika.request.captured"]?.boolValue == true, a["gen_ai.tool.call.id"]?.stringValue,
+            endedAtMs = TimeUnit.NANOSECONDS.toMillis(span.endTimeUnixNano))
     }
 
     /** Location and reason come from manifests even for runs recorded before diagnostics were exported. */

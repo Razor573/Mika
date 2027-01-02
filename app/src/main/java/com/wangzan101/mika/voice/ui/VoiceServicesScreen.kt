@@ -108,7 +108,7 @@ fun VoiceServicesScreen(store: ProviderStore, onBack: () -> Unit, onOpenCustom: 
     val context = LocalContext.current
     val voiceModels = remember { VoiceModelEnvironment.get(context) }
     val viewModel = rememberVoiceCatalogViewModel(voiceModels)
-    val snapshot by voiceModels.catalog.state.collectAsState()
+    val snapshot by voiceModels.catalog.editableState.collectAsState()
     val providers by store.providers.collectAsState()
     var vendorForm by rememberSaveable { mutableStateOf<String?>(null) }
     var detail by rememberSaveable { mutableStateOf<String?>(null) }

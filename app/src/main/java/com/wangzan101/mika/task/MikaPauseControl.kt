@@ -88,6 +88,9 @@ class MikaPauseControl internal constructor(
     private val rearmTriggers: () -> Unit = {
         runCatching { TriggerRuntime.rearm(requireNotNull(app)) }
     },
+    private val skipOverdueTriggers: () -> Unit = {
+        runCatching { TriggerRuntime.fire(requireNotNull(app)) }
+    },
     private val readAccessibilityUserOff: () -> Boolean = {
         app?.let { runCatching { PhoneServices.of(it).recoverySettings.accessibilityUserOff.value }.getOrDefault(false) } ?: false
     },
@@ -172,6 +175,9 @@ class MikaPauseControl internal constructor(
 
     private suspend fun resumeNow(): ResumeResult? {
         val wasPaused = pause.paused()
+        if (wasPaused) {
+            withContext(Dispatchers.IO) { skipOverdueTriggers() }
+        }
         val resumed = withContext(Dispatchers.IO) {
             val prevUserOff = readAccessibilityUserOff()
             if (wasPaused && prevUserOff) setAccessibilityUserOff(false)

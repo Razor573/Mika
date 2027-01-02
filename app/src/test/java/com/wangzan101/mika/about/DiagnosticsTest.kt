@@ -243,6 +243,17 @@ class DiagnosticsTest {
         assertTrue(Diagnostics.render(snapshot(runs = emptyList())).contains("[Recent runs]\nnone\n"))
     }
 
+    @Test fun scheduledFailureHasAbsoluteTimeAndSafeRetrySummary() {
+        val failed = DiagnosticsSnapshot.Run(0, "failed", "model", null, 0, "demo",
+            "trigger", 4, "network", 5, 5, 0L)
+        val t = Diagnostics.render(snapshot(runs = listOf(failed, failed.copy(origin = "private task", failure = "secret message"))))
+        assertTrue(t, t.contains("started=1970-01-01T00:00:00Z, source=trigger, model_retries=4, model_error=network"))
+        assertTrue(t, t.contains("calls=5, http_requests=5, reported_tokens=0"))
+        assertFalse(t.contains("private task"))
+        assertFalse(t.contains("secret message"))
+        assertFalse(Diagnostics.render(snapshot()).contains("model_retries="))
+    }
+
     @Test
     fun modelsAndRecovery() {
         val t = Diagnostics.render(snapshot())

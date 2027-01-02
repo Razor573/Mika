@@ -131,6 +131,19 @@ class VideoGenerationTest {
         assertEquals(0, gen.calls)
     }
 
+    /** 首帧路径写错时没花钱,也不占额度:改对了还能生成。 */
+    @Test fun aBadFirstFramePathCostsNothing() = runTest {
+        for (bad in listOf("inbox/photo.jpg", "")) {
+            val gen = FakeGeneration()
+            val d = dispatcher(gen)
+            val refused = d.execute(Part.ToolCall("c", "video_generate", """{"prompt":"x","first_frame_path":"$bad"}"""), ActionPass()).content
+            assertEquals("invalid_arguments", refused.s("error"))
+            assertEquals(0, gen.calls)
+            val retry = d.execute(Part.ToolCall("c", "video_generate", """{"prompt":"x","first_frame_path":"/workspace/inbox/photo.jpg"}"""), ActionPass()).content
+            assertEquals(retry.toString(), "true", retry.s("ok"))
+        }
+    }
+
     @Test fun noGenerationPortMeansNoTool() = runTest {
         val d = dispatcher(null)
         assertFalse("video_generate" in d.definitions().map { it.name })

@@ -70,4 +70,7 @@
     <string name="voicecall_settings">ئاۋاز تەڭشىكى</string>
     <string name="voicecall_bar">سۆزلىشىۋاتىدۇ · سۆزلىشىشكە قايتىش</string>
     <string name="voicecall_last_call">ئالدىنقى قېتىمقى سۆزلىشىش · %1$s</string>
+    <string name="voicecall_camera_share">ئارقا كامېرانى سۆزلىشىش مودېلىغا ھەمبەھرىلەش</string>
+    <string name="voicecall_camera_stop">كامېرا ھەمبەھرىلەشنى توختىتىش</string>
+    <string name="voicecall_camera_unavailable">كامېرانى ئىشلەتكىلى بولمايدۇ. ئاۋازلىق سۆزلىشىش داۋاملىشىدۇ.</string>
 </resources>

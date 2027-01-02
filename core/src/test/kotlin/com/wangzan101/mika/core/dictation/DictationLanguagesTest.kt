@@ -22,7 +22,7 @@ class DictationLanguagesTest {
         val az = DictationLanguages.byCode("az")!!
         assertEquals("Azerbaijani", az.englishName)
         assertEquals("Azərbaycan dili", az.nativeName)
-        assertTrue(DictationTierSupport.Vertex in az.supportedTiers)
+        assertTrue(DictationTierSupport.Google in az.supportedTiers)
         assertTrue(DictationTierSupport.Groq in az.supportedTiers)
         assertTrue(DictationTierSupport.Whisper in az.supportedTiers)
         assertTrue(DictationTierSupport.Dolphin in az.supportedTiers)
@@ -124,7 +124,7 @@ class DictationLanguagesTest {
             store.record(
                 DictationAttemptRecord(
                     timestampMs = i.toLong(),
-                    tier = "vertex",
+                    tier = "google",
                     detectedLanguage = "en",
                     sttLatencyMs = 100L + i,
                     totalLatencyMs = 120L + i,

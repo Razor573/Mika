@@ -10,6 +10,8 @@ import com.wangzan101.mika.core.screen.uistate.ScreenDiagnosis
 import com.wangzan101.mika.core.screen.uistate.ScreenEvent
 import com.wangzan101.mika.core.screen.uistate.ScreenFacts
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
+import com.wangzan101.mika.core.screen.uistate.UiTreeNode
+import com.wangzan101.mika.core.screen.uistate.UiWindowTree
 import com.wangzan101.mika.core.screen.uistate.VisibleTextLine
 import com.wangzan101.mika.core.screen.visual.FrameGrid
 import com.wangzan101.mika.shell.shellCall
@@ -175,23 +177,32 @@ internal class ScreenCapture(private val screen: AndroidScreen) {
         val quiet = clock.awaitQuiet(AndroidScreen.QUIET_MS, AndroidScreen.CHECK_CAP_MS)
         // 安静时看两次;持续全黑只报画面不可用,不把黑像素当成防截屏的证据
         val black = mutableListOf<Boolean>()
-        screen.frameBlack()?.let(black::add)
-        if (quiet) {
-            clock.awaitQuiet(AndroidScreen.SECOND_LOOK_QUIET_MS, AndroidScreen.SECOND_LOOK_CAP_MS, fromNow = true)
-            screen.frameBlack()?.let(black::add)
-        }
+        if (frameServable()) screen.frameBlack()?.let(black::add)
+        val firstFocus = if (black.singleOrNull() == true && quiet) windows().singleOrNull {
+            it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused
+        }?.id else null
+        val settled = quiet && clock.awaitQuiet(AndroidScreen.SECOND_LOOK_QUIET_MS, AndroidScreen.SECOND_LOOK_CAP_MS, fromNow = true)
+        if (settled && frameServable()) screen.frameBlack()?.let(black::add)
         val r = read()
+        val blackScreen = black.size == 2 && black.all { it }
+        val focused = r.windows.singleOrNull { it.type == "application" && it.focused }
+        val focusChanged = blackScreen && firstFocus != focused?.id
+        val app = if (blackScreen) focused?.packageName else r.topPackage
+        val readable = if (blackScreen) {
+            val names = r.entries.filter { it.element.name.isNotBlank() }.mapTo(mutableSetOf()) { it.element.ref }
+            focusedControlCount(r.windows, names)
+        } else r.entries.count { it.element.meaningful }
         ScreenDiagnosis.classify(
             ScreenFacts(
-                currentApp = r.topPackage,
+                currentApp = app,
                 hasWindow = r.hasAppWindow,
                 anyWindow = r.anyAppWindow,
-                readableElements = r.entries.count { it.element.meaningful },
-                changing = !quiet,
+                readableElements = readable,
+                changing = !settled || focusChanged,
                 blackFrames = black,
                 texts = r.texts,
                 passwordField = r.passwordField,
-                foregroundApp = if (r.topPackage == null) foregroundTaskPackage() else null,
+                foregroundApp = if (app == null) foregroundTaskPackage() else null,
             ),
         )
     }
@@ -283,4 +294,16 @@ internal class ScreenCapture(private val screen: AndroidScreen) {
         withTimeoutOrNull(durationMs) { stream.take(maxEvents).collect { collected += it } }
         collected
     }
+}
+
+/** 黑屏时不能拿系统栏、下层 App、标题文字或无名容器当成仍可定位的操作目标。 */
+internal fun focusedControlCount(windows: List<UiWindowTree>, namedRefs: Set<String>): Int {
+    val focused = windows.singleOrNull { it.type == "application" && it.focused } ?: return 0
+    if (focused.packageName.isNullOrBlank()) return 0
+    fun count(node: UiTreeNode): Int {
+        val usable = node.enabled && !node.secret && node.ref in namedRefs &&
+            (node.clickable || node.longClickable || node.editable || node.checkable || node.scrollable)
+        return (if (usable) 1 else 0) + node.children.sumOf { count(it) }
+    }
+    return focused.nodes.sumOf { count(it) }
 }

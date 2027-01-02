@@ -39,6 +39,8 @@ class SkillScriptsDeviceTest {
     private val noScreen = Proxy.newProxyInstance(ScreenPort::class.java.classLoader, arrayOf(ScreenPort::class.java)) { _, m, _ ->
         when (m.name) {
             "getAppAccess" -> AppAccessPolicy.ALLOW
+            // 注册工具时只询问静态分享能力,不读取屏幕。
+            "getCanShareAudio", "getCanShareImage", "getCanShareVideo" -> false
             else -> throw AssertionError("screen not expected: ${m.name}")
         }
     } as ScreenPort

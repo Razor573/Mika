@@ -137,6 +137,13 @@ class PrerequisitesTest {
 
     // 设置首页顶上只提示要先处理的问题:通知、焦点这类偏好和提醒都不占那里,有挡任务的问题时照旧排在前面
     @Test
+    fun headlinePrioritizesTheProblemThatBlocksChat() {
+        val phoneUnavailable = ready.copy(sdkInt = 29)
+        assertEquals(Problem.NoModel, Prerequisites.check(phoneUnavailable, hasMainModel = false).headline)
+        assertEquals(Problem.SystemTooOld, Prerequisites.check(phoneUnavailable, hasMainModel = true).headline)
+    }
+
+    @Test
     fun headlineSkipsPreferenceWarnings() {
         val warnings = listOf(
             ready.copy(notificationsAllowed = false),

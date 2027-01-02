@@ -194,3 +194,24 @@ internal fun readback(before: JsonElement?, after: JsonElement?, expected: JsonE
 }
 
 internal fun prim(v: String?): JsonElement = JsonPrimitive(v)
+
+/** 日历事件的起止,按日历库里存的样子(全天事件是 UTC 零点);为 null 的一项不改。 */
+internal data class EventTimes(val start: Long?, val end: Long?, val allDay: Boolean)
+
+/**
+ * 保存日历事件时要写的起止。[start]、[end]、[allDay] 是这次给的,[old] 是改之前的(新建为 null)。
+ * 没给 [allDay] 时沿用原来的;只给 [start] 是挪时间,原来多长还是多长。新建、或在全天和非全天之间换时按默认长度:全天一天,其余一小时。
+ */
+internal fun eventTimes(start: Long?, end: Long?, allDay: Boolean?, old: EventTimes?): EventTimes {
+    val whole = allDay ?: old?.allDay ?: false
+    val from = start?.let { if (whole) utcMidnight(it) else it }
+    val to = end?.let { if (whole) utcMidnight(it) else it } ?: from?.let {
+        if (old?.start == null || old.end == null || old.allDay != whole) it + if (whole) 24 * 3_600_000L else 3_600_000L
+        else it + (old.end - old.start)
+    }
+    return EventTimes(from, to, whole)
+}
+
+/** 这一刻在手机时区的日期,换成那天的 UTC 零点。 */
+private fun utcMidnight(ms: Long): Long =
+    java.time.Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()

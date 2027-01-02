@@ -54,11 +54,17 @@ internal fun AndroidScreen.clickNodeAt(x: Int, y: Int, clock: EventClock): Boole
     return picked.injectClick(displayId)
 }
 
+internal fun AndroidScreen.visibleBox(node: AccessibilityNodeInfo): Rect? {
+    val r = Rect().also(node::getBoundsInScreen)
+    return ClickFallback.onScreen(listOf(r.left, r.top, r.right, r.bottom), screenWidth, screenHeight)
+        ?.let { (left, top, right, bottom) -> Rect(left, top, right, bottom) }
+}
+
 /** 优先对节点(或最近的可点祖先)发点击;不行再在其中心做手势,最后注入触摸。 */
 internal suspend fun AndroidScreen.click(node: AccessibilityNodeInfo): Boolean {
     val target = ancestorOrSelf(node) { isClickableTarget(it) }
     if (target != null && target.injectClick(displayId)) return true
-    val rect = clearOfKeyboard(Rect().also(node::getBoundsInScreen)) ?: return false
+    val rect = clearOfKeyboard(visibleBox(node) ?: return false) ?: return false
     return touch(pacing.within(rect.left, rect.top, rect.right, rect.bottom)).sent
 }
 
@@ -70,7 +76,13 @@ internal fun AndroidScreen.clearOfKeyboard(rect: Rect): Rect? =
 
 internal fun AndroidScreen.underKeyboard(x: Int, y: Int): Boolean = ClickFallback.underKeyboard(imePixels(), x, y)
 
-internal suspend fun AndroidScreen.tapAt(x: Int, y: Int): GestureDelivery = touch(pacing.near(x, y))
+/** 只约束节奏带来的微小偏移,不把本来就越界的输入改投到边缘。 */
+internal fun AndroidScreen.nearOnScreen(x: Int, y: Int): Pair<Int, Int> {
+    val point = pacing.near(x, y)
+    return if (point.first in 0 until screenWidth && point.second in 0 until screenHeight) point else x to y
+}
+
+internal suspend fun AndroidScreen.tapAt(x: Int, y: Int): GestureDelivery = touch(nearOnScreen(x, y))
 
 /**
  * 在这一点上原地按住 [holdMs] 毫秒再抬手(长按):一笔起点、终点相同的按住,按节奏走时只加长不缩短。

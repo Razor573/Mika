@@ -15,6 +15,54 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TaskProgressTest {
+    @Test fun editableTodosRemainSeparateFromEvidenceAndMayBeCleared() {
+        val events = mutableListOf<RunEvent>()
+        val tracker = TaskProgressTracker({ 1L }, events::add)
+        fun report(body: String) = tracker.acceptParsed(CompletionPlanBlock.fromCall(body), 1)
+        assertTrue(report("""{"criteria":["A","B"],"todos":[{"text":"先查", "done":false}]}"""))
+        assertEquals(listOf(TaskTodo("先查", false)), tracker.todos)
+        assertTrue(report("""{"todos":[{"text":"已改方案", "done":true}]}"""))
+        assertEquals(listOf(TaskTodo("已改方案", true)), tracker.todos)
+        assertTrue(tracker.pending(2)!!.contains("[x] \"已改方案\""))
+        assertTrue(tracker.pending(2)!!.contains("Pending goal IDs"))
+        assertFalse(tracker.plan.complete)
+        assertTrue(tracker.plan.confirmedIds.isEmpty())
+        assertEquals(1, events.filterIsInstance<RunEvent.Criteria>().size)
+        assertFalse(report("""{"criteria":["B"],"todos":[]}"""))
+        assertTrue(tracker.todos.isNotEmpty())
+        assertTrue(report("""{"confirmed":[{"id":1,"evidence":"已查到"}]}"""))
+        assertEquals(1, tracker.todos.size)
+        assertTrue(report("""{"todos":[]}"""))
+        assertTrue(tracker.todos.isEmpty())
+        assertEquals(setOf(1), tracker.plan.confirmedIds)
+    }
+
+    @Test fun todoStatusSurvivesUpdatesAndHistoryButNeverConfirmsGoals() {
+        val events = mutableListOf<RunEvent>()
+        val tracker = TaskProgressTracker({ 1L }, events::add)
+        fun report(rows: String) = tracker.acceptParsed(CompletionPlanBlock.fromCall("""{"todos":$rows}"""), 2)
+        val rows = """[{"text":"A","status":"in_progress"},{"text":"B","status":"blocked"},{"text":"C","status":"done"},{"text":"D","status":"pending"}]"""
+        assertTrue(report(rows))
+        assertTrue(report(rows))
+        assertEquals(1, events.size)
+        assertEquals(listOf("in_progress", "blocked", "done", "pending"), tracker.todos.map { it.status.wire })
+        assertTrue(tracker.pending(3)!!.contains("[!]"))
+        assertFalse(tracker.plan.complete)
+        assertFalse(report("""[{"text":"A","status":"done","done":false}]"""))
+        assertFalse(report("""[{"text":"A","status":"invented"}]"""))
+        assertEquals(tracker.todos, TaskTodo.latest(events.map { RunEvent.decode(RunEvent.encode(it)) }))
+        assertTrue(report("[]"))
+        assertTrue(TaskTodo.latest(events).isEmpty())
+    }
+
+    @Test fun malformedOrUnboundedTodoListsAreRejected() {
+        val row = """{"text":"read","done":true}"""
+        for (invalid in listOf("{}", """[{"text":" ","done":true}]""", """[{"text":"ok","done":"true"}]""",
+            "[" + List(9) { row }.joinToString(",") + "]", "[" + row.replace("read", "x".repeat(97)) + "]")) {
+            assertTrue(CompletionPlanBlock.fromCall("""{"todos":$invalid}""").errors.isNotEmpty())
+        }
+    }
+
     @Test fun progressBlockMergesQuantityAndBoundaryWithoutLeakingIntoNarration() {
         val first = CompletionPlanBlock.extract("""
             <task_progress>{"criteria":["36 条都已保存"],"metric":{"name":"已保存","done":12,"total":36,"boundary":"第 12 条"},"complete":false}</task_progress>

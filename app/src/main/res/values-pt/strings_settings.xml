@@ -233,6 +233,10 @@
     <string name="config_audit_denied">Cancelado</string>
     <string name="config_audit_blocked">Bloqueado</string>
     <string name="config_audit_rejected">Inválido</string>
+    <string name="settings_tools_access">Ferramentas e permissões</string>
+    <string name="settings_connections_access">Conexões e acesso</string>
+    <string name="settings_personalization">Personalização</string>
+    <string name="settings_data_maintenance">Dados e manutenção</string>
     <string name="local_models_title">Modelos locais</string>
     <string name="local_models_folder_title">Pasta compartilhada de modelos</string>
     <string name="local_models_folder_pick">Escolher</string>

@@ -33,9 +33,24 @@ class RoleCallTest {
         assertEquals(42, reply.value)
         assertSame(good, reply.model)
         assertEquals(3, logged.size)
-        assertTrue(logged[0], "answer" in logged[0] && "broken" in logged[0] && "boom" in logged[0])
+        assertTrue(logged[0], "answer" in logged[0] && "broken" in logged[0] && "BadResponse" in logged[0])
+        assertTrue("boom" !in logged[0])
         assertTrue(logged[1], "slow" in logged[1] && "50 ms" in logged[1])
         assertTrue(logged[2], "vague" in logged[2])
+    }
+
+    @Test fun errorsKeepTheirCauseButLogsOmitEchoedInput() = runBlocking {
+        val input = "private notice text"
+        val server = ModelError.Server(422, "invalid input: $input")
+        val parser = IllegalArgumentException(input)
+        for (error in listOf(server, parser)) {
+            val model = Fake("test") { throw error }
+            val failed = RoleCall(model, log = logged::add).call("notice", "sys", emptyList()) { it } as RoleCall.Reply.Failed
+            assertSame(error, failed.error)
+        }
+        assertTrue(logged.first().contains("422"))
+        assertTrue(logged.last().contains("IllegalArgumentException"))
+        assertTrue(logged.none { input in it })
     }
 
     @Test fun whenNoModelAnswersTheLastReasonComesBackInsteadOfAnException() = runBlocking {

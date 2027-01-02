@@ -70,4 +70,7 @@
     <string name="voicecall_settings">إعدادات الدردشة الصوتية</string>
     <string name="voicecall_bar">في مكالمة · العودة إلى المكالمة</string>
     <string name="voicecall_last_call">آخر مكالمة · %1$s</string>
+    <string name="voicecall_camera_share">مشاركة الكاميرا الخلفية مع نموذج المكالمة</string>
+    <string name="voicecall_camera_stop">إيقاف مشاركة الكاميرا</string>
+    <string name="voicecall_camera_unavailable">الكاميرا غير متاحة. تستمر المكالمة الصوتية.</string>
 </resources>

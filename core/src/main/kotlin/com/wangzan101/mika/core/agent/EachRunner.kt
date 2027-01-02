@@ -36,29 +36,34 @@ internal class EachRunner(
         scroll: suspend () -> Unit,
         doItem: suspend (EachCursor.Item) -> Boolean,
         maxItems: Int = MAX_ITEMS,
+        /** 插话、授权或屏幕变化导致的中断不能被单项 skip 吞掉。 */
+        interrupted: () -> Boolean = { false },
     ): Summary {
         val cursor = ScrollCursor(role, text)
         val outcomes = mutableListOf<Outcome>()
+        fun summary(stoppedAt: String?) = Summary(outcomes.count { it.ok }, outcomes.count { !it.ok }, stoppedAt, outcomes)
         var justScrolled = false
         while (outcomes.size < maxItems) {
+            if (interrupted()) return summary(null)
             val elements = read()
+            if (interrupted()) return summary(null)
             when (val s = cursor.advance(elements, justScrolled)) {
                 is ScrollCursor.Step.DoNext -> {
                     val ok = doItem(s.item)
                     outcomes += Outcome(s.item.contentKey, ok)
-                    if (ok || onError == OnError.Skip) {
+                    if (ok || (onError == OnError.Skip && !interrupted())) {
                         cursor.finish(s.item)
                         justScrolled = false
                     } else {
-                        return Summary(outcomes.count { it.ok }, outcomes.count { !it.ok }, s.item.contentKey, outcomes)
+                        return summary(s.item.contentKey)
                     }
                 }
                 ScrollCursor.Step.Scroll -> { scroll(); justScrolled = true }
-                ScrollCursor.Step.End -> return Summary(outcomes.count { it.ok }, outcomes.count { !it.ok }, null, outcomes)
+                ScrollCursor.Step.End -> return summary(null)
             }
         }
         // 只按尝试处理的条目数限制上限；滚动不占额度，滚不动时由游标的 End 结束。
-        return Summary(outcomes.count { it.ok }, outcomes.count { !it.ok }, "__guard__", outcomes)
+        return summary("__guard__")
     }
 
     companion object {

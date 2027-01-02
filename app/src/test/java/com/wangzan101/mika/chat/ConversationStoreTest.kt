@@ -171,6 +171,49 @@ class ConversationStoreTest {
         assertNull(store.currentChat())
     }
 
+    @Test fun manualFoldSurvivesReloadAndLateReportsButNeverChangesHistoryOrOtherChats() {
+        val dir = tmp.newFolder()
+        val store = ConversationStore(dir)
+        val prior = (1..4).map { Turn("question $it", "字".repeat(850), "desk", runId = "r$it", atMs = it * 10L) }
+        prior.forEach { store.append("chat", it) }
+        store.append("chat", Turn("", "report", "desk_report", atMs = 45))
+        val before = store.turns("chat")
+        val usage = RequestComposition("chat", 1, 8000, 100, 200, 30, 0, 0)
+        store.meter("chat").request(usage, desk = true)
+        assertEquals(ConversationStore.FoldResult.Saved, store.compactDeskHistory("chat"))
+        val reopened = ConversationStore(dir)
+        assertEquals(before to 2, reopened.deskHistory("chat"))
+        assertEquals(usage, reopened.usageSnapshot("chat").latestDesk)
+        assertEquals(ConversationStore.FoldResult.Unchanged, reopened.compactDeskHistory("chat"))
+        reopened.append("chat", Turn("", "late report", "desk_report", atMs = 15))
+        assertEquals(3, reopened.deskHistory("chat").second)
+        reopened.append("chat", prior.last().copy(runId = "r5", atMs = 50))
+        assertEquals(3, reopened.deskHistory("chat").second)
+        assertEquals(ConversationStore.FoldResult.Saved, reopened.compactDeskHistory("chat"))
+        assertEquals(4, reopened.deskHistory("chat").second)
+        assertEquals(0, reopened.deskHistory("other").second)
+        assertTrue(reopened.truncateFrom("chat", 3))
+        assertEquals(0, reopened.deskHistory("chat").second)
+        reopened.delete("chat")
+        assertFalse(ConversationSidecar.DESK_FOLD.file(dir, "chat").exists())
+        assertEquals(ConversationStore.FoldResult.Failed, reopened.compactDeskHistory("chat"))
+    }
+
+    @Test fun shortChatsAndChildTasksAreNotFoldedAndChildUsageDoesNotReplaceTheChatWindow() {
+        val store = ConversationStore(tmp.newFolder())
+        repeat(4) { store.append("p", Turn("hi", "ok", "desk", runId = "r$it")) }
+        assertEquals(ConversationStore.FoldResult.Unchanged, store.compactDeskHistory("p"))
+        store.setDeskParent("c", "p")
+        assertEquals(ConversationStore.FoldResult.Failed, store.compactDeskHistory("c"))
+        val desk = RequestComposition("chat", 1, 8000, 100, 200, 30, 0, 0)
+        val child = desk.copy(model = "agent", dialogue = 6000)
+        store.meter("p").request(desk, desk = true)
+        store.meter("c").request(child)
+        assertEquals(child, store.usageSnapshot("p").latest)
+        assertEquals(desk, store.usageSnapshot("p").latestDesk)
+        assertNull(store.usageSnapshot("c").latestDesk)
+    }
+
     @Test fun usageSurvivesHistoryPruningAndNeverChargesAnotherChat() {
         val dir = tmp.newFolder("chats")
         val store = ConversationStore(dir)

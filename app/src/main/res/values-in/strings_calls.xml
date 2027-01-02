@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">Menunggu percakapan…</string>
     <string name="calls_cancel_ai_answer">Batalkan jawaban AI</string>
     <string name="calls_notification_settings">Buka pengaturan notifikasi</string>
-    <string name="calls_speaker_edit_note">Pilih suara hasil kloning di Kloning suara. Kosongkan kolom untuk memulihkan suara default.</string>
+    <string name="calls_speaker_edit_note">Masukkan ID suara hasil kloning; lihat di bagian kloning suara pada konsol Volcengine. Kosongkan kolom untuk memulihkan suara default.</string>
     <string name="calls_greeting_hint">Teks dibacakan apa adanya. Kosongkan agar lawan bicara berbicara terlebih dahulu.</string>
     <string name="calls_notification_handoff">AI telah keluar dari panggilan. Lanjutkan di aplikasi Telepon sistem.</string>
     <string name="calls_standby_checking">Memeriksa kondisi siaga panggilan di latar belakang</string>

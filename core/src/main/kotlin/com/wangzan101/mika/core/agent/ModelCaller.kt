@@ -48,14 +48,6 @@ internal class ModelCaller(
     /** 主模型的备援(项目 3):主模型这一步失败且 [Failover] 说换,就按序接手;默认没有,行为和原来一样。 */
     private val fallbacks: List<ChatModel> = emptyList(),
 ) {
-    /**
-     * 这次请求放不放开并行工具调用,按这次发出去的工具定:里面有作用在屏幕上的工具(手机、网页)就保持每轮一个调用——
-     * 主循环对屏幕动作每轮只执行第一个,其余回 parallel_tool_call_skipped,放开了模型会一次写好几个动作、白写还以为做了;
-     * 没有屏幕工具、又有可并行的只读工具时才放开,让模型一轮里并发查资料、读文件。
-     */
-    internal fun parallelToolCalls(specs: List<ToolSpec>): Boolean =
-        specs.none { tools.surfaceOf(it.name) != null } && specs.any { tools.parallelSafe(it.name) }
-
     /** 每个模型一份压缩状态:各自的上下文、各自发出的那份历史,轻量模型那次压缩不连累主模型的请求前缀。 */
     private val compressors = java.util.IdentityHashMap<ChatModel, ContextCompressor>()
     private fun compressorFor(m: ChatModel) =
@@ -105,6 +97,9 @@ internal class ModelCaller(
     /** 本任务中已排除的坏 schema 工具列表;供循环在最终回复里如实告知用户。 */
     val schemaExclusions: List<ToolSchemaGuard.ExcludedTool> get() = excludedTools.values.toList()
 
+    /** Returns true when a tool was excluded from requests because its schema was rejected. */
+    fun isToolExcluded(name: String): Boolean = name in excludedTools
+
     private fun isProtectedTool(name: String): Boolean = tools.verb(name) in ToolSchemaGuard.PROTECTED_VERBS
 
     private fun recordExclusions(items: List<ToolSchemaGuard.ExcludedTool>) {
@@ -121,7 +116,10 @@ internal class ModelCaller(
         }
     }
 
-    fun reset(prompt: String) {
+    private var scheduledStart = false
+
+    fun reset(prompt: String, scheduled: Boolean = false) {
+        scheduledStart = scheduled
         systemPrompt = prompt
         compactions.clear()
         taskRetryWaitMs = 0
@@ -355,7 +353,8 @@ internal class ModelCaller(
         history: List<Message>, specs: List<ToolSpec>, using: ChatModel, policy: RetryPolicy, step: Int,
         onText: ((String) -> Unit)?, clock: AttemptClock, maxRetries: Int, hasNext: Boolean,
     ): ModelReply {
-        val retrier = ModelRetry(policy, maxRetries, hasNext)
+        val retrier = ModelRetry(policy, maxRetries, hasNext,
+            waking = scheduledStart && step == 1 && !hasNext && maxRetries == policy.maxRetries && roleOf(using) == ROLE_MAIN)
         val contextTokens = using.capabilities.contextTokens
         val compressor = compressorFor(using)
         var compaction = compactions[using] ?: CompactionState()
@@ -365,7 +364,14 @@ internal class ModelCaller(
         // Pre-flight check: exclude any malformed non-JSON tool schemas before calling any adapter.
         recordExclusions(ToolSchemaGuard.findInvalidJsonTools(specs.filterNot { it.name in excludedTools }, tools::capabilityOf, ::isProtectedTool))
         while (true) {
-            val activeSpecs = if (excludedTools.isEmpty()) specs else specs.filterNot { it.name in excludedTools }
+            val activeSpecs = if (excludedTools.isEmpty()) specs else specs.mapNotNull { spec ->
+                when {
+                    isToolExcluded(spec.name) -> null
+                    spec.name == DO_STEPS_TOOL -> allowedBatchTools(tools.batchable(), ::isToolExcluded)
+                        .takeIf { it.isNotEmpty() }?.let { BatchRunner.spec(it) }
+                    else -> spec
+                }
+            }
             val overhead = TokenEstimate.of(systemPrompt) + activeSpecs.sumOf { TokenEstimate.of(it.name + it.description + it.parametersJsonSchema) }
             val current = ContextRecovery.ensure(history, compressor.current(history, contextTokens))
             val currentTokens = requestTokens(current, using, overhead, compressor.scale)
@@ -392,7 +398,7 @@ internal class ModelCaller(
                 val sentAt = now()
                 lastRetryWaitMs = clock.firstAttemptAt?.let { sentAt - it } ?: 0L
                 if (clock.firstAttemptAt == null) clock.firstAttemptAt = sentAt
-                val mode = if (parallelToolCalls(activeSpecs)) kotlin.coroutines.EmptyCoroutineContext else SingleToolCall()
+                val mode = if (tools.parallelReadsOffered(activeSpecs).isNotEmpty()) kotlin.coroutines.EmptyCoroutineContext else SingleToolCall()
                 suspend fun invokeModel(): ModelReply = withContext(mode) {
                     val prompt = promptTransform?.invoke(systemPrompt) ?: systemPrompt
                     if (onText == null) using.complete(prompt, requestMessages, activeSpecs)
@@ -431,9 +437,7 @@ internal class ModelCaller(
                 if (again) { anchors.clear(); overflowRewrote = true }
                 if (!again) throw e
             } catch (e: IllegalArgumentException) {
-                val offending = if (schemaRetries < ToolSchemaGuard.MAX_SCHEMA_RETRIES) {
-                    ToolSchemaGuard.identifyOffendingTools(e, activeSpecs, tools::capabilityOf, ::isProtectedTool, excludedServers)
-                } else emptyList()
+                val offending = nextSchemaExclusions(e, activeSpecs, schemaRetries)
                 if (offending.isNotEmpty()) {
                     onText?.invoke("")
                     recordExclusions(offending)
@@ -442,14 +446,12 @@ internal class ModelCaller(
                 }
                 throw e
             } catch (e: ModelError) {
-                if (schemaRetries < ToolSchemaGuard.MAX_SCHEMA_RETRIES) {
-                    val offending = ToolSchemaGuard.identifyOffendingTools(e, activeSpecs, tools::capabilityOf, ::isProtectedTool, excludedServers)
-                    if (offending.isNotEmpty()) {
-                        onText?.invoke("")
-                        recordExclusions(offending)
-                        schemaRetries++
-                        continue
-                    }
+                val offending = nextSchemaExclusions(e, activeSpecs, schemaRetries)
+                if (offending.isNotEmpty()) {
+                    onText?.invoke("")
+                    recordExclusions(offending)
+                    schemaRetries++
+                    continue
                 }
                 onText?.invoke("")
                 // 限流记进全局冷却、其余按退避,规则和前台共用 [ModelRetry]
@@ -460,6 +462,30 @@ internal class ModelCaller(
                 retrier.pause(e, wait)
             }
         }
+    }
+
+    private fun nextSchemaExclusions(
+        error: Throwable,
+        activeSpecs: List<ToolSpec>,
+        schemaRetries: Int,
+    ): List<ToolSchemaGuard.ExcludedTool> {
+        val offending = ToolSchemaGuard.identifyOffendingTools(
+            error, activeSpecs, tools::capabilityOf, ::isProtectedTool, excludedServers,
+        )
+        if (offending.isEmpty()) return emptyList()
+        if (schemaRetries < ToolSchemaGuard.MAX_SCHEMA_RETRIES) return offending
+        // After individual isolation retries, drop any remaining non-protected MCP tools in one step
+        // so five or more broken MCP servers still recover without hitting a hard retry wall.
+        val remainingMcp = activeSpecs
+            .filter { !isProtectedTool(it.name) && ToolSchemaGuard.mcpServerId(it.name, tools.capabilityOf(it.name)) != null }
+            .map { spec ->
+                ToolSchemaGuard.ExcludedTool(
+                    name = spec.name,
+                    serverId = ToolSchemaGuard.mcpServerId(spec.name, tools.capabilityOf(spec.name)),
+                    reason = offending.first().reason,
+                )
+            }
+        return (offending + remainingMcp).distinctBy { it.name }
     }
 
     /** 这次请求对成员的要求:要不要工具、有没有图、估算多大。 */

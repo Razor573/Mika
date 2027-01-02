@@ -211,7 +211,7 @@ class VendorDirectoryActions(
  * 搜索时这一行收起，搜不到的话给一行「自定义接口」。
  */
 @Composable
-internal fun VendorDirectoryContent(added: AddedVendors, initial: VendorFilter, actions: VendorDirectoryActions) {
+internal fun VendorDirectoryContent(added: AddedVendors, initial: VendorFilter, actions: VendorDirectoryActions, firstUse: Boolean = false) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(initial) }
     // 从别的页带着筛选进来(如图片页 → 出图):目录已经开着时也切到这次的筛选
@@ -219,6 +219,9 @@ internal fun VendorDirectoryContent(added: AddedVendors, initial: VendorFilter, 
         filter = initial
         query = ""
     }
+    val chatTab = filter == VendorFilter.All || filter == VendorFilter.Chat
+    val linked = added.providers.any { it.signIn == com.wangzan101.mika.settings.DOMI_LOGIN }
+    if (chatTab && query.isBlank()) com.wangzan101.mika.domi.DomiCard(first = firstUse, connected = linked)
     SearchField(query, { query = it }, stringResource(R.string.vendor_search_hint), Modifier.padding(top = 4.dp, bottom = 10.dp),
         onClear = { query = "" })
     // 筛选一行排开,放不下时横着滑
@@ -233,9 +236,16 @@ internal fun VendorDirectoryContent(added: AddedVendors, initial: VendorFilter, 
     val q = query.trim()
     val ways = OtherWay.entries.filter { w -> w.abilities.any { it in filter.abilities } }
     if (q.isEmpty() && ways.isNotEmpty()) OtherWaysRow(ways, actions, Modifier.padding(bottom = 14.dp))
+    if (q.isEmpty() && chatTab) com.wangzan101.mika.domi.DomiSources("workbuddy", heading = false)
     val shown = Vendors.all.filter { v ->
         v.abilities.any { it in filter.abilities } && (q.isEmpty() || v.name.contains(q, ignoreCase = true) ||
             v.presets.any { it.contains(q, ignoreCase = true) })
+    }
+    if (OtherWay.SignIn in ways && q.isNotEmpty()) {
+        if ("Domi".contains(q, true)) {
+            com.wangzan101.mika.domi.DomiCard(connected = linked)
+            if (shown.isEmpty()) return
+        } else if (com.wangzan101.mika.domi.DomiSources(q) && shown.isEmpty()) return
     }
     if (shown.isEmpty()) {
         com.wangzan101.mika.ui.components.FooterNote(stringResource(R.string.vendor_none))

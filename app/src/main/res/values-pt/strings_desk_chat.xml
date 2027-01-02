@@ -19,11 +19,9 @@
     <string name="desk_need_answer">Precisa da sua resposta · %1$s</string>
     <string name="desk_need_takeover">Assuma · %1$s</string>
     <string name="desk_need_handle">Precisa de você · %1$s</string>
-    <string name="desk_need_choose_foot">Nenhuma? Digite abaixo ou segure para falar.</string>
     <string name="desk_need_answer_foot">Digite abaixo ou segure para falar.</string>
     <string name="desk_need_takeover_foot">Quando terminar na tela, eu continuo.</string>
     <string name="desk_need_stop">Parar esta tarefa</string>
-    <string name="desk_tray_stop">Parar</string>
     <string name="chat_menu_tasks">Tarefas desta conversa</string>
     <string name="desk_tasks_empty">Ainda nenhuma tarefa foi pedida nesta conversa.</string>
     <string name="desk_card_earlier">%1$d passos anteriores</string>
@@ -31,4 +29,13 @@
     <string name="desk_pill_many">%1$d em andamento</string>
     <string name="desk_pill_waiting">· %1$d precisam de você</string>
     <string name="desk_card_preparing">Preparando</string>
+    <string name="confirm_task_scope">Apenas nesta tarefa, para a mesma ação no mesmo app e com o mesmo alvo.</string>
+    <string name="desk_cancel_queue">Cancelar tarefa na fila</string>
+    <string name="desk_type_answer">Digitar resposta</string>
+    <string name="desk_answering">Respondendo a %1$s</string>
+    <string name="desk_switch_question">Trocar pergunta</string>
+    <string name="desk_question_closed">A pergunta não está mais disponível. A resposta não foi enviada.</string>
+    <string name="desk_stop_all">Parar tudo</string>
+    <string name="desk_stop_all_prompt">Parar todas as tarefas e respostas em andamento nesta conversa?</string>
+    <string name="desk_pending_questions">Perguntas pendentes</string>
 </resources>

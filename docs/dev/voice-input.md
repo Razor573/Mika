@@ -6,7 +6,11 @@
 
 「千问实时语音识别」也在同一组里配置（设置页三个分页：自建服务、百炼·北京、百炼·新加坡），共用 `LiveSpeech`（`voice/LiveAsr.kt`）：文字控制消息加二进制 PCM，按住时边传边出字，松开后等服务端的结束事件（`stopped` / `task-finished`）才交出最终文字，断开或超时算失败，不把中间结果当最终文字发给模型。自建服务只填地址，百炼的 API Key 按地域独立加密，可选填业务空间 ID；保存前试连一次，不送音频。见 [live-asr.md](live-asr.md)。
 
-按住说话有两处入口:对话页输入框和悬浮胶囊。两处只经 `VoiceSource`(`voice/VoiceInput.kt`,App 里是 `VoiceInput`)拿会话,界面测试换成假的;识别和转写的逻辑都在 `app/voice/`,界面只管手势、画面和接线。
+对话页输入框和悬浮胶囊都通过 `VoiceSource`（`voice/VoiceInput.kt`）获取按住说话的会话。App 使用 `voice/dictation/DictationVoiceSource.kt` 中的 `DictationVoiceSource`，界面测试可以换用模拟实现。
+
+打开「云端听写」且语音转文字选为「自动」时，松开后由 `DictationLadder` 尝试转写。`DictationController.buildAndroidEngines` 只注册已配置的云端引擎，按用户偏好先尝试 Gemini 或 Groq，再尝试另一家。云端不可用时依次尝试本机语音包和安卓识别器。核心层为 ML Kit 预留了位置，App 目前未接入该引擎。
+
+关闭听写、选了「不用」或指定了模型或语音包时，会话交给原有的 `VoiceInput`。识别和转写逻辑在 `app/voice/`，界面负责手势、显示和接线。
 
 - **统一的语音目录**(`app/voice/model/`):朗读、语音转文字、实时通话三类能力共用一个目录,不再各自记一份选择。
   `VoiceCatalogStore` 存服务(`VoiceService`,账号是现有服务商、目录自管凭据或没有)、模型(`VoiceModel`,一个模型可同时带 `stt`/`tts`/`realtime` 三种绑定)和选择(`VoiceSelections`:转写是 `SttSelection.Auto`/`Off`/某个模型,朗读和实时是 `VoiceModelRef`),一张快照一段 JSON(`VoiceCatalogSnapshot`)。

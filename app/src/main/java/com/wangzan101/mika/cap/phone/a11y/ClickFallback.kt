@@ -35,6 +35,13 @@ internal object ClickFallback {
     private val STATEFUL_BEYOND = UiWords.beyond(UiWord.TOGGLE)
     private val ID_SPLIT = Regex("(?=[A-Z])|[/_\\-.:]+")
 
+    /** 与读屏使用同一块可见区域。先裁屏幕,再扣键盘,否则屏外那一块可能反而最大。 */
+    fun onScreen(box: List<Int>, width: Int, height: Int): List<Int>? {
+        val (l, t, r, b) = box
+        val clipped = listOf(maxOf(0, l), maxOf(0, t), minOf(width, r), minOf(height, b))
+        return clipped.takeIf { it[0] < it[2] && it[1] < it[3] }
+    }
+
     /** 点落在输入法窗口 [ime]([l, t, r, b] 像素,没有输入法为 null)里:触摸会打到键盘的键上。 */
     fun underKeyboard(ime: List<Int>?, x: Int, y: Int): Boolean =
         ime != null && x >= ime[0] && x < ime[2] && y >= ime[1] && y < ime[3]

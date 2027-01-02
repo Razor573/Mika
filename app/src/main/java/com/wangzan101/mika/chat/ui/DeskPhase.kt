@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 
+import com.wangzan101.mika.core.frontdesk.ActionKind
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -12,7 +13,17 @@ import com.wangzan101.mika.ui.theme.MikaTheme
 internal data class DeskPhaseStyle(val label: String, val fg: Color, val bg: Color, val dot: Color)
 
 @Composable
-internal fun deskPhaseStyle(view: DeskTaskView): DeskPhaseStyle = deskPhaseStyle(view.state, view.position)
+internal fun deskPhaseStyle(view: DeskTaskView): DeskPhaseStyle {
+    val style = deskPhaseStyle(view.state, view.position)
+    val c = MikaTheme.colors
+    return when {
+        view.doubtful -> DeskPhaseStyle(stringResource(R.string.plans_result_pending), c.warn, c.warnSoft, c.warn)
+        view.waitingUnlock -> style.copy(label = stringResource(R.string.task_wait_unlock))
+        view.isPendingQuestion() -> style.copy(label = stringResource(R.string.chat_wait_answer))
+        view.need?.action == ActionKind.Confirm -> style.copy(label = stringResource(R.string.chat_wait_approval))
+        else -> style
+    }
+}
 
 @Composable
 internal fun deskPhaseStyle(phase: DeskTaskPhase, position: Int? = null): DeskPhaseStyle {

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">تازىلاشنى يېنىۋېلىش</string>
+    <string name="dictation_section_title">ئاۋازلىق كىرگۈزۈش</string>
+    <string name="dictation_languages_title">ئاۋازلىق كىرگۈزۈش تىللىرى</string>
+    <string name="dictation_auto_detect_title">تىلنى ئاپتوماتىك بايقاش</string>
+    <string name="dictation_auto_detect_subtitle">ئاۋاز تونۇشقا مەجبۇرىي تىل كۆرسەتمىسى ھېچقاچان ئەۋەتمەيدۇ.</string>
+    <string name="dictation_auto_detect_on">ئاپتوماتىك بايقاش ئوچۇق</string>
+    <string name="dictation_auto_detect_off">ئاپتوماتىك بايقاش ئېتىق</string>
+    <string name="dictation_search_languages">تىللارنى ئىزدەش</string>
+    <string name="dictation_no_matching_languages">ماس كېلىدىغان تىل تېپىلمىدى.</string>
+    <string name="dictation_missing_offline_hint">تورسىز ئاۋاز بولىقى قاچىلانمىغان تىللار: %1$s</string>
+    <string name="dictation_none_selected">يوق</string>
+    <string name="dictation_save">ساقلاش</string>
+    <string name="dictation_cloud">بۇلۇتتا ئاۋازنى يېزىققا ئايلاندۇرۇش</string>
+    <string name="dictation_cloud_note">ئاپتوماتىك ھالەتتە ئاۋاز ۋە تېكىست Gemini، Groq ياكى سىستېمىنىڭ ئاۋاز مۇلازىمىتىگە يوللىنىشى مۇمكىن.</string>
+</resources>

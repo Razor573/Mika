@@ -5,6 +5,7 @@ Gemini	https://generativelanguage.googleapis.com
 Groq	https://api.groq.com/openai/v1
 Kimi	https://api.moonshot.cn/v1
 LM Studio	http://127.0.0.1:1234/v1
+llama.cpp	http://127.0.0.1:8080/v1
 MiniMax	https://api.minimax.cn/v1
 Mistral	https://api.mistral.ai/v1
 Ollama	http://127.0.0.1:11434/v1

@@ -87,4 +87,5 @@
     <string name="task_video_queued">Tarea de vídeo en cola</string>
     <string name="task_video_running">Generando vídeo…</string>
     <string name="skill_learned_trial">Mika aprendió una habilidad, ahora en prueba: %1$s</string>
+    <string name="task_todo_blocked">Bloqueado</string>
 </resources>

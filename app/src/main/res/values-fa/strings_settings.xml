@@ -241,6 +241,10 @@
     <string name="config_audit_denied">لغو شد</string>
     <string name="config_audit_blocked">مسدود شد</string>
     <string name="config_audit_rejected">نامعتبر</string>
+    <string name="settings_tools_access">ابزارها و مجوزها</string>
+    <string name="settings_connections_access">اتصال و دسترسی</string>
+    <string name="settings_personalization">شخصی‌سازی</string>
+    <string name="settings_data_maintenance">داده‌ها و نگهداری</string>
     <string name="local_models_title">مدل‌های محلی</string>
     <string name="local_models_folder_title">پوشه مشترک مدل‌ها</string>
     <string name="local_models_folder_pick">انتخاب</string>

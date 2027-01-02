@@ -56,4 +56,10 @@
     <string name="chat_context_references">Memoria, conocimientos y habilidades</string>
     <string name="chat_context_tools">Llamadas a herramientas, resultados e imágenes</string>
     <string name="chat_context_runtime">Estado de ejecución y avisos</string>
+    <string name="chat_context_estimate">Último contexto ≈ %1$s</string>
+    <string name="chat_fold">Comprimir contexto</string>
+    <string name="chat_fold_hint">Los dos últimos intercambios se conservan íntegros. El dispositivo acorta los anteriores sin modificar el historial.</string>
+    <string name="chat_fold_saved">Guardado. Se aplicará en la próxima consulta.</string>
+    <string name="chat_fold_unchanged">No hay más historial que comprimir por ahora.</string>
+    <string name="chat_fold_failed">No se pudo guardar. Vuelve a intentarlo.</string>
 </resources>

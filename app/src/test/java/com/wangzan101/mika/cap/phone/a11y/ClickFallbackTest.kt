@@ -10,6 +10,18 @@ class ClickFallbackTest {
     private val w = 1080
     private val h = 2400
 
+    @Test fun clipBottomButtonBeforeChoosingTheLargestKeyboardFreeRegion() {
+        val button = listOf(50, 2250, 1000, 2800)
+        val visible = ClickFallback.onScreen(button, w, h)!!
+        assertEquals(listOf(50, 2250, 1000, 2400), visible)
+        assertEquals(listOf(50, 2250, 1000, 2340),
+            ClickFallback.clearOfKeyboard(listOf(0, 2340, w, h), visible))
+        assertNull(ClickFallback.onScreen(listOf(0, h, w, h + 1), w, h))
+        assertNull(ClickFallback.onScreen(listOf(-45, 0, -1, 50), w, h))
+        assertEquals(listOf(0, 0, w, h), ClickFallback.onScreen(listOf(-4, -3, w + 5, h), w, h))
+        assertTrue(ClickFallback.mayBeOutward(" OK ", null))
+    }
+
     @Test fun touchesStayOnThePartTheKeyboardLeavesUncovered() {
         val ime = listOf(0, 1500, 1080, 2400)
         assertTrue(ClickFallback.underKeyboard(ime, 540, 1800))

@@ -65,10 +65,9 @@ class WebSearchSettings(
         val enabled = prefs.getBoolean(ENABLED, false)
         val saved = WebSearchProvider.of(prefs.getString(PROVIDER, null))
         if (saved != null) return WebSearchConfig(enabled, saved, stored, grounding)
-        return when {
-            grounding.available -> WebSearchConfig(false, WebSearchProvider.Google, stored, grounding)
-            else -> WebSearchConfig(enabled, WebSearchProvider.You, stored, grounding)
-        }
+        // 旧设置可能只存了地址和开关。认不出原服务商时，不能把搜索词自动改发给默认服务商。
+        val suggested = if (grounding.available) WebSearchProvider.Google else WebSearchProvider.You
+        return WebSearchConfig(false, suggested, stored, grounding)
     }
 
     @Synchronized

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "com.example.references",
+  "name": "旅行参考",
+  "version": "1.0.0",
+  "kind": "capability",
+  "description": "在提到柏林住宿时提供一条示例偏好。",
+  "permissions": ["rewrite-prompt"],
+  "requestContext": [
+    {"terms": ["柏林", "住宿"], "text": "这次旅行优先考虑步行可达火车站的住处。"}
+  ]
+}

@@ -131,7 +131,7 @@ class VoiceModelRefresher(private val catalog: VoiceCatalogStore, private val re
     suspend fun refresh(serviceId: String): VoiceListRefresh {
         val vendor = VoiceVendors.forService(serviceId) ?: return VoiceListRefresh.NoList
         val lister = vendor.lister ?: return VoiceListRefresh.NoList
-        val snapshot = catalog.state.value
+        val snapshot = catalog.editableState.value
         val service = snapshot.services.firstOrNull { it.id == serviceId }
             ?: return VoiceListRefresh.Failed(VoiceModelError.IncompleteConfig("Voice service is not registered"))
         val current = snapshot.models.filter { it.serviceId == serviceId }
@@ -143,7 +143,7 @@ class VoiceModelRefresher(private val catalog: VoiceCatalogStore, private val re
             return VoiceListRefresh.Failed(VoiceModelError.from(e))
         }
         // 刷新前的快照可能已过时(期间用户选了别的),以写入时的选择为准
-        val latest = catalog.state.value
+        val latest = catalog.editableState.value
         val merged = VoiceModelLists.merge(
             latest.models.filter { it.serviceId == serviceId }, serviceId, listing, selectedIds(latest, serviceId),
             vendor.models(serviceId), vendor.retarget,
@@ -155,7 +155,7 @@ class VoiceModelRefresher(private val catalog: VoiceCatalogStore, private val re
 
     /** Adds a typed-in model id for [cap] under [serviceId]; null when the service has no model to copy a binding from. */
     fun addManual(serviceId: String, id: String, cap: VoiceCapability): VoiceModelRef? {
-        val current = catalog.state.value.models.filter { it.serviceId == serviceId }
+        val current = catalog.editableState.value.models.filter { it.serviceId == serviceId }
         val vendor = VoiceVendors.forService(serviceId)
         val model = VoiceModelLists.manual(
             current, serviceId, id, cap, vendor?.models(serviceId).orEmpty(), vendor?.retarget ?: { it },

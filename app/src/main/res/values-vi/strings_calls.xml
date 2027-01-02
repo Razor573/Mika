@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">Đang chờ lời nói…</string>
     <string name="calls_cancel_ai_answer">Hủy trả lời AI</string>
     <string name="calls_notification_settings">Mở cài đặt thông báo</string>
-    <string name="calls_speaker_edit_note">Chọn giọng nhân bản trong Nhân bản giọng nói. Để trống để khôi phục giọng mặc định.</string>
+    <string name="calls_speaker_edit_note">Nhập ID của giọng nhân bản; xem trong mục Nhân bản giọng nói trên bảng điều khiển Volcengine. Để trống để khôi phục giọng mặc định.</string>
     <string name="calls_greeting_hint">Đọc đúng như đã viết. Để trống để người kia nói trước.</string>
     <string name="calls_notification_handoff">AI đã rời cuộc gọi. Tiếp quản trong ứng dụng Điện thoại hệ thống.</string>
     <string name="calls_standby_checking">Đang kiểm tra điều kiện chờ của điện thoại</string>

@@ -39,9 +39,28 @@ class ActionTarget internal constructor(
     val bySight: Boolean,
     val seen: String?,
     val readAgeMs: Long?,
+    private val stable: ModelSnapshot?,
     private val look: suspend () -> ScreenSnapshot?,
 ) {
     suspend fun now(): ScreenSnapshot? = look()
+
+    /** 复读不登记模型编号。用最近一屏的映射找原始控件，不能拿模型编号去匹配端口编号。 */
+    fun portArgs(): JsonObject {
+        val frame = stable ?: return args
+        val ref = args.argStr("ref") ?: return args
+        val portRef = frame.toPort[ref] ?: return JsonObject(args - "ref")
+        return JsonObject(args + ("ref" to JsonPrimitive(portRef)))
+    }
+
+    /** 对照当时端口的原始列表，避免稳定编号让未变化的页面也被判为已切换。 */
+    fun samePage(fresh: ScreenSnapshot?): Boolean {
+        val shown = aimed ?: return false
+        if (fresh == null || fresh.changedDuringRead || shown.changedDuringRead ||
+            shown.packageName != fresh.packageName || shown.width != fresh.width || shown.height != fresh.height
+        ) return false
+        if (stable == null) return shown.elements == fresh.elements
+        return shown.elements == stable.elements && stable.port.elements == fresh.elements
+    }
 }
 
 /** 按描述指目标的参数:元素显示的字、名字或输入框提示语;可再加角色。 */
@@ -323,7 +342,7 @@ internal class Interfaces(
         val verb = tool?.verb
         val checked = gateView.gateArgs(session, verb, args)
         return ActionTarget(checked, gateView.snapshotFor(session, checked), gateView.visionSourced(session, verb, args),
-            gateView.confirmedSeen(session, verb, args), snapshotAgeMs(args.argStr("snapshotId")), ::peek)
+            gateView.confirmedSeen(session, verb, args), snapshotAgeMs(args.argStr("snapshotId")), session.stabilizer?.latest, ::peek)
     }
 
     /** 那次读屏距今多少毫秒;不在任何一块屏最近几次里为 null。 */

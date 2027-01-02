@@ -222,7 +222,7 @@ internal class CapsuleTalk(
         engine = VoiceCopy.engine(spec)
         waitMs = when (spec) {
             is SpeechEngineSpec.System -> WAIT_SYSTEM_MS
-            is SpeechEngineSpec.Provider -> WAIT_PROVIDER_MS
+            is SpeechEngineSpec.Provider, SpeechEngineSpec.Dictation -> WAIT_PROVIDER_MS
             else -> WAIT_STREAM_MS
         }
         aim = CapsuleVoice.Drop.Send

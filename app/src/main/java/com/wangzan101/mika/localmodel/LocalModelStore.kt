@@ -24,6 +24,7 @@ data class IncompleteModelDownload(
     val bytes: Long,
     val hasPartFile: Boolean,
     val hasExtractingDir: Boolean,
+    val hasTempFile: Boolean = false,
 )
 
 /**
@@ -47,9 +48,15 @@ class LocalModelStore(
 
     fun folder(): File {
         val customPath = prefs?.getString(KEY_FOLDER_PATH, null)?.trim()?.takeIf { it.isNotEmpty() }
-        val dir = if (customPath != null) File(customPath) else defaultDir
-        if (!dir.exists()) dir.mkdirs()
-        return dir
+        if (customPath != null) {
+            val customDir = File(customPath)
+            if ((customDir.isDirectory || customDir.mkdirs()) && customDir.canWrite()) {
+                return customDir
+            }
+            MikaLog.w(TAG, "Custom local model folder is not writable, falling back to default: $customPath")
+        }
+        if (!defaultDir.exists()) defaultDir.mkdirs()
+        return defaultDir
     }
 
     fun folderUri(): String? = prefs?.getString(KEY_FOLDER_URI, null)?.trim()?.takeIf { it.isNotEmpty() }
@@ -85,20 +92,46 @@ class LocalModelStore(
         return freeBytes >= requiredBytes
     }
 
+    fun hasEnoughFreeSpaceFor(
+        entry: LocalModelEntry,
+        existingPartBytes: Long = 0L,
+        marginMb: Int = DEFAULT_MARGIN_MB,
+    ): Boolean {
+        val archiveBytes = entry.sizeMb.coerceAtLeast(0).toLong() * BYTES_PER_MB
+        val alreadyOnDisk = existingPartBytes.coerceIn(0L, archiveBytes)
+        val remainingDownloadBytes = archiveBytes - alreadyOnDisk
+        val isArchive = entry.downloadUrl.lowercase(Locale.ROOT).endsWith(".tar.bz2") ||
+            entry.format.equals("tar.bz2", ignoreCase = true)
+        val extractionBytes = if (isArchive) archiveBytes * 2L else 0L
+        val requiredBytes = remainingDownloadBytes + extractionBytes + marginMb.coerceAtLeast(0).toLong() * BYTES_PER_MB
+        val freeBytes = runCatching { freeBytesProvider(folder()) }.getOrDefault(0L)
+        return freeBytes >= requiredBytes
+    }
+
     /**
      * Imports a user-supplied model file (.litertlm, .onnx, .gguf) into the managed folder.
      */
     fun importModel(entryId: String, sourceFile: File): File {
+        require(sourceFile.isFile) { "Source model file does not exist: ${sourceFile.absolutePath}" }
+        return sourceFile.inputStream().use { input ->
+            importModelStream(entryId, sourceFile.name, input)
+        }
+    }
+
+    /**
+     * Streams a user-supplied model directly into the managed folder without an extra staging copy.
+     */
+    fun importModelStream(entryId: String, fileName: String, input: java.io.InputStream): File {
         if (isPaused()) {
             throw IllegalStateException(PAUSED_ERROR)
         }
-        require(entryId.isNotBlank() && !entryId.contains('/') && !entryId.contains('\\')) {
+        require(isValidEntryId(entryId)) {
             "Invalid model entry id: $entryId"
         }
-        require(sourceFile.isFile) { "Source model file does not exist: ${sourceFile.absolutePath}" }
-        val ext = extractSupportedExtension(sourceFile.name)
+        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
+        val ext = extractSupportedExtension(safeName)
             ?: throw IllegalArgumentException(
-                "Unsupported model file extension '${sourceFile.name}'. Allowed: ${SUPPORTED_EXTENSIONS.joinToString(", ")}",
+                "Unsupported model file extension '$safeName'. Allowed: ${SUPPORTED_EXTENSIONS.joinToString(", ")}",
             )
 
         val dir = folder()
@@ -108,10 +141,8 @@ class LocalModelStore(
         val target = File(dir, "$entryId$ext")
         val tmp = File(dir, "$entryId$ext.tmp")
         try {
-            sourceFile.inputStream().use { input ->
-                tmp.outputStream().use { output ->
-                    input.copyTo(output, bufferSize = 64 * 1024)
-                }
+            tmp.outputStream().use { output ->
+                input.copyTo(output, bufferSize = 64 * 1024)
             }
             if (target.exists()) target.delete()
             if (!tmp.renameTo(target)) {
@@ -150,7 +181,7 @@ class LocalModelStore(
         val partFiles = root.listFiles { f ->
             f.isFile && (
                 incompleteIdForFile(f.name) == entryId ||
-                    (f.name.startsWith("$entryId.") && f.name.endsWith(".tmp"))
+                    tempImportIdForFile(f.name) == entryId
                 )
         }.orEmpty()
         partFiles.forEach { it.delete() }
@@ -166,13 +197,22 @@ class LocalModelStore(
         if (!root.isDirectory) return emptyList()
         val bytesById = linkedMapOf<String, Long>()
         val hasPartById = mutableSetOf<String>()
+        val hasTmpById = mutableSetOf<String>()
         val hasExtractingById = mutableSetOf<String>()
         root.listFiles().orEmpty().forEach { entry ->
             when {
                 entry.isFile -> {
-                    val id = incompleteIdForFile(entry.name) ?: return@forEach
-                    bytesById[id] = (bytesById[id] ?: 0L) + entry.length().coerceAtLeast(0L)
-                    hasPartById += id
+                    val partId = incompleteIdForFile(entry.name)
+                    if (partId != null) {
+                        bytesById[partId] = (bytesById[partId] ?: 0L) + entry.length().coerceAtLeast(0L)
+                        hasPartById += partId
+                        return@forEach
+                    }
+                    val tmpId = tempImportIdForFile(entry.name)
+                    if (tmpId != null) {
+                        bytesById[tmpId] = (bytesById[tmpId] ?: 0L) + entry.length().coerceAtLeast(0L)
+                        hasTmpById += tmpId
+                    }
                 }
                 entry.isDirectory && entry.name.endsWith(".extracting") -> {
                     val id = entry.name.removeSuffix(".extracting")
@@ -190,6 +230,7 @@ class LocalModelStore(
                     bytes = bytes,
                     hasPartFile = id in hasPartById,
                     hasExtractingDir = id in hasExtractingById,
+                    hasTempFile = id in hasTmpById,
                 )
             }
             .sortedWith(compareByDescending<IncompleteModelDownload> { it.bytes }.thenBy { it.id })
@@ -205,7 +246,9 @@ class LocalModelStore(
         val root = folder()
         if (!root.isDirectory) return 0L
         var freed = 0L
-        root.listFiles { f -> f.isFile && incompleteIdForFile(f.name) == entryId }
+        root.listFiles { f ->
+            f.isFile && (incompleteIdForFile(f.name) == entryId || tempImportIdForFile(f.name) == entryId)
+        }
             .orEmpty()
             .forEach { file ->
                 val len = file.length().coerceAtLeast(0L)
@@ -340,13 +383,23 @@ class LocalModelStore(
         internal fun incompleteIdForFile(fileName: String): String? {
             if (!fileName.endsWith(".part", ignoreCase = true)) return null
             val withoutPart = fileName.substring(0, fileName.length - ".part".length)
+            return entryIdFromBaseName(withoutPart)
+        }
+
+        internal fun tempImportIdForFile(fileName: String): String? {
+            if (!fileName.endsWith(".tmp", ignoreCase = true)) return null
+            val withoutTmp = fileName.substring(0, fileName.length - ".tmp".length)
+            return entryIdFromBaseName(withoutTmp)
+        }
+
+        private fun entryIdFromBaseName(withoutSuffix: String): String? {
             val matchedSuffix = SUPPORTED_FILE_SUFFIXES.firstOrNull {
-                withoutPart.endsWith(it, ignoreCase = true)
+                withoutSuffix.endsWith(it, ignoreCase = true)
             }
             val id = if (matchedSuffix != null) {
-                withoutPart.substring(0, withoutPart.length - matchedSuffix.length)
+                withoutSuffix.substring(0, withoutSuffix.length - matchedSuffix.length)
             } else {
-                withoutPart.substringBeforeLast('.', withoutPart)
+                withoutSuffix.substringBeforeLast('.', withoutSuffix)
             }
             return id.takeIf(::isValidEntryId)
         }

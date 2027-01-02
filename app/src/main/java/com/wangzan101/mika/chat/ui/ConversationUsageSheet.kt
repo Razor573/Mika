@@ -27,6 +27,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.chat.ConversationStore
@@ -48,11 +54,17 @@ import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.ui.allowanceText
 import com.wangzan101.mika.settings.ui.rememberAllowanceQuery
 import com.wangzan101.mika.settings.ui.UsageCopy
+import com.wangzan101.mika.ui.components.ButtonKind
+import com.wangzan101.mika.ui.components.ButtonSize
+import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.ui.components.RowChevron
 import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -67,11 +79,12 @@ internal fun ConversationUsageSheet(
     store: ProviderStore? = null,
     /** 本对话自己存的主模型选择(输入框上方的主模型入口);不传按全局主模型算。 */
     mainOverride: ModelChoice? = null,
+    desk: Boolean = false,
 ) {
     val c = MikaTheme.colors
     BackHandler(onBack = onDismiss)
     MikaSheet(onDismissRequest = onDismiss) {
-        ConversationUsageContent(id, onDismiss, onOpenUsage, store, mainOverride)
+        key(id) { ConversationUsageContent(id, onDismiss, onOpenUsage, store, mainOverride, desk) }
     }
 }
 
@@ -79,6 +92,7 @@ internal fun ConversationUsageSheet(
 @Composable
 internal fun ConversationUsageContent(
     id: String?, onDismiss: () -> Unit, onOpenUsage: () -> Unit, store: ProviderStore?, mainOverride: ModelChoice? = null,
+    desk: Boolean = false,
 ) {
     val c = MikaTheme.colors
     val context = LocalContext.current
@@ -99,6 +113,7 @@ internal fun ConversationUsageContent(
         val usage = result?.getOrNull()
         when {
             usage != null -> {
+                if (desk && id != null) DeskContext(id, usage, ConversationStore.shared(context))
                 ConversationTokens(usage)
                 CurrentModelSection(providers, mainOverride)
                 RequestContextDetails(usage)
@@ -108,6 +123,54 @@ internal fun ConversationUsageContent(
         }
         // 明细、历史和各家全量额度都留在「Token 用量」页,面板只给一个就近入口
         UsageDetailLink { onDismiss(); onOpenUsage() }
+    }
+}
+
+/** 只看这条对话自己上次请求的占用,不把累计花费或后台任务误当成当前聊天窗口。 */
+@Composable
+internal fun ChatContextPercent(id: String, store: ConversationStore, desk: Boolean) = key(id, store, desk) {
+    val updates = remember {
+        store.observeUsage(id).map { usage ->
+            val request = if (desk) usage.latestDesk else usage.latest
+            request?.takeIf { it.window > 0 }?.let { UsageCopy.percent(it.total.toDouble() / it.window) }
+        }.catch { emit(null) }
+    }
+    val percent by updates.collectAsState(initial = null)
+    percent?.let { value ->
+        val label = stringResource(R.string.chat_context_estimate, value)
+        Text(value, Modifier.testTag("chat-context-percent").semantics { contentDescription = label },
+            style = MikaType.Hint, color = MikaTheme.colors.ink2, maxLines = 1)
+    }
+}
+
+@Composable
+private fun DeskContext(id: String, usage: ConversationUsage, store: ConversationStore) {
+    val c = MikaTheme.colors
+    val scope = rememberCoroutineScope()
+    var saving by remember(id) { mutableStateOf(false) }
+    var result by remember(id) { mutableStateOf<ConversationStore.FoldResult?>(null) }
+    usage.latestDesk?.let { request ->
+        val used = UsageCopy.compactTokens(request.total)
+        val amount = if (request.window > 0) "$used / ${UsageCopy.compactTokens(request.window.toLong())}" else used
+        Text(stringResource(R.string.chat_context_estimate, "$amount ${UsageCopy.UNIT}"),
+            Modifier.padding(top = 8.dp), style = MikaType.BodyStrong, color = c.ink)
+    }
+    Text(stringResource(R.string.chat_fold_hint), Modifier.padding(vertical = 8.dp), style = MikaType.Caption, color = c.ink2)
+    MikaButton(stringResource(R.string.chat_fold), onClick = {
+        saving = true
+        scope.launch {
+            result = withContext(Dispatchers.IO) { store.compactDeskHistory(id) }
+            saving = false
+        }
+    }, modifier = Modifier.testTag("chat-fold"), enabled = !saving, kind = ButtonKind.Tonal, size = ButtonSize.Medium)
+    val status = when (result) {
+        ConversationStore.FoldResult.Saved -> R.string.chat_fold_saved
+        ConversationStore.FoldResult.Unchanged -> R.string.chat_fold_unchanged
+        ConversationStore.FoldResult.Failed -> R.string.chat_fold_failed
+        null -> null
+    }
+    status?.let {
+        Text(stringResource(it), Modifier.padding(top = 6.dp).testTag("chat-fold-result"), style = MikaType.Caption, color = c.ink2)
     }
 }
 

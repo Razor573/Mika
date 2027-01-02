@@ -1,5 +1,6 @@
 package com.wangzan101.mika.core.action
 
+import com.wangzan101.mika.core.safety.gate.APP_STORES
 import com.wangzan101.mika.core.safety.gate.ConfirmationGate
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.core.safety.gate.IrrevAction
@@ -14,6 +15,20 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import com.wangzan101.mika.core.tool.Verb
 import com.wangzan101.mika.core.run.RunProvenance
+
+private val INSTALL_LABELS = setOf(
+    "安装", "立即安装", "下载安装", "安裝", "立即安裝", "install", "install now", "instalar",
+    "installer", "installieren", "インストール", "설치", "установить", "تثبيت", "نصب", "yükle", "cài đặt",
+)
+
+private fun installRequest(verb: Verb?, args: JsonObject, screen: ScreenSnapshot?): ConfirmationRequest? {
+    if (verb != Verb.Tap || screen == null || screen.web != null) return null
+    val pkg = screen.packageName ?: return null
+    if (pkg !in APP_STORES && !pkg.endsWith(".packageinstaller")) return null
+    val button = ClassifiedRisk.target(verb, args, screen)?.name?.trim() ?: return null
+    if (button.lowercase() !in INSTALL_LABELS) return null
+    return ConfirmationRequest(IrrevAction.other, button, button, null, pkg)
+}
 
 /** 一次动作执行前的审批结论。 */
 sealed interface Decision {
@@ -91,6 +106,20 @@ class ConfirmDecision(
         val seen = aim.seen
         val hit = IrreversibleDetector.classify(target, checked, snap, fresh)
         val risk = risks.assess(verb, hit) { fresh ?: snap }
+        // 可能已在商店内，或由别的应用跳入商店。允许打开商店不等于允许点安装。
+        val requested = installRequest(verb, checked, snap)
+        val current = if (verb == Verb.Tap) installRequest(verb, aim.portArgs(), fresh) else null
+        val install = requested ?: current
+        if (install != null && !risk.payment) {
+            // 授权等待期间页面可能换到了另一个应用。只允许原页、原按钮、单次点击。
+            if (requested != current || !aim.samePage(fresh)) {
+                if (confirmations?.granted == install) confirmations.permitsExactly(install, origin.step)
+                return Decision.Mismatch(Irreversible(install.action, install.content),
+                    "The store page changed. Read it again before asking for permission to install.")
+            }
+            val ask = Risk(ActionRisk.Irreversible, ask = install, singleUse = true)
+            return approve(tool, checked, origin, null, ask, fresh, null, null) ?: Decision.Clear
+        }
         outwardSite = outward(hit, fresh ?: snap)
         approve(tool, checked, origin, hit, risk, fresh ?: snap, typing, seen)?.let { return it }
         if (hit != null || !IrreversibleDetector.unresolved(target, checked, snap, fresh)) return Decision.Clear

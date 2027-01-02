@@ -97,8 +97,10 @@ object ModelAccessErrors {
     internal fun detail(body: String): String = clip(said(body) ?: body)
 
     /** 诊断和工具声明排错用的较长原话(上限 600 字,避免长 400 报文在 160 字处把 tool 下标截断)。 */
-    internal fun diagnosticDetail(body: String): String =
-        (said(body) ?: body).trim().let { if (it.length <= DIAGNOSTIC_DETAIL_MAX) it else it.takeWhole(DIAGNOSTIC_DETAIL_MAX).trimEnd() + "…" }
+    internal fun diagnosticDetail(body: String): String {
+        val text = (said(body, diagnostic = true) ?: body).trim()
+        return if (text.length <= DIAGNOSTIC_DETAIL_MAX) text else text.takeWhole(DIAGNOSTIC_DETAIL_MAX - 1).trimEnd() + "…"
+    }
 
     /** 同 [detail],但只要 JSON 里的原话:不是 JSON 的(地址不对时反向代理回的 HTML 页、空内容)为空。 */
     internal fun jsonDetail(body: String): String = said(body)?.let(::clip).orEmpty()
@@ -108,14 +110,25 @@ object ModelAccessErrors {
         text.trim().let { if (it.length <= DETAIL_MAX) it else it.takeWhole(DETAIL_MAX).trimEnd() + "…" }
 
     /** JSON 对象(有的服务回数组,取第一个)里的 `error.message`、`error`(是字符串时)、`message`、`msg`、`detail`;都没有为 null。 */
-    private fun said(body: String): String? {
+    private val toolParameter = Regex("""tools(?:\[\d+]|\.\d+)\.(?:function\.parameters|input_schema|parameters)""")
+
+    private fun said(body: String, diagnostic: Boolean = false): String? {
         val parsed = runCatching { json.parseToJsonElement(body) }.getOrNull()
         val root = parsed as? JsonObject ?: (parsed as? JsonArray)?.firstOrNull() as? JsonObject
         val err = root?.get("error")
         val errorsArray = (root?.get("errors") as? JsonArray)?.firstOrNull() as? JsonObject
-        return (err as? JsonObject)?.str("message") ?: (err as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+        val message = (err as? JsonObject)?.str("message") ?: (err as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
             ?: errorsArray?.str("message")
             ?: root?.str("message") ?: root?.str("msg") ?: root?.str("detail")
+        if (diagnostic && err is JsonObject) {
+            // Only retain a recognized schema path. Other provider fields may contain request data.
+            val path = err.str("param")?.takeIf { toolParameter.matches(it) }
+            if (path != null) {
+                val code = if (err.str("code") == "invalid_function_parameters") "invalid_function_parameters " else ""
+                return "$code$path ${message.orEmpty()}"
+            }
+        }
+        return message
     }
 
 

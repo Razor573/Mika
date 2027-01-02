@@ -55,6 +55,7 @@ internal object AudioGenerate : AgentTool {
         val cap = ctx[AudioCapability.KEY] ?: return fail("audio_unavailable", "No voice model is configured.")
         val port = cap.port ?: return fail("audio_unavailable", "No voice model is configured.")
         val text = a.str("text", max = port.capabilities.maxChars)!!.trim()
+        val name = a.str("name", max = 120)
         val format = (a.str("format") ?: "wav").lowercase()
         if (format !in port.capabilities.formats) throw ArgError("format", "this voice model does not produce $format")
         val speed = a.number("speed")?.let { if (it in 0.25..4.0) it.toFloat() else throw ArgError("speed", "must be between 0.25 and 4.0") }
@@ -66,7 +67,7 @@ internal object AudioGenerate : AgentTool {
             return failure(e)
         }
         val stored = try {
-            port.store(response, a.str("name", max = 120), text)
+            port.store(response, name, text)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

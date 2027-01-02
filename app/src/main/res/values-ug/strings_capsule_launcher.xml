@@ -29,7 +29,7 @@
     <string name="capsule_entries_status_detail">ۋەزىپە داۋاملىشىۋاتقاندا ياكى ئەمدىلا تاماملانغاندا، ئەڭ ئۈستىدە كۆرۈنىدۇ</string>
     <string name="capsule_entries_hide_detail">ھەمىشە ئەڭ ئاستىدا تۇرىدۇ</string>
     <string name="capsule_entries_auto_foot">بۇ ئىككىسىنى مۇكا ئەھۋالغا قاراپ ئورۇنلاشتۇرىدۇ، ئالماشتۇرغىلىمۇ، ئۆچۈرگىلىمۇ بولمايدۇ.</string>
-    <string name="capsule_entries_fixed">مۇقىم تۆت دانە</string>
+    <string name="capsule_entries_fixed">تېزلەتمىلەر (1–4)</string>
     <string name="capsule_entries_fixed_foot">بىر قۇرنى چېكىپ باشقا كىرىش ئېغىزىغا ئالماشتۇرۇڭ؛ تۇتقۇچنى بېسىپ تۇرۇپ ئۈستى-ئاستىغا سۆرەپ، تەرتىپنى تەڭشەڭ.</string>
     <string name="capsule_entries_swap">«%1$s» نى بۇنىڭغا ئالماشتۇرۇش</string>
     <string name="capsule_entries_deleted">ئۆچۈرۈلگەن دائىم ئىشلىتىلىدىغان ۋەزىپە</string>

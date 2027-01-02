@@ -22,6 +22,7 @@ sealed interface SpeechEngineSpec {
     data class Vendor(val model: String) : SpeechEngineSpec
     /** 本机离线识别,用已安装的语音包 [packId]。 */
     data class OnDevice(val packId: String) : SpeechEngineSpec
+    data object Dictation : SpeechEngineSpec
     data class Unavailable(val why: Why) : SpeechEngineSpec
     /**
      * [SystemNoResponse]:手机自带识别系统说有,但请求发过去一直没有回应(已记下,用户重新选它时清掉)。

@@ -1,5 +1,7 @@
 package com.wangzan101.mika.chat.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.platform.testTag
 import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.ui.components.DirectionalIcon
 import android.content.Context
@@ -12,10 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -87,25 +86,30 @@ internal fun NeedStatusCard(status: ExchangeStatus, stage: Takeover.Stage, ops: 
             val text = if (handedOver) stringResource(R.string.takeover_handed_over_hint) else status.message
             // 付款的商品、金额、地址单独成行:这张卡片就是付款前的确认
             val body = listOfNotNull(text, StatusCopy.paymentLines(status.item, status.amount, status.address)).joinToString("\n")
-            NeedCard(heading, body, footer = { TextLink(stringResource(R.string.action_cancel_task), ops.cancel) }) {
+            NeedCard(heading, body, footer = if (LocalNeedInline.current) null else ({ TextLink(stringResource(R.string.action_cancel_task), ops.cancel) })) {
                 if (handedOver) {
-                    CardButton(stringResource(R.string.action_finished_myself), onClick = ops.finishedMyself)
                     CardButton(stringResource(R.string.action_hand_back), primary = true, onClick = ops.handBack)
+                    CardButton(stringResource(R.string.action_finished_myself), onClick = ops.finishedMyself)
                 } else {
-                    CardButton(stringResource(R.string.action_skip), onClick = ops.skip)
                     CardButton(stringResource(R.string.action_take_over), primary = true, onClick = ops.takeOver)
+                    CardButton(stringResource(R.string.action_skip), onClick = ops.skip)
                 }
             }
         }
         // 花钱的操作每次只同意这一次;其余([ExchangeStatus.NeedsConfirmation.taskWide])还能这次任务内同类都同意
-        is ExchangeStatus.NeedsConfirmation -> NeedCard(status.title, status.body + "\n" + ConfirmationCopy.NOTE) {
-            CardButton(stringResource(R.string.chat_refuse), onClick = { ops.decline(status.key) })
-            if (status.taskWide) CardButton(stringResource(R.string.confirm_allow_task), onClick = { ops.approveForTask(status.key) })
-            CardButton(stringResource(R.string.chat_allow_once), primary = true, onClick = { ops.approve(status.key) })
+        is ExchangeStatus.NeedsConfirmation -> {
+            val scope = if (status.taskWide) stringResource(R.string.confirm_task_scope) else ConfirmationCopy.NOTE
+            NeedCard(status.title, status.body, options = {
+                Text(scope, style = MikaType.Caption, color = MikaTheme.colors.ink2)
+            }) {
+                CardButton(stringResource(R.string.chat_allow_once), primary = true, onClick = { ops.approve(status.key) })
+                if (status.taskWide) CardButton(stringResource(R.string.confirm_allow_task), onClick = { ops.approveForTask(status.key) })
+                CardButton(stringResource(R.string.chat_refuse), onClick = { ops.decline(status.key) })
+            }
         }
-        is ExchangeStatus.Paused -> NeedCard(title ?: stringResource(if (status.resumable) R.string.chat_paused else R.string.chat_waiting_for_you), status.why) {
-            CardButton(stringResource(R.string.action_cancel_task), onClick = ops.cancel)
+        is ExchangeStatus.Paused -> NeedCard(if (LocalNeedInline.current) "" else title ?: stringResource(if (status.resumable || !status.needsYou) R.string.chat_paused else R.string.chat_waiting_for_you), status.why) {
             if (status.resumable) CardButton(stringResource(R.string.chat_continue), primary = true, onClick = ops.resume)
+            if (!LocalNeedInline.current) CardButton(stringResource(R.string.action_cancel_task), onClick = ops.cancel)
         }
         else -> Unit
     }
@@ -153,14 +157,7 @@ internal fun TurnReply(
     Box(Modifier.padding(bottom = ReplyGap)) {
         AnswerArea(key, text, Modifier.answerSurface()) {
             Column {
-                (status as? ExchangeStatus.Done)?.unverifiedLine?.let { line ->
-                    Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(18.dp).background(MikaTheme.colors.warnSoft, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(MikaIcons.Exclaim, null, Modifier.size(11.dp), tint = MikaTheme.colors.warn)
-                        }
-                        Text(line, style = MikaType.Caption, fontWeight = FontWeight.SemiBold, color = MikaTheme.colors.ink2)
-                    }
-                }
+                VerificationNotice(status)
                 MarkdownText(text, AnswerText.copy(color = MikaTheme.colors.ink))
                 OutputRefs(text, conversationId) { item ->
                     val id = conversationId ?: return@OutputRefs
@@ -171,22 +168,38 @@ internal fun TurnReply(
     }
 }
 
+/** 直接执行和前台汇报共用同一条核验提示，和正文分开，避免随正文一起复制。 */
+@Composable
+internal fun VerificationNotice(status: ExchangeStatus) {
+    val line = (status as? ExchangeStatus.Done)?.unverifiedLine ?: return
+    val c = MikaTheme.colors
+    Row(
+        Modifier.padding(bottom = 8.dp).background(c.warnSoft, MikaShapes.Chip).padding(10.dp).testTag("verification-notice"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(MikaIcons.Exclaim, null, Modifier.size(16.dp), tint = c.warn)
+        Text(line, style = MikaType.Caption, fontWeight = FontWeight.SemiBold, color = c.warn)
+    }
+}
+
 /** 这一轮生成的音频:名字/稿子开头、时长、播放/停止;点整张卡播放,再点停止。 */
 @Composable
 internal fun GeneratedAudioCards(audios: List<com.wangzan101.mika.core.agent.GeneratedAudio>, vm: ChatViewModel, owner: String? = null) {
     val playback by vm.voice.collectAsState()
-    val playing = playback is VoicePlayback.Playing || playback is VoicePlayback.Loading
+    val active by vm.playingFile.collectAsState()
     val c = MikaTheme.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         audios.forEach { a ->
+            val playing = active == ((owner ?: vm.ui.value.conversationId) to a.path) &&
+                (playback is VoicePlayback.Playing || playback is VoicePlayback.Loading)
             Row(
-                Modifier.fillMaxWidth().cardSurface(c, MikaShapes.Card).clip(MikaShapes.Card)
+                Modifier.fillMaxWidth().background(c.surface, MikaShapes.Card).border(1.dp, c.hair, MikaShapes.Card).clip(MikaShapes.Card)
                     .clickable(role = Role.Button) { if (playing) vm.stopSpeaking() else vm.playAudio(a.path, owner) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(Modifier.size(36.dp).background(c.neutralSoft, FileTileShape), contentAlignment = Alignment.Center) {
-                    Icon(MikaIcons.Sound, null, Modifier.size(20.dp), tint = c.ink)
+                    Icon(if (playing) MikaIcons.Stop else MikaIcons.Sound, null, Modifier.size(20.dp), tint = c.ink)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -214,7 +227,7 @@ internal fun GeneratedVideoCards(videos: List<com.wangzan101.mika.core.agent.Gen
         videos.forEach { v ->
             val poster by produceState<android.graphics.Bitmap?>(null, v.path, owner) { value = vm.loadVideoPoster(v.path, owner) }
             Row(
-                Modifier.fillMaxWidth().cardSurface(c, MikaShapes.Card).clip(MikaShapes.Card)
+                Modifier.fillMaxWidth().background(c.surface, MikaShapes.Card).border(1.dp, c.hair, MikaShapes.Card).clip(MikaShapes.Card)
                     .clickable(role = Role.Button) { vm.playVideo(v.path, owner) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -252,55 +265,42 @@ private fun secondsLabel(ms: Long): String {
     return "%d:%02d".format(total / 60, total % 60)
 }
 
-/** 终态后旧现场已经释放:两个按钮都开新运行,区别只是是否沿用摘要里的已确认进度。 */
-
-/** 为 true 时 [NeedCard] 画在任务卡里面:不再自带白卡,改成一块浅橙底([deskTaskCards] 里那件事自己在问)。 */
+/** 嵌入任务时复用任务卡的边框和内边距。 */
 internal val LocalNeedInline = androidx.compose.runtime.staticCompositionLocalOf { false }
 
-/**
- * 「需要你」卡片(要你处理、提问、确认、暂停、锁屏、被拦下):白卡,标题前一个橙色圆点,下面说明;
- * [options] 是一列可点的答案;按钮并排,次要的在左(浅色)、主要的在右(蓝色);[footer] 在最下面。
- */
+/** 主操作优先，长选项和授权范围按整行排版，文字允许换行。 */
 @Composable
 internal fun NeedCard(
     title: String,
     body: String,
     footer: (@Composable () -> Unit)? = null,
     options: (@Composable () -> Unit)? = null,
-    buttons: (@Composable RowScope.() -> Unit)? = null,
+    buttons: (@Composable () -> Unit)? = null,
 ) {
     val c = MikaTheme.colors
     val inline = LocalNeedInline.current
     val container: @Composable (@Composable () -> Unit) -> Unit = { body ->
-        if (inline) Box(Modifier.fillMaxWidth().background(c.warnSoft, MikaShapes.Tile)) { body() }
-        else MikaCard(Modifier.padding(top = 8.dp, bottom = 12.dp)) { body() }
+        if (inline) body() else MikaCard(Modifier.padding(top = 8.dp, bottom = 12.dp)) { body() }
     }
     container {
-        Column(Modifier.padding(horizontal = if (inline) 12.dp else 16.dp, vertical = if (inline) 12.dp else 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(8.dp).background(c.warnSolid, CircleShape))
-                Text(title, style = NeedTitle, color = c.ink)
-            }
-            Text(body, Modifier.padding(top = 6.dp), style = CardBody, color = c.ink2)
-            if (options != null) {
-                Column(Modifier.padding(top = 14.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { options() }
-            }
-            if (buttons != null) {
-                Row(
-                    Modifier.padding(top = 14.dp).fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) { buttons() }
-            }
+        Column(
+            if (inline) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (title.isNotBlank()) Text(title, style = if (inline) MikaType.Caption else NeedTitle, color = c.warn, fontWeight = FontWeight.SemiBold)
+            if (body.isNotBlank() && body != title) Text(body, style = CardBody, color = c.ink)
+            options?.invoke()
+            buttons?.invoke()
             footer?.let { Box(Modifier.padding(top = 10.dp).fillMaxWidth(), contentAlignment = Alignment.Center) { it() } }
         }
     }
 }
 
 @Composable
-internal fun RowScope.CardButton(text: String, primary: Boolean = false, onClick: () -> Unit) {
+internal fun CardButton(text: String, primary: Boolean = false, onClick: () -> Unit) {
     MikaButton(
-        text, onClick, Modifier.weight(1f).fillMaxHeight(),
-        kind = if (primary) ButtonKind.Primary else ButtonKind.Tonal, size = ButtonSize.Medium, maxLines = 2,
+        text, onClick, Modifier.fillMaxWidth(),
+        kind = if (primary) ButtonKind.Primary else ButtonKind.Tonal, size = ButtonSize.Medium, maxLines = Int.MAX_VALUE,
     )
 }
 
@@ -317,7 +317,7 @@ internal fun FileCards(files: List<SharedFile>) {
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (f in files) {
             Row(
-                Modifier.fillMaxWidth().cardSurface(c, MikaShapes.Card).clip(MikaShapes.Card)
+                Modifier.fillMaxWidth().background(c.surface, MikaShapes.Card).border(1.dp, c.hair, MikaShapes.Card).clip(MikaShapes.Card)
                     .clickable(onClickLabel = stringResource(R.string.chat_open), role = Role.Button) { openShared(context, f) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -327,7 +327,12 @@ internal fun FileCards(files: List<SharedFile>) {
                     Icon(MikaIcons.Doc, null, Modifier.size(20.dp), tint = c.ink)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(f.name, style = FileName, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val ext = f.name.substringAfterLast('.', "").takeIf { it.length in 1..8 && it.all(Char::isLetterOrDigit) }
+                    Row {
+                        Text(if (ext == null) f.name else f.name.dropLast(ext.length + 1), Modifier.weight(1f, fill = false),
+                            style = FileName, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (ext != null) Text(".$ext", style = FileName, color = c.ink, maxLines = 1)
+                    }
                     Text(
                         // 放在对话里的(没存到手机)只写大小
                         listOf(ChatViewModel.sizeLabel(f.size), f.savedAs.substringBeforeLast('/', "")).filter { it.isNotEmpty() }.joinToString(" · "),

@@ -30,17 +30,18 @@ import kotlinx.serialization.json.put
 internal suspend fun AgentLoop.batch(
     first: Part.ToolCall, calls: ReplyCalls, history: MutableList<Message>, specs: List<ToolSpec>, guards: OperationGuards,
     executor: ActionExecutor, track: StepTrack, eachLoop: EachLoopDetector, step: Int, note: String, tool: String?, reason: String?, narration: String?,
-    recordReply: (String?) -> Unit, app: (Place) -> Unit, steerWaiting: () -> Boolean,
+    todos: List<TaskTodo>, recordReply: (String?) -> Unit, app: (Place) -> Unit, steerWaiting: () -> Boolean,
     noteVerdicts: (BatchStep, ToolExecution?, List<GuardVerdict>) -> String?,
 ): TaskState? {
     // 一批打断了逐条干活的连击(这正是提醒想要的方向):连着次数清零重算
     eachLoop.reset()
     // 收着的组里的工具也能放进批里(和单步一样照常执行、展开它那一组)
-    val (parsed, problem) = BatchRunner.parse(first.argsJson, tools.definitions().map { it.name }.toSet(), tools.batchable())
+    val allowed = allowedBatchTools(tools.batchable(), caller::isToolExcluded)
+    val (parsed, problem) = BatchRunner.parse(first.argsJson, tools.definitions().map { it.name }.toSet(), allowed)
     // 一批只在一块屏上做:混了两块屏的整批不做
     val mixed = parsed?.let { BatchRunner.mixedSurface(it, tools::surfaceOf) }
     val steps = parsed.takeIf { mixed == null }
-    val running = TaskState.Running(step, note, tool, steps?.let { RunProgress.Batch(it.size) }, reason, narration)
+    val running = TaskState.Running(step, note, tool, steps?.let { RunProgress.Batch(it.size) }, reason, narration, todos = todos)
     if (steps != null) _state.value = running
     val started = now()
     var runner: BatchRunner? = null

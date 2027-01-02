@@ -59,7 +59,9 @@ class DeskNotifier(
         val outcome = rowText(report)
         if (outcome != null) withContext(Dispatchers.IO) {
             val output = taskOutput(conversations, event.taskId)
+            val result = event as? DeskEvent.Succeeded
             conversations.append(conversationId, Turn(userText = "", outcome = outcome, status = STATUS,
+                verified = result?.verified, note = result?.note, unconfirmed = result?.unconfirmed.orEmpty(),
                 runId = DeskTurn.RUN_PREFIX + UUID.randomUUID(), deskTasks = listOf(event.taskId), miniapps = output.miniapps,
                 photos = output.photos, videos = output.videos, audios = output.audios), output.files)
         }

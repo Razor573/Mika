@@ -42,11 +42,11 @@ internal class ScreenOffFocus(private val shell: ShellService) {
     private val main = Handler(Looper.getMainLooper())
     private val active = mutableSetOf<Int>()
     private var focus: AutoCloseable? = null
-    /** 上次处理时主屏亮没亮;只在变了时再处理,临时屏开不出来也不会反复试。 */
+    private val attempts = FocusAttempts()
     private var mainOn = true
     private val poll = object : Runnable {
         override fun run() {
-            if (shell.mainScreen.on != mainOn) update()
+            if (shell.mainScreen.on != mainOn || (!mainOn && focus == null && attempts.canTry)) update()
             if (active.isNotEmpty()) main.postDelayed(this, POLL_MS)
         }
     }
@@ -65,10 +65,11 @@ internal class ScreenOffFocus(private val shell: ShellService) {
     private fun update() {
         mainOn = shell.mainScreen.on
         if (active.isEmpty() || mainOn) {
+            attempts.reset()
             val old = focus
             focus = null
             old?.close()
-        } else if (focus == null) {
+        } else if (focus == null && attempts.take()) {
             // 不支持额外虚拟屏时仍然保留原任务屏,由实际读屏结果判断兼容性。
             focus = runCatching { open() }
                 .onFailure { MikaLog.w(ShellService.TAG, "screen-off focus unavailable", it) }.getOrNull()
@@ -105,4 +106,18 @@ internal class ScreenOffFocus(private val shell: ShellService) {
         @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         fun needed(sdk: Int): Boolean = sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
     }
+}
+
+/** 熄屏过渡中系统可能暂时拒绝建屏或启动。下次轮询只补一次,直至亮屏或任务屏全部关闭。 */
+internal class FocusAttempts {
+    private var remaining = 2
+    val canTry get() = remaining > 0
+
+    fun take(): Boolean {
+        if (!canTry) return false
+        remaining--
+        return true
+    }
+
+    fun reset() { remaining = 2 }
 }

@@ -19,11 +19,9 @@
     <string name="desk_need_answer">Cevabın gerekiyor · %1$s</string>
     <string name="desk_need_takeover">Devral · %1$s</string>
     <string name="desk_need_handle">Sana ihtiyaç var · %1$s</string>
-    <string name="desk_need_choose_foot">Hiçbiri değil mi? Aşağıya yaz ya da basılı tutup konuş.</string>
     <string name="desk_need_answer_foot">Aşağıya yaz ya da basılı tutup konuş.</string>
     <string name="desk_need_takeover_foot">Ekranda bitirdiğinde ben devam ederim.</string>
     <string name="desk_need_stop">Bu görevi durdur</string>
-    <string name="desk_tray_stop">Durdur</string>
     <string name="chat_menu_tasks">Bu sohbetteki görevler</string>
     <string name="desk_tasks_empty">Bu sohbette henüz görev verilmedi.</string>
     <string name="desk_card_earlier">%1$d önceki adım</string>
@@ -31,4 +29,13 @@
     <string name="desk_pill_many">%1$d devam ediyor</string>
     <string name="desk_pill_waiting">· %1$d sizi bekliyor</string>
     <string name="desk_card_preparing">Hazırlanıyor</string>
+    <string name="confirm_task_scope">Yalnızca bu görevde, aynı uygulamada aynı hedefe yönelik aynı işleme izin verilir.</string>
+    <string name="desk_cancel_queue">Sıradaki görevi iptal et</string>
+    <string name="desk_type_answer">Yanıt yaz</string>
+    <string name="desk_answering">Yanıtlanan · %1$s</string>
+    <string name="desk_switch_question">Soruyu değiştir</string>
+    <string name="desk_question_closed">Bu soru artık geçerli değil. Yanıt gönderilmedi.</string>
+    <string name="desk_stop_all">Tümünü durdur</string>
+    <string name="desk_stop_all_prompt">Bu sohbetteki tüm görevler ve yanıt oluşturma durdurulsun mu?</string>
+    <string name="desk_pending_questions">Yanıt bekleyen sorular</string>
 </resources>

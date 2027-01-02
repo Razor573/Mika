@@ -24,6 +24,7 @@ import com.wangzan101.mika.core.screen.uistate.session
  * 落到付款页时让模型交给用户,页面上的操作照常过关卡。
  */
 internal object OpenLink : PhoneTool {
+    override fun approvalRisk(args: JsonObject) = storeApproval(args)
     override val verb = Verb.OpenLink
     override val batchable = true
     override val routable = true

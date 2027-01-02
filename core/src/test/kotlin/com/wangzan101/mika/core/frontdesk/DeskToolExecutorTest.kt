@@ -157,6 +157,18 @@ class DeskToolExecutorTest {
     }
 
     @Test
+    fun externalAnswersCannotApproveAnOwnerSettingChange() = runBlocking {
+        dispatch()
+        val external = com.wangzan101.mika.core.run.RunProvenance(com.wangzan101.mika.core.run.RunOrigin.Mcp)
+        val input = args("task_id" to "t1", "words" to "确认")
+        port.states["t1"] = MutableStateFlow(TaskState.WaitingInput("change", ownerOnly = true))
+        assertEquals("owner_required", executor().execute(DeskTools.ANSWER, input, external).str("status"))
+        assertTrue(port.answered.isEmpty())
+        port.states.getValue("t1").value = TaskState.WaitingInput("ordinary question", listOf("Confirm", "Cancel"))
+        assertEquals("ok", executor().execute(DeskTools.ANSWER, input, external).str("status"))
+    }
+
+    @Test
     fun answerAndAddRequireVerifiedWords() {
         dispatch()
         said = { null }
@@ -446,5 +458,108 @@ class DeskToolExecutorTest {
         }
         assertEquals(1, port.dispatched.size)
         assertTrue(port.steered.isEmpty() && port.answered.isEmpty() && port.cancelled.isEmpty() && port.withFiles.isEmpty())
+    }
+
+    @Test fun retryRequiresLaterRoundOfSameTurn() = runBlocking {
+        val desk = executor()
+        desk.execute(DeskTools.DISPATCH, args("words" to "查一下包裹到哪了"))
+        port.states.getValue("t1").value = TaskState.WaitingInput("请提供运单号")
+        val input = args("words" to "明天早上叫我起床")
+        suspend fun send(turn: DeskToolExecutor.DispatchTurn) =
+            desk.execute(DeskTools.DISPATCH, input, com.wangzan101.mika.core.run.RunProvenance(), turn).str("status")
+        val first = DeskToolExecutor.DispatchTurn()
+        assertEquals("waiting_for_answer", send(first))
+        assertEquals("waiting_for_answer", send(first))
+        val second = DeskToolExecutor.DispatchTurn()
+        assertEquals("waiting_for_answer", send(second))
+        assertEquals(1, port.dispatched.size)
+        second.nextRound()
+        assertEquals("started", send(second))
+        assertEquals(2, port.dispatched.size)
+    }
+
+    /** 有任务在等用户回答时派新任务(#1675):先退回问是不是回答,什么也不派;前台认定无关、同一句再派才放行。 */
+    @Test
+    fun dispatchWhileAQuestionWaitsIsCheckedOnceBeforeStartingNewWork() {
+        // 和 app 里一样,一条对话一直用同一个执行器
+        val desk = executor()
+        fun dispatch(words: String) = runBlocking { desk.execute(DeskTools.DISPATCH, args("words" to words, "title" to "新任务")) }
+        dispatch("查一下包裹到哪了")
+        port.states.getValue("t1").value = TaskState.WaitingInput("请提供运单号")
+        val held = dispatch("去二手 App 里找找")
+        assertEquals("waiting_for_answer", held.str("status"))
+        assertEquals("t1", held.str("task_id"))
+        assertEquals("请提供运单号", held.str("question"))
+        assertEquals(1, port.dispatched.size)
+
+        run(DeskTools.ANSWER, "task_id" to "t1", "words" to "去二手 App 里找找")
+        assertEquals(listOf("t1" to "去二手 App 里找找"), port.answered)
+
+        assertEquals("waiting_for_answer", dispatch("明天早上叫我起床").str("status"))
+        assertEquals("started", dispatch("明天早上叫我起床").str("status"))
+        assertEquals(2, port.dispatched.size)
+    }
+
+    @Test
+    fun addingAClueToAWaitingTaskPromptsAnAnswerWithoutDeferringOrAnsweringForTheOwner() = runBlocking {
+        val desk = executor()
+        dispatch("查一下包裹到哪了")
+        val state = port.states.getValue("t1")
+        state.value = TaskState.WaitingInput("请提供运单号")
+        val input = args("task_id" to "t1", "words" to "去二手 App 里找找")
+        val hint = desk.execute(DeskTools.ADD, input)
+        assertEquals("waiting_for_answer", hint.str("status"))
+        assertEquals("t1", hint.str("task_id"))
+        assertTrue(hint.str("next").orEmpty().contains("answer_task"))
+        assertTrue(port.steered.isEmpty() && port.answered.isEmpty())
+        assertEquals("ok", desk.execute(DeskTools.ANSWER, input).str("status"))
+        assertEquals(listOf("t1" to "去二手 App 里找找"), port.answered)
+        state.value = TaskState.WaitingInput("private setting", ownerOnly = true)
+        val denied = desk.execute(DeskTools.ADD, input)
+        assertEquals("owner_required", denied.str("status"))
+        assertFalse(denied.containsKey("question"))
+        assertEquals(1, port.dispatched.size)
+        assertEquals(1, port.answered.size)
+        assertTrue(port.steered.isEmpty())
+    }
+
+    @Test
+    fun theSameWordsMustBeCheckedAgainForANewQuestion() = runBlocking {
+        val desk = executor()
+        dispatch("预订会议室")
+        val state = port.states.getValue("t1")
+        val input = args("words" to "用默认的", "title" to "预订")
+        state.value = TaskState.WaitingInput("选哪个会议室？")
+        assertEquals("waiting_for_answer", desk.execute(DeskTools.DISPATCH, input).str("status"))
+        val answer = desk.execute(DeskTools.ANSWER, args("task_id" to "t1", "words" to "用默认的"))
+        assertEquals("ok", answer.str("status"))
+        state.value = TaskState.Running(1, "")
+        state.value = TaskState.WaitingInput("选哪个时间段？")
+        val next = desk.execute(DeskTools.DISPATCH, input)
+        assertEquals("waiting_for_answer", next.str("status"))
+        assertEquals("选哪个时间段？", next.str("question"))
+        // 新的一次提问即使字面完全相同，也不能沿用前一次的放行记录。
+        state.value = TaskState.Running(2, "")
+        state.value = TaskState.WaitingInput("选哪个时间段？")
+        assertEquals("waiting_for_answer", desk.execute(DeskTools.DISPATCH, input).str("status"))
+        assertEquals(1, port.dispatched.size)
+        assertEquals("started", desk.execute(DeskTools.DISPATCH, input).str("status"))
+    }
+
+    @Test
+    fun dispatchDoesNotRepeatOwnerOnlyPrompts() {
+        dispatch("查一下包裹到哪了")
+        port.states.getValue("t1").value = TaskState.WaitingInput("private setting", ownerOnly = true)
+        val result = dispatch("明天早上叫我起床")
+        assertEquals("started", result.str("status"))
+        assertFalse(result.containsKey("question"))
+    }
+
+    /** 在跑的、等确认的任务都不是在等一句回答:照常派。 */
+    @Test
+    fun dispatchIsNotHeldWhenNoQuestionWaits() {
+        dispatch("查一下包裹到哪了")
+        port.states.getValue("t1").value = TaskState.Running(1, "")
+        assertEquals("started", dispatch("明天早上叫我起床").str("status"))
     }
 }

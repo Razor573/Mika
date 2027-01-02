@@ -13,6 +13,7 @@ import com.wangzan101.mika.core.learn.memory.UserUtterances
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.ToolSpec
 import com.wangzan101.mika.core.prompt.Feedback
+import com.wangzan101.mika.core.prompt.Prompts
 import com.wangzan101.mika.core.safety.gate.GateTarget
 import com.wangzan101.mika.core.run.SKIPPED_FOR_NEW_MESSAGE
 import com.wangzan101.mika.core.run.waitOrSteer
@@ -157,7 +158,25 @@ class ToolDispatcher internal constructor(
         val openScreens = capabilities.filter { it.family != null && (open == null || it.id in open) }
             .count { c -> offered.any { n -> ctx.tools[n]?.capability == c.id } }
         val env = PromptEnv(offered, inlineScreen, screens, open, openScreens)
-        return sections.flatMap { it.sections(env) }
+        val base = sections.flatMap { it.sections(env) }
+        // 只提示容易成批的检索,避免把整张工具表再写一遍,也不增加普通聊天的开销。
+        val reads = parallelReadsOffered(specs).filter {
+            when (verb(it)) {
+                Verb.WebSearch, Verb.WebFetch, Verb.ReadFile, Verb.SearchFiles, Verb.ListFiles -> true
+                else -> false
+            }
+        }
+        if (reads.isEmpty()) return base
+        return base + Prompts.fill(Prompts.capability("parallel-reads"), mapOf("reads" to reads.joinToString(", ")))
+    }
+
+    /**
+     * 开局的应用、浏览器入口也有 surface,但它们不代表整套屏幕操作已经展开。
+     * 一旦出现非入口屏幕工具,仍请求每轮只给一个调用。执行时还会按实际参数和审批逐个复查。
+     */
+    internal fun parallelReadsOffered(specs: List<ToolSpec>): List<String> {
+        if (specs.any { surfaceOf(it.name) != null && registry.declared(it.name)?.entry == null }) return emptyList()
+        return specs.map { it.name }.filter { parallelSafe(it) }
     }
 
     /** 不动屏幕的工具的守卫(本任务一份);没有为 null。 */

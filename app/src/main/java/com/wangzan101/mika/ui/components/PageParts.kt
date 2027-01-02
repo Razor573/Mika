@@ -1,5 +1,7 @@
 package com.wangzan101.mika.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.wangzan101.mika.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -76,7 +78,7 @@ fun RowActions(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 }
 
 /**
- * 搜索框:浅填充底、圆角 14、高 40,左边放大镜。给了 [onSubmit] 时键盘上是「前往」,按下交给它。
+ * 搜索框:浅填充底、圆角 14、最小高度 46,左边放大镜。给了 [onSubmit] 时键盘上是「前往」,按下交给它。
  * 给了 [onClear] 时,有字就在右边放一个清除按钮([clearTag] 是它的测试标签)。
  */
 @Composable
@@ -91,7 +93,7 @@ fun SearchField(
 ) {
     val c = MikaTheme.colors
     Row(
-        Modifier.fillMaxWidth().height(40.dp).keepsKeyboard().background(if (LocalPlainList.current) c.surface else c.fill, MikaShapes.Button).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).keepsKeyboard().background(if (LocalPlainList.current) c.surface else c.fill, MikaShapes.Button).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -106,7 +108,6 @@ fun SearchField(
             )
         }
         if (onClear != null && value.isNotEmpty()) {
-            // IconButton keeps the 48dp touch target even though the field itself is only 40dp tall.
             IconButton(onClick = onClear, modifier = if (clearTag != null) Modifier.testTag(clearTag) else Modifier) {
                 Icon(MikaIcons.Close, stringResource(R.string.clear), Modifier.size(18.dp), tint = c.ink3)
             }
@@ -119,8 +120,14 @@ fun SearchField(
  * 还在读的时候用 [LoadingNote],读失败用 [ErrorNote];三者位置、边距一致,换来换去页面不跳。
  */
 @Composable
-fun EmptyNote(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.noteBox(), style = MikaType.Body, color = MikaTheme.colors.ink3, textAlign = TextAlign.Center)
+fun EmptyNote(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    val c = MikaTheme.colors
+    Column(modifier.noteBox(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(56.dp).background(c.fill, MikaShapes.Card).padding(15.dp), tint = c.ink2)
+        }
+        Text(text, style = MikaType.Body, color = c.ink2, textAlign = TextAlign.Center)
+    }
 }
 
 /** 加载中:转圈加一句说明(默认「正在加载…」),和 [EmptyNote] 同一位置,读完换成空状态或内容不跳动。 */

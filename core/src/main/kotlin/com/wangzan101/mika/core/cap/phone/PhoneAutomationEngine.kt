@@ -120,7 +120,20 @@ internal object PhoneAutomationEngine {
         val loose = fixedLines(pages)
         val scrolled = pages.filterIndexed { i, p -> i == 0 || moved(pages[i - 1], p, loose) }
         if (scrolled.size < 2) return emptySet()
-        return fixedLines(scrolled).takeIf { it.size <= MAX_STICKY }.orEmpty()
+        val fixed = fixedLines(scrolled)
+        if (fixed.isEmpty() || fixed.size > MAX_STICKY) return emptySet()
+        // 不同消息可能刚好排在同一高度。只有始终在滚动正文上方或下方的固定行才算提示条。
+        val top = fixed.toMutableSet()
+        val bottom = fixed.toMutableSet()
+        for (page in scrolled) {
+            val body = page.filterKeys { it !in fixed }.values.flatten()
+            if (body.isEmpty()) return emptySet()
+            val first = body.min()
+            val last = body.max()
+            top.removeAll { page.getValue(it).single() >= first }
+            bottom.removeAll { page.getValue(it).single() <= last }
+        }
+        return top + bottom
     }
 
     /** 每屏都有、每屏只出现一次、每屏同一高度的文字。 */

@@ -85,6 +85,15 @@ class PhoneAutomationEngineMergeTest {
         assertEquals(emptySet<String>(), PhoneAutomationEngine.stickyLines(listOf(many + ("消息" to setOf(400)), many + ("消息" to setOf(150)))))
     }
 
+    @Test fun sameTextAtTheSameHeightBetweenDifferentRowsIsNotSticky() {
+        val p1 = mapOf("置顶" to setOf(50), "Alice" to setOf(100), "收到谢谢" to setOf(200), "9:01" to setOf(300), "底部" to setOf(400))
+        val p2 = mapOf("置顶" to setOf(50), "Bob" to setOf(100), "收到谢谢" to setOf(200), "10:02" to setOf(300), "底部" to setOf(400))
+        val sticky = PhoneAutomationEngine.stickyLines(listOf(p1, p2))
+        assertEquals(setOf("置顶", "底部"), sticky)
+        val merged = PhoneAutomationEngine.appendPage(p1.keys.toList(), p2.keys.toList(), sticky)
+        assertEquals(2, PhoneAutomationEngine.keepStickyOnce(merged, sticky).count { it == "收到谢谢" })
+    }
+
     /** 不同时间发的同文字消息不是吸附行,输出里照留。 */
     @Test fun repeatedRealMessagesAreKept() {
         val lines = listOf(banner, "好的收到", "9:01", banner, "好的收到", "10:01")

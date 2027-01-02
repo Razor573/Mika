@@ -72,6 +72,18 @@ internal class CalendarData(private val context: Context) {
         }
     }
 
+    private fun storedTimes(id: Long): EventTimes? = resolver.query(
+        ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id),
+        arrayOf(CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND, CalendarContract.Events.ALL_DAY), null, null, null,
+    )?.use { c ->
+        if (!c.moveToFirst()) null
+        else EventTimes(c.long(CalendarContract.Events.DTSTART), c.long(CalendarContract.Events.DTEND).takeIf { it > 0 }, c.long(CalendarContract.Events.ALL_DAY) == 1L)
+    }
+
+    private fun repeats(id: Long): Boolean = resolver.query(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id),
+        arrayOf(CalendarContract.Events.RRULE, CalendarContract.Events.RDATE), null, null, null)
+        ?.use { it.moveToFirst() && (!it.getString(0).isNullOrEmpty() || !it.getString(1).isNullOrEmpty()) } ?: false
+
     private fun writableCalendar(): Long? = resolver.query(CalendarContract.Calendars.CONTENT_URI,
         arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.VISIBLE),
         "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ${CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR}", null,
@@ -87,22 +99,22 @@ internal class CalendarData(private val context: Context) {
         val before = id?.let(::event)
         if (id != null && before == null) return failResult("not_found", "No event with id $id.")
         val allDay = f.s("all_day")?.toBooleanStrictOrNull()
+            ?.takeUnless { it == before?.s("all_day")?.toBooleanStrictOrNull() }
+        val start = parseTime(f.s("start"))
+        val end = parseTime(f.s("end"))
+        // 查到的某一次和整个系列是同一个 id:改时间会把每一次都挪走,不替用户做这个决定
+        if (id != null && (start != null || end != null || allDay != null) && repeats(id.toLong())) return failResult("recurring_event",
+            "This is a repeating event: its id stands for the whole series, so a new time would move every occurrence. Nothing was changed. Change the time in the calendar app, where one occurrence or the series can be chosen.")
         val values = ContentValues().apply {
             f.s("title")?.let { put(CalendarContract.Events.TITLE, it) }
             f.s("location")?.let { put(CalendarContract.Events.EVENT_LOCATION, it) }
             f.s("description")?.let { put(CalendarContract.Events.DESCRIPTION, it) }
-            val start = parseTime(f.s("start"))
-            val end = parseTime(f.s("end")) ?: start?.let { if (allDay == true) it + DAY else it + HOUR }
-            if (allDay == true) {
-                // 全天事件按 UTC 零点存
-                start?.let { put(CalendarContract.Events.DTSTART, utcMidnight(it)) }
-                end?.let { put(CalendarContract.Events.DTEND, utcMidnight(it)) }
-                put(CalendarContract.Events.EVENT_TIMEZONE, "UTC")
-            } else {
-                start?.let { put(CalendarContract.Events.DTSTART, it) }
-                end?.let { put(CalendarContract.Events.DTEND, it) }
-                if (start != null) put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
-            }
+            val times = eventTimes(start, end, allDay, id?.let { storedTimes(it.toLong()) })
+            times.start?.let { put(CalendarContract.Events.DTSTART, it) }
+            times.end?.let { put(CalendarContract.Events.DTEND, it) }
+            if (times.allDay) {
+                if (allDay == true || times.start != null || times.end != null) put(CalendarContract.Events.EVENT_TIMEZONE, "UTC")
+            } else if (times.start != null) put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
             allDay?.let { put(CalendarContract.Events.ALL_DAY, if (it) 1 else 0) }
         }
         val eventId: String
@@ -134,13 +146,7 @@ internal class CalendarData(private val context: Context) {
         return readback(before, event(id) ?: JsonNull, JsonNull)
     }
 
-    private fun utcMidnight(ms: Long): Long {
-        val local = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-        return local.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
-    }
-
     private companion object {
-        const val HOUR = 3_600_000L
-        const val DAY = 24 * HOUR
+        const val DAY = 24 * 3_600_000L
     }
 }

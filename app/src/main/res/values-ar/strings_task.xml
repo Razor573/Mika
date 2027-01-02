@@ -99,4 +99,5 @@
     <string name="task_video_queued">مهمة الفيديو في قائمة الانتظار</string>
     <string name="task_video_running">جاري إنشاء الفيديو…</string>
     <string name="skill_learned_trial">تعلّم Mika مهارة، وهي قيد التجربة الآن: %1$s</string>
+    <string name="task_todo_blocked">متعذّر</string>
 </resources>

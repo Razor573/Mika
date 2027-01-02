@@ -187,7 +187,6 @@ class WebTab(
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = false
         }
-        devtools.prepare(this, context)
         // 第三方 Cookie 关闭(裁定);后续确有站点需要再单独定
         cookieManager().setAcceptThirdPartyCookies(view, false)
         view.webViewClient = object : WebViewClient() {
@@ -371,6 +370,7 @@ class WebTab(
                 finish(false)
             }
         }
+        devtools.prepare(this, context)
     }
 
     /** 记下页面弹框;回话在主线程交给浏览器(JsResult 只能回一次)。 */

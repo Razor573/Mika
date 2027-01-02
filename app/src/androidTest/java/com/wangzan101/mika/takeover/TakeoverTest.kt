@@ -25,7 +25,11 @@ import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.shell.IMikaShell
 import com.wangzan101.mika.task.ScriptedModel
 import com.wangzan101.mika.task.TaskService
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -154,8 +158,16 @@ class TakeoverTest {
         assertTrue(result.content, "\"currentApp\":\"$SETTINGS\"" in result.content)
 
         // 回答引用刚读到的一个元素名。产品路径上回答不另请核查(见 TaskServiceTest.answerHandedOverWithoutReview),结局是原样交出的完成
-        val quote = Regex("\"name\":\"([^\"\\\\]{2,40})\"").findAll(result.content).map { it.groupValues[1].substringBefore(',') }
-            .firstOrNull { n -> n.count { it.isLetter() } >= 2 && n.none { it.isDigit() } } ?: error("no element name on screen: ${result.content}")
+        // 模型看到的可能是元素表,按每张表自己的列名取值,仍必须引用这次交回后实际读到的内容。
+        val screen = Json.parseToJsonElement(result.content).jsonObject
+        val names = screen["elements"]?.jsonArray?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.content }
+            ?: screen.getValue("elementTables").jsonArray.flatMap { table ->
+                val index = table.jsonObject.getValue("columns").jsonArray.indexOfFirst { it.jsonPrimitive.content == "name" }
+                table.jsonObject.getValue("rows").jsonArray.mapNotNull { it.jsonArray.getOrNull(index)?.jsonPrimitive?.content }
+            }
+        val quote = names.map { it.substringBefore(',') }
+            .firstOrNull { n -> n.length in 2..40 && n.count { it.isLetter() } >= 2 && n.none { it.isDigit() } }
+            ?: error("no element name on screen")
         val answer = "done,设置里有「$quote」"
         model.answer(answer)
         val end = pollUntil(15_000) { DeviceTaskState.state.value.takeIf { !it.running() } }

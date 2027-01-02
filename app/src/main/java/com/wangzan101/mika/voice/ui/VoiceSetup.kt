@@ -383,7 +383,12 @@ fun RealtimeVoiceScreen(store: ProviderStore, onBack: () -> Unit, onOpenCalls: (
     val context = LocalContext.current
     val voiceModels = remember { VoiceModelEnvironment.get(context) }
     val viewModel = rememberVoiceCatalogViewModel(voiceModels)
-    val snapshot by voiceModels.catalog.state.collectAsState()
+    val snapshot by voiceModels.catalog.editableState.collectAsState()
+    // 目录已迁移却读不出来：这一页的选和试都要先写目录，先去修复（和朗读页同一条路由）
+    if (catalogNeedsRepair(snapshot)) {
+        VoiceCatalogScreen(voiceModels, onBack)
+        return
+    }
     val providers by store.providers.collectAsState()
     val choices = voiceOptions(VoiceCapability.REALTIME, snapshot, providers)
     val selected = snapshot.selections.realtime
@@ -394,12 +399,14 @@ fun RealtimeVoiceScreen(store: ProviderStore, onBack: () -> Unit, onOpenCalls: (
         PageIntro(stringResource(R.string.realtime_lead))
         if (selected == null) {
             GroupCard {
-                ListRow(null, stringResource(R.string.realtime_empty), subtitle = stringResource(R.string.realtime_empty_note), first = true)
+                ListRow(
+                    MikaIcons.Handset, stringResource(R.string.realtime_empty),
+                    subtitle = stringResource(if (choices.isEmpty()) R.string.realtime_none_available else R.string.realtime_empty_note),
+                    first = true, onClick = onOpenServices,
+                ) { RowChevron() }
             }
         }
-        if (choices.isEmpty()) {
-            FooterNote(stringResource(R.string.realtime_none_available), Modifier.padding(top = 8.dp))
-        } else {
+        if (choices.isNotEmpty()) {
             GroupLabel(stringResource(R.string.voice_choices_label))
             VoiceOptionList(
                 choices, selected, stringResource(R.string.voice_try_realtime), viewModel,

@@ -84,6 +84,8 @@ data class RealtimeCapabilities(
     val context: Boolean = false,
     /** 代码拼好的一句话能原样念出来([CallRealtimeSession.sendGreeting] 照念,不是模型听了以后自己回一句)。 */
     val verbatimSpeech: Boolean = false,
+    /** 能在当前语音连接上接收用户主动分享的 JPEG 帧。 */
+    val camera: Boolean = false,
 )
 
 /** 一条实时对话会话(事件协议那一类)的配置;默认值是通话的默认服务。 */

@@ -117,7 +117,7 @@ class CapsuleModelTest {
         val pick = line(TaskState.Held(GateReason("waiting_user", "「聊天」在问用哪个，请在屏幕上选一下", needsYou = true)))
         assertEquals(CapsuleKind.NeedStep to "需要你：「聊天」在问用哪个，请在屏幕上选一下", pick.kind to pick.text)
         assertTrue(pick.kind.needsYou)
-        assertEquals("先等等", line(TaskState.Held(GateReason("waiting_unlock"))).text)
+        assertEquals("等你解锁手机", line(TaskState.Held(GateReason("waiting_unlock"))).text)
         val bar = line(takeover, Takeover.Stage.HandedOver)
         assertEquals(CapsuleKind.HandedOver, bar.kind)
         assertEquals(CapsuleModel.HANDED_OVER, bar.text)

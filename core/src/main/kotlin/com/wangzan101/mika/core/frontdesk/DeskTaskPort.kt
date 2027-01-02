@@ -75,6 +75,9 @@ interface DeskTaskPort {
     /** 回答任务正在问的问题;任务没在等回答时返回 false。 */
     fun answer(taskId: String, words: String): Boolean
 
+    suspend fun answerQuestion(taskId: String, words: String, expected: TaskState.WaitingInput): Boolean =
+        state(taskId)?.value === expected && answer(taskId, words)
+
     /** 取消任务;已经收尾或不认识时返回 false。 */
     fun cancel(taskId: String): Boolean
 

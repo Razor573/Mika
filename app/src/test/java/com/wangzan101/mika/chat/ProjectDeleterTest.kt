@@ -22,6 +22,25 @@ import kotlin.coroutines.EmptyCoroutineContext
 class ProjectDeleterTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    @Test fun indexSnapshotDuringMemberDeletionCanBeReopenedAndRetried() {
+        val dir = tmp.newFolder("projects")
+        val projects = ProjectStore(dir)
+        val project = projects.create("test").getOrThrow()
+        val snapshot = tmp.newFolder("interrupted")
+        assertTrue(projects.deleteWithMembers(project.id) {
+            // 模拟进程在成员尚未删完时退出，重启只能看到这一刻的文件。
+            assertTrue(dir.copyRecursively(snapshot))
+        })
+        assertNull(ProjectStore(dir).get(project.id))
+
+        val restarted = ProjectStore(snapshot)
+        assertEquals(project, restarted.get(project.id))
+        var retried = false
+        assertTrue(restarted.deleteWithMembers(project.id) { retried = true })
+        assertTrue(retried)
+        assertNull(ProjectStore(snapshot).get(project.id))
+    }
+
     @Test fun failedMemberDeletionKeepsTheProjectOnDisk() {
         val dir = tmp.newFolder("projects")
         val projects = ProjectStore(dir)

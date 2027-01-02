@@ -31,7 +31,7 @@
     <string name="capsule_entries_status_detail">Вверху, пока задача выполняется или только что завершилась</string>
     <string name="capsule_entries_hide_detail">Всегда внизу</string>
     <string name="capsule_entries_auto_foot">Эти два пункта Mika расставляет сам. Их нельзя заменить или удалить.</string>
-    <string name="capsule_entries_fixed">Четыре ваших ярлыка</string>
+    <string name="capsule_entries_fixed">Ярлыки (1–4)</string>
     <string name="capsule_entries_fixed_foot">Нажмите на строку, чтобы заменить ярлык. Перетащите маркер, чтобы изменить порядок.</string>
     <string name="capsule_entries_swap">Заменить «%1$s» на</string>
     <string name="capsule_entries_deleted">Удалённая сохранённая задача</string>

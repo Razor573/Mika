@@ -16,24 +16,35 @@ class TaskMemoryIndex(private val items: List<TaskMemory>) {
         val steps: Int,
     )
 
-    /** [query] 在目标、结论、步骤标签里找(空 = 不过滤);[app] 按包名过滤;[since] 只要这之后(含)的。 */
+    /** 每个关键词都要命中同一任务的概要字段。整句优先,同级按新到旧。不读取步骤原文。 */
     fun search(query: String, app: String?, since: Long?, limit: Int): List<TaskMemory> {
+        if (limit <= 0) return emptyList()
         val q = PageValues.plain(query).trim()
+        val terms = q.split(SPACE).filter(String::isNotBlank).distinct()
         val appKey = app?.trim()?.takeIf { it.isNotEmpty() }
         return items.asSequence()
             .filter { since == null || it.createdAt >= since }
             .filter { appKey == null || it.apps.contains(appKey) }
-            .filter {
-                q.isEmpty() || PageValues.plain(it.goal).contains(q, ignoreCase = true) ||
-                    it.conclusion.contains(q, ignoreCase = true) ||
-                    it.steps.any { s -> s.label.contains(q, ignoreCase = true) }
+            .mapNotNull { task ->
+                if (terms.isEmpty()) return@mapNotNull task to 0
+                val goal = PageValues.plain(task.goal)
+                fun inSummary(word: String) = goal.contains(word, true) || task.conclusion.contains(word, true)
+                fun matches(word: String) = inSummary(word) || task.steps.any { it.label.contains(word, true) }
+                val score = when {
+                    matches(q) -> Int.MAX_VALUE
+                    terms.size > 1 && terms.all(::matches) -> terms.count(::inSummary)
+                    else -> return@mapNotNull null
+                }
+                task to score
             }
-            .sortedByDescending { it.createdAt }
+            .sortedWith(compareByDescending<Pair<TaskMemory, Int>> { it.second }.thenByDescending { it.first.createdAt })
             .take(limit)
+            .map { it.first }
             .toList()
     }
 
     companion object {
+        private val SPACE = Regex("""[\s\u3000\u00A0]+""")
         fun hit(m: TaskMemory): Hit =
             Hit(m.id, m.goal, m.conclusion, m.apps, m.sites, m.createdAt, m.steps.size)
     }

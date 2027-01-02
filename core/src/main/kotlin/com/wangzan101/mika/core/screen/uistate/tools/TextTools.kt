@@ -112,7 +112,11 @@ internal class TypeText(f: ScreenFamily) : ScreenTool(f, "type_text") {
             is FieldAim.Point -> located(ctx, target, typeInto(ctx, text, enter) { ctx.screen.typeAt(target.x, target.y, text) })
             else -> {
                 // 用 ref 打字成功的输入框记下 resourceId:phone_run 之后遇到同名的多个输入框时认它
-                val typedId = (target as FieldAim.Ref).ref?.first?.let { r -> ctx.lastSnapshot?.elements?.firstOrNull { it.ref == r }?.resourceId }
+                val snapshot = ctx.lastSnapshot
+                val typedId = (target as FieldAim.Ref).ref?.first?.let { r ->
+                    val app = snapshot?.packageName?.takeIf { it.isNotBlank() } ?: return@let null
+                    snapshot.elements.firstOrNull { it.ref == r }?.resourceId?.takeIf { it.isNotBlank() }?.let { app to it }
+                }
                 ctx.withPortRef(target.ref) { ref -> typeInto(ctx, text, enter) { ctx.screen.typeText(ref?.first, ref?.second, text) } }
                     .also { r -> if (r.content["ok"] == JsonPrimitive(true)) typedId?.let { ctx.typedResourceIds += it } }
             }

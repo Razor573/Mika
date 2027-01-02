@@ -259,6 +259,7 @@ private fun CallSettingsWorkspace(
         CallAudioScreen(
             config, state.audioDetail?.display(), canConfigure,
             onMode = { mode -> scope.launch { save { it.copy(audioMode = mode, audioCheckFailed = false) } } },
+            onRetry = if (state.audioProbeFailure != null) ({ perform { runtime.refresh() } }) else null,
             onBack = { audioOpen = false },
         )
         return

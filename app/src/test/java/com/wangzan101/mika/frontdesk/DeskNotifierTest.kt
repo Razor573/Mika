@@ -24,6 +24,18 @@ class DeskNotifierTest {
     @get:Rule val tmp = TemporaryFolder()
     @get:Rule val texts = ChineseTexts()
 
+    @Test fun storedReportKeepsVerificationWithoutChangingAnswer() = runBlocking {
+        val store = ConversationStore(tmp.newFolder())
+        val notifier = DeskNotifier(store) {}
+        store.append("p", Turn("查票", "好", "desk", deskTasks = listOf("c1")))
+        notifier.record("p", DeskReport(DeskEvent.Succeeded("c1", "明早出发", false, "价格已变", listOf("73 元")), "订票"))
+        val saved = store.turns("p").last()
+        assertEquals("明早出发", saved.outcome)
+        assertEquals(false, saved.verified)
+        assertEquals("价格已变", saved.note)
+        assertEquals(listOf("73 元"), saved.unconfirmed)
+    }
+
     @Test fun sinkAppendsTurnAndNotifies() = runBlocking {
         val store = ConversationStore(tmp.newFolder())
         store.append("p", Turn("帮我订票", "好的", "desk", deskTasks = listOf("c1")))

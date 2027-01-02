@@ -15,6 +15,8 @@ internal object ScrolledScreen {
         if (scroll["ok"] != JsonPrimitive(true) || scroll["changed"] != JsonPrimitive(true)) return null
         val screen = scroll["screen"] as? JsonObject ?: return null
         if (screen["full"] != JsonPrimitive(true) || screen["truncated"] == JsonPrimitive(true)) return null
+        // 读取期间界面发生了变化，复用这一帧会把过渡画面拼入列表。
+        if (screen["screenChangedDuringRead"] == JsonPrimitive(true)) return null
         if ((screen["elements"] as? JsonArray).isNullOrEmpty()) return null
         if (screen["currentApp"] !is JsonPrimitive) return null
         return JsonObject(screen + ("ok" to JsonPrimitive(true)))

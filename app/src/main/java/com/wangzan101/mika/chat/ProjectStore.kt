@@ -79,19 +79,16 @@ class ProjectStore(
     fun delete(id: String): Boolean =
         runCatchingLogged("project delete write") { deleteWithMembers(id) {} }.getOrDefault(false)
 
-    /** 索引写不进去时不能先删对话。成员删除失败时恢复项目定义，让剩下的成员仍可重试。 */
+    /** 删除成员期间保留磁盘上的项目定义，进程中断后仍能找到项目并重试。 */
     @Synchronized
     internal fun deleteWithMembers(id: String, deleteMembers: () -> Unit): Boolean {
         val existing = get(id) ?: return false
         val previous = _projects.value
         val next = previous.filterNot { it.id == existing.id }
-        persist(next)
-        try {
-            deleteMembers()
-        } catch (e: Exception) {
-            runCatching { persist(previous) }.exceptionOrNull()?.let(e::addSuppressed)
-            throw e
-        }
+        // 先用原列表验证索引可原子替换，写不进去时不能开始删除对话。
+        persist(previous, requireAtomic = true)
+        deleteMembers()
+        persist(next, requireAtomic = true)
         _projects.value = next
         _deletions.tryEmit(existing.id)
         return true
@@ -114,10 +111,14 @@ class ProjectStore(
         _projects.value = list
     }
 
-    private fun persist(list: List<Project>) {
+    private fun persist(list: List<Project>, requireAtomic: Boolean = false) {
         dir.mkdirs()
         val text = json.encodeToString(ProjectFile(projects = list))
-        AtomicFiles.write(file, text, durable = false, move = AtomicFiles.Move.AtomicThenRename, fallback = AtomicFiles.Fallback.WriteDirect)
+        if (requireAtomic) {
+            AtomicFiles.write(file, text, durable = true)
+        } else {
+            AtomicFiles.write(file, text, durable = false, move = AtomicFiles.Move.AtomicThenRename, fallback = AtomicFiles.Fallback.WriteDirect)
+        }
     }
 
     private fun load(): List<Project> {

@@ -115,6 +115,7 @@
 
     <!-- list_apps 列出可启动的 App;解析系统权限框所在的包,用于判断「被切走」 -->
     <queries>
+        <package android:name="com.wangzan101.domi" />
         <intent><action android:name="android.telecom.InCallService" /></intent>
         <!-- 列出手机上登记的语音合成引擎,供系统朗读选择引擎(SystemTtsDiscovery) -->
         <intent>
@@ -173,6 +174,8 @@
         android:localeConfig="@xml/locales_config"
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".domi.DomiEntryActivity" android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- 界面只有一个:从桌面、通知、别的 App 或命令打开都回到这一个(新的打开交给 onNewIntent),不在上面叠出第二个 -->
         <activity
             android:name=".ui.MainActivity"

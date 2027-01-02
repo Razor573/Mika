@@ -4,6 +4,9 @@ package com.wangzan101.mika.localmodel.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -130,14 +133,55 @@ fun LocalModelScreen(
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
+            val hasActiveDownload = downloads.values.any {
+                it.status == LocalDownloadState.Status.Downloading ||
+                    it.status == LocalDownloadState.Status.Verifying
+            }
+            if (hasActiveDownload) {
+                Toast.makeText(
+                    context,
+                    "Pause or wait for active downloads before changing the folder.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                return@rememberLauncherForActivityResult
+            }
             runCatching {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
                 )
             }
-            store.setFolderUri(uri.toString(), uri.lastPathSegment)
-            leftoversVersion++
+            val resolvedPath = resolvePrimaryTreePath(uri)
+            val hasAllFilesAccess = canUseCustomSharedModelFolder(
+                sdkInt = Build.VERSION.SDK_INT,
+                isExternalStorageManager = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                    Environment.isExternalStorageManager(),
+            )
+            val writable = resolvedPath != null && hasAllFilesAccess && runCatching {
+                val dir = File(resolvedPath)
+                (dir.isDirectory || dir.mkdirs()) && dir.canWrite()
+            }.getOrDefault(false)
+            when {
+                resolvedPath == null -> Toast.makeText(
+                    context,
+                    "Please choose a folder on internal shared storage.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                !hasAllFilesAccess -> Toast.makeText(
+                    context,
+                    "Custom shared model folders require Android 11+ with All files access.",
+                    Toast.LENGTH_LONG,
+                ).show()
+                !writable -> Toast.makeText(
+                    context,
+                    "Mika cannot write to that folder.",
+                    Toast.LENGTH_LONG,
+                ).show()
+                else -> {
+                    store.setFolderUri(uri.toString(), resolvedPath)
+                    leftoversVersion++
+                }
+            }
         }
     }
 
@@ -147,17 +191,17 @@ fun LocalModelScreen(
             importing = true
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val fileName = queryDisplayName(context, uri) ?: "imported.litertlm"
-                    val tempFile = File(context.cacheDir, fileName)
+                    val rawName = queryDisplayName(context, uri) ?: "imported.litertlm"
+                    val safeName = rawName.substringAfterLast('/').substringAfterLast('\\').trim()
+                    val baseId = safeName
+                        .substringBeforeLast('.')
+                        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                        .trim('.')
+                        .takeIf { it.isNotBlank() && !it.contains("..") }
+                        ?: "custom-model"
                     context.contentResolver.openInputStream(uri)?.use { input ->
-                        tempFile.outputStream().use { output -> input.copyTo(output) }
+                        store.importModelStream(baseId, safeName, input)
                     } ?: throw IllegalStateException("Could not open selected file")
-                    try {
-                        val baseId = fileName.substringBeforeLast('.').ifBlank { "custom-model" }
-                        store.importModel(baseId, tempFile)
-                    } finally {
-                        tempFile.delete()
-                    }
                 }
             }
             importing = false
@@ -436,6 +480,7 @@ private fun LeftoverRow(
     val c = MikaTheme.colors
     val tags = buildList {
         if (item.hasPartFile) add(".part")
+        if (item.hasTempFile) add(".tmp")
         if (item.hasExtractingDir) add(".extracting")
     }.joinToString(" · ")
     Column(
@@ -730,4 +775,23 @@ private fun queryDisplayName(context: android.content.Context, uri: Uri): String
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) cursor.getString(0) else null
     }
+}.getOrNull()
+
+internal fun canUseCustomSharedModelFolder(sdkInt: Int, isExternalStorageManager: Boolean): Boolean =
+    sdkInt >= Build.VERSION_CODES.R && isExternalStorageManager
+
+private fun resolvePrimaryTreePath(uri: Uri): String? = runCatching {
+    if (uri.authority != "com.android.externalstorage.documents") return@runCatching null
+    val docId = DocumentsContract.getTreeDocumentId(uri)
+    val parts = docId.split(':', limit = 2)
+    if (parts.isEmpty() || !parts[0].equals("primary", ignoreCase = true)) return@runCatching null
+    val base = Environment.getExternalStorageDirectory()
+    val baseCanonical = base.canonicalPath
+    val rel = parts.getOrNull(1)?.trim('/')?.takeIf { it.isNotEmpty() }
+    if (rel != null && rel.split('/').any { it == ".." }) return@runCatching null
+    val resolved = if (rel == null) base else File(base, rel)
+    val resolvedCanonical = resolved.canonicalPath
+    val underBase = resolvedCanonical == baseCanonical ||
+        resolvedCanonical.startsWith(baseCanonical + File.separator)
+    if (underBase) resolvedCanonical else null
 }.getOrNull()

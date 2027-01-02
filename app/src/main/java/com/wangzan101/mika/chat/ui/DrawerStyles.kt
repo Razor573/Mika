@@ -42,13 +42,13 @@ internal val DrawerTextLine = 60.dp
 /** 图标列宽度;图标放在 [DrawerEdge] 起的这一列里,文字从 [DrawerTextLine] 起。 */
 internal val DrawerIconColumn = 20.dp
 internal val DrawerIconGap = DrawerTextLine - DrawerEdge - DrawerIconColumn
-// 一行的浅灰底离侧栏边 12,里面再留 12,内容正好落在 24
-internal val DrawerRowOuter = 12.dp
+// 内外边距用 8 的倍数，避免 420 dpi 下两处半像素分别取整而错位。
+internal val DrawerRowOuter = 8.dp
 internal val DrawerRowInner = DrawerEdge - DrawerRowOuter
 // 行内空白要明显小于段与段之间,一段才读成一块
-internal val DrawerRowHeight = 36.dp
+internal val DrawerRowHeight = 42.dp
 // 功能区比对话行更紧凑:上紧下松,一眼分得开
-internal val DrawerNavRowHeight = 32.dp
+internal val DrawerNavRowHeight = 40.dp
 internal val DrawerSectionTop = 24.dp
 internal val DrawerBottomHeight = 48.dp
 /** 项目里的对话整行往右缩这么多,标题正好对齐项目名;「暂无对话」也对齐到这条线。 */

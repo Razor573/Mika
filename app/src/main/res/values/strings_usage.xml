@@ -55,4 +55,10 @@
     <string name="chat_context_references">Memory, knowledge and skills</string>
     <string name="chat_context_tools">Tool calls, results and images</string>
     <string name="chat_context_runtime">Runtime state and notices</string>
+    <string name="chat_context_estimate">Last context ≈ %1$s</string>
+    <string name="chat_fold">Compact chat history</string>
+    <string name="chat_fold_hint">Keep the last two turns in full and shorten earlier turns locally. Chat records stay intact.</string>
+    <string name="chat_fold_saved">Saved. Applies to the next chat request.</string>
+    <string name="chat_fold_unchanged">No more history to shorten yet.</string>
+    <string name="chat_fold_failed">Could not save. Try again.</string>
 </resources>

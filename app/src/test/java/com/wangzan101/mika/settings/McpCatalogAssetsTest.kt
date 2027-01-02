@@ -2,6 +2,7 @@ package com.wangzan101.mika.settings
 
 import com.wangzan101.mika.core.cap.mcp.McpCatalog
 import com.wangzan101.mika.core.cap.mcp.McpCatalogParser
+import com.wangzan101.mika.core.cap.mcp.McpPresetResolver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,6 +10,19 @@ import java.io.File
 
 class McpCatalogAssetsTest {
     private fun bundled(): McpCatalog = McpCatalogAssets.parse(File("src/main/assets/mcp/catalog.json").readText())
+
+    @Test fun workspacePresetsSendOnlyTheAccessTokenToTheMatchingOfficialEndpoint() {
+        val byId = bundled().presets.associateBy { it.id }
+        val resolver = McpPresetResolver()
+        for ((id, service) in mapOf("google-drive" to "drive", "google-docs" to "docs", "gmail" to "gmail")) {
+            val preset = byId.getValue(id)
+            assertTrue(preset.fields.single().secret)
+            assertTrue(runCatching { resolver.resolve(preset, emptyMap()) }.isFailure)
+            val request = resolver.resolve(preset, mapOf("token" to "test-only"))
+            assertEquals("https://${service}mcp.googleapis.com/mcp/v1", request.url)
+            assertEquals(mapOf("Authorization" to "Bearer test-only"), request.headers)
+        }
+    }
 
     @Test fun bundledCatalogHasUniqueUsablePresets() {
         // 远程预设只收厂商托管的真实 MCP 端点(tools/mcp/check_catalog.py --online 探测通过),不凑数量。

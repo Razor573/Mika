@@ -15,6 +15,12 @@ Before this answer goes to the user: it is written mostly in {{answer}}, but the
 ## leaked_call_nudge
 Your last reply contained a call to the tool `{{tool}}` written out as plain text, so it was not run: a tool call only takes effect when it is made through tool calling. If you meant to call a tool, call it again now; otherwise reply with your final answer to the user in plain words. This check happens once.
 
+## promised_nothing_nudge
+Before this goes to the user: your reply says the work is being done or is about to be, but you have not used a single tool, and the task ends with this reply. Do it now with your tools; if you are not going to, tell the user plainly why. This check happens once.
+
+## refused_untried_nudge
+Before this goes to the user: your reply says it cannot be done, but you have not used a single tool to try. Look at the tools you have and do it now. Only if none of them can do it, or it should not be done, tell the user plainly why. This check happens once.
+
 ## followup_nudge
 Before this goes to the user: {{what}}, and nothing has been done with it since. Carry it out now, or, if you are not going to, tell the user plainly why.
 

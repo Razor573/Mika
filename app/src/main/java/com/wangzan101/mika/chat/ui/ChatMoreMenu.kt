@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 
+import com.wangzan101.mika.core.frontdesk.DeskTaskPhase
 import androidx.compose.foundation.clickable
 import com.wangzan101.mika.ui.components.MikaSheet
 import androidx.compose.foundation.layout.Box
@@ -71,9 +72,9 @@ internal fun ChatMoreMenu(
         }
         // 圆角跟着顶栏那几块按钮走(TopBarShape,14dp),不再用卡片那档 16dp
         DropdownMenu(open, { open = false }, shape = TopBarShape) {
-            onSkydive?.let { go -> MenuRow(R.string.skydive_title, MikaIcons.TouchControl, "chat-menu-skydive") { open = false; go() } }
-            MenuRow(R.string.voicecall_records, MikaIcons.Clock, "chat-menu-records") { open = false; onRecords() }
             MenuRow(R.string.chat_menu_tasks, MikaIcons.ListChecks, "chat-menu-tasks") { open = false; onTasks() }
+            MenuRow(R.string.voicecall_records, MikaIcons.Clock, "chat-menu-records") { open = false; onRecords() }
+            onSkydive?.let { go -> MenuRow(R.string.skydive_title, MikaIcons.TouchControl, "chat-menu-skydive") { open = false; go() } }
             onAutoRead?.let { select ->
                 MenuRow(R.string.chat_auto_read, MikaIcons.Sound, "chat-menu-auto-read") { open = false; select() }
             }
@@ -157,12 +158,20 @@ internal fun DeskTasksSheet(items: List<DeskTaskItem>, titles: Map<String, Strin
                 )
             }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
-                itemsIndexed(items, key = { _, it -> it.taskId }) { i, item ->
+                val ordered = items.sortedBy {
+                    when {
+                        it.view?.state == DeskTaskPhase.NeedsYou -> 0
+                        it.view?.inProgress == true -> 1
+                        else -> 2
+                    }
+                }
+                itemsIndexed(ordered, key = { _, it -> it.taskId }) { i, item ->
                     val title = item.view?.title?.takeIf(String::isNotBlank) ?: titles[item.taskId] ?: item.goal
                     val phase = item.view?.let { deskPhaseStyle(it) }
                     ListRow(
                         MikaIcons.ListChecks, title,
-                        subtitle = item.goal.takeIf { it.isNotBlank() && it != title },
+                        subtitle = item.view?.need?.prompt ?: item.view?.line?.takeIf { item.view.inProgress }
+                            ?: item.goal.takeIf { it.isNotBlank() && it != title },
                         first = i == 0,
                         detail = phase?.label,
                         detailColor = phase?.fg ?: c.ink3,

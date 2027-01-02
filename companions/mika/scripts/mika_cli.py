@@ -112,6 +112,9 @@ class Client:
                     if "/export" in path:
                         raise CliError("export_too_large", "The run record is larger than the CLI can read.")
                     raise ValueError("invalid response")
+                # A bounded read can return early at EOF without raising IncompleteRead.
+                if response.length:
+                    raise ValueError("incomplete response")
                 if response.headers.get_content_type() != expect:
                     raise ValueError("invalid response")
                 if expect != "application/json":

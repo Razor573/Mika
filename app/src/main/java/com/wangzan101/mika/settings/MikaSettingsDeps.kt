@@ -27,7 +27,6 @@ import com.wangzan101.mika.localmodel.LocalModelStore
 import com.wangzan101.mika.memory.MemoryRuntime
 import com.wangzan101.mika.record.DetailedTraces
 import com.wangzan101.mika.task.MikaPauseControl
-import com.wangzan101.mika.task.TaskService
 import com.wangzan101.mika.task.TriggerRuntime
 import com.wangzan101.mika.ui.theme.LogoImage
 import com.wangzan101.mika.ui.theme.SkinImage
@@ -35,16 +34,13 @@ import com.wangzan101.mika.voice.dictation.DictationSettings
 import com.wangzan101.mika.voice.model.VoiceCatalogStore
 import com.wangzan101.mika.voice.model.VoiceModelEnvironment
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 
-/** Pause Mika status & one-way pause trigger (unpause is NEVER exposed). */
+/** Optional pause status port (null in standalone PR builds without a pause controller). */
 interface PauseSettingsPort {
     fun isPaused(): Boolean
     fun statusSummary(): String
-    /** Pause Mika immediately; never unpauses. Returns false if persistence failed. */
     fun pauseFromChat(): Boolean
 }
 
@@ -248,7 +244,7 @@ data class MikaSettingsDeps(
                 mcpInbound = liveMcpInbound(app),
                 originAccess = OriginAccessStore.get(appCtx),
                 schedules = liveSchedules(appCtx),
-                pause = livePause(app, currentRunKey),
+                pause = livePause(appCtx),
                 approvals = app.approvals,
                 approvalControl = app.approvalControl,
                 appAccess = app.appAccess,
@@ -275,55 +271,24 @@ data class MikaSettingsDeps(
             )
         }
 
-        private fun livePause(app: MikaApp, currentRunKey: String?): PauseSettingsPort = object : PauseSettingsPort {
-            override fun isPaused(): Boolean = MikaPause.get(app).paused()
-
-            override fun statusSummary(): String {
-                val paused = isPaused()
-                val status = runCatching { SystemStatusMonitor(app, app.phone.shellControl).status.value }.getOrNull()
-                val a11y = when (status?.accessibility) {
-                    AccessibilityState.On -> "on"
-                    AccessibilityState.Off -> "off"
-                    else -> "unknown"
-                }
-                val helper = status?.builtinShell?.let { it::class.simpleName?.lowercase() } ?: "unknown"
-                return if (paused) {
-                    "paused (accessibility=$a11y, helper=$helper; unpausing is manual only in Settings > Pause Mika)"
-                } else {
-                    "active (not paused; accessibility=$a11y, helper=$helper)"
-                }
-            }
-
-            override fun pauseFromChat(): Boolean {
-                val persisted = MikaPause.get(app).set(true)
-                if (!persisted) return false
-                // Immediately stop pairing, follow-up queue, and all OTHER tasks; let the current chat run finish
-                // reporting the pause result cleanly before running full MikaPauseControl.pause().
-                runCatching { app.phone.pairing.end() }
-                runCatching { app.followUpQueue.clear() }
-                runCatching {
-                    app.taskState.runs.value
-                        .filter { it.key != currentRunKey }
-                        .forEach { TaskService.cancel(app, it.key) }
-                }
-                app.appScope.launch(Dispatchers.Default) {
-                    if (currentRunKey != null) {
-                        repeat(30) {
-                            if (app.taskState.runs.value.none { it.key == currentRunKey }) return@repeat
-                            delay(100)
-                        }
-                    }
-                    runCatching { MikaPauseControl.create(app).pause() }
-                }
-                return true
-            }
-        }
-
         private fun liveSchedules(ctx: Context): SchedulesSettingsPort = object : SchedulesSettingsPort {
             override fun list(): List<TriggerDefinition> = TriggerRuntime.list(ctx)
             override fun setEnabled(id: String, enabled: Boolean): Boolean = TriggerRuntime.setEnabled(ctx, id, enabled)
             override fun remove(id: String) = TriggerRuntime.remove(ctx, id)
             override fun canScheduleExactly(): Boolean = TriggerRuntime.canScheduleExactly(ctx)
+        }
+
+        private fun livePause(appCtx: Context): PauseSettingsPort = object : PauseSettingsPort {
+            override fun isPaused(): Boolean = MikaPause.get(appCtx).paused()
+            override fun statusSummary(): String =
+                if (MikaPause.get(appCtx).paused()) "Paused (resume from Pause Mika in Settings)" else "Active"
+            override fun pauseFromChat(): Boolean =
+                runCatching {
+                    runBlocking(Dispatchers.IO) {
+                        MikaPauseControl.create(appCtx).pause()
+                    }
+                    MikaPause.get(appCtx).paused()
+                }.getOrDefault(false)
         }
 
         private fun liveMcpInbound(app: MikaApp): McpInboundPort = object : McpInboundPort {
@@ -375,11 +340,7 @@ data class MikaSettingsDeps(
                 else -> null
             }
 
-            private fun isChannelBound(id: String): Boolean = when (id.lowercase()) {
-                "wechat" -> app.wechat.store.account() != null
-                "telegram" -> app.telegram.store.account() != null
-                else -> runtime(id)?.state?.value !is ChannelConnectionState.NeedsBinding
-            }
+            private fun isChannelBound(id: String): Boolean = runtime(id)?.isBound() == true
 
             override fun list(): List<ChannelInfo> = listOf(
                 "wechat" to "WeChat",
@@ -389,8 +350,9 @@ data class MikaSettingsDeps(
             ).map { (id, label) ->
                 val rt = runtime(id)!!
                 val st = rt.state.value
-                val bound = isChannelBound(id)
-                val enabled = bound && st !is ChannelConnectionState.Off && st !is ChannelConnectionState.NeedsBinding
+                val bound = rt.isBound()
+                // The monitor can remain Off while the saved preference is already enabled.
+                val enabled = bound && rt.isEnabled()
                 val statusText = when (st) {
                     is ChannelConnectionState.Failed -> "Failed: ${com.wangzan101.mika.core.run.record.Redactor.text(st.message)}"
                     else -> st::class.simpleName ?: "Unknown"

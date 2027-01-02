@@ -101,6 +101,26 @@ class SlackStoreAndChannelTest {
         files = if (image) listOf(SlackFile("F$id", "photo.png", "image/png", 10L, "https://files.slack.com/photo.png")) else emptyList(),
     )
 
+    @Test fun incompleteHistoryRetainsPrivateTimestampsBeyondTheRollingLedger() {
+        val dir = tmp.newFolder()
+        val account = sampleAccount()
+        val store = SlackStore(dir, passthroughCipher).apply { saveAccount(account) }
+        fun event(id: String, n: Int) = SlackIncoming(dm(id, "task").copy(ts = "$n.000100"), null)
+        assertTrue(store.stage(event("first", 1000), peer, account))
+        store.acknowledge("first")
+        val from = store.beginCatchUp(account).dmCursor
+        for (n in 1002..1514) {
+            assertTrue(store.stage(event("live$n", n), peer, account))
+            store.acknowledge("live$n")
+        }
+
+        val retry = SlackStore(dir, passthroughCipher)
+        assertTrue(retry.stage(event("missed", 1001), peer, account))
+        for (n in 1002..1514) assertFalse(retry.stage(event("history$n", n), peer, account))
+        retry.completeCatchUp(account, from)
+        assertEquals("1514.000100", SlackStore(dir, passthroughCipher).catchUpCursor())
+    }
+
     @Test fun storePersistsAccountUnlockChecksAndDeduplicatesMessages() {
         val dir = tmp.newFolder()
         val store = SlackStore(dir, passthroughCipher)
@@ -489,6 +509,85 @@ class SlackStoreAndChannelTest {
         }
     }
 
+    @Test fun unfinishedThreadKeepsLiveRepliesAfterTopLevelHistoryCompletes() {
+        val dir = tmp.newFolder()
+        val account = sampleAccount()
+        val store = SlackStore(dir, passthroughCipher).apply { saveAccount(account) }
+        val parent = "1000.000100"
+        fun event(id: String, n: Int, thread: String? = null) = SlackIncoming(dm(id, "task", thread).copy(ts = "$n.000100"), null)
+        assertTrue(store.stage(event("first", 1000), peer, account))
+        store.acknowledge("first")
+        val from = store.beginCatchUp(account).dmCursor
+        // 第一条实时回复先于父消息被补到，之后只有这一列补收失败。
+        assertTrue(store.stage(event("early", 1002, parent), peer, account))
+        store.acknowledge("early")
+        store.beginThreadCatchUp(account, parent, parent)
+        store.completeCatchUp(account, from)
+        for (n in 1003..1515) {
+            assertTrue(store.stage(event("live$n", n, parent), peer, account))
+            store.acknowledge("live$n")
+        }
+        val retry = SlackStore(dir, passthroughCipher)
+        val retryState = retry.beginCatchUp(account)
+        assertEquals(parent, retryState.threadOldest(parent))
+        assertTrue(retry.stage(event("missed", 1001, parent), peer, account))
+        assertFalse(retry.stage(event("hist1", 1002, parent), peer, account))
+        assertFalse(retry.stage(event("hist2", 1003, parent), peer, account))
+        retry.completeThreadCatchUp(account, mapOf(parent to parent))
+        retry.completeCatchUp(account, retryState.dmCursor)
+        assertTrue(SlackStore(dir, passthroughCipher).catchUpState().pendingThreads.isEmpty())
+        assertTrue("completed window releases old timestamps", retry.stage(event("old", 1002, parent), peer, account))
+    }
+
+    @Test fun failedThreadCatchUpSurvivesLiveRepliesAndAChangeOfLastThread() = runTest {
+        for (failHistory in listOf(false, true)) {
+            val server = MockWebServer()
+            server.start()
+            try {
+                val dir = tmp.newFolder()
+                val account = sampleAccount()
+                val store = SlackStore(dir, passthroughCipher).apply { saveAccount(account) }
+                val received = mutableListOf<String>()
+                val api = SlackApi(OkHttpClient(), baseUrl = server.url("/api").toString().trimEnd('/'))
+                fun open(s: SlackStore) = SlackChannel(api, s, images(false), { 1024L }, { "images failed" }).apply {
+                    start(ChannelInputSink { if (it is ChannelInput.Text) received += it.text })
+                }
+                val channel = open(store)
+                val parent = "1000.000100"
+                channel.stageIncoming(dm("top", "top").copy(ts = parent), account)
+                channel.stageIncoming(dm("first", "first", parent).copy(ts = "1001.000100"), account)
+                channel.drainIncoming(account)
+                val empty = """{"ok":true,"messages":[]}"""
+                if (!failHistory) server.enqueue(MockResponse().setBody(empty))
+                server.enqueue(MockResponse().setResponseCode(503))
+                assertEquals(failHistory, runCatching { channel.catchUp(account) }.isFailure)
+                repeat(if (failHistory) 1 else 2) { server.takeRequest() }
+
+                channel.stageIncoming(dm("live", "live", parent).copy(ts = "1003.000100"), account)
+                channel.stageIncoming(dm("latest", "latest").copy(ts = "1004.000100"), account)
+                channel.drainIncoming(account)
+                received.clear()
+                val reopened = SlackStore(dir, passthroughCipher)
+                val retry = open(reopened)
+                server.enqueue(MockResponse().setBody(empty))
+                server.enqueue(MockResponse().setBody("""{"ok":true,"messages":[
+                    {"type":"message","user":"U_OWNER","text":"missed","ts":"1002.000100","thread_ts":"1000.000100"},
+                    {"type":"message","user":"U_OWNER","text":"live","ts":"1003.000100","thread_ts":"1000.000100"}
+                ]}"""))
+                retry.catchUp(account)
+                retry.drainIncoming(account)
+                assertEquals(listOf("missed"), received)
+                server.takeRequest()
+                assertEquals("1001.000100", server.takeRequest().requestUrl!!.queryParameter("oldest"))
+                val completed = SlackStore(dir, passthroughCipher).catchUpState()
+                assertTrue(completed.pendingThreads.isEmpty())
+                assertEquals("1003.000100", completed.threadCursor(parent))
+            } finally {
+                server.shutdown()
+            }
+        }
+    }
+
     /** 追踪的旧消息列已被删除(thread_not_found)时不拖垮顶层私信补收,并清掉失效引用避免后续反复请求。 */
     @Test fun reconnectSkipsDeletedThreadWithoutDroppingTopLevelDm() = runTest {
         val server = MockWebServer()
@@ -634,6 +733,76 @@ class SlackStoreAndChannelTest {
         } finally {
             server.shutdown()
         }
+    }
+
+    @Test fun liveStopDuringHistoryFailureSuppressesOnlyEarlierTasksOnRetry() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val dir = tmp.newFolder()
+            val account = sampleAccount()
+            val store = SlackStore(dir, passthroughCipher).apply { saveAccount(account) }
+            val api = SlackApi(OkHttpClient(), baseUrl = server.url("/api").toString().trimEnd('/'))
+            val received = mutableListOf<ChannelInput>()
+            fun connect(box: SlackStore) = SlackChannel(api, box, images(false), { 1024L }, { "images failed" })
+                .also { it.start(ChannelInputSink { message -> received += message }) }
+            val channel = connect(store)
+            channel.stageIncoming(dm("first", "first").copy(ts = "1000.000100"), account)
+            channel.drainIncoming(account)
+            store.acknowledge("first")
+            received.clear()
+            server.enqueue(MockResponse().setResponseCode(503))
+            assertTrue(runCatching { channel.catchUp(account) }.isFailure)
+            channel.stageIncoming(dm("stop", "/stop").copy(ts = "1002.000100"), account)
+            channel.drainIncoming(account, replayPending = true)
+            store.acknowledge("stop")
+
+            server.enqueue(MockResponse().setBody("""{"ok":true,"messages":[
+                {"type":"message","user":"U_OWNER","text":"next","ts":"1003.000100"},
+                {"type":"message","user":"U_OWNER","text":"/stop","ts":"1002.000100"},
+                {"type":"message","user":"U_OWNER","text":"old","ts":"1001.000100"}
+            ]}"""))
+            val retry = connect(SlackStore(dir, passthroughCipher))
+            retry.catchUp(account)
+            retry.drainIncoming(account, replayPending = true)
+            assertEquals(listOf("/stop", "next"), received.map { (it as ChannelInput.Text).text })
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test fun newThreadDuringFailedHistoryKeepsMissedRepliesAfterRestart() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val dir = tmp.newFolder()
+            val account = sampleAccount()
+            val store = SlackStore(dir, passthroughCipher).apply { saveAccount(account) }
+            val received = mutableListOf<String>()
+            val api = SlackApi(OkHttpClient(), baseUrl = server.url("/api").toString().trimEnd('/'))
+            fun open(s: SlackStore) = SlackChannel(api, s, images(false), { 1024L }, { "bad" }).apply {
+                start(ChannelInputSink { if (it is ChannelInput.Text) received += it.text })
+            }
+            val first = open(store)
+            first.stageIncoming(dm("before", "before").copy(ts = "1000.000100"), account)
+            first.drainIncoming(account)
+            val start = first.beginCatchUp(account)
+            server.enqueue(MockResponse().setResponseCode(503))
+            assertTrue(runCatching { first.catchUp(account, start) }.isFailure)
+            first.stageIncoming(dm("live", "live", "1001.000100").copy(ts = "1003.000100"), account)
+            first.drainIncoming(account)
+            val retry = open(SlackStore(dir, passthroughCipher))
+            server.enqueue(MockResponse().setBody("""{"ok":true, "messages":[
+                {"type":"message","user":"U_OWNER","text":"parent","ts":"1001.000100","thread_ts":"1001.000100","reply_count":2,"latest_reply":"1003.000100"}
+            ]}"""))
+            server.enqueue(MockResponse().setBody("""{"ok":true, "messages":[
+                {"type":"message","user":"U_OWNER","text":"missed","ts":"1002.000100","thread_ts":"1001.000100"},
+                {"type":"message","user":"U_OWNER","text":"live","ts":"1003.000100","thread_ts":"1001.000100"}
+            ]}"""))
+            retry.catchUp(account)
+            retry.drainIncoming(account)
+            assertEquals(listOf("before", "live", "parent", "missed"), received)
+        } finally { server.shutdown() }
     }
 
     @Test fun failedHistoryKeepsTheOriginalCursorAcrossLiveMessagesAndRestart() = runTest {

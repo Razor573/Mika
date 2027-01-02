@@ -2,7 +2,6 @@ package com.wangzan101.mika.settings
 
 import android.content.SharedPreferences
 import com.wangzan101.mika.core.assembly.toolDispatcher
-import com.wangzan101.mika.core.dictation.DictationLanguages
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelRole
@@ -16,30 +15,19 @@ import com.wangzan101.mika.core.screen.uistate.ScreenPort
 import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
 import com.wangzan101.mika.core.self.AccessCapability
 import com.wangzan101.mika.core.self.AccessOrigin
-import com.wangzan101.mika.core.self.ConfigSnapshotResult
-import com.wangzan101.mika.core.self.ConnectionDiagnosis
-import com.wangzan101.mika.core.self.DIAG_HEALTH
-import com.wangzan101.mika.core.self.FailureRecord
-import com.wangzan101.mika.core.self.HealthLevel
-import com.wangzan101.mika.core.self.HealthReport
-import com.wangzan101.mika.core.self.LogSearchResult
 import com.wangzan101.mika.core.self.OriginAccessPolicy
 import com.wangzan101.mika.core.self.ReadOnlySelfConfig
-import com.wangzan101.mika.core.self.RunDiagnosis
 import com.wangzan101.mika.core.self.SETTINGS_GET
 import com.wangzan101.mika.core.self.SETTINGS_LIST
 import com.wangzan101.mika.core.self.SETTINGS_SET
-import com.wangzan101.mika.core.self.SelfDiag
 import com.wangzan101.mika.core.self.SettingWriteOutcome
 import com.wangzan101.mika.core.self.SettingsAuditOutcome
 import com.wangzan101.mika.task.allowsSelfConfig
 import com.wangzan101.mika.task.resolveOriginAccess
-import com.wangzan101.mika.voice.dictation.DictationSettings
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,8 +68,6 @@ class OriginAccessTest {
         val originStore: OriginAccessStore,
         val auditLog: SettingsAuditLog,
         val providerId: String,
-        val dictation: DictationSettings,
-        val isPaused: () -> Boolean,
         val isMemoryWiped: () -> Boolean,
     )
 
@@ -102,18 +88,8 @@ class OriginAccessTest {
         providers.use(ModelRole.Main, openAi.id, "gpt-5", Capabilities(toolCalls = true, vision = true, contextTokens = 128_000, reasoning = false))
         val approvals = ApprovalStore(File(dir, "approvals.json"))
         val approvalControl = ApprovalControl(approvals)
-        val dictation = DictationSettings(MemPrefs(), keyFile = null, cipher = cipher)
         val auditLog = SettingsAuditLog(File(dir, "audit"))
 
-        var paused = true
-        val pausePort = object : PauseSettingsPort {
-            override fun isPaused() = paused
-            override fun statusSummary() = if (paused) "paused" else "active"
-            override fun pauseFromChat(): Boolean {
-                paused = true
-                return true
-            }
-        }
         var rootOn = false
         val rootPort = object : RootSettingsPort {
             override fun suPresent() = true
@@ -133,9 +109,8 @@ class OriginAccessTest {
         val deps = MikaSettingsDeps(
             flags = flags,
             providers = providers,
-            dictation = dictation,
             originAccess = originStore,
-            pause = pausePort,
+            pause = null,
             approvals = approvals,
             approvalControl = approvalControl,
             root = rootPort,
@@ -147,8 +122,6 @@ class OriginAccessTest {
             originStore = originStore,
             auditLog = auditLog,
             providerId = openAi.id,
-            dictation = dictation,
-            isPaused = { paused },
             isMemoryWiped = { memoryWiped },
         )
     }
@@ -169,21 +142,9 @@ class OriginAccessTest {
         override suspend fun listApps() = emptyList<Pair<String, String>>()
     }
 
-    private fun fakeDiag(): SelfDiag = object : SelfDiag {
-        override suspend fun health() = HealthReport(HealthLevel.Green, 0L, false, false, 0, emptyList(), "ok")
-        override suspend fun recentFailures(windowHours: Int, subsystem: String?, limit: Int): List<FailureRecord> = emptyList()
-        override suspend fun diagnoseRun(runId: String?): RunDiagnosis? = null
-        override suspend fun searchLogs(query: String?, windowHours: Int, limit: Int, maxChars: Int) =
-            LogSearchResult(query, windowHours, emptyList(), 0, false, emptyList())
-        override suspend fun diagnoseConnection(targetType: String?, targetId: String?, verify: Boolean): List<ConnectionDiagnosis> =
-            emptyList()
-        override suspend fun configSnapshot(scope: String) = ConfigSnapshotResult(scope, 0L, emptyList())
-    }
-
     @Test
     fun defaultStorePreservesSecureDefaultsAndUpgradesWithoutWidening() {
         val prefs = MemPrefs()
-        // Simulate an older install with one unrelated key present.
         prefs.edit().putBoolean("legacy_unrelated_flag", true).apply()
         val store = OriginAccessStore(prefs)
 
@@ -228,7 +189,6 @@ class OriginAccessTest {
             }
         }
 
-        // Persisted overrides survive reload, and resetDefaults restores secure baseline.
         store.setEnabled(AccessOrigin.ExternalMcp, AccessCapability.DiagnosticsRead, true)
         val reloaded = OriginAccessStore(prefs)
         assertTrue(reloaded.isEnabled(AccessOrigin.ExternalMcp, AccessCapability.DiagnosticsRead))
@@ -238,29 +198,11 @@ class OriginAccessTest {
     }
 
     @Test
-    fun externalMcpGranularDiagnosticsReadOnlySettingsAndAuditedWrites() = runBlocking {
+    fun externalMcpGranularReadOnlySettingsAndAuditedWrites() = runBlocking {
         val fx = registryFixture()
         val mcpSpec = spec(origin = RunOrigin.Mcp, attendance = Attendance.Unattended)
 
-        // 1. diagnostics_read only -> diag_health offered, settings_* omitted.
-        fx.originStore.setEnabled(AccessOrigin.ExternalMcp, AccessCapability.DiagnosticsRead, true)
-        val diagAccess = resolveOriginAccess(mcpSpec, conditionCheck = false, policy = fx.originStore.policy())
-        assertTrue(diagAccess.diagnosticsRead)
-        assertFalse(diagAccess.settingsRead)
-        assertFalse(diagAccess.settingsWrite)
-
-        val diagOnlyTools = toolDispatcher(
-            StubScreenPort(),
-            runSpec = mcpSpec,
-            selfConfig = null,
-            selfDiag = fakeDiag(),
-        )
-        val diagOnlyNames = diagOnlyTools.offeredNow().map { it.name }.toSet()
-        assertTrue(DIAG_HEALTH in diagOnlyNames)
-        assertFalse(SETTINGS_LIST in diagOnlyNames)
-        assertFalse(SETTINGS_SET in diagOnlyNames)
-
-        // 2. settings_read only -> ReadOnlySelfConfig allows read, hard-blocks writes.
+        // 1. settings_read only -> ReadOnlySelfConfig allows read, hard-blocks writes.
         fx.originStore.setEnabled(AccessOrigin.ExternalMcp, AccessCapability.SettingsRead, true)
         val readAccess = resolveOriginAccess(mcpSpec, conditionCheck = false, policy = fx.originStore.policy())
         assertTrue(readAccess.settingsRead)
@@ -272,7 +214,6 @@ class OriginAccessTest {
             StubScreenPort(),
             runSpec = mcpSpec,
             selfConfig = readOnlyConfig,
-            selfDiag = null,
         )
         val readOnlyNames = readOnlyTools.offeredNow().map { it.name }.toSet()
         assertTrue(SETTINGS_GET in readOnlyNames)
@@ -287,7 +228,7 @@ class OriginAccessTest {
         )
         assertTrue(blockedWrite is SettingWriteOutcome.Blocked)
 
-        // 3. settings_write -> normal writes succeed and are tagged source="external_mcp" in SettingsAuditLog.
+        // 2. settings_write -> normal writes succeed and are tagged source="external_mcp" in SettingsAuditLog.
         fx.originStore.setEnabled(AccessOrigin.ExternalMcp, AccessCapability.SettingsWrite, true)
         val writeAccess = resolveOriginAccess(mcpSpec, conditionCheck = false, policy = fx.originStore.policy())
         assertTrue(writeAccess.settingsWrite)
@@ -295,7 +236,6 @@ class OriginAccessTest {
             StubScreenPort(),
             runSpec = mcpSpec,
             selfConfig = fx.config,
-            selfDiag = null,
         )
         assertTrue(SETTINGS_SET in writeTools.offeredNow().map { it.name })
         val applied = fx.config.apply(
@@ -320,25 +260,16 @@ class OriginAccessTest {
             }
         }
 
-        // Unpause is always blocked.
-        val unpause = fx.config.apply("mika.paused", "false", confirmed = true, source = "external_mcp")
-        assertTrue(unpause is SettingWriteOutcome.Blocked)
-        assertTrue(fx.isPaused())
-
-        // Autonomous mode cannot be turned on remotely or from chat.
         val auto = fx.config.apply("phone.autonomous_mode", "true", confirmed = true, source = "external_mcp")
         assertTrue(auto is SettingWriteOutcome.Blocked)
 
-        // Root commands cannot be enabled remotely or from chat.
         val root = fx.config.apply("phone.root_commands", "true", confirmed = true, source = "external_mcp")
         assertTrue(root is SettingWriteOutcome.Blocked)
 
-        // Destructive settings require confirmation.
         val wipe = fx.config.apply("memory.clear_all", "clear", confirmed = false, source = "external_mcp")
         assertTrue(wipe is SettingWriteOutcome.ConfirmationRequired)
         assertFalse(fx.isMemoryWiped())
 
-        // Secrets are redacted on read.
         val keySnap = fx.config.get("provider.${fx.providerId}.key")
         assertNotNull(keySnap)
         assertFalse(keySnap!!.currentValue.contains("sk-top-secret-origin-test-key-99999"))
@@ -360,10 +291,8 @@ class OriginAccessTest {
             }
         }
 
-        // Verify defaults remain unchanged after blocked attempts.
         assertEquals(OriginAccessPolicy.DEFAULTS, fx.originStore.policy().origins)
 
-        // Owner sources ("chat" and "ui") can toggle access.* entries.
         val chatOn = fx.config.apply("access.external_mcp.diagnostics_read", "true", confirmed = false, source = "chat")
         assertTrue(chatOn is SettingWriteOutcome.Applied)
         assertTrue(fx.originStore.isEnabled(AccessOrigin.ExternalMcp, AccessCapability.DiagnosticsRead))
@@ -371,30 +300,6 @@ class OriginAccessTest {
         val uiOff = fx.config.apply("access.external_mcp.diagnostics_read", "false", confirmed = false, source = "ui")
         assertTrue(uiOff is SettingWriteOutcome.Applied)
         assertFalse(fx.originStore.isEnabled(AccessOrigin.ExternalMcp, AccessCapability.DiagnosticsRead))
-    }
-
-    @Test
-    fun dictationRegistryReflectsCleanupRemovalAutoDetectAndLanguageValidation() {
-        val fx = registryFixture()
-
-        assertNull("dictation.cleanup_level should be removed", fx.config.get("dictation.cleanup_level"))
-        val autoDetect = fx.config.get("dictation.auto_detect")
-        assertNotNull("dictation.auto_detect should exist", autoDetect)
-        assertEquals("true", autoDetect!!.currentValue)
-
-        val turnOff = fx.config.apply("dictation.auto_detect", "false")
-        assertTrue(turnOff is SettingWriteOutcome.Applied)
-        assertFalse(fx.dictation.autoDetectLanguage)
-
-        val badLang = fx.config.apply("dictation.languages", "az,zz,en")
-        assertTrue(badLang is SettingWriteOutcome.Invalid)
-        badLang as SettingWriteOutcome.Invalid
-        assertTrue(badLang.reason.contains("zz"))
-        assertTrue(DictationLanguages.ALL.all { it.code in badLang.reason })
-
-        val goodLang = fx.config.apply("dictation.languages", "AZ, en, ru")
-        assertTrue(goodLang is SettingWriteOutcome.Applied)
-        assertEquals("az,en,ru", fx.dictation.languages)
     }
 
     private class MemPrefs : SharedPreferences {

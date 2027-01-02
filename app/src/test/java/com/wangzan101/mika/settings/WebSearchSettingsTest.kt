@@ -129,6 +129,18 @@ class WebSearchSettingsTest {
         val prefs = MemoryPrefs()
         prefs.edit().putBoolean("enabled", true).putString("provider", "gone").commit()
         assertEquals(WebSearchProvider.You, settings(prefs).get().provider)
+        assertFalse(settings(prefs).configured())
+        assertNull(settings(prefs).service())
+    }
+
+    @Test fun legacyEndpointWithoutProviderNeverEnablesAnotherService() {
+        val prefs = MemoryPrefs()
+        prefs.edit().putBoolean("enabled", true).putString("endpoint", "https://example.com/search").commit()
+        val search = settings(prefs)
+        assertFalse(search.get().enabled)
+        assertNull(search.service())
+        search.set(search.get().copy(enabled = true))
+        assertTrue(search.service() is YouSearch)
     }
 
     @Test fun freshInstallWithGroundingAvailableDefaultsOffAndPicksGoogle() {

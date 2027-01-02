@@ -10,7 +10,6 @@ import com.wangzan101.mika.core.agent.Conversation
 import com.wangzan101.mika.core.agent.RunProgress
 import com.wangzan101.mika.core.agent.StopSummary
 import com.wangzan101.mika.core.agent.TaskState
-import com.wangzan101.mika.task.TaskGate
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.agent.DeskTurn
@@ -51,7 +50,7 @@ internal object ChatReduce {
             ConfirmationCopy.title(s.request), ConfirmationCopy.detail(s.request, appLabel(s.request.app)),
             ConfirmationNotifier.requestKey(s), s.taskWide,
         )
-        is TaskState.Held -> if (s.reason == TaskGate.LOCKED || s.reason.queued || s.reason.waitingSeat) null else ExchangeStatus.Paused(s.reason.why, s.reason.resumable)
+        is TaskState.Held -> if (s.reason.waitingUnlock || s.reason.queued || s.reason.waitingSeat) null else ExchangeStatus.Paused(s.reason.why, s.reason.resumable, s.reason.needsYou || s.reason.resumable)
         else -> null
     }
 
@@ -70,6 +69,7 @@ internal object ChatReduce {
             ex.copy(
                 status = ExchangeStatus.Working, waitingForModel = waiting, draft = s.preview,
                 line = if (waiting) "" else progress ?: said.orEmpty(),
+                todos = s.todos,
                 notes = if (s.step > 0 && said != null) ex.notes + (s.step to said) else ex.notes,
             )
         }
@@ -79,9 +79,9 @@ internal object ChatReduce {
         } else ex.copy(
             // 等能力的前置条件:锁屏时自动继续;排队等开始;其余能点继续的才给继续
             status = when {
-                s.reason == TaskGate.LOCKED -> ExchangeStatus.WaitingUnlock
+                s.reason.waitingUnlock -> ExchangeStatus.WaitingUnlock
                 s.reason.queued -> ExchangeStatus.Queued(s.reason.why)
-                else -> ExchangeStatus.Paused(s.reason.why, s.reason.resumable)
+                else -> ExchangeStatus.Paused(s.reason.why, s.reason.resumable, s.reason.needsYou || s.reason.resumable)
             },
             waitingForModel = false, draft = null,
         )
@@ -157,13 +157,17 @@ internal object ChatReduce {
     internal fun fromTurn(t: Turn): Exchange {
         // 前台写的一轮(聊天、通话里前台回的话,和它的汇报):画成前台的一行,派出的任务各画一张卡片
         if (DeskTurn.isDesk(t)) {
-            val status = DeskTurn.failure(t)?.let { ExchangeStatus.Failed(it) } ?: ExchangeStatus.Done(t.outcome, null)
+            val status = DeskTurn.failure(t)?.let { ExchangeStatus.Failed(it) } ?: ExchangeStatus.Done(
+                t.outcome, null, verified = t.verified != false, note = t.note, unconfirmed = t.unconfirmed,
+            )
             return Exchange(t.userText, emptyList(), status, live = false, runId = t.runId, deskReply = t.outcome, deskTasks = t.deskTasks,
                 callId = t.callId, atMs = t.atMs, miniapps = t.miniapps, photos = t.photos, videos = t.videos, audios = t.audios,
                 edited = t.edited, editHistory = t.editHistory, via = t.via)
         }
         val status = when (t.status) {
-            "succeeded" -> answerParts(t.outcome).let { (a, e) -> ExchangeStatus.Done(a, e) }
+            "succeeded" -> answerParts(t.outcome).let { (a, e) ->
+                ExchangeStatus.Done(a, e, verified = t.verified != false, note = t.note, unconfirmed = t.unconfirmed)
+            }
             // 固定提醒的回执还未确认,正文已有待确认提示。它没有经过回答核查,不加「办完了」。
             "unverified" -> if (t.runId?.startsWith(REMINDER_RUN_PREFIX) == true) {
                 ExchangeStatus.Done(t.outcome, null, verified = false, reviewed = false)

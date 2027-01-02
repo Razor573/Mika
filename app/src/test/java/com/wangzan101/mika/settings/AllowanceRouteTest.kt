@@ -27,10 +27,12 @@ class AllowanceRouteTest {
         for (url in listOf(
             "https://api.deepseek.com.example.test/v1", "https://api.deepseek.com/proxy", "http://api.deepseek.com",
             "https://api.deepseek.com:8443", "https://proxy@api.deepseek.com", "https://api.deepseek.com?proxy=1",
-            "https://api.deepseek.com#proxy", "https://openrouter.ai/api/v1/other", "http://127.0.0.1:8080/v1",
+            "https://api.deepseek.com#proxy", "https://openrouter.ai/api/v1/other", "http://127.0.0.1:18080/v1",
         )) {
             assertEquals(url, AllowanceRoute(), route(url))
         }
+        // llama.cpp 默认端口属于自托管预设。即使重名也不能拿已存的 Key 去查第三方余额。
+        assertEquals(AllowanceRoute(selfHosted = true), route("http://127.0.0.1:8080/v1"))
         assertTrue(route("http://192.168.1.10:11434/v1", name = "Ollama").selfHosted)
     }
 

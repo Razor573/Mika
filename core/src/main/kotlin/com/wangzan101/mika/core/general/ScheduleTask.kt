@@ -342,7 +342,8 @@ internal object ScheduleTask : AgentTool {
         val cooldown = a.int("cooldownMinutes", 0, 525600)
         if (condition.isBlank() && (a.str("notifyWhen") != null || (cooldown ?: 0) > 0))
             throw ArgError("condition", "notifyWhen and cooldown require a condition")
-        val at = a.str("at") ?: Instant.ofEpochMilli(original.nextAtMs).toString()
+        val requestedAt = a.str("at")
+        val at = requestedAt ?: Instant.ofEpochMilli(original.nextAtMs).toString()
         val now = System.currentTimeMillis()
         val draft = original.toPlanDraft().copy(
             content = reminder ?: goal, reminder = reminder != null, condition = condition,
@@ -359,16 +360,17 @@ internal object ScheduleTask : AgentTool {
             executionWindow = execution.mode, windowStart = execution.start, windowEnd = execution.end,
             executionZone = execution.zone ?: original.toPlanDraft().executionZone,
         )
-        val first = if (clocks.isNotEmpty() && a.str("at") != null) {
-            runCatching { Instant.parse(at).toEpochMilli() }.getOrElse { throw ArgError("at", "must be ISO 8601 with timezone") }
-        } else null
+        val first = when {
+            clocks.isEmpty() -> null
+            requestedAt == null -> original.calendarNotBeforeMs
+            else -> runCatching { Instant.parse(requestedAt).toEpochMilli() }
+                .getOrElse { throw ArgError("at", "must be ISO 8601 with timezone") }
+        }
         val floor = maxOf(now, (first ?: 0L) - 1)
         // 预授权的号码是用户为这件事、这个时机同意的:模型改了目标或条件就作废,要用户回编辑界面重新开
         val keepsCallAuthorization = goal == original.goal && reminder == null && draft.condition.trim().ifEmpty { null } == original.conditionGoal
-        // 显式提交排期时从 floor 重算；否则由编辑器判断执行时段变化是否需要重排已到点的任务。
-        val timingChanged = listOf("at", "intervalMinutes", "repeatAt", "repeatTimes", "repeatZone", "weekdays")
-            .any { a.o[it] != null && a.o[it] !is JsonNull }
-        val edit = planEdit(draft, original, floor, preserveFutureCalendarStart = !timingChanged)
+        // 只有明确给出 at 才替换起点。其余编辑由编辑器比较实际规则，重排也不能早于原定起点。
+        val edit = planEdit(draft, original, floor, preserveFutureCalendarStart = requestedAt == null)
         val spec = edit.spec.copy(
             goal = goal, reminderText = reminder,
             preauthorizedCallNumber = original.preauthorizedCallNumber.takeIf { keepsCallAuthorization },

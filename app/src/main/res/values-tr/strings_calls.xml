@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">Konuşma bekleniyor…</string>
     <string name="calls_cancel_ai_answer">Yapay zeka yanıtını iptal et</string>
     <string name="calls_notification_settings">Bildirim ayarlarını aç</string>
-    <string name="calls_speaker_edit_note">Klonlanmış sesleri Ses klonlama\'da seçin. Varsayılan sese dönmek için boş bırakın.</string>
+    <string name="calls_speaker_edit_note">Klonlanmış bir sesin kimliğini girin; Volcengine konsolunda Ses klonlama bölümünde bulabilirsiniz. Varsayılan sese dönmek için boş bırakın.</string>
     <string name="calls_greeting_hint">Yazıldığı gibi okunur. Önce karşı tarafın konuşmasını istiyorsanız boş bırakın.</string>
     <string name="calls_notification_handoff">Yapay zeka aramadan ayrıldı. Sistem Telefon uygulamasında devralın.</string>
     <string name="calls_standby_checking">Telefon bekleme koşulları kontrol ediliyor</string>

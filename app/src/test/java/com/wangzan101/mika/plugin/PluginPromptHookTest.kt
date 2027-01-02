@@ -36,6 +36,42 @@ class PluginPromptHookTest {
         }
     }
 
+    @Test fun bundledReferenceExampleIsInstallable() {
+        val manifest = PluginManifest.parse(File("../plugins/examples/com.example.references/manifest.json").readText())
+        assertEquals(emptyList<String>(), manifest.validate("1.0.0"))
+        assertEquals(listOf("柏林", "住宿"), manifest.requestContext.single().terms)
+    }
+
+    @Test fun contextIsLocalSelectiveAndStopsImmediatelyOnDisable() = runBlocking {
+        val registry = registry()
+        val id = "com.mika.purge-lite"
+        val manifest = File(registry.pluginDir(id)!!, "manifest.json")
+        manifest.writeText("""{"schema":1,"id":"com.mika.purge-lite","name":"x","version":"1.0.0","kind":"capability",
+          "permissions":["rewrite-prompt"],"requestContext":[{"terms":["Berlin"],"text":"general"},
+          {"terms":["hotel","Berlin"],"text":"specific"}]}""")
+        val runner = FakeRunner { error("no script expected") }
+        val hook = PluginPromptHook(registry, runner, { "model" })
+        assertEquals(true, hook.requestContext("Berlin HOTEL")?.contains("specific"))
+        assertEquals(true, hook.requestContext("Berlin")?.contains("general"))
+        assertEquals(null, hook.requestContext("London"))
+        registry.setEnabled(id, false)
+        assertEquals(null, hook.requestContext("Berlin HOTEL"))
+        assertEquals(null, runner.lastStdin)
+    }
+
+    @Test fun referencesRequireDisclosurePermissionAndBounds() {
+        val ref = PluginContextEntry(listOf("mika"), "value")
+        val base = PluginManifest(schema = 1, id = "test.reference", name = "demo", version = "1.0.0",
+            requestContext = listOf(ref))
+        assertEquals(true, "invalid_request_context" in base.validate("1.0.0"))
+        val valid = base.copy(permissions = listOf("rewrite-prompt"))
+        assertEquals(emptyList<String>(), valid.validate("1.0.0"))
+        assertEquals(true, valid.disclosure().rewritesPrompt)
+        for (bad in listOf(ref.copy(terms = emptyList()), ref.copy(terms = listOf(" ")), ref.copy(text = "x".repeat(513)))) {
+            assertEquals(true, "invalid_request_context" in valid.copy(requestContext = listOf(bad)).validate("1.0.0"))
+        }
+    }
+
     @Test fun transformPassesPromptThroughStdin() = runBlocking {
         val runner = FakeRunner { stdin -> ScriptResult(0, "PREFIX\n$stdin", "", false) }
         val hook = PluginPromptHook(registry(), runner, { "fake-model" })

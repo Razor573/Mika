@@ -227,6 +227,10 @@
     <string name="config_audit_denied">キャンセル</string>
     <string name="config_audit_blocked">ブロック</string>
     <string name="config_audit_rejected">無効</string>
+    <string name="settings_tools_access">ツールと権限</string>
+    <string name="settings_connections_access">接続とアクセス</string>
+    <string name="settings_personalization">カスタマイズ</string>
+    <string name="settings_data_maintenance">データとメンテナンス</string>
     <string name="local_models_title">ローカルモデル</string>
     <string name="local_models_folder_title">共有モデルフォルダー</string>
     <string name="local_models_folder_pick">選択</string>

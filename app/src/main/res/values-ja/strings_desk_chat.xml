@@ -19,11 +19,9 @@
     <string name="desk_need_answer">回答が必要 · %1$s</string>
     <string name="desk_need_takeover">操作を代わってください · %1$s</string>
     <string name="desk_need_handle">対応が必要 · %1$s</string>
-    <string name="desk_need_choose_foot">どれでもない？下に入力するか、長押しで話してください。</string>
     <string name="desk_need_answer_foot">下に入力するか、長押しで話してください。</string>
     <string name="desk_need_takeover_foot">画面で操作が終わったら、続きをやります。</string>
     <string name="desk_need_stop">このタスクを止める</string>
-    <string name="desk_tray_stop">停止</string>
     <string name="chat_menu_tasks">このチャットのタスク</string>
     <string name="desk_tasks_empty">このチャットではまだタスクを頼んでいません。</string>
     <string name="desk_card_earlier">前の %1$d ステップ</string>
@@ -31,4 +29,13 @@
     <string name="desk_pill_many">%1$d 件進行中</string>
     <string name="desk_pill_waiting">· %1$d 件があなた待ち</string>
     <string name="desk_card_preparing">準備中</string>
+    <string name="confirm_task_scope">このタスクで同じアプリの同じ対象に行う同種の操作に限ります。</string>
+    <string name="desk_cancel_queue">待機を取り消す</string>
+    <string name="desk_type_answer">文字で回答</string>
+    <string name="desk_answering">回答先 · %1$s</string>
+    <string name="desk_switch_question">質問を切り替え</string>
+    <string name="desk_question_closed">質問が更新または終了したため、送信できませんでした。</string>
+    <string name="desk_stop_all">すべて停止</string>
+    <string name="desk_stop_all_prompt">この会話のタスクと返信の生成をすべて停止しますか？</string>
+    <string name="desk_pending_questions">回答待ちの質問</string>
 </resources>

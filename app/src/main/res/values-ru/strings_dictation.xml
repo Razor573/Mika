@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">Отменить очистку</string>
+    <string name="dictation_section_title">Диктовка</string>
+    <string name="dictation_languages_title">Языки диктовки</string>
+    <string name="dictation_auto_detect_title">Автоопределение языка</string>
+    <string name="dictation_auto_detect_subtitle">Никогда не отправляет принудительную подсказку языка распознаванию речи.</string>
+    <string name="dictation_auto_detect_on">Автоопределение вкл.</string>
+    <string name="dictation_auto_detect_off">Автоопределение выкл.</string>
+    <string name="dictation_search_languages">Поиск языков</string>
+    <string name="dictation_no_matching_languages">Подходящие языки не найдены.</string>
+    <string name="dictation_missing_offline_hint">Нет установленного офлайн-пакета для: %1$s</string>
+    <string name="dictation_none_selected">Нет</string>
+    <string name="dictation_save">Сохранить</string>
+    <string name="dictation_cloud">Облачная диктовка</string>
+    <string name="dictation_cloud_note">В авторежиме аудио и текст могут отправляться в Gemini, Groq или системную службу распознавания речи.</string>
+</resources>

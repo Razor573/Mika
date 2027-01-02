@@ -303,7 +303,12 @@ fun TriggerDefinition.rescheduleEdit(nextAtMs: Long): TriggerEdit {
     val moved = calendarZone?.let { zone ->
         val zoneId = ZoneId.of(zone)
         val day = Instant.ofEpochMilli(minute).atZone(zoneId).toLocalDate()
-        clocks.firstOrNull { day.atTime(LocalTime.parse(it)).atZone(zoneId).toInstant().toEpochMilli() == minute }
+        clocks.firstOrNull {
+            val slot = day.atTime(LocalTime.parse(it)).atZone(zoneId)
+            // 上次改期的 at 可以带偏移，指向回拨后第二次出现的同一钟点。
+            slot.toInstant().toEpochMilli() == minute ||
+                slot.withLaterOffsetAtOverlap().toInstant().toEpochMilli() == minute
+        }
     } ?: clocks.singleOrNull()
     val times = if (calendarTime == null) emptyList()
         else normalizedCalendarTimes(listOfNotNull(local) + (clocks - setOfNotNull(moved)))

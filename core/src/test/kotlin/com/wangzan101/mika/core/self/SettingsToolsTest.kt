@@ -8,7 +8,12 @@ import com.wangzan101.mika.core.tool.AskPort
 import com.wangzan101.mika.core.tool.FakeScreen
 import com.wangzan101.mika.core.tool.Risk
 import com.wangzan101.mika.core.tool.Verb
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -24,7 +29,6 @@ class SettingsToolsTest {
         var pace = "standard"
         var secret = ""
         var memoryCount = 5
-        var paused = false
         return SettingsRegistry(
             entriesProvider = {
                 listOf(
@@ -83,26 +87,6 @@ class SettingsToolsTest {
                     ),
                     SettingEntry(
                         definition = SettingDefinition(
-                            id = "mika.paused",
-                            name = "Pause Mika",
-                            category = "pause",
-                            description = "Pause Mika (one-way; cannot unpause)",
-                            type = SettingType.Boolean,
-                            sensitivity = SettingSensitivity.Normal,
-                            effect = SettingEffect.Immediate,
-                            choices = listOf("true"),
-                        ),
-                        read = { if (paused) "paused" else "active" },
-                        validate = { _, raw ->
-                            val b = SettingsRegistry.parseBoolean(raw)
-                                ?: return@SettingEntry SettingValidation.Invalid("Expected boolean.")
-                            if (!b) SettingValidation.Blocked("Mika cannot unpause itself from chat.")
-                            else SettingValidation.Ok("true", displayValue = "paused")
-                        },
-                        write = { paused = true; SettingActionResult("paused") },
-                    ),
-                    SettingEntry(
-                        definition = SettingDefinition(
                             id = "updates.status",
                             name = "App version",
                             category = "updates",
@@ -122,8 +106,9 @@ class SettingsToolsTest {
     }
 
     private fun askReturning(reply: String?, captured: MutableList<String>? = null): AskPort = object : AskPort {
-        override suspend fun awaitAnswer(question: String, options: List<String>?): String? {
-            captured?.add(question)
+        override suspend fun awaitAnswer(prompt: String, options: List<String>?): String? = error("use phone confirmation")
+        override suspend fun awaitOwnerAnswer(prompt: String, options: List<String>?): String? {
+            captured?.add(prompt)
             return reply
         }
     }
@@ -165,6 +150,55 @@ class SettingsToolsTest {
         assertEquals("next_task", changed["effect"]!!.jsonPrimitive.content)
         assertEquals(1, audit.size)
         assertEquals("applied", audit[0].outcome)
+    }
+
+    @Test fun failedReadBackNeverReportsSuccessfulWrite() {
+        var written = false
+        val reg = SettingsRegistry(entriesProvider = {
+            listOf(SettingEntry(
+                definition = SettingDefinition("phone.example", "Example", "phone", "Example",
+                    SettingType.Boolean, SettingSensitivity.Normal, SettingEffect.Immediate),
+                read = { if (written) error("private failure") else "false" },
+                write = { written = true; SettingActionResult("true") },
+            ))
+        })
+        val result = reg.apply("phone.example", "true")
+        assertTrue(written)
+        assertTrue(result is SettingWriteOutcome.Blocked)
+        assertFalse(result.toString().contains("private failure"))
+    }
+
+    @Test fun cancellingModelSwitchStopsTheBlockingProbeBeforeWrite() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var selected = "old"
+        val reg = SettingsRegistry(entriesProvider = {
+            listOf(SettingEntry(
+                definition = SettingDefinition("model.main", "Main model", "models", "Change model",
+                    SettingType.String, SettingSensitivity.Normal, SettingEffect.NextTask, aliases = listOf("chat_model")),
+                read = { selected },
+                validate = { _, raw -> SettingValidation.Ok(raw) },
+                write = {
+                    runBlocking {
+                        started.complete(Unit)
+                        withTimeout(5000) { release.await() }
+                    }
+                    selected = it
+                    SettingActionResult(it)
+                },
+            ))
+        })
+        val tools = toolDispatcher(FakeScreen(), selfConfig = reg)
+        val job = launch(Dispatchers.Default) {
+            tools.execute(Part.ToolCall("1", SETTINGS_SET, """{"id":"chat_model","value":"new"}"""), ActionPass())
+        }
+        try {
+            withTimeout(5000) { started.await() }
+            withTimeout(5000) { job.cancelAndJoin() }
+        } finally {
+            release.complete(Unit)
+        }
+        assertEquals("old", selected)
     }
 
     @Test fun secretIsNeverReturnedEchoedOrLogged() = runBlocking {
@@ -240,20 +274,36 @@ class SettingsToolsTest {
         assertEquals("confirmed_and_applied", audit.last().outcome)
     }
 
-    @Test fun pauseCannotBeUnsetAndReadOnlyIsBlocked() = runBlocking {
+    @Test fun confirmationCannotBeReusedForAnotherTarget() = runBlocking {
+        var target = "A"
+        var removed: String? = null
+        val reg = SettingsRegistry(entriesProvider = {
+            listOf(SettingEntry(
+                definition = SettingDefinition("schedules.remove", "Remove", "schedules", "Remove by goal",
+                    SettingType.Action, SettingSensitivity.Destructive, SettingEffect.Immediate),
+                read = { target },
+                validate = { _, _ -> SettingValidation.Ok(target) },
+                write = { removed = it; SettingActionResult(it) },
+            ))
+        })
+        val tools = toolDispatcher(FakeScreen(), selfConfig = reg)
+        tools.ctx.ask = object : AskPort {
+            override suspend fun awaitAnswer(prompt: String, options: List<String>?) = error("expected owner")
+            override suspend fun awaitOwnerAnswer(prompt: String, options: List<String>?): String {
+                target = "B"
+                return "Confirm"
+            }
+        }
+        val reply = tools.execute(Part.ToolCall("1", SETTINGS_SET, """{"id":"schedules.remove","value":"daily"}"""), ActionPass())
+        assertFalse(reply.content["ok"]!!.jsonPrimitive.boolean)
+        assertEquals(null, removed)
+    }
+
+    @Test fun readOnlyIsBlocked() = runBlocking {
         val reg = testRegistry()
         val tools = toolDispatcher(FakeScreen(), selfConfig = reg)
 
-        val pauseOk = tools.execute(Part.ToolCall("1", SETTINGS_SET, """{"id":"mika.paused","value":"true"}"""), ActionPass()).content
-        assertTrue(pauseOk["ok"]!!.jsonPrimitive.boolean)
-        assertEquals("paused", reg.get("mika.paused")!!.currentValue)
-
-        val unpauseBlocked = tools.execute(Part.ToolCall("2", SETTINGS_SET, """{"id":"mika.paused","value":"false"}"""), ActionPass()).content
-        assertFalse(unpauseBlocked["ok"]!!.jsonPrimitive.boolean)
-        assertEquals("blocked", unpauseBlocked["error"]!!.jsonPrimitive.content)
-        assertEquals("paused", reg.get("mika.paused")!!.currentValue)
-
-        val roBlocked = tools.execute(Part.ToolCall("3", SETTINGS_SET, """{"id":"updates.status","value":"9.9.9"}"""), ActionPass()).content
+        val roBlocked = tools.execute(Part.ToolCall("1", SETTINGS_SET, """{"id":"updates.status","value":"9.9.9"}"""), ActionPass()).content
         assertFalse(roBlocked["ok"]!!.jsonPrimitive.boolean)
         assertEquals("blocked", roBlocked["error"]!!.jsonPrimitive.content)
     }

@@ -207,6 +207,7 @@ internal fun FileLibraryScreen(
     }
     var query by rememberSaveable { mutableStateOf("") }
     var conversation by rememberSaveable { mutableStateOf(if (fromDrawer) null else initialConversation ?: "") }
+    var project by rememberSaveable { mutableStateOf<String?>(null) }
     var source by rememberSaveable { mutableIntStateOf(0) }
     var type by rememberSaveable { mutableStateOf<LibraryFileType?>(null) }
     var conversationMenu by remember { mutableStateOf(false) }
@@ -227,14 +228,15 @@ internal fun FileLibraryScreen(
     var shareResult by remember { mutableStateOf<LibraryShareOutcome?>(null) }
     val selected = selectedList.toSet()
     val allRows = loaded?.rows.orEmpty()
+    val projectIds = loaded?.projectIds.orEmpty()
     val rows = allRows.filter {
         it.name.contains(query.trim(), ignoreCase = true) &&
             (conversation == null || conversation in it.conversations) &&
+            (project == null || it.conversations.any { id -> projectIds[id] == project }) &&
             (source == 0 || (source == 1) == it.input) &&
             (type == null || type == it.type)
     }
     val titles = loaded?.titles.orEmpty()
-    val projectIds = loaded?.projectIds.orEmpty()
     val projects by vm.projects.collectAsState()
     val projectNames = remember(projects) { projects.associate { it.id to it.name } }
     fun displayTitle(id: String): String? = libraryConversationDisplay(id, titles, projectIds, projectNames)
@@ -348,7 +350,8 @@ internal fun FileLibraryScreen(
         2 -> R.string.file_library_output
         else -> R.string.file_library_sources
     })
-    val conversationLabel = conversation?.let { displayTitle(it) ?: stringResource(R.string.file_library_current) }
+    val conversationLabel = project?.let { projectNames[it] ?: stringResource(R.string.drawer_projects) }
+        ?: conversation?.let { displayTitle(it) ?: stringResource(R.string.file_library_current) }
         ?: stringResource(R.string.file_library_all)
     val typeLabel = stringResource(type?.label ?: R.string.file_library_type_all)
     PageBackground {
@@ -391,24 +394,34 @@ internal fun FileLibraryScreen(
                     Row(Modifier.fillMaxWidth()) {
                         LibraryFilter(
                             label = conversationLabel,
-                            active = conversation != null,
+                            active = conversation != null || project != null,
                             expanded = conversationMenu,
                             onToggle = { conversationMenu = true },
                             onDismiss = { conversationMenu = false },
                             modifier = Modifier.weight(1f),
                         ) {
-                            FilterMenuItem(stringResource(R.string.file_library_all), conversation == null) {
+                            FilterMenuItem(stringResource(R.string.file_library_all), conversation == null && project == null) {
+                                project = null
                                 conversation = null
                                 conversationMenu = false
                             }
+                            projects.filter { it.id in projectIds.values }.forEach { group ->
+                                FilterMenuItem(stringResource(R.string.drawer_projects) + " · " + group.name, project == group.id) {
+                                    conversation = null
+                                    project = group.id
+                                    conversationMenu = false
+                                }
+                            }
                             titles.forEach { (id, title) ->
                                 FilterMenuItem(displayTitle(id) ?: title, conversation == id) {
+                                    project = null
                                     conversation = id
                                     conversationMenu = false
                                 }
                             }
                             if (initialConversation != null && initialConversation !in titles) {
                                 FilterMenuItem(stringResource(R.string.file_library_current), conversation == initialConversation) {
+                                    project = null
                                     conversation = initialConversation
                                     conversationMenu = false
                                 }
@@ -465,10 +478,19 @@ internal fun FileLibraryScreen(
                     stringResource(R.string.file_library_load_failed), noteModifier, onRetry = { revision++ },
                     retryLabel = stringResource(R.string.file_library_retry),
                 )
-                rows.isEmpty() -> EmptyNote(
-                    stringResource(if (allRows.isEmpty()) R.string.file_library_none else R.string.file_library_empty),
-                    noteModifier,
-                )
+                rows.isEmpty() -> Column(noteModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    EmptyNote(
+                        stringResource(if (allRows.isEmpty()) R.string.file_library_none else R.string.file_library_empty),
+                        icon = if (allRows.isEmpty()) MikaIcons.Folder else MikaIcons.Search,
+                    )
+                    if (allRows.isNotEmpty()) TextButton(onClick = {
+                        query = ""
+                        conversation = null
+                        project = null
+                        source = 0
+                        type = null
+                    }, modifier = Modifier.testTag("file-library-reset")) { Text(stringResource(R.string.reset)) }
+                }
                 else -> {
                     val groups = rows.groupBy { row ->
                         row.at?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }

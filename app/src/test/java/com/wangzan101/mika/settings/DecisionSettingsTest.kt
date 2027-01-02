@@ -280,38 +280,45 @@ class DecisionSettingsTest {
         }
     }
 
-    @Test fun oneTimeMigrationUpgradesLegacyDecision1LogsAuditAndRespectsManualRollback() {
+    @Test fun customDecisionEndpointKeepsItsConfiguredModel() {
+        val endpoint = "https://proxy.example/v1beta/decisions"
+        val record = """{"enabled":true,"endpoint":"$endpoint","model":"gemini-decision-1","protocol":"Google","apiKey":"custom-key"}"""
+        val file = tmp.root.resolve("decision-model.bin")
+        val bytes = cipher.encrypt(record.toByteArray())
+        file.writeBytes(bytes)
+        val settings = DecisionSettings(tmp.root, cipher)
+        assertEquals(DecisionConfig.GOOGLE_LEGACY_MODEL, settings.state.value.model)
+        assertEquals(endpoint, settings.state.value.endpoint)
+        assertTrue(bytes.contentEquals(file.readBytes()))
+    }
+
+    @Test fun oneTimeMigrationUpgradesLegacyDecision1AndRespectsManualRollback() {
         val legacyRecord = """{"enabled":true,"endpoint":"${DecisionConfig.GOOGLE_ENDPOINT}","model":"gemini-decision-1","protocol":"Google","apiKey":"AIza-legacy-key"}"""
             .toByteArray(Charsets.UTF_8)
         tmp.root.resolve("decision-model.bin").writeBytes(cipher.encrypt(legacyRecord))
 
-        val auditLog = SettingsAuditLog(tmp.root)
-        val firstLoad = DecisionSettings(tmp.root, cipher, auditSink = auditLog, clock = { 123456L })
+        val firstLoad = DecisionSettings(tmp.root, cipher, clock = { 123456L })
         assertEquals(DecisionConfig.GOOGLE_MODEL, firstLoad.state.value.model)
         assertEquals("AIza-legacy-key", firstLoad.apiKey())
+        val persistedAfterMigration = Json.parseToJsonElement(
+            cipher.decrypt(tmp.root.resolve("decision-model.bin").readBytes()).toString(Charsets.UTF_8),
+        ).jsonObject
+        assertEquals("true", persistedAfterMigration[DecisionSettings.KEY_V2_MIGRATED]!!.jsonPrimitive.content)
 
-        val entries = auditLog.forSetting("model.decision.model")
-        assertEquals(1, entries.size)
-        assertEquals("gemini-decision-1", entries.single().oldValue)
-        assertEquals("gemini-decision-2", entries.single().newValue)
-        assertEquals("migrated default decision model to gemini-decision-2", entries.single().note)
-
-        // Reloading again does NOT emit another audit entry
-        val secondLoad = DecisionSettings(tmp.root, cipher, auditSink = auditLog, clock = { 234567L })
+        // Reloading again stays on gemini-decision-2
+        val secondLoad = DecisionSettings(tmp.root, cipher, clock = { 234567L })
         assertEquals(DecisionConfig.GOOGLE_MODEL, secondLoad.state.value.model)
-        assertEquals(1, auditLog.forSetting("model.decision.model").size)
 
         // User explicitly switches back to gemini-decision-1 -> must NOT re-migrate on reload!
         secondLoad.save(secondLoad.state.value.copy(model = DecisionConfig.GOOGLE_LEGACY_MODEL), secondLoad.apiKey())
-        val afterRollback = DecisionSettings(tmp.root, cipher, auditSink = auditLog, clock = { 345678L })
+        val afterRollback = DecisionSettings(tmp.root, cipher, clock = { 345678L })
         assertEquals(DecisionConfig.GOOGLE_LEGACY_MODEL, afterRollback.state.value.model)
-        assertEquals(1, auditLog.forSetting("model.decision.model").size)
         assertTrue(adapterOf(afterRollback.createModel()) is GoogleDecisionModel)
     }
 
     @Test fun createModelFallsBackFromDecision2ToDecision1AndRecordsHealthSnapshot() = runBlocking {
         MockWebServer().use { server ->
-            var now = 10_000L
+            val now = 10_000L
             val s = DecisionSettings(tmp.root, cipher, clock = { now })
             val cfg = DecisionConfig(
                 enabled = true,

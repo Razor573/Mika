@@ -87,6 +87,7 @@ data class DiagnosticsSnapshot(
         val helperHandoffRejection: String? = null,
         /** 内置助手注入按键的状况([com.wangzan101.mika.core.device.shell.KeyInjection.diagnostics]);旧的调用处不给就不写。 */
         val keyInjection: String? = null,
+        val focusedWindow: String? = null,
     )
 
     data class Recovery(
@@ -125,7 +126,11 @@ data class DiagnosticsSnapshot(
     data class RoleModel(val model: String, val baseUrl: String)
 
     /** 一次运行:开始时间、结局、失败的类别(不是原话)、走了几步、用的模型。 */
-    data class Run(val startedAtMs: Long, val outcome: String, val failKind: String?, val judged: String?, val steps: Int, val model: String?)
+    data class Run(
+        val startedAtMs: Long, val outcome: String, val failKind: String?, val judged: String?, val steps: Int, val model: String?,
+        val origin: String? = null, val retries: Int? = null, val failure: String? = null,
+        val calls: Int? = null, val httpCalls: Int? = null, val reportedTokens: Long? = null,
+    )
 
     data class Update(val status: String, val latest: String?, val available: String?)
 
@@ -147,6 +152,13 @@ data class DiagnosticsSnapshot(
 
 /** 把 [DiagnosticsSnapshot] 写成一段纯文本:分段顺序固定,英文键,发到微信或 GitHub 都好读。最后整段再过一遍脱敏。 */
 object Diagnostics {
+    private val MODEL_ERRORS = setOf(
+        "network", "stream_cut", "rate_limited", "stream_bad_response", "proxy_unreachable", "proxy_auth",
+        "Auth", "QuotaExceeded", "BadResponse", "ContextTooLong", "ToolsUnsupported", "ModelNotFound",
+        "ModelNotAvailable", "GroupUnavailable", "ContentRefused", "IllegalHeader",
+    )
+    private val SERVER_ERROR = Regex("server_[1-5][0-9]{2}")
+
     const val HEADER = "Mika 诊断信息 / Mika diagnostics"
 
     fun render(s: DiagnosticsSnapshot): String = sanitize(buildString {
@@ -223,6 +235,16 @@ object Diagnostics {
                     (run.failKind?.let { " ($it)" } ?: "") + (run.judged?.let { ", judged $it" } ?: "") +
                     ", ${run.steps} steps" + (run.model?.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""),
             )
+            append("  started=${java.time.Instant.ofEpochMilli(run.startedAtMs)}")
+            // 不导出触发器名称、对话、异常原文或请求地址。未知字段不能当作零次重试。
+            val origin = run.origin?.takeIf { it in setOf("ui", "trigger", "channel", "mcp", "child") }
+            append(", source=${origin ?: "unknown"}")
+            run.retries?.let { append(", model_retries=$it") }
+            run.failure?.takeIf { it in MODEL_ERRORS || SERVER_ERROR.matches(it) }?.let { append(", model_error=$it") }
+            run.calls?.let { append(", calls=$it") }
+            run.httpCalls?.let { append(", http_requests=$it") }
+            run.reportedTokens?.let { append(", reported_tokens=$it") }
+            appendLine()
         }
 
         section("Crashes")
@@ -303,6 +325,7 @@ object Diagnostics {
         line("adb key status", p.adbKey ?: "unknown")
         line("app copies", p.appCopies ?: "unknown")
         p.appsAfterTask?.let { line("apps after task", it) }
+        p.focusedWindow?.let { line("task window", it) }
     }
 
     private fun StringBuilder.section(name: String) {

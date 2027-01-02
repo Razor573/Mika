@@ -30,7 +30,7 @@
     <string name="capsule_entries_status_detail">Arriba mientras una tarea está en curso o recién terminada</string>
     <string name="capsule_entries_hide_detail">Siempre abajo</string>
     <string name="capsule_entries_auto_foot">Mika coloca estos dos por su cuenta. No se pueden cambiar ni quitar.</string>
-    <string name="capsule_entries_fixed">Tus cuatro accesos</string>
+    <string name="capsule_entries_fixed">Accesos directos (1–4)</string>
     <string name="capsule_entries_fixed_foot">Toca una fila para cambiarla por otro acceso. Arrastra el control para reordenar.</string>
     <string name="capsule_entries_swap">Cambiar “%1$s” por</string>
     <string name="capsule_entries_deleted">Tarea guardada eliminada</string>

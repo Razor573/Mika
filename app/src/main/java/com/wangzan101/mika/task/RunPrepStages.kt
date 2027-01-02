@@ -204,7 +204,7 @@ internal suspend fun TaskRun.assemblePrompt(a: RunAssembly, priorTurns: List<Tur
         SystemPrompt.inGroup(promptWithPersona, owner, peer.peerId)
     } ?: promptWithPersona
     val langPrompt = SystemPrompt.withLanguage(withGroup, appLang.tag)
-    // Minimal one-time proactive broken-subsystem notice for interactive owner chat (never repeats, never auto-fixes).
+    // 故障提醒只在机主自己的会话里消费，外部诊断查询不影响机主的提醒。
     val app = service.application as MikaApp
     val prelimSpec = RunSpec(RunId(key), goal, conversationId,
         priorTurns,
@@ -213,7 +213,8 @@ internal suspend fun TaskRun.assemblePrompt(a: RunAssembly, priorTurns: List<Tur
         // 条件检查只读、不装小应用,限定只给写入的那一次
         miniappScope = miniappScope.takeIf { !conditionCheck }, miniappFeed = miniappFeed.takeIf { !conditionCheck },
         guest = guest, replay = !env.evalHooks.skipReplay)
-    val healthNotice = if (allowsSelfConfig(prelimSpec, conditionCheck) &&
+    val healthNotice = if (
+        resolveOriginAccess(prelimSpec, conditionCheck).isOwner &&
         env.modelFactory === TaskEnvironment.defaultModelFactory
     ) {
         runCatching { app.proactiveHealthNotice.consumeNotice(com.wangzan101.mika.diag.SelfDiagImpl.quickBrokenSubsystems(app)) }.getOrNull()

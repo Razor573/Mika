@@ -19,11 +19,9 @@
     <string name="desk_need_answer">Siz jawab bërishingiz kërek · %1$s</string>
     <string name="desk_need_takeover">Siz ötküzüwëlishingiz kërek · %1$s</string>
     <string name="desk_need_handle">Siz bir terep qilishingiz kërek · %1$s</string>
-    <string name="desk_need_choose_foot">Hëchqaysisi emesmu? Töwen\'ge biwasite yëzing yaki bësip turup sözleng.</string>
     <string name="desk_need_answer_foot">Töwen\'ge biwasite yëzing yaki bësip turup sözleng.</string>
     <string name="desk_need_takeover_foot">Siz körünüshte chëkip bolghandin këyin, men dawamliq bëjirimen.</string>
     <string name="desk_need_stop">Bu ishni toxtitish</string>
-    <string name="desk_tray_stop">Toxtitish</string>
     <string name="chat_menu_tasks">Bu söhbetning wezipiliri</string>
     <string name="desk_tasks_empty">Bu söhbette tëxi ish tapshurulmidi.</string>
     <string name="desk_card_earlier">Aldida yene %1$d qedem bar</string>
@@ -31,4 +29,13 @@
     <string name="desk_pill_many">%1$d ish bëjiriliwatidu</string>
     <string name="desk_pill_waiting">· %1$d ish sizni kütüwatidu</string>
     <string name="desk_card_preparing">Teyyarliniwatidu</string>
+    <string name="confirm_task_scope">Peqet bu wezipide oxshash epte oxshash nishangha oxshash meshghulat qilishqa yol qoyulidu.</string>
+    <string name="desk_cancel_queue">Öchrettin qaldurush</string>
+    <string name="desk_type_answer">Yëzip jawab bërish</string>
+    <string name="desk_answering">Jawab bëriwatidu · %1$s</string>
+    <string name="desk_switch_question">Soal almashturush</string>
+    <string name="desk_question_closed">Soal özgerdi yaki axirlashti. Jawab ewetilmidi.</string>
+    <string name="desk_stop_all">Hemmini toxtitish</string>
+    <string name="desk_stop_all_prompt">Bu söhbettiki barliq wezipe we jawab hasil qilish toxtitilamdu?</string>
+    <string name="desk_pending_questions">Jawab kütüwatqan soallar</string>
 </resources>

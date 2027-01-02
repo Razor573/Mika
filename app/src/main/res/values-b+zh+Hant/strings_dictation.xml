@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">復原潤飾</string>
+    <string name="dictation_section_title">聽寫</string>
+    <string name="dictation_languages_title">聽寫語言</string>
+    <string name="dictation_auto_detect_title">自動偵測語言</string>
+    <string name="dictation_auto_detect_subtitle">不會向語音辨識傳送強制語言提示。</string>
+    <string name="dictation_auto_detect_on">自動偵測已開啟</string>
+    <string name="dictation_auto_detect_off">自動偵測已關閉</string>
+    <string name="dictation_search_languages">搜尋語言</string>
+    <string name="dictation_no_matching_languages">沒有符合的語言。</string>
+    <string name="dictation_missing_offline_hint">尚未安裝離線語音包的語言：%1$s</string>
+    <string name="dictation_none_selected">無</string>
+    <string name="dictation_save">儲存</string>
+    <string name="dictation_cloud">雲端聽寫</string>
+    <string name="dictation_cloud_note">自動模式下，錄音和轉寫文字可能會傳送給 Gemini、Groq 或系統語音服務。</string>
+</resources>

@@ -220,6 +220,8 @@ fun SpeechModelScreen(
                 onClearBailian = { region -> settings?.clearBailian(region); funAsrDone() },
             ) { funAsrOpen = false }
         }
+        // 目录已迁移却读不出来：这一页每一行都去写目录，先去修复（和朗读页同一条路由）
+        ui.sttCatalog?.let(::catalogNeedsRepair) == true -> VoiceCatalogScreen(voiceModels, onBack)
         ui.sttCatalog != null -> SpeechInputPage(ui, actions, onBack, onOpenVoicePacks, onAsk)
         else -> SpeechModelContent(ui, probe, actions, onBack, doubaoConfigured, funAsrLast != null)
     }
@@ -237,7 +239,8 @@ fun SpeechModelContent(
     val choice = ui.speech
     // 没选过时有手机自带就是在用它,所以「没选过」也把它标成选中
     // 记成不响应时不标选中;行仍可点,重新选它就清掉记号再试
-    val systemSelected = system.usable && (choice == SpeechChoice.System || choice == SpeechChoice.Auto)
+    val cloudDictation = rememberDictationEnabled()
+    val systemSelected = system.usable && (choice == SpeechChoice.System || (choice == SpeechChoice.Auto && !cloudDictation))
     Page(tr(R.string.role_speech), onBack) {
         PageIntro(tr(R.string.speech_hint))
         GroupCard {
@@ -298,6 +301,7 @@ fun SpeechModelContent(
                 testing && rows.isNotEmpty() -> FooterNote(ModelSetupCopy.TESTING, Modifier.testTag("speech-pick-running"))
             }
         }
+        DictationSettingsSection(installedFamilies = emptySet(), autoSelected = choice == SpeechChoice.Auto, selectAuto = { actions.pick(SpeechChoice.Auto) })
         FooterNote(tr(R.string.speech_footer))
     }
 }

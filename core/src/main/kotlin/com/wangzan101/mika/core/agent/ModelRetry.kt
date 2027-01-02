@@ -18,13 +18,17 @@ internal class ModelRetry(
     private val policy: RetryPolicy,
     private val maxRetries: Int = policy.maxRetries,
     private val hasNext: Boolean = false,
+    private val waking: Boolean = false,
 ) {
+    private var onlyNetworkErrors = true
+
     /** 这次调用在这个模型上已重试几次。 */
     var retries = 0
         private set
 
     /** 出了 [e] 之后再试前要等的毫秒;不再试(不是一时的故障、次数或等待到了上限)为 null。[waited] 是这一轮已为重试等过的时间。 */
     fun waitAfter(e: ModelError, model: String, waited: Long): Long? {
+        if (e !is ModelError.Network) onlyNetworkErrors = false
         val wait = if (e is ModelError.RateLimited) {
             val wait = RateLimitGovernor.reportRateLimited(model, e.retryAfterMs)
             val withinRetryLimit = retries < maxRetries && (!hasNext || retries < RATE_LIMIT_FAILOVER_RETRIES)
@@ -32,7 +36,9 @@ internal class ModelRetry(
             if (!withinRetryLimit || !withinWaitLimit || waited + wait > policy.taskWaitBudgetMs) return null
             wait
         } else {
-            policy.delayFor(e, retries, waited, maxRetries) ?: return null
+            // 定时唤醒后网络可能晚几秒才就绪。只为首轮持续断网多等一次，不回放整个任务。
+            val extra = waking && onlyNetworkErrors && maxRetries == RetryPolicy.DEFAULT_RETRIES
+            policy.delayFor(e, retries, waited, if (extra) maxRetries + 1 else maxRetries) ?: return null
         }
         retries += 1
         return wait

@@ -3,6 +3,9 @@ package com.wangzan101.mika.settings
 import com.wangzan101.mika.browser.SearchEngineStore
 import com.wangzan101.mika.capsule.CapsuleCardScale
 import com.wangzan101.mika.capsule.CapsuleIdleOpacity
+import com.wangzan101.mika.capsule.CapsuleLauncher
+import com.wangzan101.mika.capsule.LaunchEntry
+import com.wangzan101.mika.capsule.LaunchSlot
 import com.wangzan101.mika.capsule.CapsuleMode
 import com.wangzan101.mika.core.cap.phone.OperatingPace
 import com.wangzan101.mika.core.run.record.Redactor
@@ -76,7 +79,7 @@ internal fun buildRuntimeEntries(deps: MikaSettingsDeps): List<SettingEntry> = b
     deps.language?.let { add(languageEntry(it)) }
     deps.flags?.let { addAll(capsuleEntries(it, deps.capsuleTile)) }
 
-    // 11. Updates & Developer Options (applicationId, signing, update source URL, pricing are NEVER in registry!)
+    // 11. Updates & Developer Options (immutable build metadata is never exposed in registry)
     deps.updates?.let { addAll(updateEntries(it)) }
     deps.developer?.let { addAll(developerEntries(it)) }
 }
@@ -205,7 +208,7 @@ private fun mcpOutboundEntries(store: McpServerStore): List<SettingEntry> = buil
                 id = "mcp.server.remove",
                 name = "Remove MCP server",
                 category = "mcp",
-                description = "Permanently remove an outbound MCP server and its saved tokens/secrets. Pass server ID or name.",
+                description = "Permanently remove an outbound MCP server and its saved tokens/secrets. Pass a server ID or a unique full name.",
                 type = SettingType.Action,
                 sensitivity = SettingSensitivity.Destructive,
                 effect = SettingEffect.NextTask,
@@ -215,17 +218,17 @@ private fun mcpOutboundEntries(store: McpServerStore): List<SettingEntry> = buil
             choicesProvider = { store.servers.value.map { it.id } },
             validate = { _, raw ->
                 val s = findMcpServer(store, raw)
-                    ?: return@SettingEntry SettingValidation.Invalid("MCP server '${raw.trim()}' not found. Configured: ${store.servers.value.joinToString(", ") { "${it.name} (${it.id})" }.ifBlank { "none" }}.")
+                    ?: return@SettingEntry SettingValidation.Invalid("Use the exact server ID or a unique full name from mcp.servers.")
                 SettingValidation.Ok(s.id, displayValue = "remove ${s.name} (${s.id})")
             },
             confirmationSummary = { _, id ->
                 val s = store.servers.value.firstOrNull { it.id == id }
-                val target = s?.url?.ifBlank { s.command } ?: id
-                "Permanently delete MCP server '${s?.name ?: id}' ($target) and its saved credentials."
+                "Permanently delete MCP server '${s?.name ?: id}' ($id) and its saved credentials."
             },
             write = { id ->
-                val name = store.servers.value.firstOrNull { it.id == id }?.name ?: id
+                val name = checkNotNull(store.servers.value.singleOrNull { it.id == id }) { "MCP server is no longer available." }.name
                 store.remove(id)
+                check(store.servers.value.none { it.id == id }) { "MCP server removal did not take effect." }
                 SettingActionResult(newDisplay = "removed '$name' ($id)", skipReadBack = true)
             },
         ),
@@ -249,7 +252,9 @@ private fun mcpOutboundEntries(store: McpServerStore): List<SettingEntry> = buil
                 read = { store.servers.value.firstOrNull { it.id == s.id }?.enabled?.toString() ?: "removed" },
                 write = { n ->
                     store.setEnabled(s.id, n.toBoolean())
-                    SettingActionResult(store.servers.value.firstOrNull { it.id == s.id }?.enabled?.toString() ?: n)
+                    val actual = store.servers.value.singleOrNull { it.id == s.id }?.enabled
+                    check(actual == n.toBoolean()) { "MCP server switch could not be verified." }
+                    SettingActionResult(actual.toString())
                 },
             ),
         )
@@ -346,9 +351,8 @@ private fun findMcpServer(store: McpServerStore, ref: String): McpServerConfig? 
     val q = ref.trim()
     if (q.isEmpty()) return null
     val all = store.servers.value
-    return all.firstOrNull { it.id.equals(q, ignoreCase = true) }
-        ?: all.firstOrNull { it.name.equals(q, ignoreCase = true) }
-        ?: all.singleOrNull { it.name.contains(q, ignoreCase = true) }
+    return all.singleOrNull { it.id.equals(q, ignoreCase = true) }
+        ?: all.singleOrNull { it.name.equals(q, ignoreCase = true) }
 }
 
 private fun parseMcpAddConfig(raw: String): Pair<McpServerConfig, String?>? {
@@ -2122,6 +2126,45 @@ private fun languageEntry(port: LanguageSettingsPort): SettingEntry = SettingEnt
 )
 
 private fun capsuleEntries(flags: FeatureFlags, tile: CapsuleTilePort?): List<SettingEntry> = buildList {
+    // 只允许内置入口。已有常用任务和小应用的编号只可保留或重排，不接受模型编造的编号。
+    fun shortcuts() = flags.capsuleSlots().joinToString(",", transform = CapsuleLauncher::key)
+    fun parseShortcuts(value: String): List<LaunchSlot>? {
+        val current = flags.capsuleSlots().filter { it.entry.hasId }.associateBy(CapsuleLauncher::key)
+        val slots = value.split(',').map { token ->
+            val key = token.trim()
+            current[key] ?: LaunchEntry.entries.singleOrNull { !it.hasId && it.name.equals(key, ignoreCase = true) }
+                ?.let { LaunchSlot(it) } ?: return null
+        }
+        return slots.takeIf { it.size in 1..CapsuleLauncher.MAX_SLOTS && it.distinct().size == it.size }
+    }
+    add(
+        SettingEntry(
+            definition = SettingDefinition(
+                id = "capsule.shortcuts",
+                name = "Floating capsule shortcuts",
+                category = "capsule",
+                description = "Replace the shortcut list with 1 to 4 distinct comma-separated entries. " +
+                    "Built-ins: ${LaunchEntry.entries.filterNot { it.hasId }.joinToString()}. " +
+                    "Keep existing Saved or MiniApp keys verbatim to retain them.",
+                type = SettingType.String,
+                sensitivity = SettingSensitivity.Normal,
+                effect = SettingEffect.Immediate,
+            ),
+            read = ::shortcuts,
+            validate = { _, raw ->
+                val slots = parseShortcuts(raw)
+                    ?: return@SettingEntry SettingValidation.Invalid("Expected 1 to 4 different available capsule shortcuts.")
+                SettingValidation.Ok(slots.joinToString(",", transform = CapsuleLauncher::key))
+            },
+            write = { normalized ->
+                val slots = checkNotNull(parseShortcuts(normalized)) { "The available shortcuts changed." }
+                flags.setCapsuleSlots(slots)
+                check(flags.capsuleSlots() == slots) { "Capsule shortcut update could not be verified." }
+                SettingActionResult(shortcuts())
+            },
+        ),
+    )
+
     add(
         SettingEntry(
             definition = SettingDefinition(

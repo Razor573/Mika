@@ -90,9 +90,9 @@ abstract class ChannelLinkRuntime(protected val context: Context) : ChannelRunti
     protected open val sessionRestartMs: Long = 0L
 
     /** 有绑定的账号。 */
-    protected abstract fun isBound(): Boolean
+    abstract fun isBound(): Boolean
     /** 已绑定且用户打开了接收。 */
-    protected abstract fun isEnabled(): Boolean
+    abstract fun isEnabled(): Boolean
     protected abstract fun saveEnabled(enabled: Boolean)
     /** 已绑定主人的 peer,登记给网关的主人身份。 */
     protected abstract fun ownerPeer(): ChannelPeer?

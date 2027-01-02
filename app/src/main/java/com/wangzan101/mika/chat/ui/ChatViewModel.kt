@@ -228,9 +228,13 @@ class ChatViewModel(
     /** 有没有可用的声音模型;没有时不显示朗读入口。 */
     val canSpeak: StateFlow<Boolean> get() = voiceReady
 
+    private val audioFile = MutableStateFlow<Pair<String, String>?>(null)
+    internal val playingFile = audioFile.asStateFlow()
+
     fun speak(text: String) = launchPlayback { speakText(text) }
 
-    private fun launchPlayback(play: suspend () -> Unit) {
+    private fun launchPlayback(file: Pair<String, String>? = null, play: suspend () -> Unit) {
+        audioFile.value = file
         scope.launch {
             try {
                 play()
@@ -242,12 +246,15 @@ class ChatViewModel(
         }
     }
 
-    fun stopSpeaking() = stopVoice()
+    fun stopSpeaking() {
+        audioFile.value = null
+        stopVoice()
+    }
 
     /** 播放这一轮生成的音频;前台汇报时从任务子会话 [owner] 的工作区读。 */
     fun playAudio(path: String, owner: String? = null) {
         val id = owner ?: _ui.value.conversationId ?: return
-        launchPlayback { playAudio.invoke(id, path) }
+        launchPlayback(id to path) { playAudio.invoke(id, path) }
     }
 
     /** 用系统播放器打开这一轮生成的一段视频;文件在 [owner] 那条对话(前台汇报时是任务子会话)的工作区,null 为当前对话。 */

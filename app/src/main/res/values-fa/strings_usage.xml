@@ -55,4 +55,10 @@
     <string name="chat_context_references">حافظه، دانش و مهارت‌ها</string>
     <string name="chat_context_tools">فراخوانی ابزارها، نتایج و تصاویر</string>
     <string name="chat_context_runtime">وضعیت اجرا و اعلان‌ها</string>
+    <string name="chat_context_estimate">زمینهٔ آخرین درخواست حدود %1$s</string>
+    <string name="chat_fold">فشرده‌سازی زمینهٔ گفتگو</string>
+    <string name="chat_fold_hint">دو نوبت آخر کامل می‌ماند و پیام‌های قبلی روی دستگاه کوتاه می‌شوند. سابقهٔ گفتگو تغییر نمی‌کند.</string>
+    <string name="chat_fold_saved">ذخیره شد. از درخواست بعدی اعمال می‌شود.</string>
+    <string name="chat_fold_unchanged">فعلاً بخش دیگری برای فشرده‌سازی وجود ندارد.</string>
+    <string name="chat_fold_failed">ذخیره نشد. دوباره تلاش کنید.</string>
 </resources>

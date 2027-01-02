@@ -10,7 +10,7 @@ class VoiceAccountManager(
     private val catalog: VoiceCatalogStore,
     private val owned: VoiceCredentialStore,
 ) {
-    internal val catalogState get() = catalog.state
+    internal val catalogState get() = catalog.editableState
 
     /**
      * Validates and stores a service's account reference. Changing the account identity (including rotating a
@@ -29,7 +29,7 @@ class VoiceAccountManager(
             }
             VoiceAccount.None -> Unit
         }
-        val existing = catalog.state.value.services.firstOrNull { it.id == service.id }
+        val existing = catalog.editableState.value.services.firstOrNull { it.id == service.id }
         var identityChanged = existing?.account != service.account
         if (service.account is VoiceAccount.VoiceOwned && credentials != null && credentials.configured) {
             val before = owned.configurationToken(service.account.secretId)
@@ -38,7 +38,7 @@ class VoiceAccountManager(
         }
         if (identityChanged) catalog.invalidateVerification(service.id)
         catalog.upsertService(service)
-        return catalog.state.value.services.first { it.id == service.id }
+        return catalog.editableState.value.services.first { it.id == service.id }
     }
 
     /**
@@ -47,7 +47,7 @@ class VoiceAccountManager(
      */
     @Synchronized
     fun deleteVoiceService(serviceId: String): Boolean {
-        val service = catalog.state.value.services.firstOrNull { it.id == serviceId } ?: return false
+        val service = catalog.editableState.value.services.firstOrNull { it.id == serviceId } ?: return false
         val secretId = when (val account = service.account) {
             is VoiceAccount.ExistingProvider -> return false
             is VoiceAccount.VoiceOwned -> account.secretId
@@ -60,7 +60,7 @@ class VoiceAccountManager(
 
     /** Every capability reference held by voice models under a chat provider; used to preview a provider deletion. */
     fun providerVoiceUsage(providerId: String): List<VoiceModelRef> {
-        val snapshot = catalog.state.value
+        val snapshot = catalog.editableState.value
         val serviceIds = snapshot.services
             .filter { (it.account as? VoiceAccount.ExistingProvider)?.providerId == providerId }
             .mapTo(HashSet()) { it.id }
@@ -79,7 +79,7 @@ class VoiceAccountManager(
      */
     @Synchronized
     fun deleteProviderWithVoiceUsage(providerId: String, configExists: (String) -> Boolean = { true }): List<VoiceModelRef> {
-        val snapshot = catalog.state.value
+        val snapshot = catalog.editableState.value
         val serviceIds = snapshot.services
             .filter { (it.account as? VoiceAccount.ExistingProvider)?.providerId == providerId }
             .mapTo(HashSet()) { it.id }

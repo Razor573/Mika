@@ -1,5 +1,10 @@
 package com.wangzan101.mika.core.cap.phone
 
+import com.wangzan101.mika.core.action.ActionRisk
+import com.wangzan101.mika.core.action.Risk as ApprovalRisk
+import com.wangzan101.mika.core.safety.gate.APP_STORES
+import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
+import com.wangzan101.mika.core.safety.gate.IrrevAction
 import com.wangzan101.mika.core.tool.Entry
 import com.wangzan101.mika.core.screen.observation.ObsKind
 import com.wangzan101.mika.core.screen.observation.Observation
@@ -79,7 +84,21 @@ internal object ListApps : PhoneTool {
     }
 }
 
+/** 先确认应用商店跳转，避免把已安装应用的复合名称拆成第二个下载请求。 */
+internal fun storeApproval(args: JsonObject): ApprovalRisk? {
+    val pkg = args.argStr("package")?.trim()
+    val uri = args.argStr("uri")?.trim()
+    if (pkg !in APP_STORES && uri?.startsWith("market:", ignoreCase = true) != true) return null
+    val target = pkg?.takeIf { it in APP_STORES } ?: "market"
+    // 不将深链上的查询参数、令牌交给确认卡或日志。
+    val content = if (uri != null) "Open app store link ($target)"
+        else listOfNotNull(pkg, (args["user"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()).joinToString(" / ")
+    return ApprovalRisk(ActionRisk.External, ask = ConfirmationRequest(IrrevAction.other, target, content, null, target),
+        singleUse = true)
+}
+
 internal object LaunchApp : PhoneTool {
+    override fun approvalRisk(args: JsonObject) = storeApproval(args)
     override val verb = Verb.LaunchApp
     override val batchable = true
     override val routable = true

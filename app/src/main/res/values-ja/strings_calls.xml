@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">会話を待っています…</string>
     <string name="calls_cancel_ai_answer">AI 応答を取り消す</string>
     <string name="calls_notification_settings">通知設定を開く</string>
-    <string name="calls_speaker_edit_note">クローン音声は「音声クローン」で選択してください。空欄にすると既定の声に戻ります。</string>
+    <string name="calls_speaker_edit_note">クローン音声の ID を入力します。Volcengine のコンソールの音声クローンで確認できます。空欄にすると既定の声に戻ります。</string>
     <string name="calls_greeting_hint">入力したとおりに読み上げます。空欄の場合は相手が話し始めるまで待ちます。</string>
     <string name="calls_notification_handoff">AI が通話から退出しました。システムの電話アプリで引き継いでください。</string>
     <string name="calls_standby_checking">電話のバックグラウンド待機の条件を確認中</string>

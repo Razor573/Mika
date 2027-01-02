@@ -187,7 +187,7 @@ def cmd_head_verify(entries: list[dict]) -> int:
             size_ok = isinstance(declared_mb, int) and size_matches(content_length, declared_mb)
             size_info = f"Content-Length={content_length} ({actual_mib:.1f} MiB) declared={declared_mb}MB match={'yes' if size_ok else 'NO'}"
 
-        http_ok = status == 200
+        http_ok = status in (200, 206)
         entry_ok = http_ok and size_ok and not errors
         tag = "OK" if entry_ok else "FAIL"
         print(f"[{tag}] {entry_id}: HTTP {status} {size_info} sha256={sha_status}")

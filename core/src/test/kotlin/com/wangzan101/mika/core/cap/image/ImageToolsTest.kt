@@ -123,6 +123,20 @@ class ImageToolsTest {
         assertEquals(1, port.requests.size)
     }
 
+    /** 文件名不能用时先报错,不等图生成、计费之后再丢掉;也不占额度。 */
+    @Test fun aBadNameIsRejectedBeforeTheModelCall() = runTest {
+        for (bad in listOf("", "n".repeat(121))) for ((tool, args) in listOf(
+            "image_generate" to """"prompt":"a"""",
+            "image_edit" to """"prompt":"a","paths":["/workspace/inbox/photo.jpg"]""",
+        )) {
+            val port = FakePort()
+            val d = dispatcher(port, limit = 1)
+            assertEquals(tool, "invalid_arguments", d.execute(call(tool, """{$args,"name":"$bad"}"""), ActionPass()).content.s("error"))
+            assertEquals(tool, 0, port.requests.size)
+            assertEquals(tool, "true", d.execute(call(tool, """{$args,"name":"cat"}"""), ActionPass()).content.s("ok"))
+        }
+    }
+
     @Test fun unsupportedAspectIsRejectedByTheModelCapabilities() = runTest {
         val d = dispatcher(FakePort())
         val r = d.execute(call("image_generate", """{"prompt":"a","aspect":"16:9"}"""), ActionPass()).content

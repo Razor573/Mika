@@ -1,5 +1,6 @@
 package com.wangzan101.mika.voicecall.ui
 
+import com.wangzan101.mika.ui.components.MikaButton
 import com.wangzan101.mika.core.frontdesk.DeskTaskPhase
 import android.text.format.DateFormat
 import android.view.View
@@ -158,25 +159,34 @@ fun VoiceCallPage(
         }
         val c = MikaTheme.colors
         val ballColors = ballColors(c, failed = state is VoiceCallState.Failed)
+        val title = stringResource(if (active) R.string.voicecall_title else R.string.voicecall_menu)
         CallPage(
+            title = if (state is VoiceCallState.Ended && startedAt != null) {
+                stringResource(R.string.voicecall_ended_after, title, clock)
+            } else title,
             onCollapse = onCollapse,
             header = {
                 VoiceCallBall(shape, level, Modifier.size(34.dp), dotCount = 110, dotRadius = 0.055f, near = ballColors.first, far = ballColors.second)
             },
-            status = statusLine(state, turn, muted, busy),
+            // 结束原因和错误只在记录里展示一次，在那里可以换行并就地重试。
+            status = when (state) {
+                is VoiceCallState.Ended, is VoiceCallState.Failed -> null
+                else -> statusLine(state, turn, muted, busy)
+            },
             statusColor = when (state) {
                 is VoiceCallState.Active -> c.ok
                 is VoiceCallState.Failed -> c.bad
                 else -> c.ink3
             },
         ) {
+            if (active && !muted && session.supportsCamera) CallCamera(session)
             WatchedScreen(call, items, screens)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 CallFeed(
                     items = items,
                     startedAt = startedAt,
                     failedText = (state as? VoiceCallState.Failed)?.let { voiceCallStatusText(it) },
-                    endedText = (state as? VoiceCallState.Ended)?.let { stringResource(R.string.voicecall_ended_after, voiceCallStatusText(it), clock) },
+                    endedText = (state as? VoiceCallState.Ended)?.let { voiceCallStatusText(it) },
                     onRetry = session::retry,
                     screens = screens,
                     onOpenTask = onOpenTask,
@@ -300,6 +310,7 @@ private fun View.dialogWindow(): Window? {
 /** 页面骨架:App 底色 + 顶栏(收起、[header] 小图、标题、状态句)+ 一道细线,[content] 排在下面。 */
 @Composable
 private fun CallPage(
+    title: String = stringResource(R.string.voicecall_menu),
     onCollapse: () -> Unit,
     header: @Composable () -> Unit,
     status: String?,
@@ -309,7 +320,7 @@ private fun CallPage(
     val c = MikaTheme.colors
     Column(Modifier.fillMaxSize().background(c.bg)) {
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().height(MikaSize.TopBar).padding(horizontal = MikaSpace.S8),
+            Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = MikaSize.TopBar).padding(horizontal = MikaSpace.S8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -322,7 +333,7 @@ private fun CallPage(
             }
             Box(Modifier.padding(start = MikaSpace.S4).size(40.dp).background(c.fill, CircleShape), contentAlignment = Alignment.Center) { header() }
             Column(Modifier.weight(1f).padding(start = MikaSpace.S12)) {
-                Text(stringResource(R.string.voicecall_title), style = MikaType.BodyStrong, color = c.ink, maxLines = 1)
+                Text(title, style = MikaType.BodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (status != null) {
                     Row(Modifier.testTag("voicecall-status"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(7.dp).background(statusColor, CircleShape))
@@ -758,14 +769,15 @@ fun VoiceCallGate(
                 }
             }
             Column(
-                Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().padding(horizontal = 32.dp),
+                Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 VoiceCallBall(VoiceCallShape.Globe, 0f, Modifier.size(160.dp).alpha(0.7f), near = ballColors.first, far = ballColors.second)
                 Text(title, Modifier.padding(top = MikaSpace.S24), style = MikaType.Title, color = c.ink, textAlign = TextAlign.Center)
                 Text(body, Modifier.padding(top = 10.dp), style = MikaType.Body, color = c.ink2, textAlign = TextAlign.Center)
-                PillButton(action, Modifier.padding(top = MikaSpace.S20).testTag("voicecall-gate-action"), go)
+                MikaButton(action, go, Modifier.fillMaxWidth().padding(top = MikaSpace.S24).testTag("voicecall-gate-action"),
+                    maxLines = Int.MAX_VALUE)
             }
         }
     }

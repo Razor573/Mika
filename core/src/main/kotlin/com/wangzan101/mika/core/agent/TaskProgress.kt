@@ -74,17 +74,30 @@ internal data class CompletionUpdate(
     val metric: MetricUpdate? = null,
     val allCriteriaMet: Boolean? = null,
     val confirmed: Set<Int> = emptySet(),
+    val todos: List<TaskTodo>? = null,
 )
 
 /** 只在正常的模型请求里带上待确认目标。不根据操作次数、工具成功或自由文本推算完成数。 */
 internal class TaskProgressTracker(private val now: () -> Long, private val emit: (RunEvent) -> Unit) {
     var plan = CompletionPlan()
         private set
+    var todos: List<TaskTodo> = emptyList()
+        private set
     private var lastChange = 0
 
     fun state(step: Int) = plan.state(step - lastChange >= REMINDER_INTERVAL)
 
     fun pending(step: Int, afterFirstTool: Boolean = false): String? {
+        val goals = pendingGoals(step, afterFirstTool)
+        if (todos.isEmpty()) return goals
+        val list = todos.joinToString("\n") { (text, status) ->
+            val mark = status.mark
+            "[$mark] ${JsonPrimitive(text)}"
+        }
+        return listOfNotNull(goals, "Working todos (model notes only):\n$list").joinToString("\n")
+    }
+
+    private fun pendingGoals(step: Int, afterFirstTool: Boolean): String? {
         if (afterFirstTool && plan.criteria.isEmpty() && !plan.complete) {
             emit(RunEvent.State(now(), "task_progress_plan_reminder", step.toString()))
             return "No goal checklist: <task_progress>"
@@ -118,6 +131,10 @@ internal class TaskProgressTracker(private val now: () -> Long, private val emit
                 invalid(e.message ?: "invalid progress")
                 continue
             }
+            update.todos?.takeIf { it != todos }?.let {
+                todos = it
+                emit(TaskTodo.event(now(), it))
+            }
             if (next == plan) continue
             if (next.confirmedIds != plan.confirmedIds || next.criteria != plan.criteria) lastChange = step
             plan = next
@@ -136,7 +153,7 @@ internal class TaskProgressTracker(private val now: () -> Long, private val emit
 internal object CompletionPlanBlock {
     private const val OPEN = "<task_progress>"
     private val BLOCK = Regex("$OPEN(.*?)</task_progress>", RegexOption.DOT_MATCHES_ALL)
-    private val ROOT_KEYS = setOf("criteria", "metric", "complete", "confirmed")
+    private val ROOT_KEYS = setOf("criteria", "metric", "complete", "confirmed", "todos")
     private val METRIC_KEYS = setOf("name", "done", "total", "boundary", "scope")
 
     class Extracted(val text: String, val updates: List<CompletionUpdate>, val errors: List<String>, val stage: Int?)
@@ -199,6 +216,27 @@ internal object CompletionPlanBlock {
                 text
             }
         }
+        val todos = root["todos"]?.let { value ->
+            val items = value as? JsonArray ?: throw IllegalArgumentException("todos must be an array")
+            require(items.size <= 8) { "too many todos" }
+            items.map { item ->
+                val obj = item as? JsonObject ?: throw IllegalArgumentException("invalid todo")
+                require(obj.keys == setOf("text", "done") || obj.keys == setOf("text", "status")) {
+                    "todo needs text and either status or done"
+                }
+                val text = obj.string("text").orEmpty().trim()
+                require(text.length in 1..96 && text.none(Char::isISOControl)) { "invalid todo text" }
+                if ("status" in obj) {
+                    val status = obj.string("status")
+                    val state = TaskTodo.Status.entries.firstOrNull { it.wire == status }
+                        ?: throw IllegalArgumentException("invalid todo.status")
+                    return@map TaskTodo(text, state)
+                }
+                val done = (obj["done"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+                    ?: throw IllegalArgumentException("todo.done must be boolean")
+                TaskTodo(text, done)
+            }
+        }
         val confirmed = root["confirmed"]?.let { value ->
             val entries = value as? JsonArray ?: throw IllegalArgumentException("confirmed must be an array")
             require(entries.size <= MAX_CRITERIA) { "too many confirmations" }
@@ -225,8 +263,8 @@ internal object CompletionPlanBlock {
         }
         val complete = (root["complete"] as? JsonPrimitive)?.booleanOrNull
         if (root.containsKey("complete")) require(complete != null) { "complete must be boolean" }
-        require(criteria != null || metric != null || complete != null || !confirmed.isNullOrEmpty()) { "empty task_progress update" }
-        return CompletionUpdate(criteria, metric, complete, confirmed.orEmpty())
+        require(todos != null || criteria != null || metric != null || complete != null || !confirmed.isNullOrEmpty()) { "empty task_progress update" }
+        return CompletionUpdate(criteria, metric, complete, confirmed.orEmpty(), todos)
     }
 
     private fun JsonObject.string(key: String): String? = this[key]?.let {

@@ -92,31 +92,49 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
             _ui.value.projectId == projectId || store.projectId(it) == projectId
         }
         val targets = (members + draftMembers + listOfNotNull(openMember)).distinct().filter { deleting.add(it) }
-        targets.forEach { id ->
-            drafts.update { it - id }
-            sharedDrafts?.clear(id)
-            workspaceResolver?.setDraftProject(id, null)
-            _deleted.update { it + id }
-            // 和删单条 / 批量一样:确认时就丢掉等回复的文字。删项目要先等项目里的任务收尾(最长 15 秒)才删到对话,
-            // 这段时间里排队的消息照旧会去请求模型、派任务。
-            vm.desking?.discardTextReplies(id)
-            if (id == _ui.value.conversationId) startOver(id) else vm.live.unpark(id)
-        }
+        targets.forEach(::beginDeletion)
         if (_ui.value.conversationId == null && _ui.value.projectId == projectId) {
             _ui.update { it.copy(projectId = null) }
         }
-        session.releaseUnusedLibraryCopies()
         scope.launch {
+            var removed = false
             try {
                 removeProject(projectId)
+                removed = true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _deleted.update { it - targets.toSet() }
+                // 项目保留，可重试。删到一半时只清理已经删成的成员。
             } finally {
-                deleting.removeAll(targets.toSet())
+                finishDeletions(targets, removed)
             }
         }
+    }
+
+    /** 删除期间先隐藏会话。退出当前会话时照常保存草稿，删除成功后再清文字、共享附件和项目归属。 */
+    private fun beginDeletion(id: String) {
+        _deleted.update { it + id }
+        // 等待任务收尾时，排队的消息不能再请求模型或派新任务。
+        vm.desking?.discardTextReplies(id)
+        if (id == _ui.value.conversationId) {
+            session.keepDraft()
+            startOver(id)
+        } else vm.live.unpark(id)
+    }
+
+    /** 项目删除失败或批量删除被取消时，存储层可能已经删完其中一部分。 */
+    private fun finishDeletions(targets: List<String>, allRemoved: Boolean) {
+        val (deleted, remaining) = targets.partition { allRemoved || store.wasDeleted(it) }
+        deleted.forEach(::discardDeletedDraft)
+        if (remaining.isNotEmpty()) _deleted.update { it - remaining.toSet() }
+        deleting.removeAll(targets.toSet())
+        session.releaseUnusedLibraryCopies()
+    }
+
+    private fun discardDeletedDraft(id: String) {
+        drafts.update { it - id }
+        sharedDrafts?.clear(id)
+        workspaceResolver?.setDraftProject(id, null)
     }
 
     /** 切到某个对话;任务子对话的前台对话还在时,打开它所属的那条聊天。 */
@@ -174,14 +192,7 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
     private fun deleteConversations(ids: Collection<String>, report: Boolean) {
         val targets = ids.filter { deleting.add(it) }
         if (targets.isEmpty()) return
-        targets.forEach { id ->
-            drafts.update { it - id }
-            sharedDrafts?.clear(id)
-            _deleted.update { it + id }
-            vm.desking?.discardTextReplies(id)
-            if (id == _ui.value.conversationId) startOver(id) else vm.live.unpark(id)
-        }
-        session.releaseUnusedLibraryCopies()
+        targets.forEach(::beginDeletion)
         if (report) _deleteBatch.value = DeleteBatch(targets.size, 0, 0)
         scope.launch {
             var done = 0
@@ -191,10 +202,9 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
                 try {
                     deviceImports[id]?.join()
                     removeConversation(id)
+                    discardDeletedDraft(id)
                 } catch (e: CancellationException) {
-                    val unfinished = targets.drop(done).toSet()
-                    deleting.removeAll(unfinished)
-                    _deleted.update { it - unfinished }
+                    finishDeletions(targets.drop(done), allRemoved = false)
                     throw e
                 } catch (_: Exception) {
                     failed++
@@ -204,6 +214,7 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
                 done++
                 if (report) _deleteBatch.value = DeleteBatch(targets.size, done, failed)
             }
+            session.releaseUnusedLibraryCopies()
         }
     }
 
@@ -264,7 +275,6 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
     private fun startOver(id: String) {
         draftStateChanged = true
         vm.drafting.cancelPendingSharedDraft()
-        vm.drafting.discardSharedDraft()
         lingerJob?.cancel()
         vm.live.unpark(id)
         liveIndex = -1

@@ -1,6 +1,7 @@
 package com.wangzan101.mika.chat.ui
 
 
+import androidx.compose.foundation.layout.heightIn
 import com.wangzan101.mika.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.rotate
@@ -102,9 +103,8 @@ internal fun ProjectGroupHeader(
                 onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onActions(bounds.value) },
                 onClick = onToggle,
             )
-            .height(DrawerRowHeight)
-            // 右边留 4:加号的点按区 32、图标 16,图标右边正好落在右线上
-            .padding(start = DrawerRowInner, end = DrawerRowInner - (ProjectAddTarget - 16.dp) / 2)
+            .heightIn(min = ProjectAddTarget)
+            .padding(start = DrawerRowInner)
             .testTag("project-header"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -125,12 +125,20 @@ internal fun ProjectGroupHeader(
                 .testTag("project-new-chat"),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(MikaIcons.Plus, stringResource(R.string.drawer_project_new_chat), Modifier.size(16.dp), tint = c.ink2)
+            Icon(MikaIcons.Plus, stringResource(R.string.drawer_project_new_chat), Modifier.size(18.dp), tint = c.ink2)
+        }
+        Box(
+            Modifier.size(ProjectAddTarget).clip(CircleShape)
+                .clickable(role = Role.Button) { onActions(bounds.value) }
+                .testTag("project-actions"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(MikaIcons.More, stringResource(R.string.drawer_project_actions), Modifier.size(18.dp), tint = c.ink2)
         }
     }
 }
 
-private val ProjectAddTarget = 32.dp
+private val ProjectAddTarget = 44.dp
 
 /** 新建 / 重命名项目的输入弹窗。 */
 @Composable
@@ -195,11 +203,14 @@ internal fun ProjectEnvDialog(project: Project, store: ProjectEnvStore, onDismis
         text = {
             KeyboardDismissArea {
                 MikaTextField(
-                    value, { value = it; error = null },
+                    value, {
+                        if (value.text != it.text) error = null
+                        value = it
+                    },
                     Modifier.fillMaxWidth().keepsKeyboard().testTag("project-env-field"),
                     placeholder = { Text("API_KEY=...") },
-                    minLines = 4,
-                    maxLines = 10,
+                    minLines = 3,
+                    maxLines = 6,
                     isError = error != null,
                     supportingText = {
                         Text(error ?: stringResource(R.string.drawer_project_env_hint))

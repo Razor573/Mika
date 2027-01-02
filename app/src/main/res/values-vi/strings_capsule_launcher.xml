@@ -28,7 +28,7 @@
     <string name="capsule_entries_status_detail">Ở trên cùng khi có tác vụ đang chạy hoặc vừa xong</string>
     <string name="capsule_entries_hide_detail">Luôn ở dưới cùng</string>
     <string name="capsule_entries_auto_foot">Mika tự đặt hai mục này. Không thể thay hoặc xóa.</string>
-    <string name="capsule_entries_fixed">Bốn lối tắt của bạn</string>
+    <string name="capsule_entries_fixed">Lối tắt (1–4)</string>
     <string name="capsule_entries_fixed_foot">Chạm vào một hàng để thay bằng lối tắt khác. Kéo tay cầm để sắp xếp lại.</string>
     <string name="capsule_entries_swap">Thay “%1$s” bằng</string>
     <string name="capsule_entries_deleted">Tác vụ đã lưu đã bị xóa</string>

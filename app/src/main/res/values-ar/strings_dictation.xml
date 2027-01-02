@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">التراجع عن التنقيح</string>
+    <string name="dictation_section_title">الإملاء الصوتي</string>
+    <string name="dictation_languages_title">لغات الإملاء</string>
+    <string name="dictation_auto_detect_title">اكتشاف اللغة تلقائيًا</string>
+    <string name="dictation_auto_detect_subtitle">لا يرسل أبدًا تلميح لغة مفروضًا إلى التعرّف على الكلام.</string>
+    <string name="dictation_auto_detect_on">الاكتشاف التلقائي مفعّل</string>
+    <string name="dictation_auto_detect_off">الاكتشاف التلقائي متوقف</string>
+    <string name="dictation_search_languages">البحث في اللغات</string>
+    <string name="dictation_no_matching_languages">لا توجد لغات مطابقة.</string>
+    <string name="dictation_missing_offline_hint">لا توجد حزمة صوتية دون اتصال مثبّتة لـ: %1$s</string>
+    <string name="dictation_none_selected">لا شيء</string>
+    <string name="dictation_save">حفظ</string>
+    <string name="dictation_cloud">الإملاء السحابي</string>
+    <string name="dictation_cloud_note">في الوضع التلقائي، قد يُرسل الصوت والنص إلى Gemini أو Groq أو خدمة الكلام في النظام.</string>
+</resources>

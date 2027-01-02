@@ -21,7 +21,7 @@ class VendorsTest {
     }
 
     @Test fun everyNonCustomPresetBelongsToOneVendor() {
-        val local = setOf("Ollama", "LM Studio", ProviderPresets.custom.label)
+        val local = setOf("Ollama", "LM Studio", "llama.cpp", ProviderPresets.custom.label)
         ProviderPresets.all.filter { it.label !in local }.forEach { p ->
             assertEquals("预设 ${p.label} 应恰好属于一家", 1, Vendors.all.count { p.label in it.presets })
         }

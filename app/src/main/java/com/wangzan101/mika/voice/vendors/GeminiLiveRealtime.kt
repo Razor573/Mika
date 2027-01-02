@@ -22,6 +22,7 @@ import com.wangzan101.mika.voice.model.ResolvedVoiceModel
 import com.wangzan101.mika.voice.model.adapters.ConfiguredRealtimeProvider
 import com.wangzan101.mika.voice.model.adapters.RealtimeAdapter
 import com.wangzan101.mika.voice.model.adapters.realtimeBinding
+import com.wangzan101.mika.calls.CAMERA_FRAME_BYTES
 import java.util.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -127,6 +128,16 @@ internal object GeminiLiveProtocol {
             putJsonObject("audio") {
                 put("mimeType", "audio/pcm;rate=16000")
                 put("data", Base64.getEncoder().encodeToString(pcm.copyOf(byteCount)))
+            }
+        }
+    }.toString()
+
+    // https://ai.google.dev/gemini-api/docs/live-guide#send-video
+    fun userVideo(jpeg: ByteArray): String = buildJsonObject {
+        putJsonObject("realtimeInput") {
+            putJsonObject("video") {
+                put("mimeType", "image/jpeg")
+                put("data", Base64.getEncoder().encodeToString(jpeg))
             }
         }
     }.toString()
@@ -269,6 +280,11 @@ internal class GeminiLiveSession(
             byteCount > bytes.size || byteCount % 2 != 0) return false
         if (muted) return true // Drop frames while muted; keep the caller's cadence.
         return send(GeminiLiveProtocol.userAudio(bytes, byteCount))
+    }
+
+    @Synchronized override fun sendCameraFrame(jpeg: ByteArray): Boolean {
+        if (phase != Phase.ACTIVE || muted || jpeg.isEmpty() || jpeg.size > CAMERA_FRAME_BYTES) return false
+        return tryVideo(GeminiLiveProtocol.userVideo(jpeg))
     }
 
     /**
@@ -446,7 +462,7 @@ internal class GeminiLiveSession(
 
     internal companion object {
         /** 能交给模型的文字只有一种:当成用户说的话,模型听了用自己的话回,提示([sendCue])走的就是它;没有照念、没有背景输入。 */
-        val CAPABILITIES = RealtimeCapabilities(cue = true)
+        val CAPABILITIES = RealtimeCapabilities(cue = true, camera = true)
 
         /**
          * 这条协议在连接骨架上的做法(抽骨架前就是这样,原样保留):没有告别过程,close() 直接断线,看门狗用不上;

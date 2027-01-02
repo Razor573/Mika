@@ -80,9 +80,11 @@ private open class MeteredModel(
         val tally = context[RunUsageTally]
         val conversation = context[ConversationMeter]
         beforeCall(source)
-        val step = context[ConversationMeter.MainRequest]?.step
-        if (step != null && conversation != null) {
-            runCatching { conversation.request(RequestComposition.estimate(name, step, capabilities.contextTokens, system, tools, messages)) }
+        val request = context[ConversationMeter.MainRequest]
+        if (request != null && conversation != null) {
+            runCatching {
+                conversation.request(RequestComposition.estimate(name, request.step, capabilities.contextTokens, system, tools, messages), request.desk)
+            }
         }
         val attempts = ModelHttpAttempts { started -> beforeRetry(source, started) }
         val startedAt = tally?.cost?.let { Instant.now() }

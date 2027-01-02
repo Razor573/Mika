@@ -67,7 +67,7 @@ def api(respond=None):
             self.send_response(code)
             self.send_header("Content-Type", mime)
             if not any(key.lower() == "transfer-encoding" for key in extra):
-                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Content-Length", str(extra.pop("Content-Length", len(raw))))
             for name, header_value in extra.items():
                 self.send_header(name, header_value)
             self.end_headers()
@@ -1036,6 +1036,22 @@ else:
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual(payload, result.stdout)
             self.assertEqual([("GET", "/api/v1", None), ("GET", "/api/v1/tasks/t1/export?events=jsonl", None)], server.calls)
+
+    def test_events_export_rejects_incomplete_response_ending_at_a_record_boundary(self):
+        header = {key: value for key, value in EXPORT.items() if key != "events"}
+        prefix = (json.dumps(header) + '\n{"type":"task_started"}\n').encode()
+        full_size = len(prefix + b'{"type":"task_completed"}\n')
+
+        def respond(method, path, body):
+            if path == "/api/v1":
+                return 200, DISCOVERY_EXPORT, {}
+            return 200, prefix, {"Content-Type": "application/x-ndjson", "Content-Length": str(full_size)}
+
+        with api(respond) as server:
+            result, _ = self.invoke("task", "export", "t1", "--events", server=server, parse=False)
+            self.assertEqual(2, result.returncode, result.stdout)
+            self.assertEqual("connection", json.loads(result.stdout)["error"]["code"])
+            self.assertNotIn("task_started", result.stdout)
 
     def test_events_flag_rejects_malformed_json_after_valid_header(self):
         header = {key: value for key, value in EXPORT.items() if key != "events"}

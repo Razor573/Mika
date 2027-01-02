@@ -70,4 +70,7 @@
     <string name="voicecall_settings">Sesli sohbet ayarları</string>
     <string name="voicecall_bar">Görüşmede · aramaya dön</string>
     <string name="voicecall_last_call">Son arama · %1$s</string>
+    <string name="voicecall_camera_share">Arka kamerayı görüşme modeliyle paylaş</string>
+    <string name="voicecall_camera_stop">Kamera paylaşımını durdur</string>
+    <string name="voicecall_camera_unavailable">Kamera kullanılamıyor. Sesli görüşme devam ediyor.</string>
 </resources>

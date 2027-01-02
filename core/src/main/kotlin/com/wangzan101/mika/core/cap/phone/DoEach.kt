@@ -92,42 +92,77 @@ internal object DoEach : PhoneTool {
 
         val runner = EachRunner(role, text, onError)
         var subIndex = 0
+        var interrupted: String? = null
+        val observations = mutableListOf<List<JsonObject>>()
+        var remaining = 4_096
+        var truncated = false
         // @item 按 ref 直点:read 用登记式的读屏(ref 才能被 tap 解析),并把这一屏的 snapshotId 交给这轮动作。
         var currentSnapshotId: String? = null
         val summary = runner.run(
             read = {
                 val snapshot = screenAttempt { ctx.session.snapshot(internal = true) }
                 currentSnapshotId = snapshot?.snapshotId
-                if (snapshot == null) emptyList()
-                else {
+                if (snapshot == null) {
+                    interrupted = "screen_unavailable"
+                    emptyList()
+                } else {
                     val r = PhoneAutomationEngine.find(snapshot, PhoneAutomationEngine.Query(text = text, resourceId = resourceId, role = role), 100)
                     (r["matches"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
                 }
             },
             scroll = {
-                if (reveal) sub.run(Part.ToolCall("${ctx.callId}.${++subIndex}.phone_scroll", "phone_scroll", buildJsonObject { put("direction", "down"); put("amount", 3) }.toString()))
+                if (reveal) {
+                    val args = buildJsonObject { put("direction", "down"); put("amount", 3) }
+                    val result = sub.run(Part.ToolCall("${ctx.callId}.${++subIndex}.phone_scroll", "phone_scroll", args.toString())).content
+                    if (result["ok"] != JsonPrimitive(true)) interrupted = result.s("reason") ?: result.s("error") ?: "scroll_failed"
+                    else if ("app_switched" in result || "opened" in result) interrupted = "app_switched"
+                }
             },
             doItem = { current ->
                 val resolved = JsonArray(body.map { resolveItem(it, current, currentSnapshotId) })
                 val result = sub.run(Part.ToolCall("${ctx.callId}.${++subIndex}.phone_run", "phone_run", buildJsonObject { put("commands", resolved) }.toString()))
-                result.content["ok"] == JsonPrimitive(true)
+                val ok = result.content["ok"] == JsonPrimitive(true)
+                if (!ok) {
+                    val reason = result.content.s("reason") ?: result.content.s("error") ?: "item_failed"
+                    if (reason !in setOf("condition_unmet", "target_not_found", "ambiguous_target")) interrupted = reason
+                }
+                // 仅保留按条件读到的值,按尝试顺序归属。同名项或失败项都不能错位。
+                val rows = mutableListOf<JsonObject>()
+                for (step in (result.content["steps"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()) {
+                    if (step.s("op") != "observe" || step["values"] !is JsonArray) continue
+                    val data = JsonObject(step.filterKeys { it == "n" || it == "values" || it == "truncated" })
+                    val cost = data.toString().length
+                    if (cost > remaining) { truncated = true; break }
+                    remaining -= cost
+                    rows += data
+                }
+                observations.add(rows)
+                ok
             },
             maxItems = maxItems,
+            interrupted = { interrupted != null },
         )
 
         val stoppedAt = summary.stoppedAt
-        val reason = when (stoppedAt) {
+        val reason = interrupted ?: when (stoppedAt) {
             null -> null
             "__guard__" -> "max_items_reached"
             else -> "item_failed"
         }
         return ToolExecution(buildJsonObject {
-            put("ok", stoppedAt == null)
+            put("ok", reason == null)
             put("done", summary.done)
             put("failed", summary.failed)
             stoppedAt?.takeIf { it != "__guard__" }?.let { put("stoppedAt", it) }
             reason?.let { put("reason", it) }
-            put("perItem", JsonArray(summary.perItem.map { o -> buildJsonObject { put("item", o.contentKey); put("ok", o.ok) } }))
+            if (truncated) put("observationsTruncated", true)
+            put("perItem", JsonArray(summary.perItem.mapIndexed { i, o ->
+                buildJsonObject {
+                    put("item", o.contentKey)
+                    put("ok", o.ok)
+                    if (observations[i].isNotEmpty()) put("observations", JsonArray(observations[i]))
+                }
+            }))
         })
     }
 

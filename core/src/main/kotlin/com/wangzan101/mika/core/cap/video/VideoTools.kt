@@ -198,10 +198,10 @@ internal object VideoGenerate : AgentTool {
         val durations = caps.durationsFor(resolution)
         val duration = a.int("durationSec", 1, 60) ?: durations.minBy { kotlin.math.abs(it - cap.defaultDuration) }
         if (duration !in durations) throw ArgError("durationSec", "at $resolution choose seconds from ${durations.joinToString()}")
+        val first = a.str("first_frame_path", max = 500)?.let { workspacePath(it) }
         if (!cap.reserve()) {
             return fail("task_video_limit_reached", "This task already used its video allowance (${cap.used()}/${cap.maxPerTask}).")
         }
-        val first = a.str("first_frame_path", max = 500)?.let { workspacePath(it) }
         // 额度只在确定没花钱时退:服务商还没收下任务,或明确报告任务失败(没有产出)。
         // 收下之后的超时、断网、下载失败,以及提交后不知道建没建成的,都不退,免得模型重试又建一个付费任务。
         var submitted = false

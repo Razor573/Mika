@@ -4,9 +4,14 @@ import android.content.SharedPreferences
 import com.wangzan101.mika.calls.CallSettings
 import com.wangzan101.mika.channel.ChannelGroupPolicy
 import com.wangzan101.mika.core.model.Capabilities
+import com.wangzan101.mika.core.model.ChatModel
+import com.wangzan101.mika.core.model.Message
+import com.wangzan101.mika.core.model.ModelReply
+import com.wangzan101.mika.core.model.Part
+import com.wangzan101.mika.core.model.StopReason
+import com.wangzan101.mika.core.model.ToolSpec
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelRole
-import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.run.Attendance
 import com.wangzan101.mika.core.run.RunId
 import com.wangzan101.mika.core.run.RunOrigin
@@ -27,8 +32,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
-import java.security.KeyPairGenerator
-import java.util.Base64
 
 class SelfConfigImplTest {
 
@@ -40,28 +43,80 @@ class SelfConfigImplTest {
         override fun decrypt(data: ByteArray): ByteArray = data.copyOf()
     }
 
-    private fun generateVertexServiceAccountJson(
-        projectId: String = "my-gcp-project-123",
-        email: String = "mika-bot@my-gcp-project-123.iam.gserviceaccount.com",
-    ): String {
-        val kpg = KeyPairGenerator.getInstance("RSA")
-        kpg.initialize(2048)
-        val pkcs8 = kpg.generateKeyPair().private.encoded
-        val pem = "-----BEGIN PRIVATE KEY-----\n" +
-            Base64.getEncoder().encodeToString(pkcs8).chunked(64).joinToString("\n") +
-            "\n-----END PRIVATE KEY-----\n"
-        val escapedPem = pem.replace("\n", "\\n")
-        return """{"type":"service_account","project_id":"$projectId","private_key_id":"k1","private_key":"$escapedPem","client_email":"$email","token_uri":"https://oauth2.googleapis.com/token"}"""
+    @Test fun removeProviderRequiresUniqueName() {
+        val fx = fullFixture()
+        fun add(name: String, host: String) = fx.providers.connect(
+            name = name, kind = ProviderConfig.Kind.OpenAiResponses, baseUrl = host,
+            apiKey = "test", models = listOf(ListedModel("m")),
+        )
+        val first = add("智谱", "https://a.example/v1")
+        val second = add("火山引擎", "https://b.example/v1")
+        fx.config.apply("providers.remove", "通义", confirmed = true)
+        assertNotNull(fx.providers.provider(first.id))
+        assertTrue(fx.config.apply("providers.remove", "火山") is SettingWriteOutcome.Invalid)
+        assertNotNull(fx.providers.provider(second.id))
+        fx.config.apply("providers.remove", "火山引擎", confirmed = true)
+        assertNull(fx.providers.provider(second.id))
+        assertNotNull(fx.providers.provider(first.id))
+    }
+
+    @Test fun destructiveProviderActionsNeverGuessFromSlugsKindsOrSubstrings() {
+        val fx = fullFixture()
+        val saved = fx.providers.connect(
+            name = "甲AI", kind = ProviderConfig.Kind.ChatGpt, baseUrl = "https://a.example/v1",
+            apiKey = null, models = listOf(ListedModel("m")), nickname = "私人账号",
+        )
+        for (action in listOf("providers.remove", "providers.sign_out")) {
+            for (ref in listOf("乙AI", "甲", "AI", "ChatGpt", "私人")) {
+                assertTrue("$action $ref", fx.config.apply(action, ref) is SettingWriteOutcome.Invalid)
+            }
+            assertTrue(fx.config.apply(action, "私人账号") is SettingWriteOutcome.ConfirmationRequired)
+            assertTrue(fx.config.apply(action, saved.id) is SettingWriteOutcome.ConfirmationRequired)
+        }
+        assertNotNull(fx.providers.provider(saved.id))
+    }
+
+    @Test fun ambiguousFullNameOrNicknameNeedsAnId() {
+        val fx = fullFixture()
+        fx.providers.connect("Second", ProviderConfig.Kind.Gemini, "https://other.example/v1",
+            "test", listOf(ListedModel("m")), nickname = "OpenAI")
+        assertTrue(fx.config.apply("providers.remove", "openai") is SettingWriteOutcome.Invalid)
+        assertTrue(fx.config.apply("providers.remove", fx.openAi.id) is SettingWriteOutcome.ConfirmationRequired)
+    }
+
+    @Test fun nonUniqueAndLossyKeyAliasesCannotTargetAnotherProvider() {
+        val fx = fullFixture()
+        fun add(name: String, host: String) = fx.providers.connect(
+            name, ProviderConfig.Kind.OpenAiResponses, "https://$host.example/v1", "test", emptyList(),
+        )
+        val mixed = add("甲AI", "a")
+        add("中文", "b")
+        add("OpenAI!", "c")
+        for (key in listOf("api_key.ai", "key.", "api_key.openai")) assertNull(fx.config.get(key))
+        assertNotNull(fx.config.get("provider.${mixed.id}.key"))
+        assertNotNull(fx.config.get("api_key.gemini"))
     }
 
     private fun fullFixture(
         supportedDevBuild: Boolean = true,
+        toolCalls: Boolean = true,
+        onProbe: () -> Unit = {},
     ): Fixture {
         val dir = tmp.newFolder()
         val cipher = PlainCipher()
         val prefs = MemPrefs()
         val flags = FeatureFlags(prefs)
-        val providers = ProviderStore(File(dir, "providers"), cipher)
+        val providers = ProviderStore(File(dir, "providers"), cipher, modelFactory = { cfg, _, _, _ ->
+            object : ChatModel {
+                override val name = cfg.model
+                override val capabilities = cfg.capabilities
+                override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+                    onProbe()
+                    return if (toolCalls) ModelReply(listOf(Part.ToolCall("c1", "get_time", "{}")), StopReason.ToolUse, null)
+                    else ModelReply(listOf(Part.Text("hi")), StopReason.EndTurn, null)
+                }
+            }
+        })
         val openAi = providers.connect(
             name = "OpenAI",
             kind = ProviderConfig.Kind.OpenAiResponses,
@@ -69,15 +124,12 @@ class SelfConfigImplTest {
             apiKey = "sk-openai-initial-secret-1234567890",
             models = listOf(ListedModel("gpt-5"), ListedModel("gpt-4o-mini")),
         )
-        val saJson = generateVertexServiceAccountJson()
-        val vertex = providers.connect(
-            name = "Vertex AI",
-            kind = ProviderConfig.Kind.Vertex,
-            baseUrl = VertexEndpoints.GLOBAL_HOST,
-            apiKey = saJson,
+        val gemini = providers.connect(
+            name = "Gemini",
+            kind = ProviderConfig.Kind.Gemini,
+            baseUrl = "https://generativelanguage.googleapis.com/v1beta",
+            apiKey = "AIzaSyGeminiInitialSecretKey012345678901",
             models = listOf(ListedModel("gemini-2.5-pro"), ListedModel("gemini-2.5-flash")),
-            projectId = "my-gcp-project-123",
-            location = "global",
         )
         providers.use(ModelRole.Main, openAi.id, "gpt-5", Capabilities(toolCalls = true, vision = true, contextTokens = 128_000, reasoning = true))
 
@@ -87,6 +139,7 @@ class SelfConfigImplTest {
         val voiceSettings = VoiceSettings(MemPrefs())
         val callSettings = CallSettings(MemPrefs(), cipher)
         val mcpServers = McpServerStore(File(dir, "mcp"), cipher)
+        val originAccess = OriginAccessStore(MemPrefs())
         val approvals = ApprovalStore(File(dir, "approvals.json"))
         val approvalControl = ApprovalControl(approvals)
         val appAccess = AppAccessStore(File(dir, "app-access.json"))
@@ -98,13 +151,6 @@ class SelfConfigImplTest {
         val netProxy = NetProxyStore(File(dir, "proxy"), cipher)
         val envVars = EnvVarStore(File(dir, "env"))
         val auditLog = SettingsAuditLog(File(dir, "audit"))
-
-        var paused = false
-        val pausePort = object : PauseSettingsPort {
-            override fun isPaused() = paused
-            override fun statusSummary() = if (paused) "paused" else "active (not paused)"
-            override fun pauseFromChat(): Boolean { paused = true; return true }
-        }
 
         val triggers = mutableListOf(
             TriggerDefinition(id = "t1", threadId = "c1", goal = "Morning digest", nextAtMs = 1_800_000_000_000L, enabled = true),
@@ -236,7 +282,7 @@ class SelfConfigImplTest {
 
         var mirrorsOn = true
         val updatesPort = object : UpdatesSettingsPort {
-            override fun statusSummary() = "version=0.1.75 (76), latest_checked=up_to_date_or_unchecked, auto_update=disabled (fork build)"
+            override fun statusSummary() = "version=0.1.75 (76), latest_checked=up_to_date_or_unchecked, auto_update=enabled"
             override fun mirrorsEnabled() = mirrorsOn
             override fun setMirrorsEnabled(on: Boolean) { mirrorsOn = on }
         }
@@ -267,8 +313,9 @@ class SelfConfigImplTest {
             callSettings = callSettings,
             mcpServers = mcpServers,
             mcpInbound = mcpInbound,
+            originAccess = originAccess,
             schedules = schedulesPort,
-            pause = pausePort,
+            pause = null,
             approvals = approvals,
             approvalControl = approvalControl,
             appAccess = appAccess,
@@ -297,7 +344,7 @@ class SelfConfigImplTest {
             config = SelfConfigImpl(deps, clock = { 1_700_000_000_000L }),
             providers = providers,
             openAi = openAi,
-            vertex = vertex,
+            gemini = gemini,
             mcpServers = mcpServers,
             auditLog = auditLog,
             auditDir = File(dir, "audit"),
@@ -306,10 +353,8 @@ class SelfConfigImplTest {
             appAccess = appAccess,
             netProxy = netProxy,
             envVars = envVars,
-            saJson = saJson,
             isMemoryWiped = { memoryWiped },
             isSandboxReset = { sandboxReset },
-            isPaused = { paused },
         )
     }
 
@@ -317,7 +362,7 @@ class SelfConfigImplTest {
         val config: SelfConfigImpl,
         val providers: ProviderStore,
         val openAi: Provider,
-        val vertex: Provider,
+        val gemini: Provider,
         val mcpServers: McpServerStore,
         val auditLog: SettingsAuditLog,
         val auditDir: File,
@@ -326,11 +371,62 @@ class SelfConfigImplTest {
         val appAccess: AppAccessStore,
         val netProxy: NetProxyStore,
         val envVars: EnvVarStore,
-        val saJson: String,
         val isMemoryWiped: () -> Boolean,
         val isSandboxReset: () -> Boolean,
-        val isPaused: () -> Boolean,
     )
+
+    @Test fun invalidLightFallbackKeepsExistingChain() {
+        val fx = fullFixture()
+        fx.config.apply("model.light", "Gemini/gemini-2.5-pro")
+        val key = "model.fallbacks.light"
+        fx.config.apply(key, "OpenAI/gpt-4o-mini")
+        val before = fx.providers.roles.value.fallbacks(ModelRole.Light)
+        assertEquals(1, before.size)
+        assertTrue(fx.config.apply(key, "Gemini/gemini-2.5-pro") is SettingWriteOutcome.Invalid)
+        assertEquals(before, fx.providers.roles.value.fallbacks(ModelRole.Light))
+    }
+
+    @Test fun emptyArrayClearsFallbacksAndInvalidInputDoesNot() {
+        val fx = fullFixture()
+        val key = "model.fallbacks.light"
+        assertTrue(fx.config.apply(key, "Gemini/gemini-2.5-pro") is SettingWriteOutcome.Applied)
+        val before = fx.providers.roles.value
+        for (value in listOf("[null]", "[1]", "[{}]", "[", ",", "OpenAI/gpt-4o-mini,OpenAI/gpt-4o-mini")) {
+            assertTrue(value, fx.config.apply(key, value) is SettingWriteOutcome.Invalid)
+            assertEquals(before, fx.providers.roles.value)
+        }
+        assertTrue(fx.config.apply(key, "[ ]") is SettingWriteOutcome.Applied)
+        assertTrue(fx.providers.roles.value.fallbacks(ModelRole.Light).isEmpty())
+    }
+
+    @Test fun replacingTheChainPreservesOrderAndModelPunctuation() {
+        val fx = fullFixture()
+        val model = "vendor/name;v2|large"
+        val custom = fx.providers.connect("Custom", ProviderConfig.Kind.OpenAiResponses,
+            "https://custom.example/v1", "test", listOf(ListedModel(model)))
+        val key = "model.fallbacks.main"
+        val list = """["Gemini/gemini-2.5-pro", "Custom/$model"]"""
+        assertTrue(fx.config.apply(key, list) is SettingWriteOutcome.Applied)
+        val chain = fx.providers.roles.value.fallbacks(ModelRole.Main).map { fx.providers.configById(it)!! }
+        assertEquals(listOf("gemini-2.5-pro", model), chain.map { it.model })
+        assertEquals(custom.id, chain.last().providerId)
+        assertTrue(fx.config.apply(key, "none") is SettingWriteOutcome.Applied)
+        assertTrue(fx.providers.roles.value.fallbacks(ModelRole.Main).isEmpty())
+        assertNotNull(fx.providers.configFor(ModelRole.Main))
+    }
+
+    @Test fun failedFallbackSaveKeepsRolesAndConfigsIntact() {
+        val fx = fullFixture()
+        val key = "model.fallbacks.main"
+        assertTrue(fx.config.apply(key, "Gemini/gemini-2.5-pro") is SettingWriteOutcome.Applied)
+        val roles = fx.providers.roles.value
+        val configs = fx.providers.configs.value
+        val file = fx.providers.configFile
+        check(file.delete() && file.mkdir())
+        assertTrue(fx.config.apply(key, "OpenAI/gpt-4o-mini") is SettingWriteOutcome.Blocked)
+        assertEquals(roles, fx.providers.roles.value)
+        assertEquals(configs, fx.providers.configs.value)
+    }
 
     @Test fun everyRegisteredSettingIsReadableAndNeverLeaksSecrets() {
         val fx = fullFixture()
@@ -343,14 +439,11 @@ class SelfConfigImplTest {
             assertTrue("Blank name for ${def.id}", def.name.isNotBlank())
             assertTrue("Blank category for ${def.id}", def.category.isNotBlank())
             assertTrue("Blank description for ${def.id}", def.description.isNotBlank())
-            // Direct get matches list
             val got = fx.config.get(def.id)
             assertNotNull("get(${def.id}) returned null", got)
-            // No secret material may appear anywhere
             assertFalse("OpenAI key leaked in ${def.id}", snap.currentValue.contains("sk-openai-initial"))
-            assertFalse("Vertex private key leaked in ${def.id}", snap.currentValue.contains("BEGIN PRIVATE KEY"))
+            assertFalse("Gemini key leaked in ${def.id}", snap.currentValue.contains("AIzaSyGeminiInitial"))
         }
-        // Forbidden fork/signing/pricing items must never be in the registry
         val ids = all.map { it.definition.id }
         assertTrue(ids.none { it.contains("applicationId", ignoreCase = true) })
         assertTrue(ids.none { it.contains("signing", ignoreCase = true) })
@@ -358,62 +451,61 @@ class SelfConfigImplTest {
         assertTrue(ids.none { it.contains("pricing", ignoreCase = true) })
     }
 
-    @Test fun vertexAndOpenAiModelsReasoningAndSettingsWorkEndToEnd() {
+    @Test fun lateProbeDoesNotReplaceANewerMainSelection() {
+        lateinit var fx: Fixture
+        fx = fullFixture(onProbe = {
+            check(fx.providers.use(ModelRole.Main, fx.openAi.id, "gpt-4o-mini", Capabilities(true, false, 128_000, false)))
+        })
+        val result = fx.config.apply("model.main", "Gemini/gemini-2.5-pro")
+        assertEquals("gpt-4o-mini", fx.providers.configFor(ModelRole.Main)?.model)
+        assertFalse("gemini-2.5-pro" in fx.providers.provider(fx.gemini.id)!!.verifiedModels)
+        assertTrue(result is SettingWriteOutcome.Invalid)
+    }
+
+    @Test fun blockingToolReplyAfterTheDeadlineIsRejected() {
+        assertFalse(mainModelProbePassed(timeoutMs = 10L) {
+            Thread.sleep(30L)
+            ProbeResult.ToolCalled
+        })
+    }
+
+    @Test fun lateProbeCannotVerifyAChangedProvider() {
+        lateinit var fx: Fixture
+        fx = fullFixture(onProbe = { fx.providers.markTyped(fx.gemini.id, "another-model") })
+        val before = fx.providers.configFor(ModelRole.Main)
+        val result = fx.config.apply("model.main", "Gemini/gemini-2.5-pro")
+        assertTrue(result is SettingWriteOutcome.Invalid)
+        assertEquals(before, fx.providers.configFor(ModelRole.Main))
+        assertFalse("gemini-2.5-pro" in fx.providers.provider(fx.gemini.id)!!.verifiedModels)
+    }
+
+    @Test fun mainModelRejectsTextOnlyReply() {
+        val fx = fullFixture(toolCalls = false)
+        val before = fx.providers.configFor(ModelRole.Main)
+        fx.config.apply("model.main", "Gemini/gemini-2.5-pro")
+        assertEquals(before, fx.providers.configFor(ModelRole.Main))
+    }
+
+    @Test fun openAiAndGeminiModelsReasoningAndProviderLifecycleWorkEndToEnd() {
         val fx = fullFixture()
-        // Switch main model to Vertex AI gemini-2.5-pro
-        val switchVertex = fx.config.apply("model.main", "Vertex AI/gemini-2.5-pro")
-        assertTrue("Expected Applied, got $switchVertex", switchVertex is SettingWriteOutcome.Applied)
-        switchVertex as SettingWriteOutcome.Applied
-        assertTrue(switchVertex.oldDisplay.contains("gpt-5"))
-        assertTrue(switchVertex.newDisplay.contains("gemini-2.5-pro"))
+        val switchGemini = fx.config.apply("model.main", "Gemini/gemini-2.5-pro")
+        assertTrue("Expected Applied, got $switchGemini", switchGemini is SettingWriteOutcome.Applied)
+        switchGemini as SettingWriteOutcome.Applied
+        assertTrue(switchGemini.oldDisplay.contains("gpt-5"))
+        assertTrue(switchGemini.newDisplay.contains("gemini-2.5-pro"))
         val mainCfg = fx.providers.configFor(ModelRole.Main)!!
-        assertEquals(ProviderConfig.Kind.Vertex, mainCfg.kind)
-        assertEquals("my-gcp-project-123", mainCfg.projectId)
-        assertEquals("global", mainCfg.location)
+        assertEquals(ProviderConfig.Kind.Gemini, mainCfg.kind)
 
-        // Vertex reasoning effort supports low, medium, high, default; rejects invalid
-        val effortHigh = fx.config.apply("model.reasoning_effort.main", "high")
-        assertTrue(effortHigh is SettingWriteOutcome.Applied)
-        assertEquals("high", fx.providers.roles.value.reasoningEffort(ModelRole.Main))
-
-        val effortBad = fx.config.apply("model.reasoning_effort.main", "ultra-turbo")
-        assertTrue(effortBad is SettingWriteOutcome.Invalid)
-        assertEquals("high", fx.providers.roles.value.reasoningEffort(ModelRole.Main))
-
-        // Vertex project ID & location updates validate and persist
-        val badLoc = fx.config.apply("provider.${fx.vertex.id}.vertex_location", "not a valid region!!")
-        assertTrue(badLoc is SettingWriteOutcome.Invalid)
-        val goodLoc = fx.config.apply("provider.${fx.vertex.id}.vertex_location", "us-central1")
-        assertTrue(goodLoc is SettingWriteOutcome.Applied)
-        assertEquals("us-central1", fx.providers.provider(fx.vertex.id)!!.location)
-
-        val badProj = fx.config.apply("provider.${fx.vertex.id}.vertex_project_id", "bad/../project")
-        assertTrue(badProj is SettingWriteOutcome.Invalid)
-        val goodProj = fx.config.apply("provider.${fx.vertex.id}.vertex_project_id", "new-gcp-project-456")
-        assertTrue(goodProj is SettingWriteOutcome.Applied)
-        assertEquals("new-gcp-project-456", fx.providers.provider(fx.vertex.id)!!.projectId)
-
-        // Add a brand-new Vertex AI provider via providers.add (secret never echoed)
-        val addedSa = generateVertexServiceAccountJson("second-gcp-proj", "second@second-gcp-proj.iam.gserviceaccount.com")
-        val addPayload = """{"name":"Vertex Staging","kind":"vertex","serviceAccountJson":${kotlinx.serialization.json.JsonPrimitive(addedSa)},"location":"europe-west4","models":["gemini-2.5-pro"]}"""
+        // Add a brand-new provider via providers.add (secret never echoed)
+        val newApiKey = "sk-added-provider-secret-999999"
+        val addPayload = """{"name":"OpenAI Staging","kind":"openai_compat","baseUrl":"https://staging.example.com/v1","apiKey":"$newApiKey","models":["gpt-4o-mini"]}"""
         val addRes = fx.config.apply("providers.add", addPayload)
         assertTrue("Expected Applied, got $addRes", addRes is SettingWriteOutcome.Applied)
-        assertFalse(addRes.toString().contains("BEGIN PRIVATE KEY"))
-        assertNotNull(fx.providers.providers.value.firstOrNull { it.name == "Vertex Staging" && it.kind == ProviderConfig.Kind.Vertex })
+        assertFalse(addRes.toString().contains(newApiKey))
+        assertNotNull(fx.providers.providers.value.firstOrNull { it.name == "OpenAI Staging" })
 
-        // Replace Vertex service account JSON: invalid rejected, valid reports "key replaced" with zero echo
-        val badSa = fx.config.apply("provider.${fx.vertex.id}.key", """{"not":"valid"}""")
-        assertTrue(badSa is SettingWriteOutcome.Invalid)
-
-        val newSa = generateVertexServiceAccountJson("new-gcp-project-456", "rotated@new-gcp-project-456.iam.gserviceaccount.com")
-        val replacedSa = fx.config.apply("provider.${fx.vertex.id}.key", newSa)
-        assertTrue(replacedSa is SettingWriteOutcome.Applied)
-        replacedSa as SettingWriteOutcome.Applied
-        assertEquals("key replaced", replacedSa.newDisplay)
-        assertFalse(replacedSa.toString().contains("BEGIN PRIVATE KEY"))
-
-        // Non-existent provider / model rejected with no change
-        val badModel = fx.config.apply("model.main", "Vertex AI/nonexistent-model-999")
+        // Non-existent model rejected with no change
+        val badModel = fx.config.apply("model.main", "Gemini/nonexistent-model-999")
         assertTrue(badModel is SettingWriteOutcome.Invalid)
         assertEquals("gemini-2.5-pro", fx.providers.configFor(ModelRole.Main)!!.model)
 
@@ -425,6 +517,18 @@ class SelfConfigImplTest {
         val rmConfirmed = fx.config.apply("providers.remove", fx.openAi.id, confirmed = true)
         assertTrue(rmConfirmed is SettingWriteOutcome.Applied)
         assertNull(fx.providers.provider(fx.openAi.id))
+    }
+
+    @Test fun invalidContextDoesNotResetStoredTimeout() {
+        val config = fullFixture().config
+        val key = "model.context.main"
+        assertTrue(config.apply(key, """{"readTimeoutSeconds":180}""") is SettingWriteOutcome.Applied)
+        for (value in listOf("\"abc\"", "true", "1.5", "{}", "[]")) {
+            assertTrue(config.apply(key, """{"readTimeoutSeconds":$value}""") is SettingWriteOutcome.Invalid)
+            assertTrue(config.get(key)!!.currentValue.contains("180"))
+        }
+        assertTrue(config.apply(key, """{"readTimeoutSeconds":null}""") is SettingWriteOutcome.Applied)
+        assertFalse(config.get(key)!!.currentValue.contains("180"))
     }
 
     @Test fun apiKeysProxyAndEnvSecretsNeverLeakIntoReturnsOrAuditFile() {
@@ -462,7 +566,75 @@ class SelfConfigImplTest {
         assertFalse(rawAudit.contains(secretKey))
         assertFalse(rawAudit.contains("supersecretpass99"))
         assertFalse(rawAudit.contains("env-secret-value-777"))
-        assertFalse(rawAudit.contains("BEGIN PRIVATE KEY"))
+    }
+
+    @Test fun mediaModelNamesPreserveNamespace() {
+        val config = fullFixture().config
+        val backend = com.wangzan101.mika.core.model.VideoBackends.all.first().id
+        config.apply("model.image", "OpenAI/black-forest-labs/FLUX.1-dev/openai-images")
+        assertTrue(config.get("model.image")!!.currentValue.contains("black-forest-labs/FLUX.1-dev"))
+        config.apply("model.video", "OpenAI/Wan-AI/Wan2.1-T2V-14B/$backend")
+        assertTrue(config.get("model.video")!!.currentValue.contains("Wan-AI/Wan2.1-T2V-14B"))
+    }
+
+    @Test fun mediaModelTyposCannotBecomePartOfTheModelName() {
+        val config = fullFixture().config
+        for ((key, bad) in listOf("model.image" to "openai-imagse", "model.video" to "openai-videos-typo")) {
+            val before = config.get(key)!!.currentValue
+            for (value in listOf("OpenAI/flux/$bad", "OpenAI/vendor/flux/$bad", "OpenAI//flux", "OpenAI/flux|suffix")) {
+                assertTrue(value, config.apply(key, value) is SettingWriteOutcome.Invalid)
+                assertEquals(before, config.get(key)!!.currentValue)
+            }
+        }
+    }
+
+    @Test fun explicitModelSyntaxPreservesSlashesAndProtocolLikeSuffixes() {
+        val config = fullFixture().config
+        val backend = com.wangzan101.mika.core.model.VideoBackends.all.first().id
+        for ((key, model) in listOf("model.image" to "vendor/openai-images", "model.video" to "vendor/$backend")) {
+            assertTrue(key, config.apply(key, "OpenAI:$model") is SettingWriteOutcome.Applied)
+            assertTrue(config.get(key)!!.currentValue.contains(model))
+        }
+    }
+
+    @Test fun defaultMediaOptionsAndChatModelPathsRoundTrip() {
+        val fx = fullFixture()
+        for (key in listOf("model.image", "model.video")) {
+            assertTrue(fx.config.apply(key, "OpenAI/plain") is SettingWriteOutcome.Applied)
+            assertTrue(fx.config.apply(key, "OpenAI:vendor/name") is SettingWriteOutcome.Applied)
+            assertTrue(fx.config.get(key)!!.currentValue.contains("vendor/name"))
+            assertTrue(fx.config.apply(key, "off") is SettingWriteOutcome.Applied)
+            assertEquals("off", fx.config.get(key)!!.currentValue)
+        }
+        assertTrue(fx.config.apply("model.image", "OpenAI:组织/模型🌙") is SettingWriteOutcome.Applied)
+        assertTrue(fx.config.get("model.image")!!.currentValue.contains("组织/模型🌙"))
+        val p = fx.providers.connect("Router", ProviderConfig.Kind.OpenAiResponses,
+            "https://router.example/v1", "test", listOf(ListedModel("vendor/model:free")))
+        assertTrue(fx.config.apply("model.light", "${p.id}:vendor/model:free") is SettingWriteOutcome.Applied)
+        assertEquals("vendor/model:free", fx.providers.configFor(ModelRole.Light)?.model)
+    }
+
+    @Test fun capsuleShortcutsValidateAndReadBackWithoutInventingSavedTasks() {
+        val fx = fullFixture()
+        val key = "capsule.shortcuts"
+        assertTrue(fx.config.apply(key, "settings, Talk") is SettingWriteOutcome.Applied)
+        assertEquals("Settings,Talk", fx.config.get(key)!!.currentValue)
+        for (bad in listOf("", "Talk,talk", "Talk,Type,Teach,Settings,Favorites", "Saved:made-up", "MiniApp:missing")) {
+            assertTrue(fx.config.apply(key, bad) is SettingWriteOutcome.Invalid)
+            assertEquals("Settings,Talk", fx.config.get(key)!!.currentValue)
+        }
+    }
+
+    @Test fun deletingMcpServerRequiresCompleteReferenceAndDoesNotShowEndpoint() {
+        val fx = fullFixture()
+        val added = fx.config.apply("mcp.server.add",
+            """{"name":"Work GitHub","url":"https://mcp.example.com/private-path","transport":"streamable-http"}""")
+        assertTrue(added is SettingWriteOutcome.Applied)
+        assertTrue(fx.config.apply("mcp.server.remove", "GitHub", confirmed = true) is SettingWriteOutcome.Invalid)
+        val ask = fx.config.apply("mcp.server.remove", "Work GitHub")
+        assertTrue(ask is SettingWriteOutcome.ConfirmationRequired)
+        assertFalse(ask.toString().contains("private-path"))
+        assertEquals(1, fx.mcpServers.servers.value.size)
     }
 
     @Test fun mcpServerLifecycleAddEditToggleTokenAndDestructiveRemove() {
@@ -478,23 +650,19 @@ class SelfConfigImplTest {
         val server = fx.mcpServers.servers.value.first()
         assertTrue(fx.mcpServers.hasToken(server.id))
 
-        // List hides raw token
         val listJson = fx.config.get("mcp.servers")!!.currentValue
         assertTrue(listJson.contains("GitHub"))
         assertFalse(listJson.contains(mcpSecret))
 
-        // Toggle disabled
         val disable = fx.config.apply("mcp.server.${server.id}.enabled", "false")
         assertTrue(disable is SettingWriteOutcome.Applied)
         assertFalse(fx.mcpServers.servers.value.first().enabled)
 
-        // Edit config
         val edit = fx.config.apply("mcp.server.${server.id}.config", """{"timeoutSec":90,"name":"GitHub Prod"}""")
         assertTrue(edit is SettingWriteOutcome.Applied)
         assertEquals(90, fx.mcpServers.servers.value.first().timeoutSec)
         assertEquals("GitHub Prod", fx.mcpServers.servers.value.first().name)
 
-        // Remove requires confirmation
         val rmBlocked = fx.config.apply("mcp.server.remove", server.id, confirmed = false)
         assertTrue(rmBlocked is SettingWriteOutcome.ConfirmationRequired)
         assertEquals(1, fx.mcpServers.servers.value.size)
@@ -513,7 +681,6 @@ class SelfConfigImplTest {
         assertTrue("Expected Applied, got $added", added is SettingWriteOutcome.Applied)
         val server = fx.mcpServers.servers.value.first()
 
-        // Both mcp.servers and mcp.server.<id>.config redact URL credentials
         val listJson = fx.config.get("mcp.servers")!!.currentValue
         assertFalse("mcp.servers must redact URL credentials", listJson.contains("sk-urlsecret1234567890abcdef"))
 
@@ -521,7 +688,6 @@ class SelfConfigImplTest {
         assertEquals(SettingSensitivity.Sensitive, cfgSnap.definition.sensitivity)
         assertFalse("mcp.server.<id>.config must redact URL credentials", cfgSnap.currentValue.contains("sk-urlsecret1234567890abcdef"))
 
-        // Validation failure on mcp.server.<id>.config must not log raw headers/credentials to SettingsAuditLog
         val badPatch = """{"url":"ftp://invalid","headers":{"Authorization":"Bearer header-secret-99999999"}}"""
         val invalid = fx.config.apply("mcp.server.${server.id}.config", badPatch)
         assertTrue(invalid is SettingWriteOutcome.Invalid)
@@ -529,30 +695,9 @@ class SelfConfigImplTest {
         assertFalse("Audit log must never record raw headers on config validation failure", rawAudit.contains("header-secret-99999999"))
     }
 
-    @Test fun pauseGuardrailAllowsPauseAndHardBlocksUnpauseEvenWhenConfirmed() {
-        val fx = fullFixture()
-        assertTrue(fx.config.get("mika.paused")!!.currentValue.contains("active"))
-
-        // Pausing from chat succeeds immediately
-        val pauseResult = fx.config.apply("mika.paused", "true")
-        assertTrue(pauseResult is SettingWriteOutcome.Applied)
-        assertTrue(fx.isPaused())
-        assertTrue(fx.config.get("mika.paused")!!.currentValue.contains("paused"))
-
-        // Unpausing is ALWAYS blocked, with or without confirmed=true
-        val unpause1 = fx.config.apply("mika.paused", "false", confirmed = false)
-        assertTrue(unpause1 is SettingWriteOutcome.Blocked)
-        assertTrue(fx.isPaused())
-
-        val unpause2 = fx.config.apply("mika.paused", "false", confirmed = true)
-        assertTrue(unpause2 is SettingWriteOutcome.Blocked)
-        assertTrue(fx.isPaused())
-    }
-
     @Test fun safetyGuardrailsAndDestructiveConfirmationsAreEnforced() {
         val fx = fullFixture()
 
-        // Autonomous mode: can tighten to false, NEVER set to true (cannot disable safety confirmations)
         val tighten = fx.config.apply("phone.autonomous_mode", "false")
         assertTrue(tighten is SettingWriteOutcome.Applied)
         assertFalse(fx.approvals.autonomous.value)
@@ -561,14 +706,11 @@ class SelfConfigImplTest {
         assertTrue(weaken is SettingWriteOutcome.Blocked)
         assertFalse(fx.approvals.autonomous.value)
 
-        // Root commands: can disable, NEVER enable from chat
         assertTrue(fx.config.apply("phone.root_commands", "false") is SettingWriteOutcome.Applied)
         assertTrue(fx.config.apply("phone.root_commands", "true", confirmed = true) is SettingWriteOutcome.Blocked)
 
-        // Lock screen credential is read-only
         assertTrue(fx.config.apply("phone.lock_screen_credential", "1234", confirmed = true) is SettingWriteOutcome.Blocked)
 
-        // Destructive actions require confirmation
         assertTrue(fx.config.apply("memory.clear_all", "clear", confirmed = false) is SettingWriteOutcome.ConfirmationRequired)
         assertFalse(fx.isMemoryWiped())
         assertTrue(fx.config.apply("memory.clear_all", "clear", confirmed = true) is SettingWriteOutcome.Applied)
@@ -579,12 +721,10 @@ class SelfConfigImplTest {
         assertTrue(fx.config.apply("sandbox.reset_runtime", "reset", confirmed = true) is SettingWriteOutcome.Applied)
         assertTrue(fx.isSandboxReset())
 
-        // Proactive mode requires confirmation in both directions
         assertTrue(fx.config.apply("proactive.enabled", "true", confirmed = false) is SettingWriteOutcome.ConfirmationRequired)
         assertTrue(fx.config.apply("proactive.enabled", "true", confirmed = true) is SettingWriteOutcome.Applied)
         assertTrue(fx.config.apply("proactive.enabled", "false", confirmed = false) is SettingWriteOutcome.ConfirmationRequired)
 
-        // App access: blocking is immediate, unblocking requires confirmation
         assertTrue(fx.config.apply("phone.app_access.block", "com.bank.app") is SettingWriteOutcome.Applied)
         assertTrue("com.bank.app" in fx.appAccess.current().blocked)
         assertTrue(fx.config.apply("phone.app_access.unblock", "com.bank.app", confirmed = false) is SettingWriteOutcome.ConfirmationRequired)
@@ -592,19 +732,16 @@ class SelfConfigImplTest {
         assertTrue(fx.config.apply("phone.app_access.unblock", "com.bank.app", confirmed = true) is SettingWriteOutcome.Applied)
         assertFalse("com.bank.app" in fx.appAccess.current().blocked)
 
-        // Scheduled tasks toggle works directly ("turn off scheduled tasks")
         val schedOff = fx.config.apply("schedules.enabled", "false")
         assertTrue(schedOff is SettingWriteOutcome.Applied)
         assertTrue(fx.config.get("schedules.enabled")!!.currentValue.startsWith("false"))
 
-        // Developer options read-only on release build
         val releaseFx = fullFixture(supportedDevBuild = false)
         assertTrue(releaseFx.config.apply("developer.detailed_traces", "true", confirmed = true) is SettingWriteOutcome.Blocked)
     }
 
     @Test fun togglesLegacyAliasesValidationAndAuditReloadWork() {
         val fx = fullFixture()
-        // Legacy aliases still work
         assertNull(fx.config.set("appearance", "dark"))
         assertEquals(ThemeMode.Dark, fx.flags.themeMode())
         assertNull(fx.config.set("accent_color", "teal"))
@@ -614,7 +751,6 @@ class SelfConfigImplTest {
         assertNull(fx.config.set("capsule", "off"))
         assertEquals("off", fx.config.get("capsule.mode")!!.currentValue)
 
-        // Range validation
         assertTrue(fx.config.apply("voice.speed", "9.9") is SettingWriteOutcome.Invalid)
         assertTrue(fx.config.apply("voice.speed", "1.5") is SettingWriteOutcome.Applied)
         assertTrue(fx.config.apply("mcp.inbound.port", "80") is SettingWriteOutcome.Invalid)
@@ -622,13 +758,11 @@ class SelfConfigImplTest {
         assertTrue(fx.config.apply("appearance.skin_scrim", "10") is SettingWriteOutcome.Invalid)
         assertTrue(fx.config.apply("appearance.skin_scrim", "82") is SettingWriteOutcome.Applied)
 
-        // Language switch
         val langRes = fx.config.apply("language.app_language", "zh-Hans")
         assertTrue(langRes is SettingWriteOutcome.Applied)
         assertEquals(SettingEffect.Immediate, (langRes as SettingWriteOutcome.Applied).effect)
         assertTrue(fx.config.apply("language.app_language", "klingon") is SettingWriteOutcome.Invalid)
 
-        // Audit log reloads from disk intact
         val reloaded = SettingsAuditLog(fx.auditDir)
         assertTrue(reloaded.recent(50).isNotEmpty())
         assertTrue(reloaded.forSetting("appearance.theme_mode").isNotEmpty())

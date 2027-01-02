@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">Söhbet kütülüwatidu…</string>
     <string name="calls_cancel_ai_answer">AI ning tëlëfon ëlishini bikar qilish</string>
     <string name="calls_notification_settings">Uqturush tengshikini ëchish</string>
-    <string name="calls_speaker_edit_note">«Awaz tembrini köchürüsh» tin köchürülgen awaz tembrini tallang. Bu istonni boshatsingiz köngüldiki awaz tembri eslige këlidu.</string>
+    <string name="calls_speaker_edit_note">Köchürülgen awaz tembri nomurini toldurung; uni Volcengine kontrol taxtisining awaz tembrini köchürüsh bölikidin körüng. Bu istonni boshatsingiz köngüldiki awaz tembri eslige këlidu.</string>
     <string name="calls_greeting_hint">Toldurulghan mezmun boyiche oqup bërilidu; bosh qaldurulsa qarshi terepning awwal sözlishi kütülidu.</string>
     <string name="calls_notification_handoff">AI sözlishishtin chëkindi, sistëma tëlëfon körünme yüzide ötküzüwëling</string>
     <string name="calls_standby_checking">Arqa supa tëlëfon shertliri tekshürülüwatidu</string>

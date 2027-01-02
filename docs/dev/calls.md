@@ -24,6 +24,14 @@
 - **给用户看的电话提示**(`app/calls/CallMsg.kt`):反馈、失败和结束原因都是码加参数(`CallText`),界面按码取当前语言;通话记录里存的就是这个结构,不存某种语言的文案。
   `CallMsg` 每一项带中文原文(交给模型的工具结果、日志用它,也给只存了中文原文的旧记录认码)和界面资源;项名存进通话记录,不改名,新说法加新的一项。
 
+## 应用内通话的相机和结束口令
+
+在 Gemini Live 通话接通且麦克风开启时，用户可以点按分享后置摄像头，授权后看到预览。画面会发给当前通话模型。点停止、静音、收起通话页、切到后台或结束通话都会停止分享，再次分享需要手动开启。真实电话和其他语音协议不会打开相机。
+
+预览可见时每秒最多发一张 JPEG，最长边 512 像素、单帧最多 16 KiB。语音发送队列拥堵时丢弃画面。帧不落盘，也不重置通话的静默计时。参见 [Gemini Live 视频输入](https://aistudio.google.com/docs/live-api/capabilities#send-video)。
+
+已经接通时，可以完整说出「米卡结束通话」「Mika 挂断通话」「Mika hang up」或「Mika end this call」。只有当前用户轮的最终转写才能触发结束，提到口令的长句和检测到的播报回声不会触发。
+
 ## 通话结束后的摘要与跟进草稿
 
 `CallRuntime.summarizeCall`（`app/calls/CallRuntime.kt`） 沿用通话摘要开关与发送前授权检查，在结束后的摘要请求中由 `CallSummaryGenerator` 同时生成结构化摘要及可空的 `CallSummary.followUpDraft`。

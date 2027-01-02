@@ -84,7 +84,7 @@ class SlackRuntime(
 
     override suspend fun runSession(connected: () -> Unit) {
         val account = store.current()?.takeIf { it.enabled } ?: return
-        val catchUpFrom = store.beginCatchUp(account)
+        val catchUpFrom = channel.beginCatchUp(account)
         coroutineScope {
             val wakeInbox = Channel<Unit>(Channel.CONFLATED)
             val inbox = launch {

@@ -39,6 +39,20 @@ class RemoteTaskServiceTest {
         assertEquals(1, tasks.cancelled.size)
     }
 
+    @Test fun ownerApprovalIsPrivateAndRequiresPhone() {
+        val task = service.start("change settings")
+        val state = TaskState.WaitingInput("private change", listOf("Confirm"), ownerOnly = true)
+        tasks.set(task.id, state)
+        val view = RemoteStatus.describe(service.get(task.id))
+        assertEquals(RemoteStatus.WAITING_ON_PHONE, RemoteStatus.of(state))
+        assertEquals("false", view["answerable"].toString())
+        assertFalse(view.containsKey("question"))
+        assertFalse(view.containsKey("options"))
+        assertNull(RemoteRunningView.of("conversation", task.goal, state).question)
+        assertTrue(runCatching { service.answer(task.id, "yes") }.exceptionOrNull() is RemoteTaskError.NeedsPhone)
+        assertTrue(tasks.answers.isEmpty())
+    }
+
     @Test fun cannotAnswerPhoneTakeoverOrAQuestionThatClosed() {
         val task = service.start("do a task")
         tasks.set(task.id, TaskState.WaitingTakeover("payment", "Use the phone"))

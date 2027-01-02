@@ -6,14 +6,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 enum class DictationTier(val id: String) {
     MlKitGenAi("mlkit_genai"),
-    CloudVertex("vertex"),
+    CloudGoogle("google"),
     CloudGroq("groq"),
     LocalOnDevice("local_ondevice"),
     AndroidRecognizer("android_recognizer");
 
     fun displayName(): String = when (this) {
         MlKitGenAi -> "ML Kit"
-        CloudVertex -> "Vertex"
+        CloudGoogle -> "Gemini"
         CloudGroq -> "Groq"
         LocalOnDevice -> "local model"
         AndroidRecognizer -> "Android recognizer"
@@ -43,9 +43,9 @@ class DictationException(
         fun formatMessage(attempts: List<DictationAttempt>): String {
             val tried = attempts.map { it.tier.displayName() }.distinct().joinToString(", ")
             return if (tried.isEmpty()) {
-                "Could not transcribe speech (no dictation engines configured). Check network or install an offline model in Settings -> Local Models."
+                "Could not transcribe speech (no dictation engines configured). Check network or install an offline voice pack in Settings -> Models -> Speech input."
             } else {
-                "Could not transcribe speech (tried: $tried). Check network or install an offline model in Settings -> Local Models."
+                "Could not transcribe speech (tried: $tried). Check network or install an offline voice pack in Settings -> Models -> Speech input."
             }
         }
     }
@@ -62,7 +62,7 @@ fun interface DictationEngine {
 class DictationLadder(
     private val engines: Map<DictationTier, DictationEngine>,
     private val cloudTimeoutMs: Long = DEFAULT_CLOUD_TIMEOUT_MS,
-    private val preferredCloud: DictationTier = DictationTier.CloudVertex,
+    private val preferredCloud: DictationTier = DictationTier.CloudGoogle,
     private val isPaused: () -> Boolean = { false },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -80,8 +80,13 @@ class DictationLadder(
             val engine = engines[tier] ?: continue
             val startMs = clock()
             try {
-                val rawText = if (tier.isCloud()) {
-                    val result = withTimeoutOrNull(cloudTimeoutMs) {
+                val timeoutMs = when {
+                    tier.isCloud() -> cloudTimeoutMs
+                    tier == DictationTier.AndroidRecognizer -> RECOGNIZER_TIMEOUT_MS
+                    else -> null
+                }
+                val rawText = if (timeoutMs != null) {
+                    val result = withTimeoutOrNull(timeoutMs) {
                         engine.transcribe(audioPcm16kMono, language, onPartial)
                     }
                     if (result == null) {
@@ -144,10 +149,10 @@ class DictationLadder(
         val firstCloud = if (preferredCloud == DictationTier.CloudGroq) {
             DictationTier.CloudGroq
         } else {
-            DictationTier.CloudVertex
+            DictationTier.CloudGoogle
         }
         val secondCloud = if (firstCloud == DictationTier.CloudGroq) {
-            DictationTier.CloudVertex
+            DictationTier.CloudGoogle
         } else {
             DictationTier.CloudGroq
         }
@@ -161,11 +166,13 @@ class DictationLadder(
     }
 
     private fun DictationTier.isCloud(): Boolean =
-        this == DictationTier.CloudVertex || this == DictationTier.CloudGroq
+        this == DictationTier.CloudGoogle || this == DictationTier.CloudGroq
 
     private fun elapsedSince(startMs: Long): Long = (clock() - startMs).coerceAtLeast(0L)
 
     companion object {
         const val DEFAULT_CLOUD_TIMEOUT_MS: Long = 4_500L
+        // Some system recognizers never report a final result or an error.
+        private const val RECOGNIZER_TIMEOUT_MS = 30_000L
     }
 }

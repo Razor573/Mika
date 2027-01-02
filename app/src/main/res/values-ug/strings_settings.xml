@@ -229,6 +229,10 @@
     <string name="config_audit_denied">بىكار قىلىندى</string>
     <string name="config_audit_blocked">توسۇلدى</string>
     <string name="config_audit_rejected">ئىناۋەتسىز</string>
+    <string name="settings_tools_access">قورال ۋە ئىجازەتلەر</string>
+    <string name="settings_connections_access">ئۇلىنىش ۋە زىيارەت</string>
+    <string name="settings_personalization">خاسلاشتۇرۇش</string>
+    <string name="settings_data_maintenance">سانلىق مەلۇمات ۋە ئاسراش</string>
     <string name="local_models_title">يەرلىك مودېللار</string>
     <string name="local_models_folder_title">ئورتاق مودېل ھۆججەت قىسقۇچى</string>
     <string name="local_models_folder_pick">تاللاش</string>

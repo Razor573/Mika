@@ -54,4 +54,10 @@
     <string name="chat_context_references">メモリ、知識、スキル</string>
     <string name="chat_context_tools">ツール呼び出し、結果、画像</string>
     <string name="chat_context_runtime">実行状態と通知</string>
+    <string name="chat_context_estimate">前回のコンテキストは約 %1$s</string>
+    <string name="chat_fold">会話のコンテキストを圧縮</string>
+    <string name="chat_fold_hint">直近の2往復を残し、それ以前の会話を端末内で短縮します。チャット履歴は変わりません。</string>
+    <string name="chat_fold_saved">保存しました。次の送信から適用されます。</string>
+    <string name="chat_fold_unchanged">短縮できる履歴はまだありません。</string>
+    <string name="chat_fold_failed">保存できませんでした。もう一度お試しください。</string>
 </resources>

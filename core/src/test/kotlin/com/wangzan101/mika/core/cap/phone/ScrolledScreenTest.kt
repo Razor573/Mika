@@ -37,6 +37,13 @@ class ScrolledScreenTest {
         assertEquals("visibleText 一起带过去", scroll()["screen"]!!.let { (it as JsonObject)["visibleText"] }, read["visibleText"])
     }
 
+    @Test fun aFullScreenThatChangedDuringReadIsReadAgain() {
+        val result = scroll()
+        val screen = result.getValue("screen") as JsonObject
+        val unstable = JsonObject(screen + ("screenChangedDuringRead" to JsonPrimitive(true)))
+        assertNull(ScrolledScreen.asRead(JsonObject(result + ("screen" to unstable))))
+    }
+
     @Test fun everythingElseStillReadsAgain() {
         assertNull("滚动没动", ScrolledScreen.asRead(scroll(changed = false)))
         assertNull("只有差异", ScrolledScreen.asRead(scroll(full = false)))

@@ -70,4 +70,7 @@
     <string name="voicecall_settings">Setelan obrolan suara</string>
     <string name="voicecall_bar">Sedang menelepon · kembali ke panggilan</string>
     <string name="voicecall_last_call">Panggilan terakhir · %1$s</string>
+    <string name="voicecall_camera_share">Bagikan kamera belakang ke model panggilan</string>
+    <string name="voicecall_camera_stop">Hentikan berbagi kamera</string>
+    <string name="voicecall_camera_unavailable">Kamera tidak tersedia. Panggilan suara berlanjut.</string>
 </resources>

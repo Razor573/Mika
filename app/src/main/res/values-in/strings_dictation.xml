@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">Urungkan perapian</string>
+    <string name="dictation_section_title">Dikte</string>
+    <string name="dictation_languages_title">Bahasa dikte</string>
+    <string name="dictation_auto_detect_title">Deteksi bahasa otomatis</string>
+    <string name="dictation_auto_detect_subtitle">Tidak pernah mengirim petunjuk bahasa paksa ke pengenalan suara.</string>
+    <string name="dictation_auto_detect_on">Deteksi otomatis aktif</string>
+    <string name="dictation_auto_detect_off">Deteksi otomatis nonaktif</string>
+    <string name="dictation_search_languages">Cari bahasa</string>
+    <string name="dictation_no_matching_languages">Tidak ada bahasa yang cocok.</string>
+    <string name="dictation_missing_offline_hint">Paket suara offline belum terpasang untuk: %1$s</string>
+    <string name="dictation_none_selected">Tidak ada</string>
+    <string name="dictation_save">Simpan</string>
+    <string name="dictation_cloud">Dikte cloud</string>
+    <string name="dictation_cloud_note">Dalam mode otomatis, audio dan transkrip dapat dikirim ke Gemini, Groq, atau layanan suara sistem.</string>
+</resources>

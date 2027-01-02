@@ -12,7 +12,7 @@ object OnDeviceLanguage {
     /** 语言标签里的语言部分(去掉文字体系、地区),旧代码换成现行代码:`zh-Hans-CN` → `zh`,`in-ID` → `id`。 */
     fun languagePart(speechTag: String?): String? {
         if (speechTag.isNullOrBlank()) return null
-        return Locale.forLanguageTag(speechTag).language.takeIf { it.isNotEmpty() }?.let(AppLanguage::modernCode)
+        return Locale.forLanguageTag(speechTag.trim().replace('_', '-')).language.takeIf { it.isNotEmpty() }?.let(AppLanguage::modernCode)
     }
 
     /** 给模型用的语言代码;模型不支持这种语言或没给语言时返回 null,表示让模型自己判断。 */

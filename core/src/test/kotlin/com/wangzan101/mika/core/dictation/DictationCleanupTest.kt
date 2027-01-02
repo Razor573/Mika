@@ -26,8 +26,8 @@ class DictationCleanupTest {
         val az = cleanup.deterministicLightClean("şey salam baki", dictionaryTerms = listOf("Baki"))
         assertEquals("Salam Baki", az)
 
-        val es = cleanup.deterministicLightClean("este hola mundo")
-        assertEquals("Hola mundo", es)
+        val es = cleanup.deterministicLightClean("compra este libro")
+        assertEquals("Compra este libro", es)
     }
 
     @Test
@@ -65,7 +65,7 @@ class DictationCleanupTest {
 
         val blankResult = cleanup.clean(
             raw = "   ",
-            provider = CleanupProvider.Vertex,
+            provider = CleanupProvider.Google,
             llmCall = { _, _ ->
                 llmCalled = true
                 "nope"
@@ -83,7 +83,7 @@ class DictationCleanupTest {
     fun nullLlmCallUsesDeterministicLightClean() = runTest {
         val result = cleanup.clean(
             raw = "um send message to mika",
-            provider = CleanupProvider.LocalGemma,
+            provider = CleanupProvider.Groq,
             dictionaryTerms = listOf("Mika"),
             llmCall = null,
         )
@@ -101,7 +101,7 @@ class DictationCleanupTest {
         var capturedSystem = ""
         val result = cleanup.clean(
             raw = "meet at 3 actually make it 4 with mika",
-            provider = CleanupProvider.Vertex,
+            provider = CleanupProvider.Google,
             dictionaryTerms = listOf("Mika"),
             llmCall = { system, _ ->
                 capturedSystem = system
@@ -112,7 +112,7 @@ class DictationCleanupTest {
         assertFalse(capturedSystem.contains("Keep the output in language", ignoreCase = true))
         assertTrue(capturedSystem.contains("Mika"))
         assertEquals("Meet at 4 with Mika.", result.text)
-        assertEquals(CleanupProvider.Vertex, result.providerUsed)
+        assertEquals(CleanupProvider.Google, result.providerUsed)
         assertTrue(result.cleanupRan)
         assertFalse(result.fellBackToRaw)
         assertNull(result.rejectionReason)
@@ -140,8 +140,8 @@ class DictationCleanupTest {
         val raw = "hello world"
         val errResult = cleanup.clean(
             raw = raw,
-            provider = CleanupProvider.LocalGemma,
-            llmCall = { _, _ -> throw RuntimeException("oom") },
+            provider = CleanupProvider.Groq,
+            llmCall = { _, _ -> throw RuntimeException("rate limited") },
         )
         assertEquals(raw, errResult.text)
         assertFalse(errResult.cleanupRan)
@@ -152,7 +152,7 @@ class DictationCleanupTest {
         try {
             cleanup.clean(
                 raw = raw,
-                provider = CleanupProvider.Vertex,
+                provider = CleanupProvider.Google,
                 llmCall = { _, _ -> throw CancellationException("cancelled") },
             )
             fail("Expected CancellationException")

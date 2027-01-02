@@ -67,8 +67,9 @@ internal fun SpeechInputPage(
     val system = ui.systemSpeech
     val selection = catalog.selections.stt
     val selectedRef = (selection as? SttSelection.Model)?.ref
+    val cloudDictation = rememberDictationEnabled()
     val systemSelected = system.usable &&
-        (selection == SttSelection.Model(SttSelectionController.SYSTEM_STT_REF) || selection == SttSelection.Auto)
+        (selection == SttSelection.Model(SttSelectionController.SYSTEM_STT_REF) || (selection == SttSelection.Auto && !cloudDictation))
     val all = voiceOptions(VoiceCapability.STT, catalog, ui.providers)
     val systemOption = all.firstOrNull { it.source == VoiceSource.Device }
     val badge = voicePackBadge(environment, catalog, resumed)
@@ -143,6 +144,12 @@ internal fun SpeechInputPage(
                 }
             }
         }
+        val installedFamilies = remember(packCards) {
+            packCards.filter { it.status == VoicePackStatus.Installed || it.status == VoicePackStatus.UpdateAvailable }
+                .map { it.entry.family }
+                .toSet()
+        }
+        DictationSettingsSection(installedFamilies = installedFamilies, autoSelected = selection == SttSelection.Auto, selectAuto = { actions.pick(SpeechChoice.Auto) })
         MediaAddProvider(Ability.Listen, VendorFilter.Voice, ui.providers, noneConnected = false, onAsk = onAsk)
     }
 }

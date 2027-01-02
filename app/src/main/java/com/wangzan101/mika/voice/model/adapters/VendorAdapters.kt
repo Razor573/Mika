@@ -98,7 +98,10 @@ class VendorTtsAdapter(override val protocol: TtsProtocol) : TtsAdapter {
             }
             TtsProtocol.BailianQwenTts -> 500 to VendorTts.qwen(binding.endpoint, id, c.need { apiKey }, headers)
             TtsProtocol.MiniMaxT2a -> 1000 to VendorTts.miniMax(binding.endpoint, id, c.need { apiKey }, headers)
-            TtsProtocol.ElevenLabsSpeech -> 1500 to VendorTts.elevenLabs(id, c.need { apiKey }, headers)
+            // 接口地址和别的厂商一样是基地址:表单填了就用它(空串仍是官方地址)
+            TtsProtocol.ElevenLabsSpeech -> 1500 to VendorTts.elevenLabs(
+                id, c.need { apiKey }, headers, binding.endpoint,
+            )
             TtsProtocol.DeepgramSpeak -> 1500 to VendorTts.deepgram(c.need { apiKey }, headers)
             TtsProtocol.AzureSpeech -> 1000 to VendorTts.azure(binding.region.needRegion(), c.need { apiKey }, headers)
             TtsProtocol.TencentVoice -> 140 to VendorTts.tencent(c.need { appId }, c.need { apiKey }, headers)

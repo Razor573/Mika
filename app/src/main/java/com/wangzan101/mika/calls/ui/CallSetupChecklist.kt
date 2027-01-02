@@ -51,8 +51,7 @@ internal fun callSetupMissing(
         CallSetupStep.Phone -> !config.enabled || !device.phoneAllowed || !device.callNotificationsAllowed ||
             !state.prepared
         CallSetupStep.Helper -> !state.shellConnected
-        // 只有声音检查说不正常时才出现:换一种接法
-        CallSetupStep.Audio -> config.audioCheckFailed
+        CallSetupStep.Audio -> config.audioCheckFailed || (config.enabled && state.audioProbeFailure != null)
         CallSetupStep.Standby -> config.autoAnswer &&
             (!device.standbyNotificationsAllowed || device.batteryPolicy == CallBatteryPolicy.Restricted)
     }
@@ -127,14 +126,14 @@ internal fun CallChecklistPage(
     Page(stringResource(R.string.calls_checklist_title), onBack) {
         PageIntro(stringResource(R.string.calls_checklist_lead))
         GroupCard(Modifier.testTag("call-checklist")) {
-            // 手机通话音频平时不列,声音检查说不正常时才是一步
+            // 探测失败或用户反映通话声音异常时才列出音频项。
             CallSetupStep.entries.filter { it != CallSetupStep.Audio || it in missing }.forEachIndexed { index, step ->
                 val todo = step in missing
                 val subtitle = when (step) {
                     CallSetupStep.Voice -> if (todo) stringResource(R.string.calls_step_voice_missing) else voiceSummary
                     CallSetupStep.Phone -> stringResource(R.string.calls_step_phone_sub)
                     CallSetupStep.Helper -> stringResource(R.string.calls_step_helper_sub)
-                    CallSetupStep.Audio -> stringResource(R.string.calls_step_audio_sub)
+                    CallSetupStep.Audio -> state.audioProbeFailure?.display() ?: stringResource(R.string.calls_step_audio_sub)
                     CallSetupStep.Standby -> stringResource(R.string.calls_step_standby_sub)
                 }
                 // 每一步自己的「去做」:权限缺哪个开哪个;都给了还没启用就走准备流程

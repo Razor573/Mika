@@ -113,8 +113,10 @@ object RemoteRunningView {
                 needsYou = state.reason.needsYou
             }
             is TaskState.WaitingInput -> {
-                question = state.prompt
-                options = state.options.orEmpty()
+                if (!state.ownerOnly) {
+                    question = state.prompt
+                    options = state.options.orEmpty()
+                }
                 needsYou = true
             }
             is TaskState.WaitingConfirmation -> {

@@ -3,6 +3,7 @@ package com.wangzan101.mika.calls.ui
 import com.wangzan101.mika.calls.CallConfig
 import com.wangzan101.mika.calls.CallMsg
 import com.wangzan101.mika.calls.CallRuntimeState
+import com.wangzan101.mika.calls.CallText
 import com.wangzan101.mika.i18n.ResFileTexts
 import com.wangzan101.mika.i18n.UiText
 import org.junit.Assert.assertEquals
@@ -53,13 +54,29 @@ class CallSetupChecklistTest {
         }
     }
 
-    /** 手机通话音频平时不算一步;第一通电话后说声音不正常,才多出这一步。 */
-    @Test fun audioStepOnlyAfterAFailedSoundCheck() {
+    /** 还没拿到探测结果时,保留用户自己的声音检查反馈。 */
+    @Test fun pendingProbeDoesNotCountAsFailedAndManualSoundCheckStillApplies() {
         val device = CallDeviceReadiness(emptyList(), CallNotificationBlock.None, CallBatteryPolicy.values().first())
         val state = CallRuntimeState(prepared = true, shellConnected = true)
         val ok = CallConfig(enabled = true)
         assertEquals(emptyList<CallSetupStep>(), callSetupMissing(ok, state, device, voiceReady = true).filter { it == CallSetupStep.Audio })
         assertEquals(listOf(CallSetupStep.Audio),
             callSetupMissing(ok.copy(audioCheckFailed = true), state, device, voiceReady = true).filter { it == CallSetupStep.Audio })
+    }
+
+    @Test fun failedAudioProbeIsVisibleUntilItRecoversOrHelperDisconnects() {
+        val device = CallDeviceReadiness(emptyList(), CallNotificationBlock.None, CallBatteryPolicy.values().first())
+        val config = CallConfig(enabled = true)
+        fun missing(state: CallRuntimeState) = callSetupMissing(config, state, device, voiceReady = true)
+        val reason = CallText.raw("Direct: telephony RX/TX unavailable; redirect: unavailable")
+        val failed = CallRuntimeState(prepared = true, shellConnected = true, audioReady = false, audioDetail = reason)
+        assertEquals(listOf(CallSetupStep.Audio), missing(failed))
+        assertEquals(reason, failed.audioProbeFailure)
+        assertEquals(listOf(CallSetupStep.Helper), missing(failed.copy(shellConnected = false)))
+        assertEquals(listOf(CallSetupStep.Phone), missing(failed.copy(prepared = false)))
+        val ready = failed.copy(audioReady = true, audioDetail = CallText.raw("ready"))
+        assertEquals(null, ready.audioProbeFailure)
+        assertEquals(emptyList<CallSetupStep>(), missing(ready))
+        assertEquals(listOf(CallSetupStep.Audio), callSetupMissing(config.copy(audioCheckFailed = true), ready, device, true))
     }
 }

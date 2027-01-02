@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">در انتظار گفتار…</string>
     <string name="calls_cancel_ai_answer">لغو پاسخ هوش مصنوعی</string>
     <string name="calls_notification_settings">باز کردن تنظیمات اعلان</string>
-    <string name="calls_speaker_edit_note">صداهای شبیه‌سازی‌شده را در بخش شبیه‌سازی صدا انتخاب کنید. برای بازگرداندن صدای پیش‌فرض، خالی بگذارید.</string>
+    <string name="calls_speaker_edit_note">شناسهٔ صدای شبیه‌سازی‌شده را وارد کنید؛ آن را در بخش شبیه‌سازی صدا در کنسول Volcengine ببینید. برای بازگرداندن صدای پیش‌فرض، خالی بگذارید.</string>
     <string name="calls_greeting_hint">همان‌طور که نوشته شده خوانده می‌شود. برای اینکه طرف مقابل ابتدا صحبت کند، خالی بگذارید.</string>
     <string name="calls_notification_handoff">هوش مصنوعی از تماس خارج شد. در برنامه تلفن سیستم تماس را ادامه دهید.</string>
     <string name="calls_standby_checking">در حال بررسی شرایط آماده‌به‌کار تلفن در پس‌زمینه</string>

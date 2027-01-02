@@ -9,7 +9,7 @@ data class PluginDisclosure(val tools: List<Pair<String, String>>, val rewritesP
 
 fun PluginManifest.disclosure(): PluginDisclosure = PluginDisclosure(
     tools = tools.map { it.name to (it.risk ?: "read") },
-    rewritesPrompt = promptTransform != null,
+    rewritesPrompt = promptTransform != null || requestContext.isNotEmpty(),
 )
 
 /** 插件默认的提示词规则(persona.conf):全是注释,等于不改提示词;「还原默认」写回这份。 */

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.memory.ui
 
+import com.wangzan101.mika.ui.components.MikaButton
 import androidx.compose.ui.platform.LocalContext
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.R
@@ -160,15 +161,19 @@ internal fun MemoryEntries(
     var adding by remember { mutableStateOf(false) }
 
     val shown = ui.rows.filter { r -> kinds.any { it.first == r.kind } }
-    if (allowAdd) {
+    val start = showEmpty && shown.isEmpty() && ui.query.isBlank()
+    if (allowAdd && !start) {
         // 空组名会留一大段空白,这里只隔一张卡片的距离
         GroupCard(Modifier.padding(top = 8.dp)) {
             ListRow(MikaIcons.Plus, stringResource(R.string.memory_add), first = true, titleColor = MikaTheme.colors.ink, tone = TileTone.Accent, onClick = { adding = true })
         }
     }
     if (showEmpty && shown.isEmpty()) {
-        GroupLabel("")
-        EmptyNote(if (ui.query.isBlank()) stringResource(R.string.memory_empty) else stringResource(R.string.not_found))
+        EmptyNote(if (start) stringResource(R.string.memory_empty) else stringResource(R.string.not_found),
+            icon = if (start) MikaIcons.Book else MikaIcons.Search)
+        if (start && allowAdd) MikaButton(stringResource(R.string.memory_add), { adding = true },
+            Modifier.fillMaxWidth(), maxLines = Int.MAX_VALUE)
+        if (!start) MikaButton(stringResource(R.string.clear), { vm.search("") }, Modifier.fillMaxWidth(), kind = com.wangzan101.mika.ui.components.ButtonKind.Tonal)
     }
     kinds.forEach { (kind, label) ->
         val rows = shown.filter { it.kind == kind }

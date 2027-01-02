@@ -103,7 +103,6 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
         val st = tab.view.settings
         init(context, st)
         val link = Link(tab)
-        links[tab] = link
         // 视图换了大小(换了宿主显示、进出接管界面):桌面版的视口缩放跟着重算
         tab.view.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) onViewResized(link)
@@ -116,6 +115,15 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
         applySettings(st, mobile = false)
         applyIdentityScript(link)
         link.acceptLanguage = chosenAcceptLanguage()
+        // 先完成可能失败的初始化，再按标签登记进程级调试开关。
+        if (links.putIfAbsent(tab, link) == null) {
+            try {
+                debugging.acquire(link)
+            } catch (e: Throwable) {
+                links.remove(tab, link)
+                throw e
+            }
+        }
     }
 
     /** 主文档加载前(主线程,可挂起):按目标网站选好手机版或桌面版,并尽量在第一次导航前连好会话、设好仿真。 */
@@ -226,9 +234,15 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
 
     /** 标签关了:断开会话、忘掉它。 */
     fun release(tab: WebTab) {
-        val link = links.remove(tab) ?: return
-        link.session?.let { s -> scope.launch { s.close() } }
+        val link = synchronized(this) {
+            val removed = links.remove(tab) ?: return
+            if (links.isEmpty()) resetRoute()
+            removed
+        }
+        val session = link.session
         link.session = null
+        session?.let { scope.launch { it.close() } }
+        debugging.release(link)
     }
 
     /** 记下站点用手机版还是桌面版;当前页要由调用方重新加载(加载前 [beforeLoad] 会换过来)。 */
@@ -299,16 +313,11 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
     @Volatile private var defaultUa: String = ""
     @Volatile private var defaultMetadataJson: JsonObject? = null
     @Volatile private var appContext: Context? = null
-    @Volatile private var debuggingOn = false
 
     private val socketName: String get() = DevtoolsSocket.name(Process.myPid())
 
     @Synchronized
     private fun init(context: Context, st: WebSettings) {
-        if (!debuggingOn) {
-            WebView.setWebContentsDebuggingEnabled(true)
-            debuggingOn = true
-        }
         if (modes == null) modes = SiteModes(File(context.applicationContext.filesDir, "web"))
         if (appContext == null) appContext = context.applicationContext
         if (desktopUa != null) return
@@ -372,7 +381,7 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
         link.session?.takeIf { !it.closed.value }?.let { return it }
         val tab = link.tab
         if (tab.destroyed || tab.crashed || links[tab] !== link || !retryAllowed(link)) return null
-        val p = path() ?: return null
+        val p = path(link) ?: return null
         val s = try {
             link.targetId?.let { reopen(p, it) } ?: find(p, link)
         } catch (e: CancellationException) {
@@ -387,7 +396,15 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
             if (p.route == Route.Relay) invalidate(p)
             return null
         }
-        link.session = s
+        // 连接建立期间标签可能已经关闭。不能复活该标签或留下无人持有的会话。
+        val attached = synchronized(this) {
+            if (links[tab] !== link || tab.destroyed || tab.crashed) false
+            else { link.session = s; true }
+        }
+        if (!attached) {
+            s.close()
+            return null
+        }
         link.degradedAt = 0L
         link.configured = null
         // 新会话上没有仿真(断开时 WebView 已撤销)
@@ -540,7 +557,10 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
         return withTimeoutOrNull(MARK_TIMEOUT_MS) { done.await() } ?: false
     }
 
-    private suspend fun path(): Path? = pathLock.withLock {
+    private suspend fun path(link: Link): Path? = pathLock.withLock {
+        fun publish(p: Path?, route: Route): Path? = synchronized(this@WebDevtools) {
+            if (links[link.tab] !== link) null else this@WebDevtools.publish(p, route)
+        }
         val forced = forceRoute
         if (forced == Route.None) return publish(null, Route.None)
         path?.let { if (forced == null || it.route == forced) return it }
@@ -579,6 +599,7 @@ class WebDevtools(private val relay: ((String) -> ParcelFileDescriptor?)?) {
 
     companion object {
         private const val TAG = "MikaDevtools"
+        private val debugging = WebDebugSwitch { WebView.setWebContentsDebuggingEnabled(it) }
         private const val ATTACH_TIMEOUT_MS = 3_000L
         /** 第一次导航前等会话的上限:连不上也不能把打开网页拖太久。 */
         private const val BEFORE_LOAD_WAIT_MS = 2_500L

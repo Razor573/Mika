@@ -1,11 +1,17 @@
 # 插件示例
 
-这两个示例都以飞书为例，分别对应插件系统的两类形态：
+下面两个飞书示例分别展示能力包和外部连接器。
 
 | 目录 | 形态 | 现在能做什么 | 依赖 |
 |---|---|---|---|
 | [`com.example.feishu/`](com.example.feishu/) | capability pack（能力包） | `manifest.json` 是纯技能插件，可以直接装；`manifest.full.json` 加了一个 webhook 工具，是旧形状，现在装不上（见下） | 技能；工具 |
 | [`com.example.feishu-connector/`](com.example.feishu-connector/) | connector（外部连接器） | 只是 manifest 形状样例，展示安装指引/命令/状态字段；不运行 App 内代码，App 现在不收 `kind: "connector"` | — |
+
+## 按当前请求提供本地参考资料
+
+[旅行参考](com.example.references/manifest.json) 演示 requestContext。把 manifest.json 放到 ZIP 根目录，在「设置 → 高级 → 插件」安装并启用，然后在 Mika 本机聊天里说「帮我看看柏林的住宿」。插件需要声明 rewrite-prompt 权限。命中的资料会随请求发给你选用的模型，请避免填写敏感信息。
+
+每条资料由 1 到 8 个关键词和一段最多 512 字符的文字组成。每个关键词长 2 到 64 字符，全部命中才生效。每个插件最多 32 条，优先选关键词较多的一条。每次请求最多取 3 条，总长度超过 2048 字符或超过 300 毫秒时跳过。Mika 在本地匹配，不把对话传给插件，也不会执行脚本来检索资料。插件停用后下一次请求就不再带入。
 
 ## 和官方飞书连接器的关系
 

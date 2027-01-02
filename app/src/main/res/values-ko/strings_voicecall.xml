@@ -70,4 +70,7 @@
     <string name="voicecall_settings">음성 채팅 설정</string>
     <string name="voicecall_bar">통화 중 · 통화로 돌아가기</string>
     <string name="voicecall_last_call">지난 통화 · %1$s</string>
+    <string name="voicecall_camera_share">통화 모델에 후면 카메라 공유</string>
+    <string name="voicecall_camera_stop">카메라 공유 중지</string>
+    <string name="voicecall_camera_unavailable">카메라를 사용할 수 없습니다. 음성 통화는 계속됩니다.</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.wangzan101.mika.settings
 
 import android.content.Context
+import android.util.Log
 import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.core.model.decision.DecisionConfig
 import com.wangzan101.mika.core.model.decision.DecisionModel
@@ -14,10 +15,6 @@ import com.wangzan101.mika.core.model.usage.Tariffs
 import com.wangzan101.mika.core.model.usage.UsagePurpose
 import com.wangzan101.mika.core.model.usage.UsageSink
 import com.wangzan101.mika.core.model.usage.UsageSource
-import com.wangzan101.mika.core.self.SettingEffect
-import com.wangzan101.mika.core.self.SettingSensitivity
-import com.wangzan101.mika.core.self.SettingsAuditEntry
-import com.wangzan101.mika.core.self.SettingsAuditSink
 import com.wangzan101.mika.core.workspace.AtomicFiles
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +47,6 @@ class DecisionSettings(
     private val usage: UsageSink = UsageSink { _, _ -> },
     /** 借用 Gemini 服务商密钥池时:现取一把、被拒记账换下一把;没接池的(自己填的 Key)为 null。 */
     private val geminiKeyRotation: () -> ProviderKeyRotation? = { null },
-    private val auditSink: SettingsAuditSink? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val geminiKeyProvider: () -> String? = { null },
 ) {
@@ -66,6 +62,7 @@ class DecisionSettings(
         val record = runCatching { read() }.getOrNull() ?: return DecisionConfig()
         if (!record.v2Migrated &&
             record.config.protocol == DecisionProtocol.Google &&
+            record.config.endpoint == DecisionConfig.GOOGLE_ENDPOINT &&
             record.config.model == DecisionConfig.GOOGLE_LEGACY_MODEL
         ) {
             val migrated = record.config.copy(model = DecisionConfig.GOOGLE_MODEL)
@@ -73,23 +70,7 @@ class DecisionSettings(
                 val persisted = runCatching { writeRecord(migrated, record.apiKey) }.isSuccess
                 if (persisted) {
                     runCatching {
-                        val now = clock()
-                        auditSink?.record(
-                            SettingsAuditEntry(
-                                id = "decision-v2-migration-$now",
-                                timestampMs = now,
-                                settingId = "model.decision.model",
-                                settingName = "Decision model ID",
-                                category = "models",
-                                sensitivity = SettingSensitivity.Normal.wire,
-                                oldValue = DecisionConfig.GOOGLE_LEGACY_MODEL,
-                                newValue = DecisionConfig.GOOGLE_MODEL,
-                                outcome = "applied",
-                                effect = SettingEffect.NextTask.wire,
-                                note = "migrated default decision model to gemini-decision-2",
-                                source = "migration",
-                            ),
-                        )
+                        Log.i(TAG, "migrated default decision model from ${DecisionConfig.GOOGLE_LEGACY_MODEL} to ${DecisionConfig.GOOGLE_MODEL}")
                     }
                     return migrated
                 }
@@ -153,7 +134,7 @@ class DecisionSettings(
         return runCatching { PageValues.rendering(adapter(config, key, allowFallback = true)) }.getOrNull()
     }
 
-    /** Read-only health snapshot for `diag_health`. Never exposes keys. */
+    /** Read-only health snapshot for diagnostic consumers. Never exposes keys. */
     @Synchronized fun healthSnapshot(): DecisionHealthSnapshot {
         val config = state.value
         val key = effectiveApiKey(config, apiKey())
@@ -282,6 +263,7 @@ class DecisionSettings(
 
     companion object {
         @Volatile private var instance: DecisionSettings? = null
+        private const val TAG = "DecisionSettings"
         private const val EXPLICIT_KEY_POOL = "decision-explicit-keys"
         internal const val KEY_V2_MIGRATED = "decision_v2_migrated"
 
@@ -292,7 +274,6 @@ class DecisionSettings(
                 KeystoreKeyCipher("mika-decision-key"),
                 (app as? MikaApp)?.usage ?: UsageSink { _, _ -> },
                 geminiKeyRotation = { ProviderStore.get(app).geminiDeveloperKeyRotation() },
-                auditSink = SettingsAuditLog.get(app),
                 geminiKeyProvider = { ProviderStore.get(app).geminiDeveloperApiKey() },
             ).also { instance = it }
         }

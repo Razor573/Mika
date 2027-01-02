@@ -91,4 +91,5 @@
     <string name="task_video_queued">Задача видео в очереди</string>
     <string name="task_video_running">Создаётся видео…</string>
     <string name="skill_learned_trial">Mika выучила навык, пока на пробе: %1$s</string>
+    <string name="task_todo_blocked">Заблокировано</string>
 </resources>

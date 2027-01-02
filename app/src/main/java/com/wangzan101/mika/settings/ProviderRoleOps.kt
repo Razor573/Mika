@@ -299,3 +299,16 @@ fun ProviderStore.setVisionGroundingVerified(verified: Boolean) {
         writeConfig()
     }
 }
+
+/** Stage new models and their chain together. Publish only after the single file write succeeds. */
+internal fun ProviderStore.replaceFallbacks(role: ModelRole, targets: List<ProviderConfig>) = synchronized(this) {
+    val ids = targets.map { it.id }
+    require(ids.size <= MAX_FALLBACKS && ids.distinct().size == ids.size)
+    require(targets.all { it.canUseForChat() && provider(it.providerId) != null })
+    require(configFor(role)?.id !in ids) { "A model cannot be its own fallback." }
+    if (_roles.value.fallbacks(role) == ids) return@synchronized
+    val roles = _roles.value.withFallbacks(role, ids)
+    val used = roles.referenced + _groups.value.flatMap { group -> group.members.map { it.configId } } + externalConfigReferences()
+    val configs = (_configs.value + targets).distinctBy { it.id }.filter { it.id in used }
+    check(saveRoleSelection(_providers.value, configs, roles)) { "Could not save fallback models." }
+}

@@ -10,6 +10,8 @@ import com.wangzan101.mika.voice.PcmRecorder
 import com.wangzan101.mika.voice.ProviderSpeech
 import com.wangzan101.mika.voice.Recorder
 import com.wangzan101.mika.voice.SessionEvents
+import com.wangzan101.mika.voice.model.SttSelection
+import com.wangzan101.mika.voice.model.VoiceModelEnvironment
 import com.wangzan101.mika.voice.SpeechEngineSpec
 import com.wangzan101.mika.voice.SpeechEvent
 import com.wangzan101.mika.voice.SpeechFailure
@@ -28,26 +30,33 @@ import kotlinx.coroutines.launch
 /**
  * Primary voice input backed by [DictationController] and its multi-tier fallback ladder.
  * Emits raw STT text via [SpeechEvent.Partial] immediately before cleanup completes.
- * Never routes through legacy voice catalog STT selections (such as `gemini-live-duplex-1`).
  */
 class DictationVoiceSource(
     context: Context,
     private val controllerProvider: () -> DictationController = { DictationController.shared(context) },
     private val isPaused: () -> Boolean = { runCatching { MikaPause.get(context).paused() }.getOrDefault(false) },
     private val recorderProvider: () -> Recorder = { PcmRecorder() },
+    private val enabled: () -> Boolean = { DictationSettings.get(context).state.value.enabled },
+    private val autoSelected: () -> Boolean = {
+        val catalog = VoiceModelEnvironment.get(context).catalog.state.value
+        catalog.usable && catalog.selections.stt == SttSelection.Auto
+    },
+    private val legacyVoiceInput: VoiceSource? = null,
 ) : VoiceSource {
     private val appContext = context.applicationContext ?: context
 
+    // 目录是语音输入的唯一选择来源。关闭、指定离线包和指定服务商都交给原来的入口。
+    internal fun active(): Boolean = runCatching { enabled() && autoSelected() }.getOrDefault(false)
+
     override fun spec(): SpeechEngineSpec {
         if (isPaused()) return SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
-        if (!DictationSettings.get(appContext).state.value.enabled) {
-            return SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
-        }
-        return SpeechEngineSpec.OnDevice("dictation-ladder")
+        if (!active()) return legacyVoiceInput?.spec() ?: SpeechEngineSpec.Unavailable(SpeechEngineSpec.Why.Off)
+        return SpeechEngineSpec.Dictation
     }
 
     override fun start(language: String?): SpeechSession {
         if (isPaused()) return FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off))
+        if (!active()) return legacyVoiceInput?.start(language) ?: FailedSession(SpeechFailure.Unavailable(SpeechEngineSpec.Why.Off))
         if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return FailedSession(SpeechFailure.NoPermission)
         }

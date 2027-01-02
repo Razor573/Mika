@@ -83,4 +83,5 @@
     <string name="task_video_queued">Video işi sırada</string>
     <string name="task_video_running">Video oluşturuluyor…</string>
     <string name="skill_learned_trial">Mika bir beceri öğrendi, şimdi deneniyor: %1$s</string>
+    <string name="task_todo_blocked">Engellendi</string>
 </resources>

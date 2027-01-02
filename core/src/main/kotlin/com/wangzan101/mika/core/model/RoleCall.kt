@@ -67,7 +67,11 @@ class RoleCall(
                 log("role call $role failed on ${model.name.ifBlank { "model ${i + 1}" }}: " + when (reply.why) {
                     Why.Timeout -> "no answer within $perModelMs ms"
                     Why.Unreadable -> "the reply could not be read"
-                    Why.Error -> reply.error?.let { "${it::class.simpleName}: ${it.message}" } ?: "error"
+                    // 网关和解析器的异常消息可能回显原文。调用方仍能从 Reply.Failed 取得完整异常。
+                    Why.Error -> when (val error = reply.error) {
+                        is ModelError.Server -> "Server (HTTP ${error.status})"
+                        else -> error?.let { it::class.simpleName } ?: "error"
+                    }
                 })
                 val next = models.getOrNull(i + 1)
                 if (next != null && reply.error != null) onSwitch?.invoke(model, next, reply.error)

@@ -16,9 +16,6 @@ import com.wangzan101.mika.core.model.ListFailure
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelListResult
 import com.wangzan101.mika.core.model.ModelRole
-import com.wangzan101.mika.core.model.decision.DecisionConfig
-import com.wangzan101.mika.core.model.decision.DecisionProtocol
-import com.wangzan101.mika.core.model.oauth.VertexEndpoints
 import com.wangzan101.mika.core.run.RunId
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.run.RunProvenance
@@ -37,12 +34,10 @@ import com.wangzan101.mika.core.workspace.SandboxTree
 import com.wangzan101.mika.core.workspace.WorkspaceFileGate
 import com.wangzan101.mika.mcp.McpPackageManager
 import com.wangzan101.mika.settings.AccessibilityState
-import com.wangzan101.mika.settings.DecisionHealthSnapshot
 import com.wangzan101.mika.settings.KeyCipher
 import com.wangzan101.mika.settings.McpServerConfig
 import com.wangzan101.mika.settings.McpServerStore
 import com.wangzan101.mika.settings.MikaSettingsDeps
-import com.wangzan101.mika.settings.PauseSettingsPort
 import com.wangzan101.mika.settings.PermissionLevel
 import com.wangzan101.mika.settings.PermissionRow
 import com.wangzan101.mika.settings.ProviderConfig
@@ -142,19 +137,11 @@ class SelfDiagImplTest {
     private fun buildSelfConfig(
         providers: ProviderStore? = null,
         mcp: McpServerStore? = null,
-        pausedInitially: Boolean = false,
         audit: SettingsAuditLog,
     ): SelfConfigImpl {
-        var pauseState = pausedInitially
-        val pausePort = object : PauseSettingsPort {
-            override fun isPaused() = pauseState
-            override fun statusSummary() = if (pauseState) "paused" else "active (not paused)"
-            override fun pauseFromChat(): Boolean { pauseState = true; return true }
-        }
         val deps = MikaSettingsDeps(
             providers = providers,
             mcpServers = mcp,
-            pause = pausePort,
             audit = audit,
         )
         return SelfConfigImpl(deps)
@@ -170,14 +157,12 @@ class SelfDiagImplTest {
             apiKey = "sk-expired-key-12345678901234567890",
             models = listOf(ListedModel("gpt-4o")),
         )
-        val vertex = providers.connect(
-            name = "Vertex AI",
-            kind = ProviderConfig.Kind.Vertex,
-            baseUrl = VertexEndpoints.GLOBAL_HOST,
-            apiKey = "", // missing SA JSON!
-            models = listOf(ListedModel("gemini-2.5-pro")),
-            projectId = "my-proj",
-            location = "us-central1",
+        val anthropic = providers.connect(
+            name = "Anthropic",
+            kind = ProviderConfig.Kind.Anthropic,
+            baseUrl = "https://api.anthropic.com",
+            apiKey = "", // missing API key
+            models = listOf(ListedModel("claude-sonnet-4-5")),
         )
         providers.use(ModelRole.Main, openai.id, "gpt-4o", Capabilities(toolCalls = true, vision = true, contextTokens = 128_000, reasoning = true))
 
@@ -198,11 +183,11 @@ class SelfDiagImplTest {
         assertTrue(openaiConn.lastError.orEmpty().contains("key rejected"))
         assertFalse("raw API key must never appear", openaiConn.toString().contains("sk-expired-key"))
 
-        // 2. Missing key (Vertex SA missing) -> Authentication, reports "key missing".
-        val vertexConn = diag.diagnoseConnection("provider", vertex.id, verify = false).single()
-        assertEquals("misconfigured", vertexConn.state)
-        assertEquals(CauseClass.Authentication, vertexConn.causeClass)
-        assertTrue(vertexConn.lastError.orEmpty().contains("key missing"))
+        // 2. Missing key (Anthropic API key missing) -> Authentication, reports "key missing".
+        val anthropicConn = diag.diagnoseConnection("provider", anthropic.id, verify = false).single()
+        assertEquals("misconfigured", anthropicConn.state)
+        assertEquals(CauseClass.Authentication, anthropicConn.causeClass)
+        assertTrue(anthropicConn.lastError.orEmpty().contains("key missing"))
     }
 
     @Test fun simulatedFailures_mcpUnreachableMisconfigLauncherArgAndMissingPythonPathWithRealSettingsVerification() = runBlocking {
@@ -267,6 +252,13 @@ class SelfDiagImplTest {
             ),
         )
 
+        val disabled = downCfg.copy(id = "disabled", name = "Disabled", enabled = false)
+        mcpStore.add(disabled).getOrThrow()
+        val skipped = diag.diagnoseConnection("mcp", "disabled", verify = true).single()
+        assertEquals("disabled", skipped.state)
+        assertFalse(skipped.verifiedLive)
+        assertFalse(mcpStore.health.value.containsKey(disabled.id))
+
         // 3. MCP launcher argument bug (Everything) -> LauncherOrEnv, Settings shows failed!
         val evBefore = diag.diagnoseConnection("mcp", evCfg.id, verify = true).single()
         assertEquals("failed", evBefore.state)
@@ -307,12 +299,24 @@ class SelfDiagImplTest {
         assertTrue(mcpStore.health.value[fetchCfg.id]?.ok == true)
     }
 
+    @Test fun recentFailuresRecognizesPersistedRunOrigins() = runBlocking {
+        val now = 1_700_000_000_000L
+        val runs = object : RunDiagPort {
+            override fun listSummaries() = listOf("trigger", "channel", "schedule", "slack").map { origin ->
+                RunSummary(id = origin, goal = "test", startedAtMs = now, outcome = "failed", origin = origin)
+            }
+            override fun summary(runId: String) = listSummaries().find { it.id == runId }
+            override fun events(runId: String) = emptyList<RunEvent>()
+        }
+        val diag = SelfDiagImpl(MikaDiagDeps(selfConfig = null, runs = runs, clock = { now }))
+        assertEquals(setOf("trigger", "schedule"), diag.recentFailures(1, "schedules", 10).map { it.runId }.toSet())
+        assertEquals(setOf("channel", "slack"), diag.recentFailures(1, "channels", 10).map { it.runId }.toSet())
+    }
+
     @Test fun simulatedFailures_accessibilityOffPausedStateScheduleFailureAndAuditCorrelation() = runBlocking {
         val now = 1_700_000_000_000L
         val audit = SettingsAuditLog(File(tmp.root, "audit3"))
-        val selfConfig = buildSelfConfig(pausedInitially = true, audit = audit)
-        val pauseAttempt = selfConfig.apply("mika.paused", "false", confirmed = false)
-        assertTrue("hard-blocked unpause must be refused", pauseAttempt is SettingWriteOutcome.Blocked)
+        val selfConfig = buildSelfConfig(audit = audit)
 
         val fakeRuns = object : RunDiagPort {
             private val s1 = RunSummary(
@@ -358,12 +362,23 @@ class SelfDiagImplTest {
                 logs = fakeLogs,
                 auditEntries = { audit.recent() },
                 isPaused = { true },
-                phoneHealth = { PhoneHealthSnapshot(accessibility = AccessibilityState.Off, helperStatus = BuiltinShellStatus.Paused) },
+                phoneHealth = { PhoneHealthSnapshot(accessibility = AccessibilityState.Off, helperStatus = BuiltinShellStatus.WirelessDebuggingOff) },
                 permissions = { listOf(PermissionRow(SystemPermission.Accessibility, PermissionLevel.Off, used = true)) },
                 schedules = { fakeSchedules },
                 clock = { now },
             ),
         )
+
+        val diagnosticsOnly = SelfDiagImpl(MikaDiagDeps(
+            selfConfig = null, runs = fakeRuns, schedules = { fakeSchedules },
+            auditEntries = { error("audit needs settings read access") },
+        ))
+        assertTrue(diagnosticsOnly.configSnapshot("all").entries.isEmpty())
+        for (id in listOf("run-a11y", "schedule:${fakeSchedules.windows.single().key}")) {
+            val report = diagnosticsOnly.diagnoseRun(id)!!
+            assertTrue(report.relevantConfig.isEmpty())
+            assertTrue(report.correlatedSettingsChanges.isEmpty())
+        }
 
         // 6 & 7. Accessibility off + Paused state reflected cleanly in health check.
         val health = diag.health()
@@ -385,7 +400,8 @@ class SelfDiagImplTest {
         val schedDiag = diag.diagnoseRun(schedFailures.single().runId)
         assertNotNull(schedDiag)
         assertEquals(CauseClass.Paused, schedDiag!!.causeClass)
-        assertTrue(schedDiag.manualAction.orEmpty().contains("Pause Mika"))
+        assertTrue(schedDiag.manualAction.orEmpty().contains("Open Mika"))
+        assertFalse(schedDiag.manualAction.orEmpty().contains("Pause Mika"))
 
         // Log search is bounded and secret-redacted.
         val logs = diag.searchLogs("run-a11y", windowHours = 24, limit = 10, maxChars = 4000)
@@ -402,80 +418,5 @@ class SelfDiagImplTest {
         assertFalse(allowsSelfConfig(owner.copy(provenance = RunProvenance(RunOrigin.Child)), conditionCheck = false))
         assertFalse(allowsSelfConfig(owner.copy(provenance = RunProvenance(RunOrigin.Mcp)), conditionCheck = false))
         assertFalse(allowsSelfConfig(owner.copy(guest = true, provenance = RunProvenance(RunOrigin.Channel)), conditionCheck = false))
-    }
-
-    @Test fun diagHealthReportsDecisionModelSubsystemStates() = runBlocking {
-        val now = 1_750_000_000_000L
-        val audit = SettingsAuditLog(tmp.newFolder("audit-decision"))
-        val selfConfig = SelfConfigImpl(MikaSettingsDeps(audit = audit))
-
-        fun checkHealth(snapshot: DecisionHealthSnapshot) = runBlocking {
-            SelfDiagImpl(
-                MikaDiagDeps(
-                    selfConfig = selfConfig,
-                    decision = { snapshot },
-                    clock = { now },
-                ),
-            ).health()
-        }
-
-        // 1. Disabled -> Green and never degrades overall health
-        val disabled = checkHealth(
-            DecisionHealthSnapshot(
-                enabled = false,
-                model = DecisionConfig.GOOGLE_MODEL,
-                protocol = DecisionProtocol.Google,
-                hasKey = false,
-                fallbackModel = DecisionConfig.GOOGLE_LEGACY_MODEL,
-            ),
-        )
-        assertEquals(HealthLevel.Green, disabled.overall)
-        assertEquals(HealthLevel.Green, disabled.subsystems.first { it.subsystem == "decision_model" }.status)
-
-        // 2. Enabled + key + healthy -> Green
-        val healthy = checkHealth(
-            DecisionHealthSnapshot(
-                enabled = true,
-                model = DecisionConfig.GOOGLE_MODEL,
-                protocol = DecisionProtocol.Google,
-                hasKey = true,
-                fallbackModel = DecisionConfig.GOOGLE_LEGACY_MODEL,
-            ),
-        )
-        assertEquals(HealthLevel.Green, healthy.overall)
-        assertEquals(HealthLevel.Green, healthy.subsystems.first { it.subsystem == "decision_model" }.status)
-
-        // 3. Enabled + missing key -> Degraded
-        val missingKey = checkHealth(
-            DecisionHealthSnapshot(
-                enabled = true,
-                model = DecisionConfig.GOOGLE_MODEL,
-                protocol = DecisionProtocol.Google,
-                hasKey = false,
-                fallbackModel = DecisionConfig.GOOGLE_LEGACY_MODEL,
-            ),
-        )
-        assertEquals(HealthLevel.Degraded, missingKey.overall)
-        val missingSub = missingKey.subsystems.first { it.subsystem == "decision_model" }
-        assertEquals(HealthLevel.Degraded, missingSub.status)
-        assertTrue(missingSub.evidence.contains("decision.hasKey=false"))
-
-        // 4. Enabled + recent fallback to Decision 1 -> Degraded
-        val recentFallback = checkHealth(
-            DecisionHealthSnapshot(
-                enabled = true,
-                model = DecisionConfig.GOOGLE_MODEL,
-                protocol = DecisionProtocol.Google,
-                hasKey = true,
-                fallbackModel = DecisionConfig.GOOGLE_LEGACY_MODEL,
-                lastError = "HTTP 503",
-                lastFallbackAtMs = now - 60_000L,
-            ),
-        )
-        assertEquals(HealthLevel.Degraded, recentFallback.overall)
-        val fbSub = recentFallback.subsystems.first { it.subsystem == "decision_model" }
-        assertEquals(HealthLevel.Degraded, fbSub.status)
-        assertTrue(fbSub.summary.contains("gemini-decision-1"))
-        assertTrue(fbSub.evidence.any { "decision.lastError=HTTP 503" in it })
     }
 }

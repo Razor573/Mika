@@ -4,6 +4,7 @@ import com.wangzan101.mika.core.agent.FailKind
 import com.wangzan101.mika.core.agent.GateReason
 import com.wangzan101.mika.core.agent.RunProgress
 import com.wangzan101.mika.core.agent.TaskState
+import com.wangzan101.mika.core.agent.TaskTodo
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.core.safety.gate.IrrevAction
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,22 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FrontDeskTest {
+    @Test fun updatesWorkingChecklistEvenWhenTheStatusLineIsUnchanged() = runTest {
+        val state = port.add("t1", running("checking"))
+        val desk = desk()
+        desk.track("t1", "查日程")
+        runCurrent()
+        val before = desk.active.value.single()
+        val todos = listOf(TaskTodo("看日期", true), TaskTodo("查日程", false))
+        state.value = running("checking").copy(todos = todos)
+        runCurrent()
+        assertEquals(todos, desk.active.value.single().todos)
+        assertEquals(before.steps, desk.active.value.single().steps)
+        state.value = running("checking")
+        runCurrent()
+        assertEquals(emptyList<TaskTodo>(), desk.active.value.single().todos)
+    }
+
     /** 只给状态和排队位置的假端口;派单、补充这些前台在这里用不到。 */
     private class FakePort : DeskTaskPort {
         val states = HashMap<String, MutableStateFlow<TaskState>>()
@@ -32,7 +49,11 @@ class FrontDeskTest {
         override fun state(taskId: String): StateFlow<TaskState>? = states[taskId]
         override fun queuePosition(taskId: String): Int? = positions[taskId]
         override fun steer(taskId: String, words: String) = false
-        override fun answer(taskId: String, words: String) = false
+        val replies = mutableListOf<Pair<String, String>>()
+        override fun answer(taskId: String, words: String): Boolean {
+            replies += taskId to words
+            return true
+        }
         override fun cancel(taskId: String) = false
 
         /** 收尾后补写的交代;按任务编号给。 */
@@ -68,6 +89,38 @@ class FrontDeskTest {
     private fun TestScope.desk() = FrontDesk("c1", backgroundScope, port, ledger, ReportPolicy(clock = { now }), sink, clock = { now })
 
     private fun running(narration: String? = null) = TaskState.Running(step = 1, note = "", narration = narration)
+
+    @Test fun answersOnlyTheSelectedLiveQuestion() = runTest {
+        val desk = desk()
+        val first = port.add("a", TaskState.WaitingInput("When?"))
+        port.add("b", TaskState.WaitingInput("When?"))
+        desk.track("a", "Train")
+        desk.track("b", "Hotel")
+        runCurrent()
+        val a = desk.active.value.single { it.taskId == "a" }
+        val b = desk.active.value.single { it.taskId == "b" }
+        assertFalse(desk.answerQuestion(a, " "))
+        assertTrue(desk.answerQuestion(b.copy(updatedAt = now + 1), "Friday"))
+        first.value = TaskState.WaitingInput("Where?")
+        assertFalse(desk.answerQuestion(a, "Saturday"))
+        // 时间戳完全相同、再次问同样的话，也不能把第一次的回答投到新问题。
+        runCurrent()
+        first.value = TaskState.WaitingInput("When?")
+        runCurrent()
+        assertFalse(desk.answerQuestion(a, "Sunday"))
+        assertEquals(listOf("b" to "Friday"), port.replies)
+    }
+
+    @Test fun waitingForUnlockNeverLooksLikeAnActiveOrTextTask() = runTest {
+        val desk = desk()
+        port.add("a", TaskState.Held(GateReason(GateReason.WAITING_UNLOCK)))
+        desk.track("a", "Train")
+        runCurrent()
+        val view = desk.active.value.single()
+        assertEquals(DeskTaskPhase.NeedsYou, view.state)
+        assertTrue(view.waitingUnlock)
+        assertFalse(desk.answerQuestion(view, "yes"))
+    }
 
     // 子会话收尾后补写的交代都带回这条聊天:停下的带停下前做到的,没办成的带已做完的进度;停下却没有交代的不说
     @Test

@@ -54,4 +54,10 @@
     <string name="chat_context_references">Bộ nhớ, kiến thức và kỹ năng</string>
     <string name="chat_context_tools">Lượt gọi công cụ, kết quả và hình ảnh</string>
     <string name="chat_context_runtime">Trạng thái runtime và thông báo</string>
+    <string name="chat_context_estimate">Ngữ cảnh lần trước ≈ %1$s</string>
+    <string name="chat_fold">Nén ngữ cảnh trò chuyện</string>
+    <string name="chat_fold_hint">Giữ nguyên hai lượt gần nhất và rút gọn các lượt trước trên thiết bị. Lịch sử trò chuyện không thay đổi.</string>
+    <string name="chat_fold_saved">Đã lưu. Áp dụng từ yêu cầu tiếp theo.</string>
+    <string name="chat_fold_unchanged">Chưa có thêm nội dung để nén.</string>
+    <string name="chat_fold_failed">Không lưu được. Hãy thử lại.</string>
 </resources>

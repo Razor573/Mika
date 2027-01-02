@@ -19,11 +19,9 @@
     <string name="desk_need_answer">سىز جاۋاب بېرىشىڭىز كېرەك · %1$s</string>
     <string name="desk_need_takeover">سىز ئۆتكۈزۈۋېلىشىڭىز كېرەك · %1$s</string>
     <string name="desk_need_handle">سىز بىر تەرەپ قىلىشىڭىز كېرەك · %1$s</string>
-    <string name="desk_need_choose_foot">ھېچقايسىسى ئەمەسمۇ؟ تۆۋەنگە بىۋاسىتە يېزىڭ ياكى بېسىپ تۇرۇپ سۆزلەڭ.</string>
     <string name="desk_need_answer_foot">تۆۋەنگە بىۋاسىتە يېزىڭ ياكى بېسىپ تۇرۇپ سۆزلەڭ.</string>
     <string name="desk_need_takeover_foot">سىز كۆرۈنۈشتە چېكىپ بولغاندىن كېيىن، مەن داۋاملىق بېجىرىمەن.</string>
     <string name="desk_need_stop">بۇ ئىشنى توختىتىش</string>
-    <string name="desk_tray_stop">توختىتىش</string>
     <string name="chat_menu_tasks">بۇ سۆھبەتنىڭ ۋەزىپىلىرى</string>
     <string name="desk_tasks_empty">بۇ سۆھبەتتە تېخى ئىش تاپشۇرۇلمىدى.</string>
     <string name="desk_card_earlier">ئالدىدا يەنە %1$d قەدەم بار</string>
@@ -31,4 +29,13 @@
     <string name="desk_pill_many">%1$d ئىش بېجىرىلىۋاتىدۇ</string>
     <string name="desk_pill_waiting">· %1$d ئىش سىزنى كۈتۈۋاتىدۇ</string>
     <string name="desk_card_preparing">تەييارلىنىۋاتىدۇ</string>
+    <string name="confirm_task_scope">پەقەت بۇ ۋەزىپىدە ئوخشاش ئەپتە ئوخشاش نىشانغا ئوخشاش مەشغۇلات قىلىشقا يول قويۇلىدۇ.</string>
+    <string name="desk_cancel_queue">ئۆچىرەتتىن قالدۇرۇش</string>
+    <string name="desk_type_answer">يېزىپ جاۋاب بېرىش</string>
+    <string name="desk_answering">جاۋاب بېرىۋاتىدۇ · %1$s</string>
+    <string name="desk_switch_question">سوئال ئالماشتۇرۇش</string>
+    <string name="desk_question_closed">سوئال ئۆزگەردى ياكى ئاخىرلاشتى. جاۋاب ئەۋەتىلمىدى.</string>
+    <string name="desk_stop_all">ھەممىنى توختىتىش</string>
+    <string name="desk_stop_all_prompt">بۇ سۆھبەتتىكى بارلىق ۋەزىپە ۋە جاۋاب ھاسىل قىلىش توختىتىلامدۇ؟</string>
+    <string name="desk_pending_questions">جاۋاب كۈتۈۋاتقان سوئاللار</string>
 </resources>

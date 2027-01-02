@@ -4,6 +4,8 @@ import android.content.Context
 import com.wangzan101.mika.cap.sandbox.SharedFile
 import com.wangzan101.mika.core.agent.NoticeTurn
 import com.wangzan101.mika.core.run.record.RunMetricsStore
+import com.wangzan101.mika.core.frontdesk.LlmBrain
+import com.wangzan101.mika.core.model.TokenEstimate
 import com.wangzan101.mika.core.model.usage.ConversationMeter
 import com.wangzan101.mika.core.model.usage.ConversationUsage
 import com.wangzan101.mika.core.remote.RemoteTaskService
@@ -338,6 +340,10 @@ class ConversationStore private constructor(
      * 任务运行带代次的写回还要过 [append] 的 runEpoch 一关,过期的不算重新开始。
      */
     private val deleted = mutableSetOf<String>()
+
+    /** 未发过消息的对话本来就没有历史文件。只有完成删除才算删掉。 */
+    @Synchronized internal fun wasDeleted(id: String): Boolean = safe(id) in deleted
+
     // 只在本进程、这把锁内使用，防止筛选后发生写入的对话被旧快照归档。
     private val archiveVersions = mutableMapOf<String, Long>()
     private data class MessageTime(val modified: Long, val size: Long, val time: Long?)
@@ -892,6 +898,41 @@ class ConversationStore private constructor(
     /** 文件损坏时当作空对话,不让它挡住新任务。 */
     @Synchronized
     fun turns(conversationId: String): List<Turn> = records(conversationId).map { it.first }
+
+    // 迟到的通话、任务汇报会插回历史中间。记住第一轮完整原文的身份,不能只记行号。
+    private fun Turn.foldKey(): String? = runId?.takeIf { it.isNotBlank() }?.let { "run:$it" }
+        ?: atMs?.let { "time:$it" }
+
+    /** 读同一个版本的原话与压缩边界。标记过期、冲突或损坏时保留原文。 */
+    @Synchronized
+    internal fun deskHistory(id: String): Pair<List<Turn>, Int> {
+        val prior = turns(id)
+        val marker = sidecar(ConversationSidecar.DESK_FOLD, id)
+        val key = runCatching { marker.takeIf { it.isFile }?.readText() }.getOrNull() ?: return prior to 0
+        val index = prior.indices.singleOrNull { prior[it].userText.isNotBlank() && prior[it].foldKey() == key }
+        return prior to (index ?: 0)
+    }
+
+    internal enum class FoldResult { Saved, Unchanged, Failed }
+
+    /** 只写边界,不改对话、用量或正在执行的请求。留下最近两轮用户原话及其后的全部汇报。 */
+    @Synchronized
+    internal fun compactDeskHistory(id: String): FoldResult {
+        if (safe(id) in deleted || deskParent(id) != null) return FoldResult.Failed
+        val (prior, previous) = deskHistory(id)
+        val users = prior.indices.filter { prior[it].userText.isNotBlank() }
+        if (users.size < 3) return FoldResult.Unchanged
+        val next = users[users.lastIndex - 1]
+        if (next <= previous) return FoldResult.Unchanged
+        val key = prior[next].foldKey() ?: return FoldResult.Unchanged
+        if (users.count { prior[it].foldKey() == key } != 1) return FoldResult.Unchanged
+        // 短对话折成带标题的参考注反而可能更长。
+        val cost = prior.subList(previous, next).sumOf { TokenEstimate.of(it.userText).toLong() + TokenEstimate.of(it.outcome) }
+        if (cost <= LlmBrain.MANUAL_FOLD_TOKENS) return FoldResult.Unchanged
+        return if (runCatchingLogged("desk fold write") {
+                writeSidecar(ConversationSidecar.DESK_FOLD, id, key)
+            }.getOrDefault(false)) FoldResult.Saved else FoldResult.Failed
+    }
 
     private fun callsFile(id: String) = sidecar(ConversationSidecar.CALLS, id)
     private val callsJson = Json { ignoreUnknownKeys = true }

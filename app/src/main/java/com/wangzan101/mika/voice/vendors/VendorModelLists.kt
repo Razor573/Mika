@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -186,17 +187,34 @@ internal object VendorModelLists {
         id to (v.first("name") ?: id)
     }
 
+    /** 逐页读取账号音色。调用方找到目标即停止，分页不完整时返回 false。 */
+    suspend fun readElevenLabsVoices(
+        base: String,
+        fetch: suspend (String) -> JsonElement,
+        onPage: (List<Pair<String, String>>) -> Boolean,
+    ): Boolean {
+        val url = "$base/v2/voices?page_size=100".toHttpUrl()
+        var token: String? = null
+        repeat(PAGES) {
+            val next = token?.let { url.newBuilder().addQueryParameter("next_page_token", it).build() } ?: url
+            val page = fetch(next.toString())
+            if (onPage(elevenLabsVoices(page))) return true
+            if ((page as? JsonObject)?.get("has_more").bool() != true) return true
+            val cursor = page.path("next_page_token").string()
+            if (cursor.isNullOrBlank() || cursor == token) return false
+            token = cursor
+        }
+        return false
+    }
+
     fun elevenLabs(base: String = "https://api.elevenlabs.io") = VoiceModelLister { _, credentials, _ ->
         val key = "xi-api-key" to credentials.apiKey
         val models = elevenLabsModels(get("$base/v1/models", key))
         val voices = mutableListOf<Pair<String, String>>()
         optional {
-            var token = ""
-            repeat(PAGES) {
-                val page = get("$base/v2/voices?page_size=100" + if (token.isEmpty()) "" else "&next_page_token=$token", key)
-                voices += elevenLabsVoices(page)
-                token = if ((page as? JsonObject)?.get("has_more").bool() == true) page.path("next_page_token").string().orEmpty() else ""
-                if (token.isEmpty()) return@optional
+            readElevenLabsVoices(base, { get(it, key) }) { page ->
+                voices += page
+                false
             }
         }
         VoiceListing(models, voices.map { it.first }, voices.toMap())

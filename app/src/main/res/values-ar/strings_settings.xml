@@ -242,6 +242,10 @@
     <string name="config_audit_denied">ملغى</string>
     <string name="config_audit_blocked">محظور</string>
     <string name="config_audit_rejected">غير صالح</string>
+    <string name="settings_tools_access">الأدوات والأذونات</string>
+    <string name="settings_connections_access">الاتصالات والوصول</string>
+    <string name="settings_personalization">التخصيص</string>
+    <string name="settings_data_maintenance">البيانات والصيانة</string>
     <string name="local_models_title">النماذج المحلية</string>
     <string name="local_models_folder_title">مجلد النماذج المشترك</string>
     <string name="local_models_folder_pick">اختيار</string>

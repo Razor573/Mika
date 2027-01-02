@@ -80,4 +80,36 @@ class PhoneDataSupportTest {
             assertEquals("2026-06-01", calendarTime(ms, allDay = true))
         }
     }
+
+    private fun utc(date: String) = java.time.Instant.parse("${date}T00:00:00Z").toEpochMilli()
+
+    /** 只改开始时间是挪时间:两小时的会挪完还是两小时。 */
+    @Test fun movingTheStartKeepsTheEventLength() = inZone("Asia/Shanghai") { zone ->
+        val old = EventTimes(ms("2026-12-31T15:00:00", zone), ms("2026-12-31T17:00:00", zone), allDay = false)
+        val moved = eventTimes(parseTime("2026-12-31T16:00"), null, null, old)
+        assertEquals(EventTimes(ms("2026-12-31T16:00:00", zone), ms("2026-12-31T18:00:00", zone), allDay = false), moved)
+        val ended = eventTimes(parseTime("2026-12-31T16:00"), parseTime("2026-12-31T16:30"), null, old)
+        assertEquals("a given end wins", ms("2026-12-31T16:30:00", zone), ended.end)
+        assertEquals("nothing given, nothing written", EventTimes(null, null, allDay = false), eventTimes(null, null, null, old))
+    }
+
+    /** 全天日程只改日期、没再说一遍是全天:仍按全天存,日期不差一天,跨几天还是几天。 */
+    @Test fun movingAnAllDayEventStaysAllDay() {
+        val old = EventTimes(utc("2026-06-01"), utc("2026-06-04"), allDay = true)
+        for (zone in listOf("Asia/Shanghai", "America/New_York")) inZone(zone) {
+            assertEquals(zone, EventTimes(utc("2026-06-10"), utc("2026-06-13"), allDay = true), eventTimes(parseTime("2026-06-10"), null, null, old))
+            assertEquals(zone, EventTimes(null, utc("2026-06-03"), allDay = true), eventTimes(null, parseTime("2026-06-03"), null, old))
+        }
+    }
+
+    /** 新建、或在全天和非全天之间换:没给结束时间时按默认长度。 */
+    @Test fun newOrRetypedEventsGetTheDefaultLength() = inZone("America/New_York") { zone ->
+        val at = ms("2026-12-31T16:00:00", zone)
+        assertEquals(EventTimes(at, at + 3_600_000L, allDay = false), eventTimes(at, null, null, null))
+        // 2026-11-01 这一天 25 小时:全天事件仍是整整一天
+        val day = EventTimes(utc("2026-11-01"), utc("2026-11-02"), allDay = true)
+        assertEquals(day, eventTimes(parseTime("2026-11-01"), null, true, null))
+        assertEquals(day, eventTimes(parseTime("2026-11-01"), null, true, EventTimes(at, at + 7_200_000L, allDay = false)))
+        assertEquals(EventTimes(at, at + 3_600_000L, allDay = false), eventTimes(at, null, false, day))
+    }
 }

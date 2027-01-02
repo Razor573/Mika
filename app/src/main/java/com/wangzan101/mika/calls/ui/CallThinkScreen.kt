@@ -65,6 +65,8 @@ import com.wangzan101.mika.ui.theme.MikaType
 import com.wangzan101.mika.voice.model.ThinkModel
 import com.wangzan101.mika.voice.model.VoiceModelEnvironment
 import com.wangzan101.mika.voice.model.VoiceSelections
+import com.wangzan101.mika.voice.ui.VoiceCatalogScreen
+import com.wangzan101.mika.voice.ui.catalogNeedsRepair
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,8 +92,14 @@ fun CallThinkScreen(
     onOpenModels: () -> Unit,
 ) {
     val context = LocalContext.current
-    val catalog = remember { VoiceModelEnvironment.get(context).catalog }
+    val voiceModels = remember { VoiceModelEnvironment.get(context) }
+    val catalog = voiceModels.catalog
     val snapshot by catalog.state.collectAsState()
+    // 目录已迁移却读不出来：这一页的每个控件都要写目录，先去修复（和朗读页同一条路由）
+    if (catalogNeedsRepair(snapshot)) {
+        VoiceCatalogScreen(voiceModels, onBack)
+        return
+    }
     val providers by store.providers.collectAsState()
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()

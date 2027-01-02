@@ -3,9 +3,8 @@ package com.wangzan101.mika.core.dictation
 import kotlinx.coroutines.CancellationException
 
 enum class CleanupProvider(val id: String) {
-    Vertex("vertex"),
+    Google("google"),
     Groq("groq"),
-    LocalGemma("local_gemma"),
     Off("off"),
 }
 
@@ -134,7 +133,7 @@ class DictationCleanup(
     }
 
     companion object {
-        private val FILLERS = listOf("um", "uh", "erm", "ээ", "ну", "типа", "şey", "este")
+        private val FILLERS = listOf("um", "uh", "erm", "ээ", "ну", "типа", "şey")
         private val FILLER_REGEX = Regex(
             "(?iu)(?<![\\p{L}\\p{N}_])(?:${FILLERS.joinToString("|")})(?![\\p{L}\\p{N}_])[,\\.]*",
         )

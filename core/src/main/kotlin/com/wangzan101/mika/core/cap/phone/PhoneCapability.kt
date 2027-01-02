@@ -37,10 +37,16 @@ internal class PhoneCapability(
     val deepLinks: Boolean,
     pacing: AppPacing = AppPacing.Off,
     appTempo: (String) -> AppTempo = { AppTempo.NORMAL },
-    appCapped: (String) -> Boolean = { false },
+    private val appCapped: (String) -> Boolean = { false },
     idle: IdleScroll? = null,
     /** 盯开屏广告计时用的时钟(见 [SplashAdSkipper]);测试给虚拟时间的。 */
     val clock: kotlin.time.TimeSource = kotlin.time.TimeSource.Monotonic,
+    /**
+     * phone_collect 只是滚动读列表时,这个 App 跳过停留([pacing])吗?默认都不跳(行为不变)。
+     * 宿主按自己的名单给:例如聊天 / 邮件这类只读列表的滚动不需要模拟人读的停留。拿不到包名一律照停;
+     * 限制浏览快慢(计屏数)的 App([appCapped])就算在名单里也一律照停;屏数照算([afterWrite] 不动)。
+     */
+    val collectSkipsDwell: (String) -> Boolean = { false },
 ) : Capability {
     val dwell = AppDwell(pacing, appTempo, appCapped, idle)
 
@@ -92,6 +98,7 @@ internal class PhoneCapability(
     override suspend fun beforeWrite(ctx: ToolContext, verb: Verb?, outward: Boolean): Paced {
         if (!dwell.paced) return Paced.NONE
         val shown = ctx.sessions[id]?.lastSnapshot
+        if (skipsCollectDwell(ctx.collecting, verb, shown?.packageName, collectSkipsDwell, appCapped)) return Paced.NONE
         return try {
             val d = dwell.before(shown?.packageName, shown?.let(::textChars) ?: 0, gate = !outward && verb in BROWSES,
                 port = screen.takeIf { verb in IDLE_BEFORE })
@@ -147,3 +154,7 @@ internal class PhoneCapability(
 
 /** 本任务的手机能力。 */
 internal val ToolContext.phone: PhoneCapability get() = this[PhoneCapability.KEY]!!
+
+/** phone_collect 里的滚动、而且这个 App 在宿主名单里、又不是限制浏览快慢的 App → 不补停留;不在收集、不是滚动、拿不到包名、名单外、受屏数上限的都照停。 */
+internal fun skipsCollectDwell(collecting: Boolean, verb: Verb?, pkg: String?, skips: (String) -> Boolean, capped: (String) -> Boolean = { false }): Boolean =
+    collecting && verb == Verb.Scroll && pkg != null && skips(pkg) && !capped(pkg)

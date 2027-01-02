@@ -1,7 +1,36 @@
 package com.wangzan101.mika.core.agent
 
+import com.wangzan101.mika.core.run.record.Redactor
+import com.wangzan101.mika.core.run.record.RunEvent
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import com.wangzan101.mika.core.safety.gate.ConfirmationRequest
 import com.wangzan101.mika.core.safety.verify.AnswerSource
+
+/** 当前执行方案,随本次运行替换,不计入目标完成证据。 */
+@Serializable
+data class TaskTodo(val text: String, val status: Status) {
+    enum class Status(val wire: String, val mark: String) {
+        Pending("pending", " "), InProgress("in_progress", ">"), Done("done", "x"), Blocked("blocked", "!"),
+    }
+
+    constructor(text: String, done: Boolean) : this(text, if (done) Status.Done else Status.Pending)
+    val done: Boolean get() = status == Status.Done
+
+    companion object {
+        private const val EVENT = "task_todos"
+
+        /** 独立于目标证据。空列表也要记，避免回看时重新显示已经清空的旧方案。 */
+        fun event(atMs: Long, items: List<TaskTodo>) = RunEvent.State(atMs, EVENT,
+            Json.encodeToString(items.map { it.copy(text = Redactor.text(it.text)) }))
+
+        fun latest(events: List<RunEvent>): List<TaskTodo> {
+            val last = events.lastOrNull { it is RunEvent.State && it.name == EVENT } as? RunEvent.State ?: return emptyList()
+            return runCatching { Json.decodeFromString<List<TaskTodo>>(last.detail) }.getOrDefault(emptyList())
+        }
+    }
+}
 
 /** 按首轮清单的顺序编号（从 1 开始）；仅包含模型已用证据确认的目标。 */
 data class GoalChecklist(val items: List<String>, val confirmed: Set<Int>, val stale: Boolean)
@@ -46,6 +75,7 @@ sealed interface TaskState {
         val narration: String? = null,
         val preview: String? = null,
         val mcpConnector: String? = null,
+        val todos: List<TaskTodo> = emptyList(),
     ) : TaskState
     /** 一个能力的前置条件此刻不满足,停在这里等(见 [GateReason]);条件满足或用户点了继续后恢复 Running。 */
     data class Held(val reason: GateReason) : TaskState
@@ -54,7 +84,7 @@ sealed interface TaskState {
         val reason: String, val message: String,
         val item: String? = null, val amount: String? = null, val address: String? = null,
     ) : TaskState
-    data class WaitingInput(val prompt: String, val options: List<String>? = null) : TaskState
+    data class WaitingInput(val prompt: String, val options: List<String>? = null, val ownerOnly: Boolean = false) : TaskState
     /**
      * 等用户同意一次要花钱或工具声明要问的操作;用 [AgentLoop.answerConfirmation] 回答,等到回答、取消或超时(超时按不同意)。
      * [taskWide] 时卡片多给「这次任务内同类都允许」(见 [com.wangzan101.mika.core.action.Risk.taskWide]),否则只能同意这一次。
@@ -89,12 +119,14 @@ sealed interface TaskState {
 data class GateReason(val code: String, val why: String = "", val resumable: Boolean = false, val needsYou: Boolean = false, val ref: String? = null) {
     /** 还没开始、排在开始队列里(并行已满、同一对话已有任务):轮到时自动开始,点「继续」不能让它插队。 */
     val queued: Boolean get() = code == QUEUED
+    val waitingUnlock: Boolean get() = code == WAITING_UNLOCK
 
     /** 已经开始、等别的任务用完手机(手机座位满了):仍算在干活,不算排队、不要你处理;轮到时自动接着做。 */
     val waitingSeat: Boolean get() = code == WAITING_SEAT
 
     companion object {
         const val QUEUED = "queued"
+        const val WAITING_UNLOCK = "waiting_unlock"
         const val WAITING_SEAT = "waiting_seat"
 
         /** 排队等开始;[why] 是给用户看的那句(比如前面还有几个任务)。 */

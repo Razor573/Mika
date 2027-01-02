@@ -6,7 +6,7 @@ import java.util.Locale
 
 /**
  * 「自动」在手机自带识别用不了时挑哪个语音包:推荐给这次识别语言的那个装了就用它,
- * 否则用清单里第一个装了的(模型不支持这种语言时由它自己判断),都没装就是 null。
+ * 再按实际语言找装好的包,最后才让其他已装模型自己判断。都没装就是 null。
  * 只在手机自带识别不能用时才问这里(见 [com.wangzan101.mika.voice.SpeechResolver])。
  */
 object OnDeviceAuto {
@@ -21,10 +21,15 @@ object OnDeviceAuto {
         catalog: VoicePackCatalog,
         installed: (VoicePackEntry) -> Boolean,
     ): VoicePackEntry? {
-        val language = speechTag?.takeIf { it.isNotBlank() }?.let { OnDeviceLanguage.appLanguageFor(Locale.forLanguageTag(it)) } ?: app
+        val tag = speechTag?.trim()?.takeIf { it.isNotEmpty() }?.replace('_', '-') ?: AppLanguage.spokenTag(app)
+        val language = OnDeviceLanguage.appLanguageFor(Locale.forLanguageTag(tag))
+        // 界面没有翻译的语言会映射到英文。此时不能优先选只能识别英文的模型。
         val recommended = OnDeviceLanguage.recommended(catalog, language)
+            ?.takeIf { language.language == OnDeviceLanguage.languagePart(tag) }
         if (recommended != null && installed(recommended)) return recommended
-        return catalog.packs.firstOrNull(installed)
+        val other = catalog.packs.filter { it !== recommended }
+        return other.firstOrNull { OnDeviceLanguage.pick(tag, it.languages) != null && installed(it) }
+            ?: other.firstOrNull(installed)
     }
 
     /**

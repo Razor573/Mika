@@ -141,7 +141,7 @@ private const val PIP_CONTROL_WAIT_NOTICE_MS = 300L
  * 拖动 1:1 跟手;松手按速度投射落点吸到最近的角(临界阻尼弹簧,见 [PipPhysics]);
  * 点一下展开,点 × 或外面收起;需要你时点一下交给 [onAttention](收起并滚到那张卡片)。
  * 展开时左上角「关掉小画面」([onClose]):这个任务结束前只剩右上角一个小按钮([PipUi.closed]),
- * 点它再打开([onReopen]);要你处理的事在对话里那张卡片上,小按钮不再另外变橙。
+ * 点它再打开([onReopen])；需要你处理时也滚到对应的卡片。
  * [reduceMotion] 时(系统关了动画)不做弹簧、缩放和呼吸,直接到位。
  * [topInset]/[bottomInset] 是顶栏和输入框占的像素高度,小窗不会停在它们下面。
  */
@@ -174,7 +174,7 @@ fun AgentPip(
             enter = fadeIn(fade), exit = fadeOut(fade),
         ) {
             val top = with(LocalDensity.current) { topInset.toDp() }
-            ClosedPip(false, reduceMotion, Modifier.padding(end = 12.dp, top = top + 8.dp), onReopen, onAttention)
+            ClosedPip(pip.mode == PipMode.NeedsYou, reduceMotion, Modifier.padding(end = 12.dp, top = top + 8.dp), onReopen, onAttention)
         }
         AnimatedVisibility(pip.visible && !pip.closed && pip.expanded, enter = fadeIn(fade), exit = fadeOut(fade)) {
             Box(Modifier.fillMaxSize().background(MikaTheme.colors.floatShadow.copy(alpha = 0.12f)).pointerInput(Unit) { detectTapGestures { onCollapse() } })
@@ -210,8 +210,11 @@ private fun ClosedPip(needsYou: Boolean, reduceMotion: Boolean, modifier: Modifi
         modifier.floatShadow(c, shape).background(c.glass, shape)
             .border(if (needsYou) 2.dp else 0.5.dp, if (needsYou) c.warnSolid.copy(alpha = breath) else c.glassEdge, shape)
             .clip(shape)
-            .clickable(onClickLabel = label, role = Role.Button) { if (needsYou) onAttention() else onReopen() }
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clickable(onClickLabel = label, role = Role.Button) {
+                onReopen()
+                if (needsYou) onAttention()
+            }
+            .padding(horizontal = 12.dp, vertical = 12.dp)
             .testTag("pip-closed"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

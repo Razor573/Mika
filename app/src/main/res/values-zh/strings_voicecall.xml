@@ -70,4 +70,7 @@
     <string name="voicecall_settings">语音设置</string>
     <string name="voicecall_bar">通话中 · 回到通话</string>
     <string name="voicecall_last_call">上次通话 · %1$s</string>
+    <string name="voicecall_camera_share">向通话模型分享后置摄像头</string>
+    <string name="voicecall_camera_stop">停止分享摄像头</string>
+    <string name="voicecall_camera_unavailable">相机不可用，语音通话继续。</string>
 </resources>

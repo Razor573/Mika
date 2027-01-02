@@ -29,6 +29,19 @@ class ReadAloudSelectionTest {
     private val a = VoiceModelRef("a", "m", VoiceCapability.TTS)
     private val b = VoiceModelRef("b", "m", VoiceCapability.TTS)
 
+    @Test fun registryOnlyResetsVoiceWhenChangingModels() {
+        val config = com.wangzan101.mika.settings.SelfConfigImpl(
+            com.wangzan101.mika.settings.MikaSettingsDeps(voiceSettings = settings, voiceCatalog = catalog),
+        )
+        catalog.setTtsSelection(a)
+        settings.setVoice("alloy")
+        config.apply("voice.tts_model", "a:m")
+        assertEquals("alloy", settings.state.value.voice)
+        config.apply("voice.tts_model", "b:m")
+        assertEquals(b, catalog.state.value.selections.tts)
+        assertEquals("", settings.state.value.voice)
+    }
+
     @Test fun readOnlyFallbackModelsDoNotOpenTheSelectionPage() {
         val ready = catalog.state.value
         val broken = ready.copy(error = VoiceCatalogError.ReadFailed, projected = true)

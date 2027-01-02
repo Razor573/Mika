@@ -2,6 +2,10 @@ package com.wangzan101.mika.core.self
 
 import com.wangzan101.mika.core.assembly.toolDispatcher
 import com.wangzan101.mika.core.model.Part
+import com.wangzan101.mika.core.run.RunId
+import com.wangzan101.mika.core.run.RunOrigin
+import com.wangzan101.mika.core.run.RunProvenance
+import com.wangzan101.mika.core.run.RunSpec
 import com.wangzan101.mika.core.run.record.Redactor
 import com.wangzan101.mika.core.tool.ActionPass
 import com.wangzan101.mika.core.tool.AskPort
@@ -12,6 +16,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -143,7 +149,7 @@ class SelfDiagToolsTest {
                 failingStep = 2,
                 failingTool = "mcp_everything_echo",
                 model = "gemini-2.5-pro",
-                provider = "Vertex AI",
+                provider = "Gemini",
                 subsystem = "mcp",
                 origin = "chat",
                 goalPreview = "Test MCP",
@@ -159,7 +165,7 @@ class SelfDiagToolsTest {
             outcome = "failed",
             errorKind = "mcp",
             model = "gemini-2.5-pro",
-            provider = "Vertex AI",
+            provider = "Gemini",
             stepsCompleted = 2,
             attempted = listOf("step 1: diag_health", "step 2: mcp_everything_echo"),
             failurePoint = "step 2 · mcp_everything_echo",
@@ -174,6 +180,10 @@ class SelfDiagToolsTest {
             suggestedFix = "Remove /workspace argument via settings_set.",
         )
 
+        // 运行时生成格式匹配的假凭据，源码中不存放完整密钥样本。
+        private val slackToken = "xoxb-" + "dummy-1".repeat(3)
+        private val googleKey = "AIzaSy" + "dummy-token".repeat(3)
+
         override suspend fun searchLogs(query: String?, windowHours: Int, limit: Int, maxChars: Int) = LogSearchResult(
             query = query,
             windowHours = windowHours,
@@ -181,7 +191,7 @@ class SelfDiagToolsTest {
             totalMatched = 5,
             truncated = true,
             entries = listOf(
-                LogEntry("mika_ring_log", "12-27 16:00:01.000", "E", "E/McpStore: failed xoxb-1234567890-secret-slack-token AIzaSyDummySecretGoogleKey1234567890123"),
+                LogEntry("mika_ring_log", "12-27 16:00:01.000", "E", "E/McpStore: failed $slackToken $googleKey"),
             ),
         )
 
@@ -254,10 +264,13 @@ class SelfDiagToolsTest {
         val notFound = d.executeRead(Part.ToolCall("3b", DIAG_RUN, """{"run_id":"missing"}""")).content.toString()
         assertTrue(notFound.contains("\"ok\":false"))
 
-        val logRes = d.executeRead(Part.ToolCall("4", DIAG_LOGS, """{"query":"McpStore"}""")).content.toString()
-        assertTrue(logRes.contains("\"truncated\":true"))
-        assertFalse("Slack token must be redacted", logRes.contains("xoxb-1234567890"))
-        assertFalse("Google key must be redacted", logRes.contains("AIzaSyDummy"))
+        val logRes = d.executeRead(Part.ToolCall("4", DIAG_LOGS, """{"query":"McpStore"}""")).content
+        assertTrue(logRes.getValue("truncated").jsonPrimitive.boolean)
+        val line = logRes.getValue("entries").jsonArray.single().jsonObject.getValue("line").jsonPrimitive.content
+        assertEquals("E/McpStore: failed ${Redactor.MASK} ${Redactor.MASK}", line)
+        val output = logRes.toString()
+        assertFalse("Slack token must be redacted", output.contains("xoxb-"))
+        assertFalse("Google key must be redacted", output.contains("AIza"))
 
         val connRes = d.executeRead(Part.ToolCall("5", DIAG_CONNECTION, """{"target_type":"mcp"}""")).content.toString()
         assertTrue(connRes.contains("\"cause_class\":\"launcher_or_env\""))
@@ -265,6 +278,22 @@ class SelfDiagToolsTest {
 
         val snapRes = d.executeRead(Part.ToolCall("6", DIAG_CONFIG_SNAPSHOT, """{"scope":"credentials"}""")).content.toString()
         assertTrue(snapRes.contains("\"value\":\"key set\""))
+    }
+
+    @Test fun externalDiagnosticsCannotReadSettingsOrLaunchProcesses() = runBlocking {
+        val spec = RunSpec(id = RunId("external"), goal = "status", threadId = "test", provenance = RunProvenance(RunOrigin.Mcp))
+        for (config in listOf(null, WriteOnlySelfConfig(testRegistry()))) {
+            val diag = FakeSelfDiag()
+            val tools = toolDispatcher(FakeScreen(), runSpec = spec, selfConfig = config, selfDiag = diag)
+            val names = tools.definitions().map { it.name }
+            assertTrue(DIAG_HEALTH in names)
+            assertFalse(DIAG_CONFIG_SNAPSHOT in names)
+            val static = tools.executeRead(Part.ToolCall("status", DIAG_CONNECTION, "{}")).content
+            assertTrue(static["ok"]!!.jsonPrimitive.boolean)
+            val probe = tools.executeRead(Part.ToolCall("probe", DIAG_CONNECTION, """{"verify":true}""")).content
+            assertTrue(probe.toString().contains("owner_required"))
+            assertEquals(0, diag.liveProbes)
+        }
     }
 
     @Test fun liveProbeRateLimitStopsRetryStormsAtThree() = runBlocking {
@@ -276,6 +305,10 @@ class SelfDiagToolsTest {
             assertTrue("probe ${i + 1} should succeed: $res", res["ok"]!!.jsonPrimitive.boolean)
         }
         val fourth = d.executeRead(Part.ToolCall("p4", DIAG_CONNECTION, args)).content.toString()
+        for (alias in listOf("""{"target_id":"every","verify":true}""", """{"verify":true}""")) {
+            val blocked = d.executeRead(Part.ToolCall("alias", DIAG_CONNECTION, alias)).content
+            assertTrue(blocked.toString().contains("probe_limit_reached"))
+        }
         assertTrue("4th probe must be rejected to prevent retry storm: $fourth", fourth.contains("probe_limit_reached"))
         assertEquals(3, fakeDiag.liveProbes)
     }
@@ -313,7 +346,8 @@ class SelfDiagToolsTest {
 
         // Destructive fix declined -> not applied.
         d.ctx.ask = object : AskPort {
-            override suspend fun awaitAnswer(prompt: String, options: List<String>?) = "Cancel"
+            override suspend fun awaitAnswer(prompt: String, options: List<String>?) = error("use phone confirmation")
+            override suspend fun awaitOwnerAnswer(prompt: String, options: List<String>?) = "Cancel"
         }
         val declined = d.execute(
             Part.ToolCall("d1", SETTINGS_SET, """{"id":"mcp.server.clear_all","value":"confirm"}"""),
@@ -324,7 +358,8 @@ class SelfDiagToolsTest {
 
         // Destructive fix explicitly confirmed -> applied.
         d.ctx.ask = object : AskPort {
-            override suspend fun awaitAnswer(prompt: String, options: List<String>?) = "Confirm"
+            override suspend fun awaitAnswer(prompt: String, options: List<String>?) = error("use phone confirmation")
+            override suspend fun awaitOwnerAnswer(prompt: String, options: List<String>?) = "Confirm"
         }
         val confirmed = d.execute(
             Part.ToolCall("d2", SETTINGS_SET, """{"id":"mcp.server.clear_all","value":"confirm"}"""),
@@ -365,6 +400,12 @@ class SelfDiagToolsTest {
         assertEquals(CauseClass.Timeout, FailureClassifier.classify("MCP stdio server did not answer initialize in time").cause)
         assertEquals(CauseClass.RateLimit, FailureClassifier.classify("HTTP 429 Too Many Requests").cause)
         assertEquals(CauseClass.Unknown, FailureClassifier.classify("something completely unexpected").cause)
+    }
+
+    @Test fun serverTextNeverEntersSystemHealthNotice() {
+        val result = ProactiveHealthNotice().consumeNotice(listOf("mcp:untrusted-name" to "untrusted-response"))!!
+        assertTrue(result.contains("MCP connection"))
+        assertFalse(result.contains("untrusted"))
     }
 
     @Test fun proactiveHealthNoticeSurfacesOncePerBrokenFingerprintAndResetsWhenHealthy() {

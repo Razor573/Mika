@@ -70,6 +70,20 @@ class AndroidScreenTest {
     }
 
     @Test
+    fun taskWindowDiagnosticsOnlyCountsTheSelectedDisplay() = runBlocking<Unit> {
+        ok(screen.openApp(SETTINGS))
+        val line = pollUntil(5_000) {
+            WindowProbe.sample(screen) { true }?.takeIf { "stable=true status=ok" in it }
+        }
+        assertNotNull("sample: ${WindowProbe.sample(screen) { true }}", line)
+        assertTrue(line!!, "display=${agent.display.displayId} " in line)
+        assertTrue(line, Regex("visible=[1-9][0-9]* interactive=[1-9][0-9]*").containsMatchIn(line))
+        assertFalse(line, line.contains(SETTINGS))
+        val changed = WindowProbe.sample(screen) { false }
+        assertTrue(changed.orEmpty(), changed != null && "visible=" !in changed)
+    }
+
+    @Test
     fun opensAndReadsSettings() = runBlocking<Unit> {
         val s = openSettings()
         assertEquals(SETTINGS, s.packageName)

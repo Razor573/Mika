@@ -158,7 +158,7 @@ class TaskGate(
 
     companion object {
         /** 锁屏或熄屏:解锁后自动继续(运行记录里记成 waiting_unlock)。 */
-        val LOCKED = GateReason("waiting_unlock")
+        val LOCKED = GateReason(GateReason.WAITING_UNLOCK)
 
         /** 暂停,用户点「继续」后才接着做(运行记录里记成 paused,带上原因)。 */
         fun paused(why: String) = GateReason("paused", why, resumable = true)

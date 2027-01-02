@@ -148,7 +148,7 @@ val repoTest by tasks.registering(Test::class) {
 
 tasks.test {
     // 跨语言 CLI 契约由 cliTest 显式运行;纯 JVM 测试不要求电脑安装 Python。
-    exclude("**/RemoteCliContractTest*")
+    exclude("**/RemoteCliContractTest*", "**/DesktopAgentContractTest*")
     // 真网关跨语言测试显式运行,普通 JVM 测试不要求安装 Go。
     exclude("**/RelayGatewayIntegrationTest*")
     // 读仓库文件的测试归 repoTest(见上)
@@ -198,7 +198,8 @@ val cliContractTest by tasks.registering(Test::class) {
     description = "真实 Python CLI 对接 Kotlin 任务 API,核对只走 /api/v1"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.main.get().output + sourceSets.test.get().runtimeClasspath
-    include("**/RemoteCliContractTest*")
+    include("**/RemoteCliContractTest*", "**/DesktopAgentContractTest*")
+    inputs.file(rootProject.file("tools/mcp/desktop_agent.py"))
     inputs.dir(rootProject.file("companions/mika/scripts"))
     inputs.dir(rootProject.file("companions/mika-feishu/src"))
     systemProperty("mika.python", providers.gradleProperty("mikaPython").getOrElse("python3"))

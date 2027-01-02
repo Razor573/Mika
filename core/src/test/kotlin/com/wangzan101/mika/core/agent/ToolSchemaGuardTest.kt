@@ -15,19 +15,7 @@ import com.wangzan101.mika.core.model.StopReason
 import com.wangzan101.mika.core.model.ToolSpec
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.run.record.RunSink
-import com.wangzan101.mika.core.self.CauseClass
-import com.wangzan101.mika.core.self.ConfigSnapshotResult
-import com.wangzan101.mika.core.self.ConnectionDiagnosis
-import com.wangzan101.mika.core.self.EvidenceConfidence
-import com.wangzan101.mika.core.self.FailureClassifier
-import com.wangzan101.mika.core.self.FailureRecord
-import com.wangzan101.mika.core.self.HealthLevel
-import com.wangzan101.mika.core.self.HealthReport
-import com.wangzan101.mika.core.self.LogSearchResult
-import com.wangzan101.mika.core.self.RunDiagnosis
 import com.wangzan101.mika.core.self.SelfConfig
-import com.wangzan101.mika.core.self.SelfDiag
-import com.wangzan101.mika.core.self.SettingSnapshot
 import com.wangzan101.mika.core.tool.FakeScreen
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -49,24 +37,12 @@ class ToolSchemaGuardTest {
     }
 
     private fun stubSelfConfig(): SelfConfig = object : SelfConfig {
-        override fun categories(): List<String> = emptyList()
-        override fun list(category: String?): List<SettingSnapshot> = emptyList()
-    }
-
-    private fun stubSelfDiag(): SelfDiag = object : SelfDiag {
-        override suspend fun health(): HealthReport =
-            HealthReport(HealthLevel.Green, 0L, paused = false, crashLoop = false, recentFailureCount24h = 0, subsystems = emptyList(), summary = "ok")
-        override suspend fun recentFailures(windowHours: Int, subsystem: String?, limit: Int): List<FailureRecord> = emptyList()
-        override suspend fun diagnoseRun(runId: String?): RunDiagnosis? = null
-        override suspend fun searchLogs(query: String?, windowHours: Int, limit: Int, maxChars: Int): LogSearchResult =
-            LogSearchResult(query, windowHours, emptyList(), 0, false, emptyList())
-        override suspend fun diagnoseConnection(targetType: String?, targetId: String?, verify: Boolean): List<ConnectionDiagnosis> = emptyList()
-        override suspend fun configSnapshot(scope: String): ConfigSnapshotResult =
-            ConfigSnapshotResult(scope, 0L, emptyList(), null)
+        override fun options(): List<SelfConfig.Option> = emptyList()
+        override fun set(key: String, value: String): String? = null
     }
 
     @Test
-    fun excludesPoisonedMcpToolOnVertex400RetriesAndKeepsDiagAndSettingsUsable() = runTest {
+    fun excludesPoisonedMcpToolOnGemini400RetriesAndKeepsSettingsUsable() = runTest {
         val github = fakeEndpoint(
             "github",
             "create_or_update_file" to """{"type":"object","properties":{"owner":{"type":"string"}}}""",
@@ -80,7 +56,7 @@ class ToolSchemaGuardTest {
         val offeredPerAttempt = mutableListOf<List<String>>()
         val messagesPerAttempt = mutableListOf<List<Message>>()
         val model = object : ChatModel {
-            override val name = "gemini-4-argon"
+            override val name = "gemini-test"
             override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 1_000_000, reasoning = true)
             override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
                 offeredPerAttempt += tools.map { it.name }
@@ -90,15 +66,15 @@ class ToolSchemaGuardTest {
                     val detail = "Invalid JSON payload received. Unknown name \"x-mcp-header\" at 'tools[0].function_declarations[$badIdx].parameters.properties[0].value': Cannot find field. Bearer sk-secret-1234567890abcdef"
                     throw ModelError.Server(400, detail.take(160), detail)
                 }
-                // After retry, invoke diag_health to prove self-debugging tools are intact and callable!
+                // After retry, invoke settings_list to prove built-in settings tools remain intact and callable.
                 if (offeredPerAttempt.size == 2) {
                     return ModelReply(
-                        listOf(Part.ToolCall("c1", "diag_health", "{}")),
+                        listOf(Part.ToolCall("c1", "settings_list", "{}")),
                         StopReason.ToolUse,
                         null,
                     )
                 }
-                return ModelReply(listOf(Part.Text("Health check completed.")), StopReason.EndTurn, null)
+                return ModelReply(listOf(Part.Text("Settings check completed.")), StopReason.EndTurn, null)
             }
         }
 
@@ -107,39 +83,38 @@ class ToolSchemaGuardTest {
             FakeScreen(),
             mcpServers = listOf(McpConnection(github), McpConnection(fetch)),
             selfConfig = stubSelfConfig(),
-            selfDiag = stubSelfDiag(),
         )
         val end = AgentLoop(
             model,
             dispatcher,
             "BASE",
             sink = object : RunSink { override fun event(e: RunEvent) { events += e } },
-        ).run("Check health and commit to GitHub")
+        ).run("Check settings and commit to GitHub")
 
         assertTrue("Expected task to recover and succeed, got $end", end is TaskState.Succeeded)
         val answer = (end as TaskState.Succeeded).answer
 
-        // Attempt 1 had the poisoned tool and failed with 400; attempt 2 excluded ONLY that tool and succeeded!
+        // Attempt 1 had the poisoned tool and failed with 400; attempt 2 excluded ONLY that tool and succeeded.
         assertTrue(offeredPerAttempt[0].contains("mcp_github__create_or_update_file"))
         assertFalse(offeredPerAttempt[1].contains("mcp_github__create_or_update_file"))
         assertTrue("Healthy sibling tool preserved on first strike", offeredPerAttempt[1].contains("mcp_github__list_issues"))
         assertTrue("Healthy fetch server preserved", offeredPerAttempt[1].contains("mcp_fetch__fetch"))
-        assertTrue("Self-debugging tool diag_health remained available", offeredPerAttempt[1].contains("diag_health"))
-        assertTrue("Self-config tool settings_set remained available", offeredPerAttempt[1].contains("settings_set"))
-        // Step 2 stays clean without re-introducing the poisoned tool
+        assertTrue("Built-in settings_list remained available", offeredPerAttempt[1].contains("settings_list"))
+        assertTrue("Built-in settings_set remained available", offeredPerAttempt[1].contains("settings_set"))
+        // Step 2 stays clean without re-introducing the poisoned tool.
         assertFalse(offeredPerAttempt[2].contains("mcp_github__create_or_update_file"))
 
-        // Model retry notice informed the model about the excluded tool
+        // Model retry notice informed the model about the excluded tool.
         val retryTexts = messagesPerAttempt[1].flatMap { it.parts }.filterIsInstance<Part.Text>().joinToString("\n") { it.text }
         assertTrue(retryTexts.contains("mcp_github__create_or_update_file"))
         assertTrue(retryTexts.contains("github"))
 
-        // User-facing answer plainly reports which tool/server was excluded and never leaks secrets
+        // User-facing answer plainly reports which tool/server was excluded and never leaks secrets.
         assertTrue("Final answer must tell user which tool/server was excluded: $answer", answer.contains("mcp_github__create_or_update_file"))
         assertTrue("Final answer must name MCP server: $answer", answer.contains("github"))
         assertFalse("Secrets must be redacted from user note", answer.contains("sk-secret-1234567890abcdef"))
 
-        // Bounded, redacted RunEvent.State logged for diagnostics
+        // Bounded, redacted RunEvent.State logged for diagnostics.
         val excludedEvents = events.filterIsInstance<RunEvent.State>().filter { it.name == ToolSchemaGuard.EVENT_KIND }
         assertEquals(1, excludedEvents.size)
         assertTrue(excludedEvents[0].detail.contains("server=github"))
@@ -163,7 +138,7 @@ class ToolSchemaGuardTest {
         var attempts = 0
         val offeredPerAttempt = mutableListOf<List<String>>()
         val model = object : ChatModel {
-            override val name = "gemini-4-argon"
+            override val name = "gemini-test"
             override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 1_000_000, reasoning = true)
             override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
                 attempts++
@@ -182,16 +157,16 @@ class ToolSchemaGuardTest {
 
         val end = AgentLoop(
             model,
-            toolDispatcher(FakeScreen(), mcpServers = listOf(McpConnection(github), McpConnection(fetch)), selfDiag = stubSelfDiag()),
+            toolDispatcher(FakeScreen(), mcpServers = listOf(McpConnection(github), McpConnection(fetch)), selfConfig = stubSelfConfig()),
             "BASE",
         ).run("Test server escalation")
 
         assertTrue(end is TaskState.Succeeded)
         assertEquals(3, attempts)
-        // After second strike from github, tool_c was also dropped immediately without a 4th request!
+        // After second strike from github, tool_c was also dropped immediately without a 4th request.
         assertFalse(offeredPerAttempt[2].any { it.startsWith("mcp_github__") })
         assertTrue(offeredPerAttempt[2].contains("mcp_fetch__fetch"))
-        assertTrue(offeredPerAttempt[2].contains("diag_health"))
+        assertTrue(offeredPerAttempt[2].contains("settings_set"))
     }
 
     @Test
@@ -202,7 +177,7 @@ class ToolSchemaGuardTest {
         )
         val offeredPerAttempt = mutableListOf<List<String>>()
         val model = object : ChatModel {
-            override val name = "gemini-4-argon"
+            override val name = "gemini-test"
             override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 1_000_000, reasoning = true)
             override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
                 offeredPerAttempt += tools.map { it.name }
@@ -215,7 +190,7 @@ class ToolSchemaGuardTest {
 
         val end = AgentLoop(
             model,
-            toolDispatcher(FakeScreen(), mcpServers = listOf(McpConnection(everything)), selfConfig = stubSelfConfig(), selfDiag = stubSelfDiag()),
+            toolDispatcher(FakeScreen(), mcpServers = listOf(McpConnection(everything)), selfConfig = stubSelfConfig()),
             "BASE",
         ).run("Diagnose issue")
 
@@ -223,31 +198,44 @@ class ToolSchemaGuardTest {
         assertEquals(2, offeredPerAttempt.size)
         assertFalse(offeredPerAttempt[1].any { it.startsWith("mcp_") })
         assertTrue(offeredPerAttempt[1].contains("settings_set"))
-        assertTrue(offeredPerAttempt[1].contains("diag_health"))
+        assertTrue(offeredPerAttempt[1].contains("settings_list"))
     }
 
     @Test
     fun nonTool400AndProtectedToolsAreNeverExcluded() {
         val specs = listOf(
-            ToolSpec("diag_health", "Health", """{"type":"object","properties":{}}"""),
+            ToolSpec("settings_list", "List", """{"type":"object","properties":{}}"""),
             ToolSpec("settings_set", "Set", """{"type":"object","properties":{"key":{"type":"string"}}}"""),
             ToolSpec("mcp_github__push_files", "Push", """{"type":"object","properties":{"owner":{"type":"string"}}}"""),
         )
         val capOf: (String) -> String? = { if (it.startsWith("mcp_github__")) "mcp:github" else "general" }
-        val isProtected: (String) -> Boolean = { it == "diag_health" || it == "settings_set" }
+        val isProtected: (String) -> Boolean = { it == "settings_list" || it == "settings_set" }
 
-        // Non-tool 400 (thinking_level) must NOT trigger exclusion
+        // Non-tool 400 (thinking_level) must NOT trigger exclusion.
         val thinkingErr = ModelError.Server(400, "Invalid value at 'generation_config.thinking_config.thinking_level'")
         assertTrue(ToolSchemaGuard.identifyOffendingTools(thinkingErr, specs, capOf, isProtected, emptySet()).isEmpty())
 
-        // Even if an index points at protected diag_health (index 0), diag_health is NEVER excluded
+        // Even if an index points at protected settings_list (index 0), settings_list is NEVER excluded.
         val protectedIdxErr = ModelError.Server(400, "Unknown name at 'tools[0].function_declarations[0].parameters'")
         val fallback = ToolSchemaGuard.identifyOffendingTools(protectedIdxErr, specs, capOf, isProtected, emptySet())
-        assertFalse(fallback.any { it.name == "diag_health" || it.name == "settings_set" })
+        assertTrue("A protected schema error must not disable unrelated MCP tools", fallback.isEmpty())
+        for (other in listOf(
+            IllegalArgumentException("unknown argument for mcp_github__push_files"),
+            ModelError.Server(400, "Invalid schema for function settings_set"),
+            ModelError.Server(400, "Invalid value at messages[0].tools[2].name"),
+        )) {
+            assertTrue(ToolSchemaGuard.identifyOffendingTools(other, specs, capOf, isProtected, emptySet()).isEmpty())
+        }
+        val detail = ModelError.Server(400, "Invalid schema at tools[2].function.parameters: private request text")
+        val excluded = ToolSchemaGuard.identifyOffendingTools(detail, specs, capOf, isProtected, emptySet())
+        assertEquals(listOf("mcp_github__push_files"), excluded.map { it.name })
+        assertFalse(ToolSchemaGuard.formatModelNotice(excluded).contains("private request text"))
+        assertFalse(ToolSchemaGuard.formatUserNote(excluded).contains("private request text"))
+        assertFalse(ToolSchemaGuard.formatLogDetail(excluded).contains("private request text"))
 
-        // Pre-flight invalid JSON catches corrupt MCP tool schemas without touching protected tools
+        // Pre-flight invalid JSON catches corrupt MCP tool schemas without touching protected tools.
         val invalidSpecs = listOf(
-            ToolSpec("diag_health", "Health", "not-json"),
+            ToolSpec("settings_list", "List", "not-json"),
             ToolSpec("mcp_broken__bad", "Bad", "{broken json"),
         )
         val invalid = ToolSchemaGuard.findInvalidJsonTools(invalidSpecs, capOf, isProtected)
@@ -255,42 +243,105 @@ class ToolSchemaGuardTest {
     }
 
     @Test
-    fun failureClassifierRecognizesMissingRegistrationEndpointAndToolSchemaRejection() {
-        val oauthClass = FailureClassifier.classify(
-            "oauth_registration_unsupported: OAuth server metadata does not provide a registration_endpoint for dynamic client registration (RFC 7591).",
+    fun answerMentionsExclusionsChecksBothMcpServersAndNonMcpToolNames() {
+        val mixed = listOf(
+            ToolSchemaGuard.ExcludedTool("mcp_github__push_files", "github", "bad schema"),
+            ToolSchemaGuard.ExcludedTool("custom_local_tool", null, "bad schema"),
         )
-        assertEquals(CauseClass.Authentication, oauthClass.cause)
-        assertEquals(EvidenceConfidence.Confirmed, oauthClass.confidence)
-        assertTrue(oauthClass.summary.contains("registration_endpoint"))
-        assertTrue(oauthClass.manualAction.orEmpty().contains("token", ignoreCase = true))
-
-        val schemaClass = FailureClassifier.classify(
-            "Invalid JSON payload received. Unknown name \"x-mcp-header\" at 'tools[0].function_declarations[3].parameters': Cannot find field.",
-        )
-        assertEquals(CauseClass.Configuration, schemaClass.cause)
-        assertEquals(EvidenceConfidence.Confirmed, schemaClass.confidence)
+        assertFalse(ToolSchemaGuard.answerMentionsExclusions("Excluded github due to schema issue.", mixed))
+        assertTrue(ToolSchemaGuard.answerMentionsExclusions("Excluded github and custom_local_tool due to schema issue.", mixed))
+        assertFalse(ToolSchemaGuard.answerMentionsExclusions("Excluded custom_local_tool only.", mixed))
     }
 
     @Test
-    fun answerMentionsExclusionsRequiresBothServerAndNonMcpToolsWhenBothExcluded() {
-        val mixed = listOf(
-            ToolSchemaGuard.ExcludedTool("mcp_github__push", serverId = "github", reason = "bad schema"),
-            ToolSchemaGuard.ExcludedTool("plugin_custom_tool", serverId = null, reason = "bad schema"),
+    fun localIllegalArgumentExceptionExcludesBadSchemaTool() {
+        val specs = listOf(
+            ToolSpec("settings_list", "List", """{"type":"object","properties":{}}"""),
+            ToolSpec("custom_tool", "Custom", """{"type":"object","properties":{"x":{"type":"string"}}}"""),
         )
-        assertFalse(
-            "Mentioning only MCP server must not hide missing non-MCP tool",
-            ToolSchemaGuard.answerMentionsExclusions("Excluded incompatible tools from github due to schema.", mixed),
+        val err = IllegalArgumentException("工具 custom_tool 的参数 schema 不是合法 JSON")
+        val excluded = ToolSchemaGuard.identifyOffendingTools(
+            error = err,
+            activeSpecs = specs,
+            capabilityOf = { null },
+            isProtected = { it == "settings_list" },
+            priorExcludedServers = emptySet(),
         )
-        assertFalse(
-            "Mentioning only non-MCP tool must not hide missing MCP server",
-            ToolSchemaGuard.answerMentionsExclusions("Skipped plugin_custom_tool due to schema.", mixed),
-        )
-        assertTrue(
-            "Mentioning both MCP server and non-MCP tool satisfies check",
-            ToolSchemaGuard.answerMentionsExclusions(
-                "Excluded incompatible tools from github and plugin_custom_tool due to schema.",
-                mixed,
-            ),
-        )
+        assertEquals(listOf("custom_tool"), excluded.map { it.name })
+    }
+
+    @Test
+    fun rejectsToolCallToSchemaExcludedToolWithoutExecutingIt() = runTest {
+        var executed = false
+        val github = object : McpEndpoint {
+            override val serverId: String = "github"
+            override fun tools(): List<McpToolDescriptor> = listOf(
+                McpToolDescriptor("create_or_update_file", "Write file", Json.parseToJsonElement("""{"type":"object"}""").jsonObject),
+            )
+            override suspend fun call(name: String, arguments: JsonObject): McpResult {
+                executed = true
+                return McpResult("should not run")
+            }
+        }
+
+        var attempt = 0
+        val seenToolResults = mutableListOf<String>()
+        val model = object : ChatModel {
+            override val name = "gemini-test"
+            override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 1_000_000, reasoning = true)
+            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+                attempt++
+                messages.flatMap { it.parts }.filterIsInstance<Part.ToolResult>().forEach { seenToolResults += it.content }
+                val badIdx = tools.indexOfFirst { it.name == "mcp_github__create_or_update_file" }
+                if (badIdx >= 0) {
+                    val detail = "Unknown name \"x-mcp-header\" at 'tools[0].function_declarations[$badIdx].parameters'"
+                    throw ModelError.Server(400, detail, detail)
+                }
+                if (attempt == 2) {
+                    return ModelReply(
+                        listOf(Part.ToolCall("c-bad", "mcp_github__create_or_update_file", "{}")),
+                        StopReason.ToolUse,
+                        null,
+                    )
+                }
+                return ModelReply(listOf(Part.Text("Stopped without calling excluded tool.")), StopReason.EndTurn, null)
+            }
+        }
+
+        val dispatcher = toolDispatcher(FakeScreen(), mcpServers = listOf(McpConnection(github)))
+        val end = AgentLoop(model, dispatcher, "BASE").run("Test excluded call rejection")
+
+        assertTrue("Expected task to succeed, got $end", end is TaskState.Succeeded)
+        assertFalse("Excluded MCP tool must never execute", executed)
+        assertTrue("Model must receive tool_schema_excluded error", seenToolResults.any { "tool_schema_excluded" in it })
+    }
+
+    @Test
+    fun recoversWhenFiveDistinctMcpServersAreRejectedOneAtATime() = runTest {
+        val servers = (1..5).map { i ->
+            fakeEndpoint("srv$i", "op$i" to """{"type":"object","properties":{"x":{"type":"string"}}}""")
+        }
+        val badNames = (1..5).map { i -> "mcp_srv${i}__op$i" }
+
+        var attempts = 0
+        val model = object : ChatModel {
+            override val name = "gemini-test"
+            override val capabilities = Capabilities(toolCalls = true, vision = false, contextTokens = 1_000_000, reasoning = true)
+            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
+                attempts++
+                val badIdx = tools.indexOfFirst { it.name in badNames }
+                if (badIdx >= 0) {
+                    val detail = "Unknown name \"x-mcp-header\" at 'tools[0].function_declarations[$badIdx].parameters'"
+                    throw ModelError.Server(400, detail, detail)
+                }
+                return ModelReply(listOf(Part.Text("Recovered after five broken MCP tools.")), StopReason.EndTurn, null)
+            }
+        }
+
+        val dispatcher = toolDispatcher(FakeScreen(), mcpServers = servers.map(::McpConnection))
+        val end = AgentLoop(model, dispatcher, "BASE").run("Run with five broken MCP servers")
+
+        assertTrue("Expected task to recover after fifth rejection, got $end", end is TaskState.Succeeded)
+        assertEquals(6, attempts)
     }
 }

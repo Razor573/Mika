@@ -5,6 +5,7 @@ import com.wangzan101.mika.core.learn.replay.Route
 import com.wangzan101.mika.core.learn.replay.RouteChoice
 import com.wangzan101.mika.core.learn.replay.RouteMatcher
 import com.wangzan101.mika.core.learn.replay.RouteStore
+import com.wangzan101.mika.core.model.ModelError
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.StopReason
@@ -50,6 +51,20 @@ class FallbackDecisionModelTest {
         assertEquals(DecisionChoice("a", 0.91, 0.93, confidence = 0.88), result)
         assertEquals(1, errors.size)
         assertTrue(errors.single() is DecisionError.Http)
+    }
+
+    @Test fun fallsBackOnModelErrorSuchAsModelNotAvailable() = runTest {
+        val errors = mutableListOf<Throwable>()
+        val model = FallbackDecisionModel(
+            primary = DecisionModel { _, _, _, _ -> throw ModelError.ModelNotAvailable("gemini-decision-2") },
+            fallback = DecisionModel { _, _, _, _ -> DecisionChoice("b", 0.92, 0.94, confidence = 0.89) },
+            onFallback = { errors += it },
+        )
+
+        val result = model.choose(state, "Pick", options, "Applicable?")
+        assertEquals(DecisionChoice("b", 0.92, 0.94, confidence = 0.89), result)
+        assertEquals(1, errors.size)
+        assertTrue(errors.single() is ModelError.ModelNotAvailable)
     }
 
     @Test fun propagatesDecisionErrorWhenBothPrimaryAndFallbackFail() = runTest {

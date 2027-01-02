@@ -30,7 +30,11 @@ data class PendingChannelMessage(
      * 跟着这条记录一起落盘,重投时和任务一起重来。
      */
     val alsoNotice: String? = null,
-)
+) {
+    /** 与 ChannelGateway 的停止指令判定一致，回复追问的文字不截断离线消息。 */
+    internal fun stopsDirectMessages() =
+        peer.group == null && !noticeOnly && replyToAskId == null && ChannelCommands.isStop(text)
+}
 
 /**
  * 归一后的一条入站消息。各渠道只把协议消息映射成它(谁发的、正文、带了什么),收不收、怎么登记由 [ChannelInbox.plan] 判断。

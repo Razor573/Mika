@@ -190,6 +190,43 @@ class LegacyVoiceProjectionTest {
         assertEquals(before, ok.catalog.state.value)
     }
 
+    @Test fun removingALegacyProfileDropsItsProjection() {
+        var current = legacy
+        val setup = Setup(MemoryVoiceCatalogBackend(), migrated = false, secrets = MemoryCredentials().apply { failWrites = true })
+        setup.environment.migrateLegacy { current }
+        assertTrue(setup.catalog.state.value.models.any { it.serviceId == "realtime:openai" })
+
+        current = legacy.copy(realtime = legacy.realtime.copy(profiles = legacy.realtime.profiles.take(1)))
+        setup.environment.projectLegacy()
+        val visible = setup.catalog.state.value
+        assertTrue(visible.services.none { it.id == "realtime:openai" })
+        assertTrue(visible.models.none { it.serviceId == "realtime:openai" })
+        assertTrue(visible.verifications.none { it.ref.serviceId == "realtime:openai" })
+        assertEquals("realtime:default", visible.selections.realtime?.serviceId)
+    }
+
+    @Test fun unrelatedWritesPersistOnlyTheBaseCatalogUntilMigrationSucceeds() {
+        val setup = Setup(MemoryVoiceCatalogBackend(), migrated = false, secrets = MemoryCredentials().apply { failWrites = true })
+        val before = setup.catalog.state.value
+        setup.environment.migrateLegacy { legacy }
+        val projected = setup.catalog.state.value
+        assertEquals(before, setup.catalog.editableState.value)
+        val enabled = !before.selections.thinkUseFallbackChain
+        setup.backend.failWrites = true
+        assertTrue(runCatching { setup.catalog.setThinkUseFallbackChain(enabled) }.isFailure)
+        assertEquals(projected, setup.catalog.state.value)
+        setup.backend.failWrites = false
+        setup.catalog.setThinkUseFallbackChain(enabled)
+        val saved = VoiceCatalogStore(setup.backend).state.value
+        assertEquals(before.copy(selections = before.selections.copy(thinkUseFallbackChain = enabled)), saved)
+        assertEquals(projected.copy(selections = projected.selections.copy(thinkUseFallbackChain = enabled)), setup.catalog.state.value)
+
+        setup.secrets.failWrites = false
+        setup.environment.migrateLegacy { legacy }
+        assertTrue(setup.catalog.state.value.legacyMigrationComplete)
+        assertFalse(setup.catalog.state.value.projected)
+    }
+
     @Test fun `a legacy entry that cannot be converted is dropped from the projection but fails the migration`() {
         val broken = legacy.copy(
             speech = LegacySpeechSnapshot(selection = SpeechChoice.FunAsr("not a url")),

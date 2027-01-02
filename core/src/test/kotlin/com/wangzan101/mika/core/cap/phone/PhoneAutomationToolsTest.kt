@@ -179,6 +179,60 @@ class PhoneAutomationToolsTest {
         }
     }
 
+    @Test fun collectCountsFixedHeadersOnceForItemLimitsAndTruncation() = runTest {
+        suspend fun collect(pages: Int, limit: Int): JsonObject {
+            val dispatcher = toolDispatcher(FakeScreen())
+            dispatcher.ctx.sub = pagedSub(listOf(
+                listOf("固定提示", "第一条", "第二条"),
+                listOf("固定提示", "第三条", "第四条"),
+                listOf("固定提示", "第五条", "第六条"),
+            ))
+            val args = Args(PhoneCollect.def, Json.parseToJsonElement(
+                """{"direction":"down","pages":$pages,"maxItems":$limit}""").jsonObject)
+            return PhoneCollect.execute(args, dispatcher.ctx).content
+        }
+        val full = collect(3, 6)
+        assertEquals(JsonPrimitive(3), full["pagesInspected"])
+        assertEquals(JsonPrimitive(6), full["items"])
+        assertTrue(full["text"]!!.jsonPrimitive.content.contains("第五条"))
+        assertEquals(JsonPrimitive(true), full["truncated"])
+        val exact = collect(2, 5)
+        assertEquals(JsonPrimitive(5), exact["items"])
+        assertEquals(JsonPrimitive(false), exact["truncated"])
+        assertEquals(JsonPrimitive("page_limit"), collect(2, 6)["stoppedBecause"])
+    }
+
+    @Test fun collectRereadsAPageThatChangedWhileItWasBeingRead() = runTest {
+        val dispatcher = toolDispatcher(FakeScreen())
+        fun read(vararg names: String, changed: Boolean = false): ToolExecution {
+            val elements = names.mapIndexed { index, name -> buildJsonObject {
+                put("name", name)
+                put("center", buildJsonObject { put("x", 500); put("y", 145 + index * 100) })
+                put("size", JsonArray(listOf(999, 90).map(::JsonPrimitive)))
+            } }
+            return ToolExecution(buildJsonObject {
+                put("ok", true); put("currentApp", "com.example.app"); put("snapshotId", "p${names.size}$changed")
+                put("elements", JsonArray(elements))
+                // 读的时候列表还在加载:只读到占位的那一行,界面就变了
+                if (changed) put("screenChangedDuringRead", true)
+            })
+        }
+        val results = ArrayDeque(listOf(read("加载中…", changed = true), read("甲", "乙", "丙"), read("甲", "乙", "丙"), read("甲", "乙", "丙")))
+        var reads = 0
+        dispatcher.ctx.sub = SubActions { call ->
+            if (call.name == "phone_scroll") ToolExecution(buildJsonObject { put("ok", true) })
+            else { reads++; results.removeFirst() }
+        }
+        val args = Args(PhoneCollect.def, Json.parseToJsonElement("""{"direction":"down","pages":10}""").jsonObject)
+        val result = PhoneCollect.execute(args, dispatcher.ctx).content
+
+        val text = result["text"]!!.jsonPrimitive.content
+        assertFalse("the loading placeholder read mid-change must not be collected: $text", text.contains("加载中…"))
+        assertTrue(text.contains("甲\n乙\n丙"))
+        // 第一屏读了两次(变了再读一次),之后两屏各一次
+        assertEquals(4, reads)
+    }
+
     @Test fun collectExplainsPageLimitWhenLastPageStillHadNewRows() = runTest {
         val dispatcher = toolDispatcher(FakeScreen())
         dispatcher.ctx.sub = pagedSub(listOf(listOf("甲", "乙"), listOf("乙", "丙")))
@@ -312,11 +366,11 @@ class PhoneAutomationToolsTest {
     /** 同名的两个输入框:先前打字成功过的 resourceId 只对上一个 → 打到那个;没打过字照旧 ambiguous_target。 */
     @Test fun runTypesIntoTheFieldTypedBeforeWhenNamesCollide() = runTest {
         fun dispatcherWith(typed: Set<String>, typedInto: MutableList<String>) = toolDispatcher(FakeScreen()).also { d ->
-            d.ctx.typedResourceIds += typed
+            d.ctx.typedResourceIds += typed.map { "mail" to it }
             d.ctx.sub = SubActions { call ->
                 when (call.name) {
                     "phone_query" -> ToolExecution(buildJsonObject {
-                        put("ok", true); put("snapshotId", "p1")
+                        put("ok", true); put("snapshotId", "p1"); put("currentApp", "mail")
                         put("matches", JsonArray(listOf("@e1" to "id/search_edit", "@e2" to "id/search_placeholder").map { (ref, id) ->
                             buildJsonObject { put("ref", ref); put("name", "搜索邮件"); put("editable", true); put("resourceId", id) }
                         }))
@@ -341,6 +395,33 @@ class PhoneAutomationToolsTest {
         assertTrue(untouched.isEmpty())
     }
 
+    @Test fun typedHistoryCannotChooseBetweenDifferentNamesOrApps() = runTest {
+        suspend fun attempt(selector: String, names: List<String>, app: String = "mail") {
+            val d = toolDispatcher(FakeScreen())
+            d.ctx.typedResourceIds += "mail" to "id/old"
+            val calls = mutableListOf<String>()
+            d.ctx.sub = SubActions { call ->
+                calls += call.name
+                ToolExecution(buildJsonObject {
+                    put("ok", true); put("snapshotId", "p1"); put("currentApp", app)
+                    put("matches", JsonArray(names.mapIndexed { index, name ->
+                        buildJsonObject {
+                            put("ref", "@e$index"); put("name", name); put("editable", true)
+                            put("resourceId", if (index == 0) "id/old" else "id/new")
+                        }
+                    }))
+                })
+            }
+            val json = Json.parseToJsonElement("""{"commands":[{"op":"clear",$selector}]}""").jsonObject
+            val result = PhoneRun.execute(Args(PhoneRun.def, json), d.ctx).content
+            assertTrue("phone_clear_text" !in calls)
+            assertEquals("ambiguous_target", result["reason"]?.jsonPrimitive?.content)
+        }
+        attempt(""""targetText":"地址"""", listOf("旧地址", "新地址"))
+        attempt(""""role":"EditText"""", listOf("旧地址", "新地址"))
+        attempt(""""targetText":"地址"""", listOf("地址", "地址"), "contacts")
+    }
+
     @Test fun runTapsDirectRefWithoutQuery() = runTest {
         val dispatcher = toolDispatcher(FakeScreen())
         val calls = mutableListOf<String>()
@@ -353,6 +434,72 @@ class PhoneAutomationToolsTest {
         assertEquals("true", result["ok"]!!.jsonPrimitive.content)
         assertEquals(0, calls.count { it == "phone_query" })  // 直接给 ref,不按字重找
         assertEquals(1, calls.count { it == "phone_tap" })
+    }
+
+    @Test fun observeCollectsBoundedQueryValuesBeforeReturningToList() = runTest {
+        val dispatcher = toolDispatcher(FakeScreen())
+        val calls = mutableListOf<String>()
+        dispatcher.ctx.sub = SubActions { call ->
+            calls += call.name
+            if (call.name == "phone_query") {
+                assertEquals("id/price", Json.parseToJsonElement(call.argsJson).jsonObject["resourceId"]!!.jsonPrimitive.content)
+                ToolExecution(buildJsonObject {
+                    put("ok", true)
+                    put("matches", JsonArray(listOf("€10", "x".repeat(120), "€30", "extra").map { value ->
+                        buildJsonObject { put("name", value); put("ref", "@internal") }
+                    }))
+                })
+            } else ToolExecution(buildJsonObject { put("ok", true) })
+        }
+        val json = """{"commands":[{"op":"observe","resourceId":"id/price"},{"op":"back"}]}"""
+        val result = PhoneRun.execute(Args(PhoneRun.def, Json.parseToJsonElement(json).jsonObject), dispatcher.ctx).content
+        val row = result.getValue("steps").jsonArray.first().jsonObject
+        assertEquals(listOf("phone_query", "phone_back", "phone_list_elements"), calls)
+        assertEquals(listOf("€10", "x".repeat(96), "€30"), row.getValue("values").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(JsonPrimitive(true), row["truncated"])
+        assertFalse(result.toString().contains("@internal"))
+    }
+
+    @Test fun interruptedBatchDoesNotSkipAheadOrLoseItemData() = runTest {
+        val screen = object : ScreenPort by FakeScreen() {
+            override suspend fun snapshot() = tree()
+        }
+        val dispatcher = toolDispatcher(screen)
+        var calls = 0
+        dispatcher.ctx.sub = SubActions { call ->
+            assertEquals("phone_run", call.name)
+            calls++
+            ToolExecution(Json.parseToJsonElement("""{"ok":false,"reason":"app_switched","steps":[
+                {"n":1,"op":"observe","ok":true,"values":["lunch"],"extra":"secret"},
+                {"n":2,"op":"tap","ok":false}]}""").jsonObject)
+        }
+        val json = """{"item":{"role":"TextView"},"on_error":"skip","body":[{"op":"observe","role":"TextView"}]}"""
+        val result = DoEach.execute(Args(DoEach.def, Json.parseToJsonElement(json).jsonObject), dispatcher.ctx).content
+        assertEquals(1, calls)
+        assertEquals(JsonPrimitive("app_switched"), result["reason"])
+        assertEquals("lunch", result.getValue("perItem").jsonArray.single().jsonObject.getValue("observations")
+            .jsonArray.single().jsonObject.getValue("values").jsonArray.single().jsonPrimitive.content)
+        assertFalse(result.toString().contains("secret"))
+    }
+
+    @Test fun interruptedScrollEndsTheLoopBeforeItReadsAnotherScreen() = runTest {
+        var stopped = false
+        val dispatcher = toolDispatcher(object : ScreenPort by FakeScreen() {
+            override suspend fun snapshot(): ScreenSnapshot {
+                assertFalse(stopped)
+                return tree()
+            }
+        })
+        dispatcher.ctx.sub = SubActions { call ->
+            if (call.name == "phone_scroll") {
+                stopped = true
+                ToolExecution(buildJsonObject { put("ok", false); put("error", "steered") })
+            } else ToolExecution(buildJsonObject { put("ok", true) })
+        }
+        val json = """{"item":{"role":"TextView"},"on_error":"skip","body":[{"op":"observe"}]}"""
+        val result = DoEach.execute(Args(DoEach.def, Json.parseToJsonElement(json).jsonObject), dispatcher.ctx).content
+        assertEquals(JsonPrimitive(false), result["ok"])
+        assertEquals(JsonPrimitive("steered"), result["reason"])
     }
 
     @Test fun doEachResolvesItemToDirectRef() = runTest {

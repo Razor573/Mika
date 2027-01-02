@@ -186,6 +186,8 @@ The Apache Software Foundation (https://www.apache.org/).
     `ui-unit`、`ui-util`;`compose.foundation:foundation`、`foundation-layout`;`compose.animation:animation`、`animation-core`;
     `compose.material:material-icons-core`、`material-ripple`(以上各含 `-android` 变体)
   - `compose.material3:material3:1.3.1`
+  - CameraX 1.4.2 (`camera:camera-camera2`、`camera-core`、`camera-lifecycle`、`camera-view`、`camera-video`)
+  - `exifinterface:exifinterface:1.3.2`
   - `activity:activity`、`activity-ktx`、`activity-compose`:1.9.3
   - `window:window`、`window-core`:1.3.0(折叠姿态与铰链信息)
   - `lifecycle:*`(common、common-java8、livedata-core、process、runtime、runtime-compose、runtime-ktx、viewmodel、
@@ -195,8 +197,15 @@ The Apache Software Foundation (https://www.apache.org/).
     `savedstate:savedstate`、`savedstate-ktx`:1.2.1;`emoji2:emoji2`:1.3.0;`profileinstaller`:1.3.1;
     `startup:startup-runtime`:1.1.1;`concurrent:concurrent-futures`:1.1.0;`autofill`:1.0.0;
     `customview:customview-poolingcontainer`:1.0.0;`graphics:graphics-path`:1.0.1;`interpolator`:1.0.0;
-    `tracing`:1.0.0;`versionedparcelable`:1.1.1;`webkit:webkit`:1.12.1(内置浏览器)
+    `tracing:tracing`、`tracing-ktx`:1.2.0;`versionedparcelable`:1.1.1;`webkit:webkit`:1.12.1(内置浏览器)
 - Usage: 界面与系统组件库,打进 APK。
+
+## libyuv
+
+- Project: https://chromium.googlesource.com/libyuv/libyuv/
+- Copyright 2011 The LibYuv Project Authors. All rights reserved.
+- License: BSD-3-Clause (see `app/src/main/assets/licenses/LibYuv.txt`)
+- Usage: AndroidX CameraX 1.4.2 (camera-core)
 
 ## PRoot
 

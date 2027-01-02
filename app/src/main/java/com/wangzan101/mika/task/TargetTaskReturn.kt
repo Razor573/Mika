@@ -5,6 +5,7 @@ import com.wangzan101.mika.cap.phone.a11y.AndroidScreen.TargetApp
 import com.wangzan101.mika.core.safety.gate.TargetAppRestoreFailed
 import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.shell.IMikaShell
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** 返回 false 时任务仍在但挪不动，可以重试；恢复不了时把原因交给 Agent。 */
@@ -17,13 +18,28 @@ internal suspend fun restoreTargetApp(
     relaunch: suspend (TargetApp) -> ActionResult,
 ): Boolean {
     val app = target.value ?: return true
+
+    // moveRootTaskToDisplay 接受请求不等于任务已经回来。短等一次,交还时只对仍在主屏的同一实例补一次。
+    suspend fun moveAndLocate(id: Int): Int {
+        moveBack(id)
+        var display = shell.displayOfTask(id)
+        if (!fromMainOnly || display != Display.DEFAULT_DISPLAY) return display
+        delay(250)
+        display = shell.displayOfTask(id)
+        if (display != Display.DEFAULT_DISPLAY || target.value != app ||
+            shell.packageOfTask(id) != app.packageName || (app.userId >= 0 && shell.userOfTask(id) != app.userId)
+        ) return display
+        moveBack(id)
+        return shell.displayOfTask(id)
+    }
+
     if (app.taskId >= 0) {
         val display = shell.displayOfTask(app.taskId)
         if (display >= 0) {
-            if (display == agentDisplay || (fromMainOnly && display != Display.DEFAULT_DISPLAY)) return true
-            if (moveBack(app.taskId)) return true
+            if (display == agentDisplay) return true
+            if (fromMainOnly && display != Display.DEFAULT_DISPLAY) return false
             // App 可能恰好在查询与挪动之间重启。只在旧任务确实消失时按包名找。
-            val after = shell.displayOfTask(app.taskId)
+            val after = moveAndLocate(app.taskId)
             if (after >= 0) return after == agentDisplay
         }
     }
@@ -36,10 +52,9 @@ internal suspend fun restoreTargetApp(
             if (display != Display.DEFAULT_DISPLAY) throw TargetAppRestoreFailed(
                 app.packageName, "${app.packageName} is open on another display. Wait for it to become available or choose another way to continue.",
             )
-            if (!moveBack(id)) return false
+            if (moveAndLocate(id) != agentDisplay) return false
         }
-        target.compareAndSet(app, app.copy(taskId = id))
-        return true
+        return target.compareAndSet(app, app.copy(taskId = id))
     }
 
     val result = relaunch(app)

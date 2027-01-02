@@ -22,6 +22,7 @@ data class PluginManifest(
     val pages: List<PluginPageDecl> = emptyList(),
     val settings: List<PluginSettingDecl> = emptyList(),
     val promptTransform: String? = null,
+    val requestContext: List<PluginContextEntry> = emptyList(),
 ) {
     /**
      * 校验 manifest;返回问题编码(空表示通过)。P1a 的 fail closed:只接受只带技能的插件,
@@ -45,6 +46,8 @@ data class PluginManifest(
             if (!toolNames.add(t.name)) add(ERR_TOOL)
         }
         if (promptTransform != null && !validScriptPath(promptTransform)) add(ERR_INVALID_PROMPT_TRANSFORM)
+        if (requestContext.isNotEmpty() && ("rewrite-prompt" !in permissions ||
+                requestContext.size > 32 || requestContext.any { !it.valid() })) add("invalid_request_context")
         val seen = mutableSetOf<String>()
         for (s in skills) {
             if (!SKILL_NAME.matches(s.name) || !seen.add(s.name)) add(ERR_SKILL)
@@ -169,3 +172,10 @@ private val ALLOWED_PLUGIN_PERMISSIONS = setOf("run-scripts", "rewrite-prompt")
 private fun validScriptPath(p: String?): Boolean =
     p != null && p.endsWith(".sh") && !p.startsWith("/") && !p.contains('\\') &&
         p.split('/').none { it == ".." || it.isEmpty() }
+
+/** 声明式背景片段。由宿主匹配,插件不会收到用户的消息或会话历史。 */
+@Serializable
+data class PluginContextEntry(val terms: List<String>, val text: String) {
+    fun valid() = terms.size in 1..8 && terms.all { it.trim().length in 2..64 && it.any(Char::isLetterOrDigit) } &&
+        text.isNotBlank() && text.length <= 512
+}

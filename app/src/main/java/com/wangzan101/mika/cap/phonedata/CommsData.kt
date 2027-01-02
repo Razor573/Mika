@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ContentProviderOperation
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -333,17 +334,24 @@ internal class CommsData(private val context: Context, private val shell: ShellB
             values.forEach { (k, v) -> b.withValue(k, v) }
             ops += b.build()
         }
-        fun replace(mime: String) {
+        fun replace(mime: String, only: String = "") {
             if (rawId != null) ops += ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
-                .withSelection("${ContactsContract.Data.RAW_CONTACT_ID} = ? AND ${ContactsContract.Data.MIMETYPE} = ?", arrayOf(rawId.toString(), mime)).build()
+                .withSelection("${ContactsContract.Data.RAW_CONTACT_ID} = ? AND ${ContactsContract.Data.MIMETYPE} = ?$only", arrayOf(rawId.toString(), mime)).build()
         }
         f.s("name")?.let { replace(CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE); row(CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE, mapOf(CommonDataKinds.StructuredName.DISPLAY_NAME to it)) }
         f.list("phones")?.let { list -> replace(CommonDataKinds.Phone.CONTENT_ITEM_TYPE); list.forEach { row(CommonDataKinds.Phone.CONTENT_ITEM_TYPE, mapOf(CommonDataKinds.Phone.NUMBER to it, CommonDataKinds.Phone.TYPE to CommonDataKinds.Phone.TYPE_MOBILE)) } }
         f.list("emails")?.let { list -> replace(CommonDataKinds.Email.CONTENT_ITEM_TYPE); list.forEach { row(CommonDataKinds.Email.CONTENT_ITEM_TYPE, mapOf(CommonDataKinds.Email.ADDRESS to it, CommonDataKinds.Email.TYPE to CommonDataKinds.Email.TYPE_OTHER)) } }
         f.list("addresses")?.let { list -> replace(CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE); list.forEach { row(CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE, mapOf(CommonDataKinds.StructuredPostal.FORMATTED_ADDRESS to it)) } }
-        if (f.s("org") != null || f.s("title") != null) { replace(CommonDataKinds.Organization.CONTENT_ITEM_TYPE); row(CommonDataKinds.Organization.CONTENT_ITEM_TYPE, mapOf(CommonDataKinds.Organization.COMPANY to f.s("org"), CommonDataKinds.Organization.TITLE to f.s("title"))) }
+        // 公司和职位存在同一行:只改给了的那项,没提到的(还有部门等)留着
+        val work = listOfNotNull(f.s("org")?.let { CommonDataKinds.Organization.COMPANY to it }, f.s("title")?.let { CommonDataKinds.Organization.TITLE to it }).toMap()
+        if (work.isNotEmpty()) {
+            val old = rawId?.let { organizationRow(it) }
+            if (old == null) row(CommonDataKinds.Organization.CONTENT_ITEM_TYPE, work)
+            else ops += ContentProviderOperation.newUpdate(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, old)).apply { work.forEach { (k, v) -> withValue(k, v) } }.build()
+        }
         f.s("note")?.let { replace(CommonDataKinds.Note.CONTENT_ITEM_TYPE); row(CommonDataKinds.Note.CONTENT_ITEM_TYPE, mapOf(CommonDataKinds.Note.NOTE to it)) }
-        f.s("birthday")?.let { replace(CommonDataKinds.Event.CONTENT_ITEM_TYPE); row(CommonDataKinds.Event.CONTENT_ITEM_TYPE, mapOf(CommonDataKinds.Event.START_DATE to it, CommonDataKinds.Event.TYPE to CommonDataKinds.Event.TYPE_BIRTHDAY)) }
+        // 纪念日等别的日期和生日是同一类数据,只换生日那行
+        f.s("birthday")?.let { replace(CommonDataKinds.Event.CONTENT_ITEM_TYPE, " AND ${CommonDataKinds.Event.TYPE} = ${CommonDataKinds.Event.TYPE_BIRTHDAY}"); row(CommonDataKinds.Event.CONTENT_ITEM_TYPE, mapOf(CommonDataKinds.Event.START_DATE to it, CommonDataKinds.Event.TYPE to CommonDataKinds.Event.TYPE_BIRTHDAY)) }
         if (ops.size <= (if (id == null) 1 else 0)) return failResult("missing_field", "fields needs at least one of name, phones, emails, addresses, org, title, note, birthday.")
         val results = resolver.applyBatch(ContactsContract.AUTHORITY, ops)
         val contactId = id ?: results.firstOrNull()?.uri?.let { raw ->
@@ -352,6 +360,11 @@ internal class CommsData(private val context: Context, private val shell: ShellB
         val after = contactId?.let(::contactRow)
         return readback(before ?: JsonNull, after ?: JsonNull) { contactId?.let { put("id", it) } }
     }
+
+    /** 这条联系人里存公司和职位的那一行;有几行时取 [contactRow] 读出来的那行(最后一行)。 */
+    private fun organizationRow(rawId: Long): Long? = resolver.query(ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data._ID),
+        "${ContactsContract.Data.RAW_CONTACT_ID} = ? AND ${ContactsContract.Data.MIMETYPE} = ?",
+        arrayOf(rawId.toString(), CommonDataKinds.Organization.CONTENT_ITEM_TYPE), null)?.use { if (it.moveToLast()) it.getLong(0) else null }
 
     fun contactDelete(args: JsonObject): JsonObject {
         val id = args.s("id") ?: return failResult("missing_id", "Give a contact id.")

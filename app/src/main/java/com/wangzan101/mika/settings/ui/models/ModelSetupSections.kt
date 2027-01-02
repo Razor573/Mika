@@ -45,7 +45,7 @@ import com.wangzan101.mika.ui.theme.MikaType
 internal fun ProvidersSection(ui: ModelSetupUi, actions: ModelSetupActions) {
     val c = MikaTheme.colors
     if (ui.providers.isEmpty()) {
-        actions.directory?.let { VendorDirectoryContent(AddedVendors(ui.providers, null, null), VendorFilter.All, it) }
+        actions.directory?.let { VendorDirectoryContent(AddedVendors(ui.providers, null, null), VendorFilter.All, it, firstUse = true) }
         return
     }
     GroupCard {

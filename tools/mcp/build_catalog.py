@@ -398,6 +398,16 @@ SERVICES = [
     remote("digitalocean", "DigitalOcean", "cloud", "https://apps.mcp.digitalocean.com/mcp", "https://docs.digitalocean.com/reference/mcp/", "cloud"),
 
     # documents & productivity
+    # Google's MCP endpoints require a preconfigured OAuth client. Accept a short-lived access token only.
+    remote("google-drive", "Google Drive", "files", "https://drivemcp.googleapis.com/mcp/v1",
+           "https://developers.google.com/workspace/guides/configure-mcp-servers", "files",
+           auth="fields", fields=[("token", True, True, "bearer", "", "access_token")]),
+    remote("google-docs", "Google Docs", "docs", "https://docsmcp.googleapis.com/mcp/v1",
+           "https://developers.google.com/workspace/guides/configure-mcp-servers", "docs",
+           auth="fields", fields=[("token", True, True, "bearer", "", "access_token")]),
+    remote("gmail", "Gmail", "email", "https://gmailmcp.googleapis.com/mcp/v1",
+           "https://developers.google.com/workspace/guides/configure-mcp-servers", "email",
+           auth="fields", fields=[("token", True, True, "bearer", "", "access_token")]),
     remote("notion", "Notion", "docs", "https://mcp.notion.com/mcp", "https://developers.notion.com/docs/mcp", "docs"),
     remote("confluence", "Confluence", "docs", "https://mcp.atlassian.com/v1/mcp", "https://www.atlassian.com/platform/remote-mcp-server", "docs"),
     remote("dropbox", "Dropbox", "docs", "https://mcp.dropbox.com/mcp", "https://www.dropbox.com/developers", "docs"),

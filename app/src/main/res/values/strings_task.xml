@@ -83,4 +83,5 @@
     <string name="task_video_queued">Video job queued</string>
     <string name="task_video_running">Generating video…</string>
     <string name="skill_learned_trial">Mika learned a skill, now on trial: %1$s</string>
+    <string name="task_todo_blocked">Blocked</string>
 </resources>

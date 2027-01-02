@@ -19,11 +19,9 @@
     <string name="desk_need_answer">要你回答 · %1$s</string>
     <string name="desk_need_takeover">要你接管 · %1$s</string>
     <string name="desk_need_handle">要你處理 · %1$s</string>
-    <string name="desk_need_choose_foot">都不是？直接在下面打字或按住說。</string>
     <string name="desk_need_answer_foot">直接在下面打字或按住說。</string>
     <string name="desk_need_takeover_foot">你在畫面裡點完，我接著往下辦。</string>
     <string name="desk_need_stop">停止這件事</string>
-    <string name="desk_tray_stop">停止</string>
     <string name="chat_menu_tasks">本對話任務</string>
     <string name="desk_tasks_empty">這個對話裡還沒派過事。</string>
     <string name="desk_card_earlier">前面還有 %1$d 步</string>
@@ -31,4 +29,13 @@
     <string name="desk_pill_many">%1$d 件在辦</string>
     <string name="desk_pill_waiting">· %1$d 件等你</string>
     <string name="desk_card_preparing">正在準備</string>
+    <string name="confirm_task_scope">僅限這次任務中，同一個應用程式對同一個對象的同類操作。</string>
+    <string name="desk_cancel_queue">取消排隊</string>
+    <string name="desk_type_answer">用文字回答</string>
+    <string name="desk_answering">正在回答 · %1$s</string>
+    <string name="desk_switch_question">切換問題</string>
+    <string name="desk_question_closed">問題已更新或結束，回答未傳送。</string>
+    <string name="desk_stop_all">全部停止</string>
+    <string name="desk_stop_all_prompt">停止這個對話的所有任務和正在產生的回覆？</string>
+    <string name="desk_pending_questions">待回答的問題</string>
 </resources>

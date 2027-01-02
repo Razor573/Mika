@@ -119,7 +119,7 @@ internal suspend fun AgentLoop.finalTurn(
     repeat(3) { attempt ->
         appendSteers(history, inbox)
         appendRuntimeState(history, place, labels, step, progress.pending(step))
-        _state.value = TaskState.Running(step, "", progress = progress.state(step))
+        _state.value = TaskState.Running(step, "", progress = progress.state(step), todos = progress.todos)
         val asked = now()
         val (reply, used) = try {
             caller.askRouted(history, TurnPolicy.finalTools(specs, tools::verb), step, onText = previewFor(step))

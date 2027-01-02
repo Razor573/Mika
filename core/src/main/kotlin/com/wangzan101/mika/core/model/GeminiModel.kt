@@ -121,7 +121,15 @@ class GeminiModel(
 
     private fun mapError(status: Int, retryAfter: String?, body: String): ModelError = ModelHttp.geminiError(status, retryAfter, body, model)
 
+    // Share strict OpenAPI 3.0 Schema allowlist sanitizer with VertexModel via GeminiCodec.
+    internal fun sanitize(el: JsonElement, isRoot: Boolean = false): JsonElement =
+        GeminiCodec.sanitize(el, isRoot)
+
     private fun toolJson(t: ToolSpec): JsonObject = GeminiCodec.toolJson(t)
+
+    companion object {
+        internal val ALLOWED_SCHEMA_KEYS: Set<String> get() = GeminiCodec.ALLOWED_SCHEMA_KEYS
+    }
 
     private fun buildContents(messages: List<Message>): JsonArray {
         val nameById = HashMap<String, String>()

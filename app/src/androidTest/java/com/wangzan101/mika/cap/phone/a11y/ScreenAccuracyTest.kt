@@ -51,6 +51,17 @@ class ScreenAccuracyTest {
     private fun ScreenSnapshot.named(name: String): UiElement = elements.first { it.name == name }
 
     @Test
+    fun bottomConfirmationGetsOneTouchInsideTheVisibleBounds() = runBlocking<Unit> {
+        DeviceSupport.sh("am start --display ${agent.display.displayId} -n $TEST_PACKAGE/${GestureTapTestActivity::class.java.name} --ez bottom true")
+        val before = snapUntil { s -> s.packageName == TEST_PACKAGE && s.elements.any { it.name == "OK" } }
+        val button = before.named("OK")
+        assertFalse(button.clickable)
+        assertTrue(button.centerY in (before.height - 240) until before.height)
+        ok(screen.tapRef(button.ref, before.snapshotId))
+        snapUntil { s -> s.elements.any { it.name == "taps:1" } }
+    }
+
+    @Test
     fun notImportantResultTextIsReadAndItsChangeCounts() = runBlocking<Unit> {
         val s = openFields()
         assertTrue("result text not read: ${s.elements.map { it.name }}", s.elements.any { it.name == "0" })

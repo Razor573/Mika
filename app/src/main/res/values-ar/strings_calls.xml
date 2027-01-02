@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">بانتظار الحديث…</string>
     <string name="calls_cancel_ai_answer">إلغاء رد الذكاء الاصطناعي</string>
     <string name="calls_notification_settings">فتح إعدادات الإشعارات</string>
-    <string name="calls_speaker_edit_note">اختر الأصوات المستنسخة في قسم استنساخ الصوت. اترك الحقل فارغًا لاستعادة الصوت الافتراضي.</string>
+    <string name="calls_speaker_edit_note">أدخل معرّف صوت مستنسخ؛ تجده في قسم استنساخ الصوت بوحدة تحكم Volcengine. اترك الحقل فارغًا لاستعادة الصوت الافتراضي.</string>
     <string name="calls_greeting_hint">تُقرأ التحية كما كُتبت. اترك الحقل فارغًا ليتكلم الطرف الآخر أولًا.</string>
     <string name="calls_notification_handoff">خرج الذكاء الاصطناعي من المكالمة. تابع من تطبيق الهاتف في النظام.</string>
     <string name="calls_standby_checking">جاري التحقق من شروط انتظار المكالمات في الخلفية</string>

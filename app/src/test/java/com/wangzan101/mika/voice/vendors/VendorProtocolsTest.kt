@@ -206,13 +206,20 @@ class VendorProtocolsTest {
     }
 
     /** Speaks two pieces through one ElevenLabs model, with [saved] as the chosen voice, against [voices] as the voice list. */
-    private fun speakElevenLabs(voices: MockResponse, saved: String? = null): Pair<Result<Unit>, List<String>> {
+    private fun speakElevenLabs(
+        voices: MockResponse, saved: String? = null, nextPage: MockResponse? = null,
+    ): Pair<Result<Unit>, List<String>> {
         val server = MockWebServer()
         val paths = java.util.concurrent.CopyOnWriteArrayList<String>()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 paths += request.path.orEmpty().substringBefore('?')
-                return if (request.path.orEmpty().startsWith("/v2/voices")) voices else MockResponse().setBody("\u0001\u0002")
+                if (!request.path.orEmpty().startsWith("/v2/voices")) return MockResponse().setBody("\u0001\u0002")
+                return when (request.requestUrl?.queryParameter("next_page_token")) {
+                    null -> voices
+                    "more+&=" -> nextPage ?: MockResponse().setResponseCode(400)
+                    else -> MockResponse().setResponseCode(400)
+                }
             }
         }
         server.start(InetAddress.getByName("127.0.0.1"), 0)
@@ -225,6 +232,23 @@ class VendorProtocolsTest {
         } finally {
             server.shutdown()
         }
+    }
+
+    @Test fun `elevenlabs searches later pages before replacing a saved voice`() {
+        val old = "EXAVITQu4vr4xnSDxMaL"
+        fun first(id: String) = MockResponse().setBody(
+            """{"voices":[{"voice_id":"$id"}],"has_more":true,"next_page_token":"more+&="}""")
+        fun last(id: String) = MockResponse().setBody("""{"voices":[{"voice_id":"$id"}],"has_more":false}""")
+        fun check(saved: String?, firstId: String, next: MockResponse?, expected: String, pages: Int) {
+            val (result, paths) = speakElevenLabs(first(firstId), saved, next)
+            result.getOrThrow()
+            assertEquals(List(pages) { "/v2/voices" } + List(2) { "/v1/text-to-speech/$expected" }, paths)
+        }
+        check(old, "mine", last(old), old, 2)
+        check(old, "mine", last("other"), "mine", 2)
+        check(old, "mine", first("other"), old, 2)
+        check(old, old, null, old, 1)
+        check(null, "mine", null, "mine", 1)
     }
 
     @Test fun `a fresh elevenlabs service speaks with a voice the account has`() {

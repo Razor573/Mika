@@ -23,6 +23,29 @@ class TaskMemoryIndexTest {
         assertEquals(listOf("d"), idx.search("酒店", null, null, 10).map { it.id })
     }
 
+    @Test fun splitKeywordsStayWithinOneTaskAndPreferLiteralThenSummaryThenSteps() {
+        val items = listOf(
+            task("exact", goal = "Hotel Berlin", createdAt = 1),
+            task("summary", goal = "Berlin", conclusion = "booked a hotel", createdAt = 2),
+            task("label", goal = "hotel", labels = listOf("Berlin"), createdAt = 3),
+            task("onlyCity", goal = "Berlin", createdAt = 4),
+            task("onlyHotel", goal = "hotel", createdAt = 5),
+        )
+        assertEquals(listOf("exact", "summary", "label"),
+            TaskMemoryIndex(items).search("hotel berlin", null, null, 10).map { it.id })
+        assertEquals(listOf("summary"), TaskMemoryIndex(items).search("BERLIN　hotel", null, 2, 1).map { it.id })
+        assertEquals(emptyList<String>(), TaskMemoryIndex(items).search("原文 Berlin", null, null, 10).map { it.id })
+        assertEquals(emptyList<String>(), TaskMemoryIndex(items).search("hotel berlin", null, 4, 5).map { it.id })
+    }
+
+    @Test fun splitCjkTermsRespectAppAndDeletedItems() {
+        val items = mutableListOf(task("x", "会议", "已订酒店", listOf("com.x")), task("y", "会议 酒店"))
+        val idx = TaskMemoryIndex(items)
+        assertEquals(listOf("x"), idx.search("酒店 会议", "com.x", null, 2).map { it.id })
+        items.removeAt(0)
+        assertEquals(emptyList<TaskMemory>(), idx.search("酒店 会议", "com.x", null, 2))
+    }
+
     @Test fun appFilterMatchesPackage() {
         val items = listOf(task("a", apps = listOf("com.taobao")), task("b", apps = listOf("com.wechat")))
         assertEquals(listOf("a"), TaskMemoryIndex(items).search("", "com.taobao", null, 10).map { it.id })

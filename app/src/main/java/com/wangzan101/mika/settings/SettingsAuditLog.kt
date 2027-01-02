@@ -18,13 +18,12 @@ import java.io.File
  * - Stores newest-first entries capped at [MAX_ENTRIES].
  * - Defense-in-depth secret exclusion: scrubs every text field through [Redactor.text] on write
  *   and never stores raw secret material.
- * - Designed as the structured foundation for Phase 2 self-debugging (`recent`, `forSetting`).
  */
 class SettingsAuditLog(private val dir: File) : SettingsAuditSink {
     private val file = File(dir, FILE_NAME)
     private val _entries = MutableStateFlow(load())
 
-    /** Live newest-first audit log for Settings UI and Phase 2 diagnostics. */
+    /** Live newest-first audit log for Settings UI. */
     val entries: StateFlow<List<SettingsAuditEntry>> = _entries.asStateFlow()
 
     @Synchronized
@@ -43,7 +42,7 @@ class SettingsAuditLog(private val dir: File) : SettingsAuditSink {
     fun recent(limit: Int = 50): List<SettingsAuditEntry> =
         _entries.value.take(limit.coerceIn(1, MAX_ENTRIES))
 
-    /** Recent entries for a specific setting ID (Phase 2 query helper). */
+    /** Recent entries for a specific setting ID. */
     fun forSetting(settingId: String, limit: Int = 20): List<SettingsAuditEntry> =
         _entries.value.filter { it.settingId.equals(settingId, ignoreCase = true) }.take(limit.coerceIn(1, MAX_ENTRIES))
 

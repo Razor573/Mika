@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">Waiting for speech…</string>
     <string name="calls_cancel_ai_answer">Cancel AI answer</string>
     <string name="calls_notification_settings">Open notification settings</string>
-    <string name="calls_speaker_edit_note">Choose cloned voices in Voice cloning. Leave blank to restore the default voice.</string>
+    <string name="calls_speaker_edit_note">Enter the ID of a cloned voice. You can find it in the voice cloning section of the Volcengine console. Leave blank to restore the default voice.</string>
     <string name="calls_greeting_hint">Read as written. Leave blank to let the other person speak first.</string>
     <string name="calls_notification_handoff">AI has left the call. Take over in the system Phone app.</string>
     <string name="calls_standby_checking">Checking phone standby conditions</string>

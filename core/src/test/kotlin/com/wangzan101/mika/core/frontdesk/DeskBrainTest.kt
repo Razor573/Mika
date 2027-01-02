@@ -70,6 +70,26 @@ class DeskBrainTest {
         assertEquals("订好了，七点。", ctx.said.toString())
     }
 
+    @Test fun manualFoldKeepsTheLatestTurnsAndOnlySendsOlderTextAsBoundedReference() = runBlocking {
+        val prior = (1..10).map { Turn("user $it", "answer $it " + "字".repeat(850) + "end $it", "desk") }
+        val model = FakeModel()
+        val brain = LlmBrain(model, "rules", emptyList())
+        brain.seed(prior, foldBefore = 8)
+        brain.reply("next", Recorder())
+        val sent = model.seen.single()
+        assertEquals(listOf("user 9", prior[8].outcome, "user 10", prior[9].outcome, "next"), sent.dropLast(1).map { it.text() })
+        val note = sent.last()
+        assertTrue(note.uncached)
+        assertEquals(Author.Mika, note.author)
+        assertEquals(ContextKind.PriorTurns, ContextBuilder.kindOf(note.text()))
+        assertTrue(note.text().contains("user 1"))
+        assertFalse(note.text().contains("end 8"))
+        assertTrue(TokenEstimate.of(note.text()) <= LlmBrain.MANUAL_FOLD_TOKENS)
+        val control = FakeModel()
+        LlmBrain(control, "rules", emptyList()).apply { seed(prior); reply("next", Recorder()) }
+        assertTrue(TokenEstimate.of(sent) < TokenEstimate.of(control.seen.single()))
+    }
+
     @Test
     fun seedPutsPriorTurnsBeforeFirstReply() = runBlocking {
         val model = FakeModel()
@@ -410,6 +430,7 @@ class DeskBrainTest {
         assertEquals(180L, totals.cached)
         assertEquals(250L, totals.cacheReportedInput)
         val latest = totals.latest!!
+        assertEquals(latest, totals.latestDesk)
         assertEquals("desk-main", latest.model)
         assertEquals(2, latest.step)
         assertEquals(32_000, latest.window)
@@ -471,7 +492,9 @@ class DeskBrainTest {
         }
     }
 
-    private class ToolRecorder : ReplyContext {
+    private class ToolRecorder(private val rejectFirst: Boolean = false) : ReplyContext {
+        val retracted = mutableListOf<String>()
+        override suspend fun retractRefusal(text: String) { retracted += text }
         val said = StringBuilder()
         val calls = mutableListOf<String>()
         /** 每一步开口前记下第几步(nextRound 之后算新一步)。 */
@@ -481,6 +504,9 @@ class DeskBrainTest {
         override suspend fun say(delta: String) { said.append(delta); rounds += "$round:$delta" }
         override suspend fun callTool(name: String, arguments: JsonObject): JsonObject {
             calls += name
+            if (rejectFirst && calls.size == 1) return buildJsonObject {
+                put("status", "rejected"); put("reason", "words_not_verified")
+            }
             return buildJsonObject { put("status", "started"); put("task_id", "t1") }
         }
     }
@@ -488,6 +514,28 @@ class DeskBrainTest {
     private val deskTools = listOf(ToolSpec(DeskTools.DISPATCH, "start work", "{}"))
     private val promise = listOf(Part.Text("好的，我这就去打开它处理。"))
     private val dispatch = listOf(Part.ToolCall("c1", DeskTools.DISPATCH, """{"words":"打开它","title":"处理"}"""))
+
+    @Test fun misquotedDispatchFollowedByRefusalGetsOneChanceToUseTheLatestWords() = runBlocking {
+        val refusal = listOf(Part.Text("抱歉，我没法操作手机。"))
+        val corrected = listOf(Part.ToolCall("c2", DeskTools.DISPATCH, """{"words":"打开微信","title":"微信"}"""))
+        val model = Scripted(dispatch, refusal, corrected, listOf(Part.Text("已开始")))
+        val ctx = ToolRecorder(rejectFirst = true)
+        val judge = Judge("REFUSED")
+        LlmBrain(model, "rules", deskTools, judge = judge).reply("打开微信", ctx)
+        assertEquals(listOf(DeskTools.DISPATCH, DeskTools.DISPATCH), ctx.calls)
+        assertEquals(LlmBrain.MISQUOTED_NOTE, model.seen[2].last().text())
+        assertEquals(listOf("抱歉，我没法操作手机。"), ctx.retracted)
+        assertEquals(1, judge.asked)
+    }
+
+    @Test fun acceptedDispatchAfterARejectedOneDoesNotTriggerAnotherAttempt() = runBlocking {
+        val model = Scripted(dispatch, dispatch, promise)
+        val judge = Judge("STARTED_NOTHING")
+        val ctx = ToolRecorder(rejectFirst = true)
+        LlmBrain(model, "rules", deskTools, judge = judge).reply("打开微信", ctx)
+        assertEquals(2, ctx.calls.size)
+        assertEquals(0, judge.asked)
+    }
 
     // 看到工具结果后的每一步之前都告诉入口「新一步开始」,入口据此只留最后开口那一步的话
     @Test
@@ -540,5 +588,24 @@ class DeskBrainTest {
         LlmBrain(model, "rules", listOf(ToolSpec("ask_owner", "ask", "{}")), judge = strict).reply("帮我问问机主", ToolRecorder())
         assertEquals(1, model.seen.size)
         assertEquals(0, strict.asked)
+    }
+
+    // 说自己做不了却什么也没试(#1633):同样退回一次,提醒的是「派出去的工作做得到」;再推就照它说的收下
+    @Test
+    fun refusalWithoutTryingIsSentBackOnceAndThenStarted() = runBlocking {
+        val refusal = listOf(Part.Text("抱歉，我没法操作你的手机。"))
+        val model = Scripted(refusal, listOf(Part.Text("我来打开微信。")) + dispatch, listOf(Part.Text("")))
+        val ctx = ToolRecorder()
+        LlmBrain(model, "rules", deskTools, judge = Judge("REFUSED")).reply("打开微信回复他", ctx)
+        assertEquals(listOf(DeskTools.DISPATCH), ctx.calls)
+        assertEquals(LlmBrain.REFUSED_NOTE, model.seen[1].last().text())
+
+        val stubborn = Scripted(refusal)
+        val judge = Judge("REFUSED")
+        val rejected = ToolRecorder()
+        LlmBrain(stubborn, "rules", deskTools, judge = judge).reply("打开微信回复他", rejected)
+        assertTrue(rejected.retracted.isEmpty())
+        assertEquals(2, stubborn.seen.size)
+        assertEquals(1, judge.asked)
     }
 }

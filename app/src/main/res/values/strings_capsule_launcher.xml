@@ -29,7 +29,7 @@
     <string name="capsule_entries_status_detail">At the top while a task is running or just finished</string>
     <string name="capsule_entries_hide_detail">Always at the bottom</string>
     <string name="capsule_entries_auto_foot">Mika places these two itself. They cannot be swapped or removed.</string>
-    <string name="capsule_entries_fixed">Your four shortcuts</string>
+    <string name="capsule_entries_fixed">Shortcuts (1–4)</string>
     <string name="capsule_entries_fixed_foot">Tap a row to swap it for another shortcut. Drag the handle to reorder.</string>
     <string name="capsule_entries_swap">Replace “%1$s” with</string>
     <string name="capsule_entries_deleted">Deleted saved task</string>

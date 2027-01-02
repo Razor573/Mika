@@ -87,6 +87,10 @@ class VoiceCallSessionTest {
     }
 
     private class FakeRealtime : CallRealtimeSession {
+        var camera = false
+        var images = 0
+        override val capabilities get() = com.wangzan101.mika.calls.RealtimeCapabilities(camera = camera)
+        override fun sendCameraFrame(jpeg: ByteArray): Boolean { images++; return true }
         private val incoming = Channel<RealtimeEvent>(Channel.UNLIMITED)
         override val events: Flow<RealtimeEvent> = flow { for (event in incoming) emit(event) }
         val sentPcm = mutableListOf<ByteArray>()
@@ -458,6 +462,51 @@ class VoiceCallSessionTest {
     }
 
     /** 静了这么久挂断;两分钟,提醒在第 90 秒。 */
+    @Test fun cameraRequiresLiveSupportedForegroundCallAndDoesNotResetIdleDeadline() = runTest {
+        val h = quietCall(this, 60_000L)
+        val jpg = byteArrayOf(1, 2)
+        assertFalse(h.session.shareCameraFrame(jpg))
+        h.rt.camera = true
+        h.foreground.value = false
+        assertFalse(h.session.shareCameraFrame(jpg))
+        h.foreground.value = true
+        h.session.setMuted(true)
+        assertFalse(h.session.shareCameraFrame(jpg))
+        h.session.setMuted(false)
+        wait(40_000)
+        assertTrue(h.session.shareCameraFrame(jpg))
+        wait(21_000)
+        assertTrue(h.session.state.value is VoiceCallState.Ended)
+        assertFalse(h.session.shareCameraFrame(jpg))
+        assertEquals(1, h.rt.images)
+    }
+
+    @Test fun handsFreeHangupNeedsCompletedCurrentCommand() = runTest {
+        val h = quietCall(this)
+        fun say(text: String, final: Boolean = true, current: Boolean = true) {
+            h.rt.emit(RealtimeEvent.UserTranscript(text, isFinal = final, isCompleteFinal = final, isCurrentTurn = current))
+            runCurrent()
+        }
+        say("Mika，结束通话。", final = false)
+        say("Mika hang up", current = false)
+        say("请解释 Mika 结束通话是什么意思")
+        say("结束通话")
+        h.session.setMuted(true)
+        say("Mika hang up")
+        h.session.setMuted(false)
+        assertTrue(h.session.state.value is VoiceCallState.Active)
+        say("Mika，结束通话。")
+        assertEquals(VoiceCallState.Ended(EndReason.Hangup), h.session.state.value)
+    }
+
+    @Test fun spokenHintCannotHangUpTheCallThroughAnEcho() {
+        val echo = RingBuffer<String>(200)
+        val gate = VoiceCallRequest(echo)
+        assertTrue(gate.isHangupCommand("Mika, hang up!"))
+        echo.append("You can say Mika hang up")
+        assertFalse(gate.isHangupCommand("Mika, hang up!"))
+    }
+
     private fun quietCall(scope: kotlinx.coroutines.test.TestScope, idleMs: Long? = 120_000L): Harness {
         lateinit var h: Harness
         h = harness(scope.backgroundScope, idleMs = idleMs, clockNanos = { scope.currentTime * 1_000_000L }, nowMillis = { scope.currentTime }, connect = { h.rt })

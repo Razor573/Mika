@@ -59,6 +59,7 @@ internal object ImageGenerate : AgentTool {
         val cap = ctx[ImageCapability.KEY] ?: return fail("image_unavailable", "No image model is configured.")
         val port = cap.port ?: return fail("image_unavailable", "No image model is configured.")
         val prompt = a.str("prompt", max = 4000)!!.trim()
+        val name = a.str("name", max = 120)
         val aspect = aspectOf(a.str("aspect"))
         val count = a.int("count", 1, 4) ?: 1
         if (count > port.capabilities.maxCount) throw ArgError("count", "this model makes at most ${port.capabilities.maxCount} images per call")
@@ -81,7 +82,7 @@ internal object ImageGenerate : AgentTool {
             return fail("image_bad_response", "The image service returned no image.")
         }
         val stored = try {
-            response.images.map { port.store(it, a.str("name", max = 120), prompt) }
+            response.images.map { port.store(it, name, prompt) }
         } catch (e: Throwable) {
             // 图已经生成并计费了,不把额度退回去;只是没写进工作区。
             return failure(e)
@@ -123,6 +124,7 @@ internal object ImageEdit : AgentTool {
             throw ArgError("paths", "this model takes at most ${port.capabilities.maxReferences} reference image(s)")
         }
         val prompt = a.str("prompt", max = 4000)!!.trim()
+        val name = a.str("name", max = 120)
         val aspect = aspectOf(a.str("aspect"))
         val count = a.int("count", 1, 4) ?: 1
         if (count > port.capabilities.maxCount) throw ArgError("count", "this model makes at most ${port.capabilities.maxCount} images per call")
@@ -152,7 +154,7 @@ internal object ImageEdit : AgentTool {
             return fail("image_bad_response", "The image service returned no image.")
         }
         val stored = try {
-            response.images.map { port.store(it, a.str("name", max = 120), prompt) }
+            response.images.map { port.store(it, name, prompt) }
         } catch (e: Throwable) {
             return failure(e)
         }

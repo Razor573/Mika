@@ -14,7 +14,7 @@ import kotlin.random.Random
  * 纯函数:抖动由 [jitter] 给(0..1),测试里换成定值。
  */
 class RetryPolicy(
-    val maxRetries: Int = 3,
+    val maxRetries: Int = DEFAULT_RETRIES,
     private val baseMs: Long = 1_000,
     private val maxBackoffMs: Long = 8_000,
     private val retryAfterCapMs: Long = 30_000,
@@ -42,6 +42,7 @@ class RetryPolicy(
     }
 
     companion object {
+        internal const val DEFAULT_RETRIES = 3
         private const val MIN_RETRY_AFTER_MS = 1_000L
 
         /** 不重试:出错就交出(轻量模型出错时这一步直接改问主模型)。 */

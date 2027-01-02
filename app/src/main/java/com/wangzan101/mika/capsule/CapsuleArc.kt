@@ -296,6 +296,7 @@ internal fun launchIcon(entry: LaunchEntry): ImageVector = when (entry) {
     LaunchEntry.VoiceCall -> MikaIcons.Wave
     LaunchEntry.Teach -> MikaIcons.Hand
     LaunchEntry.OpenMika -> MikaIcons.External
+    LaunchEntry.Settings -> MikaIcons.Gear
     LaunchEntry.Saved -> MikaIcons.Bookmark
     LaunchEntry.MiniApp -> MikaIcons.Apps
 }

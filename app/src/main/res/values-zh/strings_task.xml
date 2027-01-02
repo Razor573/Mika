@@ -79,4 +79,5 @@
     <string name="task_video_queued">视频任务排队中</string>
     <string name="task_video_running">正在生成视频…</string>
     <string name="skill_learned_trial">Mika 学会了一项技能，先试用：%1$s</string>
+    <string name="task_todo_blocked">受阻</string>
 </resources>

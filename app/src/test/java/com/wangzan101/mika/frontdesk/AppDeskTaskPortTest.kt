@@ -359,7 +359,11 @@ class AppDeskTaskPortTest {
         assertNull(rig.port.state("stranger"))
         rig.store.append("c1", Turn("查天气", "晴", "succeeded"))
         rig.store.setDeskParent("c1", "p")
-        assertEquals(TaskState.Succeeded("晴"), rig.port.state("c1")!!.value)
+        // 旧轮次没有核验字段，恢复时不应补上「已核验」。
+        assertEquals(TaskState.Succeeded("晴", reviewed = false), rig.port.state("c1")!!.value)
+        rig.store.append("check", Turn("票价", "73", "unverified", note = "待定", unconfirmed = listOf("73")))
+        rig.store.setDeskParent("check", "p")
+        assertEquals(TaskState.Succeeded("73", false, "待定", unconfirmed = listOf("73")), rig.port.state("check")!!.value)
         rig.store.append("c2", Turn("订票", "", "cancelled"))
         rig.store.setDeskParent("c2", "p")
         assertEquals(TaskState.Cancelled, rig.port.state("c2")!!.value)

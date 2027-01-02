@@ -13,6 +13,8 @@ import com.wangzan101.mika.core.tool.fail
 import com.wangzan101.mika.core.tool.int
 import com.wangzan101.mika.core.tool.ok
 import com.wangzan101.mika.core.tool.str
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
@@ -27,8 +29,7 @@ import java.util.Locale
  * - validation on every write;
  * - secret protection (keys/tokens never returned, echoed, or logged);
  * - explicit interactive confirmation for destructive or costly changes;
- * - read-only & guardrail restrictions (cannot unpause Mika, cannot disable safety confirmations,
- *   cannot touch applicationId, release signing, or update source).
+ * - read-only & guardrail restrictions (cannot disable safety confirmations or modify immutable metadata).
  */
 interface SelfConfig {
     /** Distinct category names available in the registry. */
@@ -154,13 +155,14 @@ internal object SettingsList : AgentTool {
     override val risk = Risk.Read
     override val concurrency = Concurrency.ParallelSafe
 
-    override fun available(ctx: ToolContext) = ctx.config.selfConfig != null
+    override fun available(ctx: ToolContext) =
+        ctx.config.selfConfig != null && ctx.config.selfConfig !is WriteOnlySelfConfig
 
     override val def = ToolDef(
         SETTINGS_LIST,
         Prompts.tool(SETTINGS_LIST),
         mapOf(
-            "category" to str("Optional category filter (e.g. models, credentials, mcp, schedules, phone, pause, appearance, language, capsule, voice, calls, channels, proactive, memory, personas, search, network, sandbox, plugins, updates, developer). Omit to list all."),
+            "category" to str("Optional category filter (e.g. models, credentials, mcp, schedules, phone, access, appearance, language, capsule, voice, calls, channels, proactive, memory, personas, search, network, sandbox, plugins, updates, developer). Omit to list all."),
         ),
         emptyList(),
     )
@@ -188,7 +190,8 @@ internal object SettingsSearch : AgentTool {
     override val risk = Risk.Read
     override val concurrency = Concurrency.ParallelSafe
 
-    override fun available(ctx: ToolContext) = ctx.config.selfConfig != null
+    override fun available(ctx: ToolContext) =
+        ctx.config.selfConfig != null && ctx.config.selfConfig !is WriteOnlySelfConfig
 
     override val def = ToolDef(
         SETTINGS_SEARCH,
@@ -221,7 +224,8 @@ internal object SettingsGet : AgentTool {
     override val risk = Risk.Read
     override val concurrency = Concurrency.ParallelSafe
 
-    override fun available(ctx: ToolContext) = ctx.config.selfConfig != null
+    override fun available(ctx: ToolContext) =
+        ctx.config.selfConfig != null && ctx.config.selfConfig !is WriteOnlySelfConfig
 
     override val def = ToolDef(
         SETTINGS_GET,
@@ -254,7 +258,7 @@ internal object SettingsSet : AgentTool {
     /** Does not touch device screen; modifies Mika's own configuration. */
     override val offScreen = true
 
-    override fun available(ctx: ToolContext) = ctx.config.selfConfig != null
+    override fun available(ctx: ToolContext) = ctx.config.selfConfig != null && ctx.config.selfConfig !is ReadOnlySelfConfig
 
     override val def = ToolDef(
         SETTINGS_SET,
@@ -272,6 +276,7 @@ internal object SettingsSet : AgentTool {
         val value = a.str("value", min = 0)
             ?: return fail("missing_value", "Give the new value.")
         val cfg = port(ctx)
+        val source = auditSource(ctx)
         val canonicalId = cfg.get(id)?.definition?.id ?: id
         if (ctx.fixTracker.fixCount(canonicalId) >= ctx.fixTracker.maxFixAttempts) {
             return fail(
@@ -281,8 +286,13 @@ internal object SettingsSet : AgentTool {
             )
         }
 
-        val source = auditSource(ctx)
-        return when (val first = cfg.apply(id, value, confirmed = false, source = source)) {
+        // Main-model verification waits for a network probe inside the synchronous registry.
+        // Interrupt that wait if the task is cancelled, before the registry commits the switch.
+        fun applySetting() = cfg.apply(id, value, confirmed = false, source = source)
+        val first = if (canonicalId == "model.main") {
+            runInterruptible(Dispatchers.IO) { applySetting() }
+        } else applySetting()
+        return when (first) {
             is SettingWriteOutcome.Applied -> {
                 val attempt = ctx.fixTracker.recordFixAttempt(canonicalId, value) as AttemptDecision.Allowed
                 appliedExecution(first, attempt)
@@ -310,7 +320,7 @@ internal object SettingsSet : AgentTool {
                     appendLine("Current: ${first.currentDisplay}")
                     append("New: ${first.proposedDisplay}")
                 }
-                val reply = ask.awaitAnswer(prompt, listOf(OPTION_CONFIRM, OPTION_CANCEL))
+                val reply = ask.awaitOwnerAnswer(prompt, listOf(OPTION_CONFIRM, OPTION_CANCEL))
                 if (!isConfirmedReply(reply)) {
                     cfg.recordConfirmationDenied(id, value, source = source)
                     return fail(
@@ -318,7 +328,7 @@ internal object SettingsSet : AgentTool {
                         "User did not confirm changing '${first.name}' (${first.id}). No setting was modified.",
                     )
                 }
-                when (val second = cfg.apply(id, value, confirmed = true, source = source)) {
+                when (val second = first.confirm()) {
                     is SettingWriteOutcome.Applied -> {
                         val attempt = ctx.fixTracker.recordFixAttempt(canonicalId, value) as AttemptDecision.Allowed
                         appliedExecution(second, attempt)

@@ -227,6 +227,10 @@
     <string name="config_audit_denied">已取消</string>
     <string name="config_audit_blocked">已攔截</string>
     <string name="config_audit_rejected">無效</string>
+    <string name="settings_tools_access">工具與權限</string>
+    <string name="settings_connections_access">連線與存取</string>
+    <string name="settings_personalization">個人化</string>
+    <string name="settings_data_maintenance">資料與維護</string>
     <string name="local_models_title">本機模型</string>
     <string name="local_models_folder_title">共用模型資料夾</string>
     <string name="local_models_folder_pick">選擇</string>

@@ -10,6 +10,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DeskEventTest {
+    @Test fun reportSeparatesUnverifiedFromUnreviewed() {
+        val end = TaskState.Succeeded("Answer", verified = false, note = "offline", unconfirmed = listOf("09:25"))
+        val report = classify(running("search"), end) as DeskEvent.Succeeded
+        assertEquals(false, report.verified)
+        assertEquals(end.note, report.note)
+        assertEquals(end.unconfirmed, report.unconfirmed)
+        val ordinary = classify(running("chat"), TaskState.Succeeded("Hi", verified = false, reviewed = false))
+        assertEquals(null, (ordinary as DeskEvent.Succeeded).verified)
+    }
+
     private fun running(narration: String?) = TaskState.Running(step = 1, note = "tap", narration = narration)
 
     private fun classify(previous: TaskState?, next: TaskState) = DeskEvents.classify("t1", previous, next)

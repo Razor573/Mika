@@ -31,7 +31,7 @@ internal class ScreenActions(private val screen: AndroidScreen) {
         if (!screen.hasDisplay) return@withContext AndroidScreen.NO_APP_OPEN
         val (node, relocatedTo) = screen.resolve(ref, snapshotId) ?: return@withContext ActionResult.Failed("ref_expired")
         val target = screen.ancestorOrSelf(node) { screen.isClickableTarget(it) }
-        val rect = Rect().also(node::getBoundsInScreen)
+        val rect = screen.visibleBox(node) ?: return@withContext ActionResult.Failed("ref_expired")
         // 落点附近的画面也看一眼:勾上个复选框这种小变化,整屏的粗格子看不出来
         val clear = screen.clearOfKeyboard(rect)
         val spot = (clear ?: rect).let { it.centerX() to it.centerY() }
@@ -59,21 +59,22 @@ internal class ScreenActions(private val screen: AndroidScreen) {
     suspend fun doubleTapRef(ref: String, snapshotId: String): ActionResult = withContext(Dispatchers.IO) {
         if (!screen.hasDisplay) return@withContext AndroidScreen.NO_APP_OPEN
         val target = screen.resolve(ref, snapshotId) ?: return@withContext ActionResult.Failed("ref_expired")
-        val rect = screen.clearOfKeyboard(Rect().also(target.first::getBoundsInScreen)) ?: return@withContext COVERED
+        val box = screen.visibleBox(target.first) ?: return@withContext ActionResult.Failed("ref_expired")
+        val rect = screen.clearOfKeyboard(box) ?: return@withContext COVERED
         screen.verified(relocatedTo = target.second) { doubleTapAt(screen.pacing.within(rect.left, rect.top, rect.right, rect.bottom)) }
     }
 
     suspend fun doubleTapXY(x: Int, y: Int): ActionResult = withContext(Dispatchers.IO) {
         if (!screen.hasDisplay) return@withContext AndroidScreen.NO_APP_OPEN
         if (screen.underKeyboard(x, y)) return@withContext COVERED
-        screen.verified { doubleTapAt(screen.pacing.near(x, y)) }
+        screen.verified { doubleTapAt(screen.nearOnScreen(x, y)) }
     }
 
     /** 长按编号:有控件自己的长按动作就发,没有就在控件中心原地按住 [holdMs]。 */
     suspend fun longPressRef(ref: String, snapshotId: String, holdMs: Long): ActionResult = withContext(Dispatchers.IO) {
         if (!screen.hasDisplay) return@withContext AndroidScreen.NO_APP_OPEN
         val (node, relocatedTo) = screen.resolve(ref, snapshotId) ?: return@withContext ActionResult.Failed("ref_expired")
-        val rect = Rect().also(node::getBoundsInScreen)
+        val rect = screen.visibleBox(node) ?: return@withContext ActionResult.Failed("ref_expired")
         val clear = screen.clearOfKeyboard(rect)
         val at = clear?.let { screen.pacing.within(it.left, it.top, it.right, it.bottom) }
         val spot = (clear ?: rect).let { it.centerX() to it.centerY() }
@@ -94,7 +95,7 @@ internal class ScreenActions(private val screen: AndroidScreen) {
     suspend fun longPressXY(x: Int, y: Int, holdMs: Long): ActionResult = withContext(Dispatchers.IO) {
         if (!screen.hasDisplay) return@withContext AndroidScreen.NO_APP_OPEN
         if (screen.underKeyboard(x, y)) return@withContext COVERED
-        screen.verified(spot = x to y) { screen.holdAt(screen.pacing.near(x, y), holdMs) }
+        screen.verified(spot = x to y) { screen.holdAt(screen.nearOnScreen(x, y), holdMs) }
     }
 
     // 双击只能是一次手势里的两笔:分两次下发,中间的回调延迟可能超过系统认双击的时限

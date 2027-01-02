@@ -45,10 +45,17 @@ class InstallDeviceTest {
         }
         // 联网关着时 apk 会在标准错误抱怨读不到软件源缓存,只看标准输出
         // 解包器不带扩展属性(设计如此),所以只差扩展属性的条目(代码 x)不算;内容、权限、属主有差仍然算
-        sh("apk audit --system 2>/dev/null").let { r ->
+        // build-runtime.py 有意去掉正在使用的 Python 的 PEP 668 标记,安装时它是唯一预期缺少的包文件。
+        val stdlib = sh("""python3 -c 'import sysconfig; print(sysconfig.get_path("stdlib"))'""")
+        assertEquals(stdlib.output, 0, stdlib.exitCode)
+        val marker = stdlib.output.trim().removePrefix("/") + "/EXTERNALLY-MANAGED"
+        // 先去掉大量 x 行,避免完整性错误被输出上限截掉。pipefail 保留 apk 自己的退出码。
+        sh("set -o pipefail; apk audit --system 2>/dev/null | sed '/^x /d'").let { r ->
             assertEquals(r.output, 0, r.exitCode)
-            val drift = r.output.lines().map(String::trim).filter { it.isNotEmpty() && !it.startsWith("x ") }
-            assertEquals(r.output, emptyList<String>(), drift)
+            assertEquals(0L, r.droppedBytes)
+            // /proc 绑定自安卓宿主(ProcRunner),无权读取的内核节点不属于软件包内容。
+            val drift = r.output.lineSequence().map(String::trim).filterNot { it.isEmpty() || it.startsWith("e proc/") }.toList()
+            assertEquals(listOf("X $marker"), drift)
         }
     }
 

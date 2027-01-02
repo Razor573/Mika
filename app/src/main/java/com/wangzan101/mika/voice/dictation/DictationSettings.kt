@@ -25,18 +25,17 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.io.File
 import java.util.Base64
 import java.util.Locale
 
 data class DictationConfig(
-    val enabled: Boolean = true,
+    val enabled: Boolean = false,
     val inputMode: String = INPUT_HOLD,
-    val cloudProvider: String = CLOUD_VERTEX,
+    val cloudProvider: String = CLOUD_GOOGLE,
     val cloudTimeoutMs: Long = DEFAULT_CLOUD_TIMEOUT_MS,
-    val cleanupProvider: String = CLEANUP_VERTEX,
+    val cleanupProvider: String = CLEANUP_GOOGLE,
     val autoDetectLanguage: Boolean = true,
-    val selectedLanguages: List<String> = DictationLanguages.parseLanguageList(DEFAULT_LANGUAGES),
+    val selectedLanguages: List<String> = emptyList(),
     val reviewBeforeSend: Boolean = true,
     val autoSend: Boolean = false,
     val storeHistory: Boolean = false,
@@ -47,31 +46,29 @@ data class DictationConfig(
 
     fun cleanupProviderEnum(): CleanupProvider =
         CleanupProvider.entries.firstOrNull { it.id.equals(cleanupProvider, ignoreCase = true) }
-            ?: CleanupProvider.Vertex
+            ?: CleanupProvider.Google
 
     companion object {
         const val INPUT_HOLD = "hold"
         const val INPUT_TAP = "tap"
-        const val CLOUD_VERTEX = "vertex"
+        const val CLOUD_GOOGLE = "google"
         const val CLOUD_GROQ = "groq"
-        const val CLEANUP_VERTEX = "vertex"
+        const val CLEANUP_GOOGLE = "google"
         const val CLEANUP_GROQ = "groq"
-        const val CLEANUP_LOCAL_GEMMA = "local_gemma"
         const val CLEANUP_OFF = "off"
         const val DEFAULT_CLOUD_TIMEOUT_MS = 8_000L
         const val MIN_CLOUD_TIMEOUT_MS = 2_000L
         const val MAX_CLOUD_TIMEOUT_MS = 30_000L
-        const val DEFAULT_LANGUAGES = "az,en,ru,es"
+        const val DEFAULT_LANGUAGES = ""
 
         val INPUT_MODES = listOf(INPUT_HOLD, INPUT_TAP)
-        val CLOUD_PROVIDERS = listOf(CLOUD_VERTEX, CLOUD_GROQ)
-        val CLEANUP_PROVIDERS = listOf(CLEANUP_VERTEX, CLEANUP_GROQ, CLEANUP_LOCAL_GEMMA, CLEANUP_OFF)
+        val CLOUD_PROVIDERS = listOf(CLOUD_GOOGLE, CLOUD_GROQ)
+        val CLEANUP_PROVIDERS = listOf(CLEANUP_GOOGLE, CLEANUP_GROQ, CLEANUP_OFF)
     }
 }
 
 class DictationSettings(
     private val prefs: SharedPreferences,
-    private val keyFile: File? = null,
     private val cipher: KeyCipher,
 ) {
     private val _state = MutableStateFlow(loadConfig())
@@ -213,8 +210,10 @@ class DictationSettings(
     }
 
     private fun loadConfig(): DictationConfig {
-        var cleanupProvider = prefs.getString(KEY_CLEANUP_PROVIDER, DictationConfig.CLEANUP_VERTEX)
-            ?.takeIf { it in DictationConfig.CLEANUP_PROVIDERS } ?: DictationConfig.CLEANUP_VERTEX
+        val rawCleanup = prefs.getString(KEY_CLEANUP_PROVIDER, DictationConfig.CLEANUP_GOOGLE)
+            ?.let { if (it.equals("vertex", ignoreCase = true)) DictationConfig.CLEANUP_GOOGLE else it }
+        var cleanupProvider = rawCleanup
+            ?.takeIf { it in DictationConfig.CLEANUP_PROVIDERS } ?: DictationConfig.CLEANUP_GOOGLE
         if (prefs.contains(KEY_CLEANUP_LEVEL)) {
             val legacyLevel = prefs.getString(KEY_CLEANUP_LEVEL, null)?.trim()?.lowercase(Locale.ROOT)
             val editor = prefs.edit().remove(KEY_CLEANUP_LEVEL)
@@ -225,24 +224,23 @@ class DictationSettings(
             editor.apply()
         }
         val storedLanguages = prefs.getString(KEY_LANGUAGES, null)
-        val selectedLanguages = if (storedLanguages == null) {
-            DictationLanguages.parseLanguageList(DictationConfig.DEFAULT_LANGUAGES)
+        val selectedLanguages = if (storedLanguages.isNullOrBlank()) {
+            emptyList()
         } else {
-            DictationLanguages.parseLanguageList(storedLanguages).ifEmpty {
-                if (storedLanguages.isBlank()) emptyList()
-                else DictationLanguages.parseLanguageList(DictationConfig.DEFAULT_LANGUAGES)
-            }
+            DictationLanguages.parseLanguageList(storedLanguages)
         }
+        val rawCloud = prefs.getString(KEY_CLOUD_PROVIDER, DictationConfig.CLOUD_GOOGLE)
+            ?.let { if (it.equals("vertex", ignoreCase = true)) DictationConfig.CLOUD_GOOGLE else it }
         val lightModeId = prefs.getString(KEY_LIGHT_PROVIDER_MODE, LightProviderMode.Auto.id)
             ?: LightProviderMode.Auto.id
         val lightMode = LightProviderMode.entries.firstOrNull { it.id.equals(lightModeId, ignoreCase = true) }
             ?: LightProviderMode.Auto
         return DictationConfig(
-            enabled = prefs.getBoolean(KEY_ENABLED, true),
+            enabled = prefs.getBoolean(KEY_ENABLED, false),
             inputMode = prefs.getString(KEY_INPUT_MODE, DictationConfig.INPUT_HOLD)
                 ?.takeIf { it in DictationConfig.INPUT_MODES } ?: DictationConfig.INPUT_HOLD,
-            cloudProvider = prefs.getString(KEY_CLOUD_PROVIDER, DictationConfig.CLOUD_VERTEX)
-                ?.takeIf { it in DictationConfig.CLOUD_PROVIDERS } ?: DictationConfig.CLOUD_VERTEX,
+            cloudProvider = rawCloud
+                ?.takeIf { it in DictationConfig.CLOUD_PROVIDERS } ?: DictationConfig.CLOUD_GOOGLE,
             cloudTimeoutMs = prefs.getLong(KEY_CLOUD_TIMEOUT_MS, DictationConfig.DEFAULT_CLOUD_TIMEOUT_MS)
                 .coerceIn(DictationConfig.MIN_CLOUD_TIMEOUT_MS, DictationConfig.MAX_CLOUD_TIMEOUT_MS),
             cleanupProvider = cleanupProvider,
@@ -289,10 +287,9 @@ class DictationSettings(
     }
 
     companion object {
-        private const val PREFS_NAME = "mika_dictation"
-        private const val KEY_ALIAS = "mika-dictation-groq-key"
+        const val PREFS_NAME = "mika_dictation"
+        const val KEY_ALIAS = "mika-dictation-groq-key"
         const val KEY_GROQ_API_KEY_ENC = "groq_api_key_enc"
-        private const val KEY_FILE_NAME = "dictation-groq-key.bin"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_INPUT_MODE = "input_mode"
         private const val KEY_CLOUD_PROVIDER = "cloud_provider"
@@ -316,7 +313,6 @@ class DictationSettings(
             val app = context.applicationContext
             instance ?: DictationSettings(
                 prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
-                keyFile = File(File(app.filesDir, "settings"), KEY_FILE_NAME),
                 cipher = KeystoreKeyCipher(KEY_ALIAS),
             ).also { instance = it }
         }

@@ -85,7 +85,7 @@ object Prerequisites {
          * 设置首页顶上提示的那一个:只挑要先处理才能用的问题。通知、焦点这类不挡任务的提醒是偏好,
          * 在各自那一行和页面里说,不占顶上。
          */
-        val headline: Problem? get() = problems.firstOrNull { !isWarning(it) }
+        val headline: Problem? get() = blockers.firstOrNull() ?: problems.firstOrNull(::phoneOnly)
     }
 
     private fun phoneOnly(p: Problem) = p is Problem.SystemTooOld || p is Problem.PhoneHelper || p is Problem.Accessibility

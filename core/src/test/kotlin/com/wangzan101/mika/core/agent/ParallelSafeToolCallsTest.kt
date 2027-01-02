@@ -2,7 +2,11 @@ package com.wangzan101.mika.core.agent
 
 import com.wangzan101.mika.core.assembly.toolDispatcher
 import com.wangzan101.mika.core.device.access.AppAccessDenied
+import com.wangzan101.mika.core.cap.web.FakeWebPort
 import com.wangzan101.mika.core.model.ModelReply
+import com.wangzan101.mika.core.search.WebFetch
+import com.wangzan101.mika.core.search.WebFetchResult
+import com.wangzan101.mika.core.search.WebPage
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.StopReason
 import com.wangzan101.mika.core.run.record.RunEvent
@@ -36,6 +40,52 @@ private fun parallelCall(id: String, query: String) = Part.ToolCall(id, "web_sea
 private fun Part.ToolResult.objectContent() = Json.parseToJsonElement(content).jsonObject
 
 class ParallelSafeToolCallsTest {
+    @Test fun independentFetchesShareOneRoundAndDoNotExpandTheBrowserOrChangeThePrefix() = runTest {
+        val port = FakeWebPort()
+        val fetcher = object : WebFetch {
+            override suspend fun fetch(url: String): WebFetchResult {
+                kotlinx.coroutines.delay(100)
+                return WebFetchResult.Success(WebPage(url, url, "page", "body of $url"))
+            }
+        }
+        val calls = (1..4).map { id -> Part.ToolCall("p$id", "web_fetch", """{"url":"https://example.com/$id"}""") }
+        val model = FakeModel(parallelReply(*calls.toTypedArray()), answerReply("done"))
+        val tools = toolDispatcher(FakeScreen(), web = port, webFetch = fetcher)
+        val initial = tools.offeredNow()
+        val hint = tools.promptSections(initial).single { "independent lookups" in it }
+        assertTrue("web_fetch" in hint && "web_read_page" !in hint)
+        val end = AgentLoop(model, tools, "BASE").run("read four pages")
+        assertTrue("$end", end is TaskState.Succeeded)
+        assertEquals(2, model.requests.size)
+        val results = model.requests[1].last().parts.filterIsInstance<Part.ToolResult>()
+        assertEquals(calls.map { it.id }, results.map { it.callId })
+        results.forEachIndexed { i, result ->
+            assertTrue("body of https://example.com/" + (i + 1) in result.content)
+        }
+        assertEquals(initial, tools.offeredNow())
+        assertTrue("web" !in tools.expanded)
+    }
+
+    @Test fun aLargeReadBatchIsBoundedAndKeepsEveryResultInOrder() = runTest {
+        var running = 0
+        var peak = 0
+        val search = ParallelSearch { query ->
+            peak = maxOf(peak, ++running)
+            kotlinx.coroutines.delay(100)
+            running--
+            WebSearchResult.Success(listOf(WebSearchHit(query, "https://example.com/$query", "text")))
+        }
+        val ids = (1..9).map { "q$it" }
+        val model = FakeModel(parallelReply(*ids.map { parallelCall(it, it) }.toTypedArray()), answerReply("done"))
+        val end = AgentLoop(model, toolDispatcher(FakeScreen(), webSearch = search), "BASE").run("search")
+        assertTrue("$end", end is TaskState.Succeeded)
+        assertEquals(4, peak)
+        val results = model.requests[1].last().parts.filterIsInstance<Part.ToolResult>()
+        assertEquals(ids, results.map { it.callId })
+        assertTrue(results.none { it.isError })
+        assertEquals(2, model.requests.size)
+    }
+
     @Test fun parallelReadsRunTogetherAndReturnInModelOrder() = runTest {
         val started = AtomicInteger()
         val bothStarted = CompletableDeferred<Unit>()

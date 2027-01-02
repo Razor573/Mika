@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">Deshacer limpieza</string>
+    <string name="dictation_section_title">Dictado</string>
+    <string name="dictation_languages_title">Idiomas de dictado</string>
+    <string name="dictation_auto_detect_title">Detectar idioma automáticamente</string>
+    <string name="dictation_auto_detect_subtitle">Nunca envía una sugerencia de idioma forzada al reconocimiento de voz.</string>
+    <string name="dictation_auto_detect_on">Detección automática activada</string>
+    <string name="dictation_auto_detect_off">Detección automática desactivada</string>
+    <string name="dictation_search_languages">Buscar idiomas</string>
+    <string name="dictation_no_matching_languages">No hay idiomas que coincidan.</string>
+    <string name="dictation_missing_offline_hint">Sin paquete de voz sin conexión instalado para: %1$s</string>
+    <string name="dictation_none_selected">Ninguno</string>
+    <string name="dictation_save">Guardar</string>
+    <string name="dictation_cloud">Dictado en la nube</string>
+    <string name="dictation_cloud_note">En modo automático, el audio y el texto pueden enviarse a Gemini, Groq o al servicio de voz del sistema.</string>
+</resources>

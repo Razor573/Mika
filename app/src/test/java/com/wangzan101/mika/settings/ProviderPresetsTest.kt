@@ -30,6 +30,11 @@ class ProviderPresetsTest {
 
     /** 自己跑的服务:地址可改、Key 可不填,名字仍用预设名;云端预设地址不给改、Key 必填。 */
     @Test fun selfHostedPresetsHaveEditableUrlAndOptionalKey() {
+        val local = AddForm.of(preset("llama.cpp"))
+        assertEquals("http://127.0.0.1:8080/v1", local.baseUrl)
+        assertTrue(local.urlEditable && !local.keyRequired && local.canTest)
+        assertEquals("llama.cpp", local.providerName)
+        assertEquals(preset("llama.cpp"), ProviderPresets.forBaseUrl(local.baseUrl))
         val ollama = AddForm.of(preset("Ollama")).copy(baseUrl = "http://192.168.1.20:11434/v1")
         assertTrue(ollama.urlEditable)
         assertFalse(ollama.keyRequired)

@@ -54,4 +54,10 @@
     <string name="chat_context_references">Memori, pengetahuan, dan keterampilan</string>
     <string name="chat_context_tools">Panggilan alat, hasil, dan gambar</string>
     <string name="chat_context_runtime">Status eksekusi dan pemberitahuan</string>
+    <string name="chat_context_estimate">Konteks terakhir ≈ %1$s</string>
+    <string name="chat_fold">Ringkas konteks chat</string>
+    <string name="chat_fold_hint">Dua percakapan terakhir tetap utuh. Pesan sebelumnya diringkas di perangkat tanpa mengubah riwayat chat.</string>
+    <string name="chat_fold_saved">Disimpan. Berlaku mulai permintaan berikutnya.</string>
+    <string name="chat_fold_unchanged">Belum ada lagi riwayat yang bisa diringkas.</string>
+    <string name="chat_fold_failed">Gagal menyimpan. Coba lagi.</string>
 </resources>

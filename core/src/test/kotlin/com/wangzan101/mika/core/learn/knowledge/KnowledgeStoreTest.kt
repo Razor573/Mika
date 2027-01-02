@@ -14,6 +14,19 @@ private fun entry(
 class KnowledgeStoreTest {
     private val bundled by lazy { KnowledgeStore.loadBundled() }
 
+    @Test fun whatsAppMessengerIsOneInstalledApp() = kotlinx.coroutines.runBlocking {
+        val phone = listOf("com.whatsapp" to "WhatsApp", "com.facebook.orca" to "Messenger")
+        suspend fun extraApps(text: String): List<String> {
+            val matched = KnowledgeStore(bundled).matchTask(text, installed = phone)
+            assertTrue(matched.any { "com.whatsapp" in it.packages })
+            return AppCandidates.resolve(text, phone, null,
+                covered = matched.flatMap { it.packages }.toSet(),
+                otherNames = matched.flatMap { listOf(it.display, it.name) + it.aliases }).map { it.pkg }
+        }
+        assertEquals(emptyList<String>(), extraApps("Open WhatsApp Messenger"))
+        assertEquals(listOf("com.facebook.orca"), extraApps("Open WhatsApp and Messenger"))
+    }
+
     @Test fun byPackageFindsWechat() {
         val e = KnowledgeStore(bundled).byPackage("com.tencent.mm")
         assertNotNull(e); assertEquals("微信", e!!.display)

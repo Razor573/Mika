@@ -92,6 +92,12 @@ internal fun CapsuleController.open(conversationId: String?) {
         .onFailure { MikaLog.w(TAG, "could not open Mika from capsule", it) }
 }
 
+internal fun CapsuleController.openCapsuleSettings() {
+    val intent = TaskService.openAppIntent(context)
+        .putExtra(com.wangzan101.mika.ui.MainActivity.EXTRA_CAPSULE_SETTINGS, true)
+    runCatching { context.startActivity(intent) }.onFailure { MikaLog.w(TAG, "could not open capsule settings", it) }
+}
+
 /** 打开 Mika 的「教 Mika」;[hint] 是带过去的目标(卡片输入框里没发出的字),没有时不带。 */
 internal fun CapsuleController.openTeach(hint: String? = null) {
     val intent = TaskService.openAppIntent(context).putExtra(com.wangzan101.mika.ui.MainActivity.EXTRA_OPEN_TEACH, true)

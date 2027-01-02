@@ -1,5 +1,6 @@
 package com.wangzan101.mika.files.ui
 
+import com.wangzan101.mika.chat.ProjectStore
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
@@ -41,6 +42,7 @@ class FileLibrarySelectTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val store = ConversationStore(File(context.cacheDir, "file-library-select-" + UUID.randomUUID()))
+    private val projects = ProjectStore(File(context.cacheDir, "file-library-projects-" + UUID.randomUUID()))
     private val added = mutableListOf<String>()
     private val batches = mutableListOf<Pair<String, List<LibraryFileHandle>>>()
     private val shares = mutableListOf<List<LibraryFileHandle>>()
@@ -62,7 +64,7 @@ class FileLibrarySelectTest {
     private fun vm() = ChatViewModel(
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
         MutableStateFlow(TaskState.Idle), MutableStateFlow(Takeover.Stage.None), actions, store,
-        sandboxReady = MutableStateFlow(true), io = Dispatchers.Main.immediate,
+        sandboxReady = MutableStateFlow(true), io = Dispatchers.Main.immediate, projectStore = projects,
     )
 
     private fun seed() {
@@ -129,6 +131,21 @@ class FileLibrarySelectTest {
         compose.onNodeWithTag("file-library-select-cancel").performClick()
         compose.onNodeWithTag("file-library-select-bar").assertDoesNotExist()
         compose.onNodeWithTag("file-library-select").assertExists()
+    }
+
+    @Test fun projectFilterOnlyShowsFilesFromTheSelectedProjectAndCanReset() {
+        val project = projects.create("出差").getOrThrow()
+        store.append("a", Turn(AttachmentLines.compose("look", listOf("/workspace/ticket.txt" to "1 B")), "", "succeeded"))
+        store.append("b", Turn(AttachmentLines.compose("look", listOf("/workspace/other.txt" to "1 B")), "", "succeeded"))
+        store.setProject("a", project.id)
+        show(fromDrawer = true)
+        compose.onNodeWithText("全部会话").performClick()
+        compose.onNodeWithText("项目 · 出差").performClick()
+        compose.onNodeWithText("ticket.txt").assertIsDisplayed()
+        compose.onNodeWithText("other.txt").assertDoesNotExist()
+        compose.onNodeWithText("出差").performClick()
+        compose.onNodeWithText("全部会话").performClick()
+        compose.onNodeWithText("other.txt").assertIsDisplayed()
     }
 
     @Test fun typeFilterLimitsVisibleRowsAndSelectAll() {

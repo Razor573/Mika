@@ -258,9 +258,20 @@ class DeskLine internal constructor(
     ) = object : ReplyContext {
         /** 新一步开始了、这一步还没说话:它一开口就换掉前面几步说的(一轮只留一句回话,见 [ReplyContext.nextRound])。 */
         private var fresh = false
+        private val dispatchTurn = DeskToolExecutor.DispatchTurn()
 
         override suspend fun nextRound() {
+            dispatchTurn.nextRound()
             fresh = reply.isNotEmpty()
+        }
+
+        override suspend fun retractRefusal(text: String) {
+            // 只派单没再开口时,别让「我不能操作」跟已开始的任务卡一起留在聊天记录里。
+            if (fresh && reply.toString() == text) {
+                reply.setLength(0)
+                fresh = false
+                sink.said("")
+            }
         }
 
         override suspend fun say(delta: String) {
@@ -274,7 +285,7 @@ class DeskLine internal constructor(
         }
 
         override suspend fun callTool(name: String, arguments: JsonObject): JsonObject {
-            val result = exec.execute(name, arguments, provenance)
+            val result = exec.execute(name, arguments, provenance, dispatchTurn)
             val status = result.string("status")
             val taskId = result.string("task_id")
             if (name == DeskTools.DISPATCH && taskId != null && (status == "started" || status == "queued")) {
@@ -289,9 +300,9 @@ class DeskLine internal constructor(
 
     /** 每一轮回话、汇报前:重读这条对话存下的轮次(别的入口写进来的也在),垫给这一轮新造的前台,记下其中用户说过的话。 */
     private suspend fun prepare(brain: DeskBrain) {
-        val prior = withContext(io) { runCatching { store.turns(conversationId) }.getOrDefault(emptyList()) }
+        val (prior, foldBefore) = withContext(io) { runCatching { store.deskHistory(conversationId) }.getOrDefault(emptyList<Turn>() to 0) }
         said.addAllAbsent(prior.map { UserWords.saidToDesk(it.userText) }.filter { it.isNotBlank() })
-        brain.seed(prior)
+        brain.seed(prior, foldBefore)
     }
 
     /** 和前台共用账本的工具执行器:[check] 是用户开口的一轮用的 [words],或汇报一轮用的 [DeskWords.None];各建一次。 */

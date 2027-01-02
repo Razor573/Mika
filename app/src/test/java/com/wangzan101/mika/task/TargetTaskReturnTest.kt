@@ -24,10 +24,13 @@ class TargetTaskReturnTest {
     private val moves = mutableListOf<Int>()
     private var lookups = 0
     private var launches = 0
+    private var user = 12
     private var disappearOnMove: Int? = null
     private var launchSucceeds = true
     private val shell = object : IMikaShell.Default() {
         override fun displayOfTask(taskId: Int) = tasks[taskId] ?: Display.INVALID_DISPLAY
+        override fun packageOfTask(taskId: Int) = "game.app"
+        override fun userOfTask(taskId: Int) = user
 
         override fun findTaskForPackage(packageName: String, userId: Int, displayId: Int): IntArray {
             lookups++
@@ -125,6 +128,53 @@ class TargetTaskReturnTest {
         assertEquals(listOf(10), moves)
         assertEquals(0, lookups)
         assertEquals(0, launches)
+    }
+
+    @Test fun handBackVerifiesTheDisplayAndRetriesAStalledMoveOnce() = runTest {
+        tasks[10] = Display.DEFAULT_DISPLAY
+        val restored = restoreTargetApp(target, shell, AGENT, fromMainOnly = true, moveBack = {
+            moves += it
+            if (moves.size == 2) tasks[it] = AGENT
+            true
+        }, relaunch = { error("must not relaunch") })
+        assertTrue(restored)
+        assertEquals(listOf(10, 10), moves)
+        assertEquals(AGENT, tasks[10])
+    }
+
+    @Test fun handBackDoesNotClaimSuccessWhenTheReplacementRemainsOnMain() = runTest {
+        tasks[20] = Display.DEFAULT_DISPLAY
+        val restored = restoreTargetApp(target, shell, AGENT, fromMainOnly = true, moveBack = {
+            moves += it
+            true
+        }, relaunch = { error("must not relaunch") })
+        assertFalse(restored)
+        assertEquals(listOf(20, 20), moves)
+        assertEquals(10, target.value?.taskId)
+    }
+
+    @Test fun handBackNeverRetriesOntoAnotherRunsDisplay() = runTest {
+        tasks[10] = Display.DEFAULT_DISPLAY
+        val restored = restoreTargetApp(target, shell, AGENT, fromMainOnly = true, moveBack = {
+            moves += it
+            tasks[it] = AGENT + 1
+            true
+        }, relaunch = { error("must not relaunch") })
+        assertFalse(restored)
+        assertEquals(listOf(10), moves)
+    }
+
+    @Test fun changedUserOrDifferentDisplayMustNotBePulledBack() = runTest {
+        tasks[10] = Display.DEFAULT_DISPLAY
+        suspend fun handBack() = restoreTargetApp(target, shell, AGENT, fromMainOnly = true, moveBack = {
+            moves += it
+            user = 99
+            false
+        }, relaunch = { error("must not relaunch") })
+        assertFalse(handBack())
+        tasks[10] = AGENT + 1
+        assertFalse(handBack())
+        assertEquals(listOf(10), moves)
     }
 
     private suspend fun continueAfterMove() {

@@ -10,6 +10,18 @@ import org.junit.Test
  * 只去掉依赖它的那几项,其余照旧。只有 SecurityException 才值得退回。
  */
 class DisplayFlagsTest {
+    @Test fun transientScreenOffFailureGetsOnlyOneRetryUntilWakeOrRelease() {
+        val attempts = FocusAttempts()
+        repeat(2) {
+            assertTrue(attempts.take())
+            assertTrue(attempts.canTry)
+            assertTrue(attempts.take())
+            assertFalse(attempts.canTry)
+            assertFalse(attempts.take())
+            attempts.reset()
+        }
+    }
+
     // DisplayManager.VIRTUAL_DISPLAY_FLAG_*
     private val public = 1 shl 0
     private val ownContentOnly = 1 shl 3

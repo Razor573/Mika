@@ -79,6 +79,16 @@ class AudioToolsTest {
         assertEquals("invalid_arguments", r.s("error"))
     }
 
+    /** 文件名不能用时先报错,不等语音合成、计费之后再丢掉。 */
+    @Test fun rejectsABadNameBeforeTheModel() = runTest {
+        for (bad in listOf("", "n".repeat(121))) {
+            val port = FakePort()
+            val r = dispatcher(port).execute(call("audio_generate", """{"text":"hello","name":"$bad"}"""), ActionPass()).content
+            assertEquals("invalid_arguments", r.s("error"))
+            assertEquals(0, port.requests.size)
+        }
+    }
+
     @Test fun saveIsOnlyOfferedWhenAllowedAndAsksByDefault() = runTest {
         assertFalse("audio_save" in dispatcher(save = false).definitions().map { it.name })
         val on = dispatcher(save = true, ask = true)

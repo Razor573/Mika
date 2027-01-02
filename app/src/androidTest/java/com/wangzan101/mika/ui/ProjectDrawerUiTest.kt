@@ -234,7 +234,7 @@ class ProjectDrawerUiTest {
         compose.onNode(hasTestTag("conversation-row") and hasText("成员聊天")).assertExists()
 
         // 长按项目头重命名为「端侧内核」
-        compose.onNode(hasTestTag("project-header") and hasText("客户端")).performTouchInput { longClick() }
+        compose.onNodeWithTag("project-actions").performClick()
         compose.onNodeWithTag("project-menu-rename").performClick()
         compose.onNodeWithTag("project-name-field").performTextReplacement("端侧内核")
         compose.onNodeWithTag("confirm-rename-project").performClick()

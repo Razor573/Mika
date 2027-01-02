@@ -55,4 +55,10 @@
     <string name="chat_context_references">Eslime, bilim we maharet</string>
     <string name="chat_context_tools">Qoral chaqirish, netije we resimler</string>
     <string name="chat_context_runtime">Ijra haliti we eskertishler</string>
+    <string name="chat_context_estimate">Aldinqi mezmun texminen %1$s</string>
+    <string name="chat_fold">Söhbet mezmunini pirislash</string>
+    <string name="chat_fold_hint">Axirqi ikki nöwetlik söhbet toluq saqlinidu، ilgirikiliri üskünide qisqartilidu. Söhbet xatirisi özgermeydu.</string>
+    <string name="chat_fold_saved">Saqlandi. Kéyinki teleptin bashlap küchke ige bolidu.</string>
+    <string name="chat_fold_unchanged">Hazirche pirisliğudek bashqa xatire yoq.</string>
+    <string name="chat_fold_failed">Saqliğili bolmidi. Qayta sinañ.</string>
 </resources>

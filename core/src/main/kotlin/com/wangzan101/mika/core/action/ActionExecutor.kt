@@ -31,6 +31,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
@@ -162,10 +164,11 @@ class ActionExecutor(
         // 不在屏上、工具声明要问的一步(拨号、重置清空):调用方问得到人就当场问,同意了按这次同意再判一次;
         // 问不到人(这次运行不能问、调用方不是模型单步)就不做,照被拦下记
         val declared = if (d is Decision.Required || d is Decision.Denied) tools.approvalRisk(call.name, args) else null
-        val ask = declared?.ask
+        // 屏幕上识别出的安装按钮由判定返回，不能复用打开商店的同意。
+        val ask = (d as? Decision.Required)?.ask ?: declared?.ask
         if (ask != null) {
             val hit = Irreversible(ask.action, ask.content)
-            val answer = (if (d is Decision.Required) followUp.approve(ask, declared.taskWide) else null)
+            val answer = (if (d is Decision.Required) followUp.approve(ask, declared?.taskWide == true) else null)
                 ?: return declined(call, args, origin, before, hit, ToolExecution(Refusals.unavailable()), followUp, "approval_unavailable")
             if (answer.content["ok"] != JsonPrimitive(true)) return declined(call, args, origin, before, hit, answer, followUp,
                 if (answer.content["error"] == JsonPrimitive("approval_unavailable")) "approval_unavailable" else "confirmation_declined")
@@ -284,17 +287,21 @@ class ActionExecutor(
         }
         data class ReadResult(val raw: ToolExecution?, val timer: StepTimer, val durationMs: Long, val denied: com.wangzan101.mika.core.device.access.AppAccessDenied?)
         suspend fun runReads() = coroutineScope {
+            // 服务商可能一次给出很多调用。排队不占工具超时,也不丢结果。
+            val slots = Semaphore(4)
             steps.mapIndexed { i, s ->
                 val exhausted = offScreen?.exhausted(s.call.name)
                 val timer = StepTimer()
                 async(timer) {
-                    val started = recorder.now()
-                    try {
-                        tools.interfaces.checkAppAccess(tools.declared(s.call.name))
-                        val raw = exhausted?.let { ToolExecution(it) } ?: timed(s) { reads[i].execute() }
-                        ReadResult(raw, timer, recorder.now() - started, null)
-                    } catch (e: com.wangzan101.mika.core.device.access.AppAccessDenied) {
-                        ReadResult(null, timer, recorder.now() - started, e)
+                    slots.withPermit {
+                        val started = recorder.now()
+                        try {
+                            tools.interfaces.checkAppAccess(tools.declared(s.call.name))
+                            val raw = exhausted?.let { ToolExecution(it) } ?: timed(s) { reads[i].execute() }
+                            ReadResult(raw, timer, recorder.now() - started, null)
+                        } catch (e: com.wangzan101.mika.core.device.access.AppAccessDenied) {
+                            ReadResult(null, timer, recorder.now() - started, e)
+                        }
                     }
                 }
             }.awaitAll()

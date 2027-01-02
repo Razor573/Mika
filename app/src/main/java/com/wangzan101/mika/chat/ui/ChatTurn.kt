@@ -341,12 +341,13 @@ private fun DraftText(text: String, generating: Boolean) {
 
 /** 结束后插话收成的弱化小字:右对齐、比正文淡一点点,紧跟用户消息下面,和主回答区分主从。 */
 @Composable
-internal fun SteerSupplement(text: String) {
-    Box(
+internal fun SteerSupplement(text: String, label: String? = null) {
+    Column(
         Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp),
-        contentAlignment = Alignment.CenterEnd,
+        horizontalAlignment = Alignment.End,
     ) {
         Text(text, Modifier.padding(horizontal = 4.dp), style = SupplementText, color = MikaTheme.colors.inkSoft)
+        if (label != null) Text(label, Modifier.padding(horizontal = 4.dp), style = MikaType.Hint, color = MikaTheme.colors.ink2)
     }
 }
 

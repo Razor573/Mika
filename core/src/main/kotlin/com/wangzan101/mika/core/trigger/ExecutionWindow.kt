@@ -2,7 +2,6 @@ package com.wangzan101.mika.core.trigger
 
 import kotlinx.serialization.Serializable
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -37,35 +36,39 @@ val DEEPSEEK_OFF_PEAK_WINDOWS = listOf(
 )
 const val DEEPSEEK_OFF_PEAK_ZONE = "UTC"
 
-private fun localMinuteAt(date: LocalDate, minute: Int, zone: ZoneId): Long {
-    val local = date.atStartOfDay().plusMinutes(minute.toLong())
-    // 跳时缺口里的边界取跳时瞬间。直接 atZone 会把缺口里的分钟平移到窗口外。
-    val transition = zone.rules.getTransition(local)
-    if (transition != null && transition.isGap) return transition.instant.toEpochMilli()
-    return local.atZone(zone).toInstant().toEpochMilli()
-}
-
 /** [atMs] 已在窗口内就原样返回，否则返回下一次开窗；开始日属于前一天时也计入跨午夜窗口。 */
 fun nextExecutionWindowAt(windows: List<ExecutionWindow>, zone: String, atMs: Long): Long {
     require(windows.isNotEmpty() && windows.all(::isValidExecutionWindow))
     val zoneId = ZoneId.of(zone)
-    val firstDate = Instant.ofEpochMilli(atMs).atZone(zoneId).toLocalDate().minusDays(1)
+    val rules = zoneId.rules
+    val localNow = Instant.ofEpochMilli(atMs).atZone(zoneId).toLocalDateTime()
+    val firstDate = localNow.toLocalDate().minusDays(1)
     var best: Long? = null
+    fun consider(instant: Instant) {
+        val candidate = instant.toEpochMilli()
+        if (candidate >= atMs && (best == null || candidate < best!!)) best = candidate
+    }
     // 从昨天算起，若下一个指定星期的窗口整个被跳过，还要覆盖再下一周。
     repeat(16) { offset ->
         val openingDate = firstDate.plusDays(offset.toLong())
         for (window in windows) {
             if (window.days.isNotEmpty() && openingDate.dayOfWeek.value !in window.days) continue
-            val opens = localMinuteAt(openingDate, window.startMinute, zoneId)
+            val opens = openingDate.atStartOfDay().plusMinutes(window.startMinute.toLong())
             val endDate = if (window.endMinute > window.startMinute) openingDate else openingDate.plusDays(1)
-            val closes = localMinuteAt(endDate, window.endMinute, zoneId)
-            if (opens >= closes) continue
-            val candidate = when {
-                atMs < opens -> opens
-                atMs < closes -> atMs
-                else -> null
+            val closes = endDate.atStartOfDay().plusMinutes(window.endMinute.toLong())
+            if (localNow >= opens && localNow < closes) return atMs
+
+            // 回拨时同一开窗钟点会出现两次，跳时缺口里则一次也没有。
+            val offsets = rules.getValidOffsets(opens)
+            for (offset in offsets) consider(opens.toInstant(offset))
+            if (offsets.isEmpty()) {
+                val gap = checkNotNull(rules.getTransition(opens))
+                if (gap.dateTimeAfter < closes) consider(gap.instant)
             }
-            if (candidate != null && (best == null || candidate < best!!)) best = candidate
+            // 窗口在第一次关窗后可能因回拨再次打开，即使起点本身没有重复。
+            val transition = rules.getTransition(closes)
+            if (transition != null && transition.isOverlap && transition.dateTimeAfter >= opens &&
+                transition.dateTimeAfter < closes) consider(transition.instant)
         }
     }
     return checkNotNull(best) { "execution window has no future opening" }

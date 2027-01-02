@@ -70,4 +70,7 @@
     <string name="voicecall_settings">Configurações da conversa por voz</string>
     <string name="voicecall_bar">Em chamada · voltar à chamada</string>
     <string name="voicecall_last_call">Última chamada · %1$s</string>
+    <string name="voicecall_camera_share">Compartilhar câmera traseira com o modelo</string>
+    <string name="voicecall_camera_stop">Parar de compartilhar câmera</string>
+    <string name="voicecall_camera_unavailable">Câmera indisponível. A chamada de voz continua.</string>
 </resources>

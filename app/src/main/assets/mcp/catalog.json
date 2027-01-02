@@ -1705,6 +1705,162 @@
    "endpoint": "https://apps.mcp.digitalocean.com/mcp"
   },
   {
+   "id": "google-drive",
+   "name": "Google Drive",
+   "summary": {
+    "en": "Read, write and search files",
+    "zh": "读写和搜索文件",
+    "zh-Hant": "讀寫和搜尋檔案",
+    "ar": "قراءة الملفات وكتابتها والبحث فيها",
+    "fa": "خواندن، نوشتن و جست‌وجوی فایل‌ها",
+    "ja": "ファイルの読み書きと検索",
+    "ko": "파일 읽기, 쓰기 및 검색",
+    "es": "Leer, escribir y buscar archivos",
+    "pt": "Ler, escrever e buscar arquivos",
+    "ru": "Чтение, запись и поиск файлов",
+    "id": "Membaca, menulis, dan mencari berkas",
+    "tr": "Dosyaları okuma, yazma ve arama",
+    "vi": "Đọc, ghi và tìm kiếm tệp",
+    "ug": "ھۆججەت ئوقۇش، يېزىش ۋە ئىزدەش",
+    "ug-Latn": "Höjjet oqush, yëzish we izdesh"
+   },
+   "category": "files",
+   "transport": "streamable-http",
+   "auth": "fields",
+   "officialSource": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+   "endpoint": "https://drivemcp.googleapis.com/mcp/v1",
+   "fields": [
+    {
+     "id": "token",
+     "label": {
+      "en": "Access token",
+      "zh": "访问令牌",
+      "zh-Hant": "存取權杖",
+      "ar": "رمز الوصول",
+      "fa": "نشانه دسترسی",
+      "ja": "アクセストークン",
+      "ko": "액세스 토큰",
+      "es": "Token de acceso",
+      "pt": "Token de acesso",
+      "ru": "Токен доступа",
+      "id": "Token akses",
+      "tr": "Erişim belirteci",
+      "vi": "Token truy cập",
+      "ug": "زىيارەت بەلگىسى (token)",
+      "ug-Latn": "Ziyaret belgisi (token)"
+     },
+     "secret": true,
+     "required": true,
+     "target": "bearer",
+     "name": ""
+    }
+   ]
+  },
+  {
+   "id": "google-docs",
+   "name": "Google Docs",
+   "summary": {
+    "en": "Notes, documents and wikis",
+    "zh": "笔记、文档与维基",
+    "zh-Hant": "筆記、文件與維基",
+    "ar": "الملاحظات والمستندات والويكي",
+    "fa": "یادداشت‌ها، اسناد و ویکی‌ها",
+    "ja": "ノート・文書・Wiki",
+    "ko": "메모, 문서 및 위키",
+    "es": "Notas, documentos y wikis",
+    "pt": "Notas, documentos e wikis",
+    "ru": "Заметки, документы и вики",
+    "id": "Catatan, dokumen, dan wiki",
+    "tr": "Notlar, belgeler ve wikiler",
+    "vi": "Ghi chú, tài liệu và wiki",
+    "ug": "خاتىرە، ھۆججەت ۋە ۋىكى",
+    "ug-Latn": "Xatire, höjjet we wiki"
+   },
+   "category": "docs",
+   "transport": "streamable-http",
+   "auth": "fields",
+   "officialSource": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+   "endpoint": "https://docsmcp.googleapis.com/mcp/v1",
+   "fields": [
+    {
+     "id": "token",
+     "label": {
+      "en": "Access token",
+      "zh": "访问令牌",
+      "zh-Hant": "存取權杖",
+      "ar": "رمز الوصول",
+      "fa": "نشانه دسترسی",
+      "ja": "アクセストークン",
+      "ko": "액세스 토큰",
+      "es": "Token de acceso",
+      "pt": "Token de acesso",
+      "ru": "Токен доступа",
+      "id": "Token akses",
+      "tr": "Erişim belirteci",
+      "vi": "Token truy cập",
+      "ug": "زىيارەت بەلگىسى (token)",
+      "ug-Latn": "Ziyaret belgisi (token)"
+     },
+     "secret": true,
+     "required": true,
+     "target": "bearer",
+     "name": ""
+    }
+   ]
+  },
+  {
+   "id": "gmail",
+   "name": "Gmail",
+   "summary": {
+    "en": "Send and read email",
+    "zh": "发送和阅读邮件",
+    "zh-Hant": "傳送和閱讀電子郵件",
+    "ar": "إرسال البريد الإلكتروني وقراءته",
+    "fa": "ارسال و خواندن ایمیل",
+    "ja": "メールの送受信",
+    "ko": "이메일 보내기 및 읽기",
+    "es": "Enviar y leer correo electrónico",
+    "pt": "Enviar e ler e-mail",
+    "ru": "Отправка и чтение электронной почты",
+    "id": "Mengirim dan membaca surel",
+    "tr": "E-posta gönderme ve okuma",
+    "vi": "Gửi và đọc thư điện tử",
+    "ug": "ئېلخەت ئەۋەتىش ۋە ئوقۇش",
+    "ug-Latn": "Ëlxet ewetish we oqush"
+   },
+   "category": "email",
+   "transport": "streamable-http",
+   "auth": "fields",
+   "officialSource": "https://developers.google.com/workspace/guides/configure-mcp-servers",
+   "endpoint": "https://gmailmcp.googleapis.com/mcp/v1",
+   "fields": [
+    {
+     "id": "token",
+     "label": {
+      "en": "Access token",
+      "zh": "访问令牌",
+      "zh-Hant": "存取權杖",
+      "ar": "رمز الوصول",
+      "fa": "نشانه دسترسی",
+      "ja": "アクセストークン",
+      "ko": "액세스 토큰",
+      "es": "Token de acceso",
+      "pt": "Token de acesso",
+      "ru": "Токен доступа",
+      "id": "Token akses",
+      "tr": "Erişim belirteci",
+      "vi": "Token truy cập",
+      "ug": "زىيارەت بەلگىسى (token)",
+      "ug-Latn": "Ziyaret belgisi (token)"
+     },
+     "secret": true,
+     "required": true,
+     "target": "bearer",
+     "name": ""
+    }
+   ]
+  },
+  {
    "id": "notion",
    "name": "Notion",
    "summary": {

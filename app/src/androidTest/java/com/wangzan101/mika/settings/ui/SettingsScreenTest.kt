@@ -91,7 +91,10 @@ class SettingsScreenTest {
         home()
         // 一切正常时顶上不放状态卡
         compose.onNodeWithTag("settings-status").assertDoesNotExist()
-        // 首页不写组名(「模型」只剩那一行本身),也没有自动归档和保存操作截图
+        // 保留单一模型入口；其余功能按用途分组。
+        for (label in listOf("工具与权限", "连接与访问", "个性化", "数据与维护")) {
+            compose.onAllNodesWithText(label).assertCountEquals(1)
+        }
         compose.onAllNodesWithText("模型").assertCountEquals(1)
         for (gone in listOf("能力", "远程", "偏好", "系统", "数据与隐私", "自动归档对话", "保存操作截图")) compose.onAllNodesWithText(gone).assertCountEquals(0)
         // 首页只显示模型、手机操作、权限和版本等常用状态;通知开没开在权限页
@@ -141,9 +144,8 @@ class SettingsScreenTest {
     fun homeRowsOpenTheirPages() {
         val opened = mutableListOf<String>()
         home(opened = opened)
-        // 首页:能力、远程、偏好、系统;定时任务、文件这些打开来做事的在侧栏
-        // 技能在「能力」末尾(MCP 服务器后面),记忆在「偏好」里人格下面;连接电脑在「远程」里接在消息渠道后面;通知在权限页,首页没有这一行
-        for (t in listOf("模型", "手机操作", "读取通知", "MCP 服务器", "技能", "消息渠道", "连接电脑", "悬浮胶囊", "语言与外观", "记忆", "高级", "关于 Mika")) {
+        // 文件与定时任务保留在侧栏，设置里的「让 AI 用 Mika」进入外部访问配置。
+        for (t in listOf("模型", "手机操作", "读取通知", "MCP 服务器", "技能", "消息渠道", "让 AI 用 Mika", "悬浮胶囊", "语言与外观", "记忆", "高级", "关于 Mika")) {
             homeRow(t).performClick()
         }
         assertEquals(listOf("models", "phone", "proactive", "mcp", "skills", "messaging", "computer", "capsule", "language", "memory", "advanced", "about"), opened)
@@ -199,8 +201,12 @@ class SettingsScreenTest {
 
     @Test
     fun noModelAndOldSystem() {
-        home(SystemStatus(30, BuiltinShellStatus.Running, AccessibilityState.EnabledNotRunning, notificationsAllowed = false), mainModel = null)
-        compose.onNodeWithText("手机操作不可用").assertIsDisplayed()
+        val clicked = mutableListOf<Problem>()
+        home(SystemStatus(30, BuiltinShellStatus.Running, AccessibilityState.EnabledNotRunning, notificationsAllowed = false),
+            mainModel = null, onProblem = { clicked += it })
+        compose.onNodeWithText("还没有能用的模型").assertIsDisplayed()
+        compose.onNodeWithText("添加").performClick()
+        assertEquals(listOf<Problem>(Problem.NoModel), clicked)
         compose.onNodeWithText("未设置").assertIsDisplayed()
         compose.onNodeWithText("不支持").assertIsDisplayed()
     }

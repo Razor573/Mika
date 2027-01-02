@@ -70,4 +70,7 @@
     <string name="voicecall_settings">音声チャットの設定</string>
     <string name="voicecall_bar">通話中 · 通話に戻る</string>
     <string name="voicecall_last_call">前回の通話 · %1$s</string>
+    <string name="voicecall_camera_share">通話モデルに背面カメラを共有</string>
+    <string name="voicecall_camera_stop">カメラの共有を停止</string>
+    <string name="voicecall_camera_unavailable">カメラを使用できません。音声通話を続けます。</string>
 </resources>

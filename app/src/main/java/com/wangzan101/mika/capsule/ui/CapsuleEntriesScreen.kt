@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * 设置 › 悬浮胶囊 › 点开胶囊后的入口:
- * 上面是「自动出现」的状态入口和隐藏(灰字,不能点);中间是固定四格,点一行从候选里换一个,按住把手拖动排序
+ * 上面是「自动出现」的状态入口和隐藏(灰字,不能点);中间是快捷入口,点一行从候选里换一个,按住把手拖动排序
  * (读屏下每行有「上移」「下移」);下面是「长按胶囊直接说话」。改了当场存下,胶囊那边跟着变。
  */
 @Composable
@@ -64,7 +64,7 @@ fun CapsuleEntriesScreen(onBack: () -> Unit) {
     val holdToTalk by remember(flags) { flags.capsuleHoldToTalkChanges() }.collectAsState(flags.capsuleHoldToTalk())
     // 没开语音时扇形里没有「说话」,删了的那格也不换成它(和扇形同一套,见 CapsuleLauncher.resolve)
     val speech by remember { (context.applicationContext as? MikaApp)?.speech?.choice ?: MutableStateFlow(SpeechChoice.Off) }.collectAsState()
-    // 钉在四格里的小应用的名字:有这样的格子时才在后台读一次登记;没读到(null)时那格用「小应用」兜底,不当成删了
+    // 钉在快捷入口里的小应用的名字:有这样的格子时才在后台读一次登记;没读到(null)时那格用「小应用」兜底,不当成删了
     val hasMiniApp = slots.any { it.entry == LaunchEntry.MiniApp }
     val miniApps by produceState<Map<String, String>?>(null, hasMiniApp) {
         value = if (!hasMiniApp) null else withContext(Dispatchers.IO) {
@@ -78,7 +78,7 @@ fun CapsuleEntriesScreen(onBack: () -> Unit) {
         ids = slots.map(CapsuleLauncher::key), scroll = scroll,
         onStart = {},
         onSave = { order ->
-            // 拖完的顺序换回四格;不是这四格的一种排法时 reorder 原样返回,不会存成重复或缺格
+            // 拖完的顺序换回快捷入口;不是这快捷入口的一种排法时 reorder 原样返回,不会存成重复或缺格
             flags.setCapsuleSlots(CapsuleLauncher.reorder(slots, order))
             true
         },
@@ -117,6 +117,13 @@ fun CapsuleEntriesScreen(onBack: () -> Unit) {
             }
         }
 
+        if (slots.size < CapsuleLauncher.MAX_SLOTS) {
+            GroupCard {
+                ListRow(MikaIcons.Plus, stringResource(R.string.add), first = true,
+                    onClick = { if (!reorder.busy) swapping = slots.size },
+                    modifier = Modifier.testTag("capsule-entry-add"))
+            }
+        }
         GroupCard(note = stringResource(R.string.capsule_entries_hold_to_talk_foot)) {
             ListRow(
                 MikaIcons.Mic, stringResource(R.string.capsule_entries_hold_to_talk), first = true,
@@ -130,12 +137,18 @@ fun CapsuleEntriesScreen(onBack: () -> Unit) {
 
     val index = swapping
     val current = index?.let(slots::getOrNull)
-    if (index != null && current != null) {
-        val title = stringResource(R.string.capsule_entries_swap, slotLabel(current, savedTask(current, saved), miniApps))
+    if (index != null && (current != null || index == slots.size && slots.size < CapsuleLauncher.MAX_SLOTS)) {
+        val title = if (current == null) stringResource(R.string.add)
+            else stringResource(R.string.capsule_entries_swap, slotLabel(current, savedTask(current, saved), miniApps))
         val actions = CapsuleLauncher.candidates(slots, saved).map { candidate ->
             SheetAction(slotLabel(candidate, savedTask(candidate, saved)), launchIcon(candidate.entry)) {
-                // 候选里没有已在四格里的,换上去总是四个不重复的(replace 另外再守一道)
-                flags.setCapsuleSlots(CapsuleLauncher.replace(slots, index, candidate))
+                flags.setCapsuleSlots(if (current == null) CapsuleLauncher.add(slots, candidate)
+                    else CapsuleLauncher.replace(slots, index, candidate))
+            }
+        }.toMutableList()
+        if (current != null && slots.size > 1) {
+            actions += SheetAction(stringResource(R.string.hide), MikaIcons.EyeOff) {
+                flags.setCapsuleSlots(CapsuleLauncher.remove(slots, index))
             }
         }
         ActionSheet(title, actions, onDismiss = { swapping = null })

@@ -45,8 +45,25 @@ internal fun LazyListScope.deskNeedRows(
  * 不再跳去别的页面。这件事的状态一时读不到时只给「停止这件事」。
  */
 @Composable
-internal fun DeskNeedCard(view: DeskTaskView, key: String, onAnswer: (String) -> Unit, onCancel: () -> Unit, vm: ChatViewModel) {
+internal fun DeskNeedCard(
+    view: DeskTaskView,
+    key: String,
+    onAnswer: (String) -> Unit,
+    onCancel: () -> Unit,
+    vm: ChatViewModel,
+    direct: Boolean = false,
+) {
     val need = view.need ?: return
+    val inline = LocalNeedInline.current
+    val actions = LocalQuestionActions.current
+    if (view.waitingUnlock) {
+        Box(Modifier.testTag(key)) {
+            NeedCard(if (inline) "" else stringResource(R.string.chat_wait_unlock), stringResource(R.string.chat_unlock_body)) {
+                if (!inline) CardButton(stringResource(R.string.desk_need_stop), onClick = onCancel)
+            }
+        }
+        return
+    }
     if (need.action != null) {
         val idle = remember { MutableStateFlow<TaskState>(TaskState.Idle) }
         val none = remember { MutableStateFlow(Takeover.Stage.None) }
@@ -54,7 +71,7 @@ internal fun DeskNeedCard(view: DeskTaskView, key: String, onAnswer: (String) ->
         val stage by remember(view.taskId) { vm.runStage(view.taskId) ?: none }.collectAsState()
         val status = ChatReduce.needStatus(state, vm.appLabel)
         if (status != null) {
-            val heading = when (status) {
+            val heading = if (inline) null else when (status) {
                 is ExchangeStatus.NeedsConfirmation -> null
                 is ExchangeStatus.NeedsTakeover -> stringResource(R.string.desk_need_takeover, view.title)
                 else -> stringResource(R.string.desk_need_handle, view.title)
@@ -72,15 +89,14 @@ internal fun DeskNeedCard(view: DeskTaskView, key: String, onAnswer: (String) ->
         else -> R.string.desk_need_handle
     }
     val foot = when {
-        asking && options.isNotEmpty() -> R.string.desk_need_choose_foot
-        asking -> R.string.desk_need_answer_foot
+        asking && actions == null -> R.string.desk_need_answer_foot
         need.action == ActionKind.Takeover -> R.string.desk_need_takeover_foot
         else -> null
     }
     val body = need.prompt ?: view.line.orEmpty()
     Box(Modifier.testTag(key)) {
         NeedCard(
-            stringResource(title, view.title), body,
+            if (inline && asking) "" else stringResource(title, view.title), body,
             footer = foot?.let { res ->
                 {
                     Text(
@@ -90,11 +106,24 @@ internal fun DeskNeedCard(view: DeskTaskView, key: String, onAnswer: (String) ->
                 }
             },
             options = if (asking && options.isNotEmpty()) ({
-                options.forEach { o -> MikaButton(o, { onAnswer(o) }, Modifier.fillMaxWidth(), kind = ButtonKind.Tonal, size = ButtonSize.Medium) }
+                options.forEach { option ->
+                    MikaButton(option, {
+                        if (actions == null || direct) onAnswer(option) else actions.answer(view, option)
+                    }, Modifier.fillMaxWidth(), kind = ButtonKind.Tonal, size = ButtonSize.Medium, maxLines = Int.MAX_VALUE)
+                }
             }) else null,
-            buttons = if (asking) null else ({
-                CardButton(stringResource(R.string.desk_need_stop), onClick = onCancel)
-            }),
+            buttons = {
+                if (asking && actions != null) {
+                    MikaButton(
+                        stringResource(R.string.desk_type_answer),
+                        { if (direct) actions.focus() else actions.select(view) },
+                        Modifier.fillMaxWidth().testTag("type-answer-${view.taskId}"),
+                        kind = if (options.isEmpty()) ButtonKind.Primary else ButtonKind.Text,
+                        size = ButtonSize.Medium, maxLines = Int.MAX_VALUE,
+                    )
+                }
+                if (!inline) CardButton(stringResource(R.string.desk_need_stop), onClick = onCancel)
+            },
         )
     }
 }

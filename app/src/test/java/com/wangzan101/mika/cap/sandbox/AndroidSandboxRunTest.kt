@@ -106,6 +106,28 @@ class AndroidSandboxRunTest {
         AndroidSandbox(dirs, { SandboxStatus.Ready(network) }, { emptyList() }).run("c1", listOf("/bin/sh", "-lc", "job"), null, 5_000) {}
     }
 
+    @Test fun diagnosticEchoOfTheProbeCommandDoesNotCountAsStartingAShell() {
+        val r = runWith("""
+            if [ -z "${'$'}PROOT_NO_SECCOMP" ]; then
+                echo "proot error: execve failed: ${'$'}last"
+                exit 1
+            fi
+            [ "${'$'}last" = job ] && { echo done; exit 0; }
+            exec /bin/sh -c "${'$'}last"
+        """.trimIndent())
+        assertEquals("done", r.output.trim())
+    }
+
+    @Test fun longLauncherDumpKeepsTheActualErrorAndExitCode() {
+        val error = "proot error: execve(\"/bin/sh\"): Function not implemented"
+        val failure = runCatching {
+            runWith("echo 'proot warning: /dev/pts'; echo '$error'; echo 'proot info: " + "x".repeat(800) + "'; exit 1")
+        }.exceptionOrNull() as SandboxError
+        assertEquals("sandbox_launcher_failed", failure.code)
+        assertTrue(failure.message, error in failure.message!!)
+        assertTrue(failure.message, "exit code 1" in failure.message!!)
+    }
+
     @Test fun bothAccelerationProbesUseTheCommandsNetworkSetting() {
         val launcher = """
             while [ "$#" -gt 0 ] && [ "$1" != --net ]; do shift; done

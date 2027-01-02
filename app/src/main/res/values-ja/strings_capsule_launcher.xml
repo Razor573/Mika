@@ -28,7 +28,7 @@
     <string name="capsule_entries_status_detail">タスクの実行中や完了直後に一番上に表示</string>
     <string name="capsule_entries_hide_detail">常に一番下</string>
     <string name="capsule_entries_auto_foot">この2つは Mika が状況に応じて表示します。入れ替えや削除はできません。</string>
-    <string name="capsule_entries_fixed">4つのショートカット</string>
+    <string name="capsule_entries_fixed">ショートカット (1–4)</string>
     <string name="capsule_entries_fixed_foot">行をタップすると別のショートカットに入れ替えます。ハンドルをドラッグして順序を変更します。</string>
     <string name="capsule_entries_swap">「%1$s」を入れ替え</string>
     <string name="capsule_entries_deleted">削除された保存したタスク</string>

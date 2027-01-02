@@ -70,4 +70,7 @@
     <string name="voicecall_settings">تنظیمات گفت‌وگوی صوتی</string>
     <string name="voicecall_bar">در تماس · بازگشت به تماس</string>
     <string name="voicecall_last_call">آخرین تماس · %1$s</string>
+    <string name="voicecall_camera_share">اشتراک دوربین پشت با مدل تماس</string>
+    <string name="voicecall_camera_stop">توقف اشتراک دوربین</string>
+    <string name="voicecall_camera_unavailable">دوربین در دسترس نیست. تماس صوتی ادامه دارد.</string>
 </resources>

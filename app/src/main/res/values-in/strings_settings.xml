@@ -227,6 +227,10 @@
     <string name="config_audit_denied">Dibatalkan</string>
     <string name="config_audit_blocked">Diblokir</string>
     <string name="config_audit_rejected">Tidak valid</string>
+    <string name="settings_tools_access">Alat dan izin</string>
+    <string name="settings_connections_access">Koneksi dan akses</string>
+    <string name="settings_personalization">Personalisasi</string>
+    <string name="settings_data_maintenance">Data dan pemeliharaan</string>
     <string name="local_models_title">Model lokal</string>
     <string name="local_models_folder_title">Folder model bersama</string>
     <string name="local_models_folder_pick">Pilih</string>

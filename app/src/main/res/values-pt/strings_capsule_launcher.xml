@@ -30,7 +30,7 @@
     <string name="capsule_entries_status_detail">No topo enquanto uma tarefa está em andamento ou acabou de terminar</string>
     <string name="capsule_entries_hide_detail">Sempre embaixo</string>
     <string name="capsule_entries_auto_foot">O Mika coloca estes dois por conta própria. Não podem ser trocados nem removidos.</string>
-    <string name="capsule_entries_fixed">Seus quatro atalhos</string>
+    <string name="capsule_entries_fixed">Atalhos (1–4)</string>
     <string name="capsule_entries_fixed_foot">Toque em uma linha para trocá-la por outro atalho. Arraste a alça para reordenar.</string>
     <string name="capsule_entries_swap">Trocar “%1$s” por</string>
     <string name="capsule_entries_deleted">Tarefa salva excluída</string>

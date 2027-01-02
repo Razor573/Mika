@@ -16,7 +16,6 @@ import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.core.agent.AgentLoop
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.agent.TaskState
-import com.wangzan101.mika.core.run.Attendance
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.run.RunSpec
 import com.wangzan101.mika.core.screen.uistate.ActionResult
@@ -36,6 +35,7 @@ import com.wangzan101.mika.core.screen.visual.FrameGrid
 import com.wangzan101.mika.core.self.EffectiveOriginAccess
 import com.wangzan101.mika.core.self.OriginAccessPolicy
 import com.wangzan101.mika.core.self.ReadOnlySelfConfig
+import com.wangzan101.mika.core.self.WriteOnlySelfConfig
 import com.wangzan101.mika.settings.OriginAccessStore
 import com.wangzan101.mika.channel.AndroidChannelOwnerPort
 import com.wangzan101.mika.core.run.ChildAgentRunner
@@ -265,38 +265,36 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     val selfPort = if (allowed.selfPort && !conditionCheck) {
         (service.application as? MikaApp)?.let { app -> com.wangzan101.mika.self.AndroidSelfPort(app, conversationId, key) }
     } else null
-    val deviceImports = if (allowed.deviceImports && !runSpec.readOnly) {
+    // 附件授权不能扩大主线对设备目录、子任务和只读任务的限制。
+    val allowDeviceFiles = originAccess.fileAccess && allowsDeviceFiles(runSpec)
+    val deviceImports = if (allowDeviceFiles) {
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
             resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
     } else null
-    val allowDeviceFiles = if (originAccess.origin != null) {
-        originAccess.fileAccess && allowed.deviceImports && !runSpec.readOnly
-    } else {
-        allowsDeviceFiles(runSpec)
-    }
     val folders = if (allowDeviceFiles && sandbox.status() !is SandboxStatus.Unsupported) {
         sandbox.folderFiles as? GrantedFolderFiles
     } else null
     // 相册里找到的文件复制进工作区:读媒体同一项权限,定时、渠道任务也能用
-    val mediaImports = deviceImports ?: if (!runSpec.readOnly) {
+    val mediaImports = deviceImports ?: if (!runSpec.readOnly && originAccess.fileAccess) {
         DeviceWorkspaceImports(SandboxDirs(service), sandbox::freeBytes, DeviceImportStore.get(service),
             resolveWorkspace = { workspaceKey }, conversationIdFor = { conversationId })
     } else null
-    val fullSelfConfig = if (originAccess.settingsWrite || originAccess.settingsRead || originAccess.diagnosticsRead) {
+    val fullSelfConfig = if (originAccess.settingsWrite || originAccess.settingsRead) {
         com.wangzan101.mika.settings.SelfConfigImpl.full(service, key)
     } else null
     val ownerSelfConfig = when {
-        originAccess.settingsWrite -> fullSelfConfig
+        originAccess.settingsWrite && originAccess.settingsRead -> fullSelfConfig
+        originAccess.settingsWrite -> fullSelfConfig?.let { WriteOnlySelfConfig(it) }
         originAccess.settingsRead -> fullSelfConfig?.let { ReadOnlySelfConfig(it) }
         else -> null
     }
     val ownerSelfDiag = if (originAccess.diagnosticsRead) {
-        fullSelfConfig?.let { com.wangzan101.mika.diag.SelfDiagImpl.full(service, it) }
+        com.wangzan101.mika.diag.SelfDiagImpl.full(service, ownerSelfConfig.takeIf { originAccess.settingsRead })
     } else null
     val tools = toolDispatcher(effectivePhone, model.capabilities.vision, catalog, recordFrames = true,
         vision = visionService,
-        phoneData = (service.application as MikaApp).phoneData.takeIf { !conditionCheck },
-        mediaImporter = mediaImports?.takeIf { !conditionCheck }?.let { imports ->
+        phoneData = (service.application as MikaApp).phoneData.takeIf { !conditionCheck && phoneAllowed },
+        mediaImporter = mediaImports?.takeIf { !conditionCheck && phoneAllowed }?.let { imports ->
             val phoneData = (service.application as MikaApp).phoneData
             com.wangzan101.mika.core.cap.phonedata.MediaImporter { id, workspace ->
                 val (uri, name) = phoneData.mediaSource(id)

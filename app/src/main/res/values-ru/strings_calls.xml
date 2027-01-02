@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">Ожидание речи…</string>
     <string name="calls_cancel_ai_answer">Отменить ответ ИИ</string>
     <string name="calls_notification_settings">Открыть настройки уведомлений</string>
-    <string name="calls_speaker_edit_note">Выбирайте клонированные голоса в разделе «Клонирование голоса». Оставьте поле пустым, чтобы вернуть голос по умолчанию.</string>
+    <string name="calls_speaker_edit_note">Введите ID клонированного голоса — его можно посмотреть в разделе «Клонирование голоса» консоли Volcengine. Оставьте поле пустым, чтобы вернуть голос по умолчанию.</string>
     <string name="calls_greeting_hint">Текст будет прочитан дословно. Оставьте поле пустым, чтобы собеседник заговорил первым.</string>
     <string name="calls_notification_handoff">ИИ вышел из звонка. Продолжите в системном приложении «Телефон».</string>
     <string name="calls_standby_checking">Проверка условий фонового ожидания звонков</string>

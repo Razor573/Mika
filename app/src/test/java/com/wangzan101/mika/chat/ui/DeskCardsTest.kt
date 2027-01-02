@@ -1,6 +1,8 @@
 package com.wangzan101.mika.chat.ui
 
 import com.wangzan101.mika.R
+import com.wangzan101.mika.core.frontdesk.ActionKind
+import com.wangzan101.mika.core.frontdesk.DeskNeed
 import com.wangzan101.mika.core.frontdesk.DeskStep
 import com.wangzan101.mika.core.frontdesk.DeskTaskPhase
 import com.wangzan101.mika.core.frontdesk.DeskTaskView
@@ -15,6 +17,18 @@ import org.junit.Test
 /** 前台派出的每件事挂在第一次派出它的那一轮下面一张卡片,行 key 跟着这份算(自动滚到末尾、跳到卡片都按它数)。 */
 class DeskCardsTest {
     @get:Rule val texts = ChineseTexts()
+
+    @Test fun onlyLiveInputQuestionsGetTheQuestionMenuAndOnlyRunningTasksTick() {
+        val waiting = view("a", DeskTaskPhase.NeedsYou).copy(need = DeskNeed("运单号？"), startedAt = 42L)
+        assertEquals(true, waiting.isPendingQuestion())
+        assertEquals(null, taskClockStart(waiting.state, waiting.startedAt))
+        assertEquals(42L, taskClockStart(DeskTaskPhase.Running, waiting.startedAt))
+        assertEquals(false, waiting.copy(state = DeskTaskPhase.Done).isPendingQuestion())
+        assertEquals(false, waiting.copy(need = null).isPendingQuestion())
+        for (action in ActionKind.entries) {
+            assertEquals(false, waiting.copy(need = DeskNeed("确认", action = action)).isPendingQuestion())
+        }
+    }
 
     private fun view(id: String, state: DeskTaskPhase = DeskTaskPhase.Running) = DeskTaskView(id, "任务 $id", state, null, null)
     private fun ask(goal: String, vararg tasks: String) = Exchange(goal, emptyList(), ExchangeStatus.Done("", null), live = false, deskReply = "好的", deskTasks = tasks.toList())

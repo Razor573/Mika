@@ -40,6 +40,8 @@ internal enum class ConversationSidecar(
     SETTINGS(".settings.json", move = AtomicFiles.Move.Atomic, fallback = AtomicFiles.Fallback.None),
     /** 用量。 */
     USAGE(".json.usage", move = AtomicFiles.Move.Atomic, fallback = AtomicFiles.Fallback.None),
+    /** 手动压缩的边界,没有消息正文。 */
+    DESK_FOLD(".json.desk_fold", move = AtomicFiles.Move.Atomic, fallback = AtomicFiles.Fallback.None),
     /** 语音通话记录。 */
     CALLS(".json.calls", move = AtomicFiles.Move.Atomic, fallback = AtomicFiles.Fallback.None),
     /** 持久代次：每删一次加一。 */

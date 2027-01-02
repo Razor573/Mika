@@ -446,6 +446,8 @@ class TaskRun(
 
     /** 回答提问;已经不在等(超时后才答、已答过)时调 [tooLate] 告诉用户这条回答没用上。 */
     fun answer(text: String, tooLate: () -> Unit) = runControl.answer(text, tooLate)
+    internal suspend fun answerQuestion(text: String, expected: TaskState.WaitingInput) = runControl.answerQuestion(text, expected)
+    fun answerRemote(text: String) = runControl.answerRemote(text)
 
     /** 渠道已经核对过提问编号；仍由同一个收件箱回答，避免绕过运行生命周期。 */
     suspend fun answerFromChannel(text: String, askId: String): Boolean = runControl.answerFromChannel(text, askId)
@@ -786,6 +788,17 @@ class TaskRun(
             if (conditionCheck && web == null) return TaskState.Failed(tr(R.string.fail_no_web), FailKind.Environment)
             lendPage(a, m, ph, web)
             val pr = assemblePrompt(a, priorTurns)
+            val originAccess = resolveOriginAccess(
+                pr.runSpec,
+                conditionCheck,
+                com.wangzan101.mika.settings.OriginAccessStore.get(service).policy(),
+            )
+            if (!originAccess.isOwner && !originAccess.normalTasks) {
+                originAccess.origin?.let { origin ->
+                    MikaLog.i("OriginAccess", "origin=${origin.id} denied=normal_tasks")
+                }
+                return TaskState.Failed("Normal tasks are disabled for this origin in Settings.", FailKind.Environment)
+            }
             val t = assembleTools(a, m, ph, mem, rec, pr, web)
             val agent = assembleAgent(a, m, ph, taskGate, mem, rec, pr, web, t, priorTurns)
             assembleTakeover(a, agent, ph, t)

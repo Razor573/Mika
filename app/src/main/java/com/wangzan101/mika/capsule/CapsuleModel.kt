@@ -312,7 +312,7 @@ class CapsuleModel(private val reasonLabel: (String) -> String? = { null }) {
 
     /**
      * 卡片从中挑一件的几件事(上一次 [update] 的输入,见 [CapsuleCards.of]):进行中的按要紧程度排(同样要紧的先开始的在前),
-     * 后面是还没消失的已结束的(最近结束的在前)。在跑、等条件时带开始的时刻;等接管的带排在它前后的件数。
+     * 后面是还没消失的已结束的(最近结束的在前)。仅在跑时带开始的时刻;等接管的带排在它前后的件数。
      */
     fun cardRuns(): List<CardRun> {
         val active = lastRuns.filter { it.state != TaskState.Idle && !it.state.ended() }
@@ -321,7 +321,7 @@ class CapsuleModel(private val reasonLabel: (String) -> String? = { null }) {
         val activeKeys = active.map { it.first.key }.toSet()
         return active.map { (r, line) ->
             val (ahead, behind) = spot(r) ?: (0 to 0)
-            val timed = line.kind == CapsuleKind.Running || line.kind == CapsuleKind.Held
+            val timed = line.kind == CapsuleKind.Running
             CardRun(r, line.kind, line.text, startedAt = if (timed) firstSeen[r.key] else null, ahead = ahead, behind = behind)
         } + ended.values.filter { it.run.key !in activeKeys }.sortedByDescending { it.at }.map { e ->
             val (kind, text) = endedLine(e.run.state)
@@ -411,7 +411,8 @@ class CapsuleModel(private val reasonLabel: (String) -> String? = { null }) {
         }
         is TaskState.WaitingConfirmation -> Line(CapsuleKind.NeedConfirm, tr(R.string.capsule_needs_ok, ConfirmationCopy.actionLabel(s.request.action)))
         is TaskState.WaitingInput -> Line(CapsuleKind.NeedAnswer, tr(R.string.capsule_asks, oneLine(s.prompt)))
-        is TaskState.Held -> if (s.reason.needsYou) Line(CapsuleKind.NeedStep, tr(R.string.capsule_needs_you, oneLine(s.reason.why).ifEmpty { tr(R.string.capsule_handle_it) }))
+        is TaskState.Held -> if (s.reason.waitingUnlock) Line(CapsuleKind.Held, tr(R.string.chat_wait_unlock))
+        else if (s.reason.needsYou) Line(CapsuleKind.NeedStep, tr(R.string.capsule_needs_you, oneLine(s.reason.why).ifEmpty { tr(R.string.capsule_handle_it) }))
         else Line(CapsuleKind.Held, oneLine(s.reason.why).let { if (it.isEmpty()) tr(R.string.capsule_hold) else tr(R.string.capsule_hold_why, it) })
         is TaskState.Running -> Line(CapsuleKind.Running, runningText(s))
         else -> Line(CapsuleKind.Running, THINKING)

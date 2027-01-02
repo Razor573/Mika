@@ -238,8 +238,14 @@ internal suspend fun TaskRun.connectPhone(a: RunAssembly, appAccess: com.wangzan
     // 挪回虚拟屏后等窗口出现,Agent 接下来读屏才读得到
     internal suspend fun TaskRun.moveTask(taskId: Int, to: Int): Boolean {
         val p = phone ?: return false
+        val startedAt = System.nanoTime()
         val moved = withContext(Dispatchers.IO) { shellCall("moveTask", false) { p.shell.moveTask(taskId, to) } }
-        if (moved && to == p.display.current?.displayId) p.screen.awaitContent()
+        if (moved && to == p.display.current?.displayId) {
+            // 交还后旧窗口或旧帧可能还在。树能读时仍可继续,但截图必须来自这次移动以后的帧。
+            p.screen.frameGuardSince = startedAt
+            p.screen.awaitContent()
+            p.screen.awaitFrameAfter(startedAt)
+        }
         return moved
     }
     // 挪回去的 App 原本就在虚拟屏上,屏一定已经建好;没有屏就没有可挪回的

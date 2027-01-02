@@ -20,7 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 并行工具调用的开关按每次请求带的工具定:带着作用在屏幕上的工具就保持每轮一个调用(主循环对屏幕动作只执行第一个),
+ * 并行工具调用的开关按每次请求带的工具定:展开屏幕操作就保持每轮一个调用(主循环对屏幕动作只执行第一个),
  * 只有只读、不碰屏幕的工具时才放开。
  */
 class ModelCallerParallelSwitchTest {
@@ -37,6 +37,27 @@ class ModelCallerParallelSwitchTest {
     private val history = listOf(Message(Role.User, listOf(Part.Text("你好")), Author.User))
     private val search = object : WebSearch {
         override suspend fun search(query: String, count: Int): WebSearchResult = WebSearchResult.Success(emptyList())
+    }
+
+    @Test fun noLookupInstructionsWithoutWebOrFileTools() {
+        val tools = toolDispatcher(FakeScreen())
+        assertTrue(tools.promptSections(tools.offeredNow()).none { "independent lookups" in it })
+    }
+
+    @Test fun collapsedScreenEntriesDoNotDisableIndependentLookups() = runTest {
+        val tools = toolDispatcher(FakeScreen(), webSearch = search)
+        val model = Recording()
+        val caller = ModelCaller(model, tools, null, RetryPolicy.NONE, {}, { 0 }).also { it.reset("") }
+        val initial = tools.offeredNow()
+        assertTrue(initial.any { it.name == "web_search" })
+        assertTrue(initial.any { tools.surfaceOf(it.name) != null })
+        val hint = tools.promptSections(initial).single { "independent lookups" in it }
+        assertTrue("web_search" in hint && "phone_launch_app" !in hint)
+        caller.ask(history, initial, step = 1)
+        tools.expand("phone")
+        assertTrue(tools.promptSections(tools.offeredNow()).none { "independent lookups" in it })
+        caller.ask(history, tools.offeredNow(), step = 2)
+        assertEquals(listOf(false, true), model.single)
     }
 
     @Test fun screenToolsInTheRequestKeepOneCallPerTurn() = runTest {

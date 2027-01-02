@@ -98,8 +98,7 @@ class SteerEditingDeviceTest {
     }
 
     @Test fun withdrawalRemovesOnlyThatMessageBeforeModelPickup() {
-        send("请核对今天的资料")
-        script.awaitCall()
+        startDirectTask()
         val runId = app.taskState.run(conversation)!!.key
         steer("撤回这条补充")
         steer("保留这条补充")
@@ -123,8 +122,7 @@ class SteerEditingDeviceTest {
     }
 
     @Test fun editRestoresTheQuoteAndProcessedMessagesHaveNoEditActions() {
-        send("请核对今天的资料")
-        script.awaitCall()
+        startDirectTask()
         val runId = app.taskState.run(conversation)!!.key
         compose.onNodeWithTag("message-u0").performTouchInput { longClick() }
         compose.onNodeWithTag("message-menu-quote").performClick()
@@ -174,15 +172,15 @@ class SteerEditingDeviceTest {
         assertTrue(script.awaitCall().messages.toString().contains("电脑追加的要求"))
     }
 
-    private fun send(text: String) {
-        compose.onNodeWithTag("composer-field").performTextInput(text)
-        compose.onNodeWithContentDescription("发送").assertIsEnabled().performClick()
+    private fun startDirectTask() {
+        TaskService.start(context, "请核对今天的资料", conversation)
+        script.awaitCall()
+        compose.waitUntil(5_000) { vm.ui.value.composer == com.wangzan101.mika.chat.ui.ComposerMode.Busy }
     }
 
     private fun steer(text: String) {
-        send(text)
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("follow-up-steer").fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithTag("follow-up-steer")[0].performClick()
+        compose.onNodeWithTag("composer-field").performTextInput(text)
+        compose.onNodeWithContentDescription("发送").assertIsEnabled().performClick()
     }
 
     private fun openSteer(id: String) {

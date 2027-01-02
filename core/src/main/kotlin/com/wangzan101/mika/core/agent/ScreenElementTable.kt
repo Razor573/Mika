@@ -32,8 +32,31 @@ internal object ScreenElementTable {
             }
             start = end
         }
-        val view = JsonObject(screen - "elements" + (KEY to JsonArray(tables)))
+        val fields = screen.toMutableMap()
+        fields.remove("elements")
+        (screen["tree"] as? JsonArray)?.let { fields["tree"] = compactTree(it, elements) }
+        fields[KEY] = JsonArray(tables)
+        val view = JsonObject(fields)
         val packed = (if (nested == null) view else JsonObject(result + ("screen" to view))).toString()
         return if (packed.length <= raw.length * 0.94 && TokenEstimate.of(packed) < TokenEstimate.of(raw)) packed else raw
+    }
+
+    /** 只去掉按唯一 ref 能从表里取回的相同角色。保留层级、路径和勾选等状态,差量仍能按原路径应用。 */
+    private fun compactTree(tree: JsonArray, elements: JsonArray): JsonArray {
+        val roles = elements.map { it.jsonObject }.groupBy { it["ref"] }
+            .mapValues { (_, rows) -> rows.singleOrNull()?.get("role") }
+        fun nodes(list: JsonArray): JsonArray = JsonArray(list.map { value ->
+            val node = value as? JsonObject ?: return@map value
+            val ref = node["ref"] as? JsonPrimitive
+            val role = node["role"] as? JsonPrimitive
+            val fields = if (ref?.isString == true && role?.isString == true && roles[ref] == role) node - "role" else node
+            val children = node["children"] as? JsonArray
+            JsonObject(if (children == null) fields else fields + ("children" to nodes(children)))
+        })
+        return JsonArray(tree.map { value ->
+            val window = value as? JsonObject ?: return@map value
+            val roots = window["nodes"] as? JsonArray ?: return@map value
+            JsonObject(window + ("nodes" to nodes(roots)))
+        })
     }
 }

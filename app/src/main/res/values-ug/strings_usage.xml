@@ -55,4 +55,10 @@
     <string name="chat_context_references">ئەسلىمە، بىلىم ۋە ماھارەت</string>
     <string name="chat_context_tools">قورال چاقىرىش، نەتىجە ۋە رەسىملەر</string>
     <string name="chat_context_runtime">ئىجرا ھالىتى ۋە ئەسكەرتىشلەر</string>
+    <string name="chat_context_estimate">ئالدىنقى مەزمۇن تەخمىنەن %1$s</string>
+    <string name="chat_fold">سۆھبەت مەزمۇنىنى پىرىسلاش</string>
+    <string name="chat_fold_hint">ئاخىرقى ئىككى نۆۋەتلىك سۆھبەت تولۇق ساقلىنىدۇ، ئىلگىرىكىلىرى ئۈسكۈنىدە قىسقارتىلىدۇ. سۆھبەت خاتىرىسى ئۆزگەرمەيدۇ.</string>
+    <string name="chat_fold_saved">ساقلاندى. كېيىنكى تەلەپتىن باشلاپ كۈچكە ئىگە بولىدۇ.</string>
+    <string name="chat_fold_unchanged">ھازىرچە پىرىسلىغۇدەك باشقا خاتىرە يوق.</string>
+    <string name="chat_fold_failed">ساقلىغىلى بولمىدى. قايتا سىناڭ.</string>
 </resources>

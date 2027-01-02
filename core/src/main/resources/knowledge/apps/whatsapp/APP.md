@@ -2,7 +2,7 @@
 name: whatsapp
 display: WhatsApp
 packages: ["com.whatsapp"]
-aliases: ["WhatsApp", "Whats App", "whatsapp", "WA"]
+aliases: ["WhatsApp", "WhatsApp Messenger", "Whats App", "whatsapp", "WA"]
 sites: ["whatsapp.com"]
 open: WhatsApp
 description: 聊天与群

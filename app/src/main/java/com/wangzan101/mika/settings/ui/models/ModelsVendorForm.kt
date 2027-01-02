@@ -56,7 +56,7 @@ internal class VendorFormActions(
 
 /**
  * 填 Key 页,添加服务商都走这一页。从目录点一家进来时 [presets] 是这家的几个地址(预设),再加「自定义地址」;
- * 本地模型是 Ollama、LM Studio 两个,自定义接口、Cloudflare 各一个(只有一个时不显示胶囊)。
+ * 本地模型是 Ollama、LM Studio、llama.cpp,自定义接口、Cloudflare 各一个(只有一个时不显示胶囊)。
  * 下面一句说这个地址的 Key 能用来做什么;一张卡片里是接口地址(自定义时先选接口类型,Cloudflare 填 Account ID)→ API Key → 账号备注;
  * 然后「测试并保存」。存好后同一页换成结果:拿到哪些模型、主模型设成谁。
  */

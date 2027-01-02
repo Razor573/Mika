@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 
+import com.wangzan101.mika.settings.Problem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.scrollBy
@@ -145,6 +146,7 @@ fun ChatScreen(
     openCallSettings: () -> Unit = {},
     /** 右上角 ⋯ 里的「Skydive 实时操控」;为 null 时不显示。 */
     onSkydive: (() -> Unit)? = null,
+    openModelSetup: () -> Unit = openSettings,
 ) {
     val recommendationStore = recommendations
         ?: (LocalContext.current.applicationContext as? MikaApp)?.recommendedTasks
@@ -210,7 +212,9 @@ fun ChatScreen(
         save = { model: ChatViewModel -> model.saveDraftTexts() },
         restore = { saved -> vm.also { it.restoreDraftTexts(saved) } },
     )) { vm }
-    val input = ui.input
+    val answers = remember(ui.conversationId) { QuestionDrafts() }
+    val target = answers.target
+    val input = target?.let(answers::text) ?: ui.input
     // 推荐任务可以直接填进空输入框;已有内容时先确认,不能因误触把草稿换掉。
     var pendingExample by rememberSaveable(ui.conversationId) { mutableStateOf<String?>(null) }
     var showUsage by rememberSaveable(ui.conversationId) { mutableStateOf(false) }
@@ -238,6 +242,22 @@ fun ChatScreen(
     var branchFileNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
     var voiceHolding by remember { mutableStateOf(false) }
     var editRequest by remember { mutableIntStateOf(0) }
+    val questions = ui.deskTasks.filter { it.isPendingQuestion() }
+    val questionActions = questionActions(vm, ui.conversationId, answers) { editRequest++ }
+    val stale = target != null && questions.none { it.questionKey == target.questionKey }
+    var switchQuestion by remember(ui.conversationId) { mutableStateOf(false) }
+    var stopAll by remember(ui.conversationId) { mutableStateOf(false) }
+    val active = ui.deskTasks.filter { it.inProgress }
+    val streams = ui.exchanges.count { it.deskReply != null && it.status == ExchangeStatus.Working }
+    val multiple = active.size + streams + (if (ui.composer == ComposerMode.Busy) 1 else 0) > 1
+    LaunchedEffect(questions, target) {
+        answers.prune(questions)
+        if (questions.isEmpty()) switchQuestion = false
+    }
+    LaunchedEffect(ui.editing, ui.quote, ui.attachments) {
+        if (ui.editing != null || ui.quote != null || ui.attachments.isNotEmpty()) answers.target = null
+    }
+    androidx.activity.compose.BackHandler(enabled = target != null) { answers.target = null }
     var composerHeight by rememberSaveable { mutableIntStateOf(0) }
     // 输入框有没有焦点:空对话的示例跟它同步进退(收键盘的动画不用等)
     var composerFocused by remember { mutableStateOf(false) }
@@ -302,7 +322,11 @@ fun ChatScreen(
             info.visibleItemsInfo.filter { it.offset + it.size > top && it.offset < bottom }.mapNotNullTo(HashSet()) { it.key as? String }
         }
     }
-    val deskHidden = ui.deskTasks.filter { it.inProgress && deskCardKey(it.taskId) !in visibleKeys && needCardKey(it.taskId) !in visibleKeys }
+    val deskHidden = when {
+        target != null -> emptyList()
+        active.size > 1 -> active
+        else -> active.filter { deskCardKey(it.taskId) !in visibleKeys && needCardKey(it.taskId) !in visibleKeys }
+    }
     val canScrollForward by remember { derivedStateOf { listState.canScrollForward } }
     val showScrollToBottom = ui.exchanges.isNotEmpty() && !followingTail && canScrollForward
     val scrollMarker = "${ui.conversationId}:${ui.exchanges.size}:${last?.steps?.size}:${last?.steers?.size}:${last?.status?.hashCode()}:${ui.blocked?.hashCode()}" +
@@ -392,6 +416,7 @@ fun ChatScreen(
     /** 长按了的那条消息;菜单开着(收起的动画放完才清掉)。 */
     var menu by remember(ui.conversationId) { mutableStateOf<MessageTarget?>(null) }
     var showAutoRead by remember(ui.conversationId) { mutableStateOf(false) }
+    var singleQuestionMenu by remember(ui.conversationId) { mutableStateOf<DeskTaskView?>(null) }
     val canSpeak by vm.canSpeak.collectAsState()
     val reading by vm.reading.collectAsState()
     var queueActions by remember(ui.conversationId) { mutableStateOf<com.wangzan101.mika.task.QueuedFollowUp?>(null) }
@@ -436,9 +461,10 @@ fun ChatScreen(
     }
     val menuOpen = menu != null
     /** 空对话:只有问候和推荐卡片,左右不套消息列表那圈留白,由卡片自己和输入栏对齐。 */
-    val emptyConversation = ui.exchanges.isEmpty() && ui.blocked == null && calls.isEmpty()
+    val emptyConversation = ui.exchanges.isEmpty() && ui.blocked == null && calls.isEmpty() && needs.isEmpty()
     PageBackground {
         CompositionLocalProvider(
+            LocalQuestionActions provides questionActions,
             LocalMessageMenu provides menuHost,
             LocalResendEditedTurn provides { idx -> if (vm.editableTurn("u$idx") != null) confirmResendTurn = idx },
         ) {
@@ -448,13 +474,13 @@ fun ChatScreen(
                 contentPadding = with(density) {
                     PaddingValues(
                         start = if (emptyConversation) 0.dp else 16.dp, end = if (emptyConversation) 0.dp else 16.dp,
-                                        top = topHeight.toDp() + 4.dp, bottom = composerHeight.toDp() + if (emptyConversation) 0.dp else 12.dp,
+                        top = topHeight.toDp() + 4.dp, bottom = composerHeight.toDp() + if (emptyConversation) 0.dp else 12.dp,
                     )
                 },
             ) {
                 if (emptyConversation) {
                     item("empty") {
-                        EmptyState(ui.conversationId, Modifier.fillParentMaxHeight(), reduceMotion = reduceMotion, fieldFocused = composerFocused, onSkydive = onSkydive, onPick = pickTask)
+                        EmptyState(ui.conversationId, Modifier.fillParentMaxHeight(), reduceMotion = reduceMotion, fieldFocused = composerFocused, projectName = currentProject?.name, onSkydive = onSkydive, onPick = pickTask)
                     }
                 }
                 ui.exchanges.forEachIndexed { i, ex ->
@@ -477,12 +503,16 @@ fun ChatScreen(
                 if (setupRow == -1) item("phone-setup") { PhoneSetupLine(openPhoneSetup) }
                 ui.blocked?.let { problems ->
                     item("blocked") {
+                        val needsModel = Problem.NoModel in problems
                         NeedCard(
                             stringResource(R.string.chat_cannot_start),
                             stringResource(R.string.chat_missing, problems.joinToString(stringResource(R.string.list_sep)) { StatusCopy.banner(it).title }),
                         ) {
+                            CardButton(stringResource(if (needsModel) R.string.model_setup_title else R.string.chat_go_settings), primary = true) {
+                                vm.dismissBlocked()
+                                if (needsModel) openModelSetup() else openSettings()
+                            }
                             CardButton(stringResource(R.string.ok_got_it), onClick = vm::dismissBlocked)
-                            CardButton(stringResource(R.string.chat_go_settings), primary = true, onClick = { vm.dismissBlocked(); openSettings() })
                         }
                     }
                 }
@@ -508,11 +538,25 @@ fun ChatScreen(
                             TopBarIcon(MikaIcons.New, stringResource(R.string.chat_new), "chat-new") { vm.newConversation() }
                         }
                     }
-                    GlassSurface(haze = haze, modifier = Modifier.align(Alignment.Center), shape = TopBarShape) {
-                        Row(Modifier.clip(TopBarShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_usage_title)) { showUsage = true }
-                            .testTag("chat-usage-title").height(MikaSize.IconButton + 4.dp).padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(ChatCopy.APP_TITLE, style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink, maxLines = 1)
+                    // 两侧各有最多两个 44dp 按钮、4dp 内边距。项目名和应用名共用一个居中槽。
+                    Box(Modifier.align(Alignment.Center).padding(horizontal = 98.dp)) {
+                        GlassSurface(haze = haze, shape = TopBarShape,
+                            modifier = if (currentProject != null) Modifier.testTag("chat-project-pill") else Modifier,
+                        ) {
+                            Row(
+                                Modifier.clip(TopBarShape)
+                                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_usage_title)) { showUsage = true }
+                                    .testTag("chat-usage-title").height(MikaSize.IconButton + 4.dp).padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                if (currentProject != null) {
+                                    Icon(MikaIcons.Folder, stringResource(R.string.chat_project_shared), Modifier.size(16.dp), tint = c.ink2)
+                                    Text(currentProject.name, Modifier.weight(1f, fill = false), style = MikaType.BodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                } else {
+                                    Text(ChatCopy.APP_TITLE, Modifier.weight(1f, fill = false), style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink, maxLines = 1)
+                                }
+                                ui.conversationId?.let { id -> ChatContextPercent(id, vm.store, vm.deskFor(id) != null) }
+                            }
                         }
                     }
                     GlassSurface(haze = haze, modifier = Modifier.align(Alignment.CenterEnd), shape = TopBarShape) {
@@ -534,23 +578,6 @@ fun ChatScreen(
                         }
                     }
                 }
-                if (currentProject != null) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        GlassSurface(haze = haze, modifier = Modifier.testTag("chat-project-pill")) {
-                            Row(
-                                Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(MikaIcons.Folder, stringResource(R.string.chat_project_shared), Modifier.size(12.dp), tint = c.ink2)
-                                Text(currentProject.name, style = MikaType.Hint, color = c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
             }
             if (reading) {
                 GlassSurface(haze = haze, modifier = Modifier.align(Alignment.CenterHorizontally), shape = TopBarShape) {
@@ -566,18 +593,34 @@ fun ChatScreen(
             }
         }
 
+        fun submit(spoken: String? = null) {
+            if (target == null) vm.submitComposer(check, spoken) { confirmEditSave = true }
+            else {
+                if (spoken != null) answers.edit(target, HoldToTalk.join(answers.text(target), spoken))
+                questionActions.answer(target, answers.text(target))
+            }
+        }
         Composer(
             Modifier.align(Alignment.BottomCenter).behindMenu(menuOpen) { lift.value }.onSizeChanged { composerHeight = it.height },
             haze = haze,
             text = input,
-            draftKey = ui.conversationId,
-            onText = vm::input,
-            mode = ui.composer,
+            draftKey = target?.let { "answer/${ui.conversationId}/${it.taskId}/${it.updatedAt}" } ?: ui.conversationId,
+            onText = { if (target == null) vm.input(it) else answers.edit(target, it) },
+            mode = if (target != null) ComposerMode.Answer else ui.composer,
             hasHistory = ui.exchanges.isNotEmpty(),
-            onSend = { vm.submitComposer(check) { confirmEditSave = true } },
-            onStop = vm::stopAll,
-            working = ui.deskTasks.any { it.inProgress } || ui.exchanges.any { it.deskReply != null && it.status == ExchangeStatus.Working },
-            queued = ui.queued,
+            onSend = { submit() },
+            onStop = {
+                if (active.size == 1 && streams == 0 && ui.composer != ComposerMode.Busy) vm.cancelDeskTask(active.single().taskId)
+                else vm.stopAll()
+            },
+            onStopAll = if (multiple && target == null) ({ stopAll = true }) else null,
+            answerLabel = target?.let { listOfNotNull(it.title, it.need?.prompt).joinToString("\n") } ?: if (ui.composer == ComposerMode.Answer)
+                (last?.status as? ExchangeStatus.NeedsInput)?.prompt else null,
+            answerStale = stale,
+            switchQuestion = if (questions.size > 1 || (stale && questions.isNotEmpty())) ({ switchQuestion = true }) else null,
+            closeQuestion = if (target != null) ({ answers.target = null }) else null,
+            working = active.isNotEmpty() || streams > 0,
+            queued = if (target == null) ui.queued else emptyList(),
             onQueueActions = { queueActions = it },
             onCancelQueued = { id ->
                 if (!vm.cancelQueued(id)) Toast.makeText(context, context.getString(R.string.follow_up_already_started), Toast.LENGTH_SHORT).show()
@@ -585,40 +628,50 @@ fun ChatScreen(
             onEditQueued = { id -> vm.editQueued(id)?.let { editRequest++ } },
             onStartQueued = vm::startQueued,
             // 「+」所有手机都有:不支持运行环境时面板里只是没有附图片和文件那几项
-            onPlus = {
+            onPlus = if (target != null) null else ({
                 focusManager.clearFocus()
                 keyboardController?.hide()
                 showPlus = true
-            },
+            }),
             // 接了前台时随时能加附件;没接前台时附件跟着一件直接开跑的任务走,这条会话自己在跑任务时加不了(见 [ChatSession.canAttach])
-            attachBlocked = ui.attachEnabled && !ui.importing && vm.deskFor(ui.conversationId) == null && ui.composer != ComposerMode.Idle,
-            attachments = ui.attachments,
-            importing = ui.importing,
+            attachBlocked = target == null && ui.attachEnabled && !ui.importing && vm.deskFor(ui.conversationId) == null && ui.composer != ComposerMode.Idle,
+            attachments = if (target == null) ui.attachments else emptyList(),
+            importing = target == null && ui.importing,
             rejected = ui.rejectedAttachments,
             overLimit = ui.overLimit,
             reduceMotion = reduceMotion,
             onRemove = vm::removeAttachment,
             onDismissRejected = vm::dismissRejected,
             onFieldFocusChanged = { composerFocused = it },
-            quote = ui.quote,
+            quote = ui.quote.takeIf { target == null },
             onRemoveQuote = vm::removeQuote,
             onNoteQuote = vm::updateNote,
-            editing = ui.editing,
+            editing = ui.editing.takeIf { target == null },
             onCancelEdit = { confirmEditSave = false; vm.cancelEditMessage() },
             mainModel = ui.mainModel,
             onMainModel = { showMainModel = true },
             onResetMainModel = { vm.chooseMainModel(null) },
             voice = voice,
             // 说的话接在已有的字后面;任务在跑时先作为补充消息排队
-            onVoiceText = { vm.input(HoldToTalk.join(vm.ui.value.input, it)) },
-            onVoiceSend = { spoken -> vm.submitComposer(check, spoken) { confirmEditSave = true } },
+            onVoiceText = {
+                if (target == null) vm.input(HoldToTalk.join(vm.ui.value.input, it))
+                else answers.edit(target, HoldToTalk.join(answers.text(target), it))
+            },
+            onVoiceSend = { submit(it) },
             onPickSpeech = openSpeechModel,
             onOpenVoicePacks = openVoicePacks,
-            steerTarget = null,
+            steerTarget = if (ui.composer == ComposerMode.Busy) last?.goal?.lineSequence()?.firstOrNull() else null,
             onVoiceHolding = { voiceHolding = it },
             editRequest = editRequest,
             deskHidden = deskHidden,
-            onTaskOpen = { if (!jumpToTask(it)) openDeskTask(it) },
+            onTaskOpen = { id ->
+                when {
+                    questions.size > 1 && questions.any { it.taskId == id } -> switchQuestion = true
+                    questions.singleOrNull()?.taskId == id -> singleQuestionMenu = questions.single()
+                    active.size > 1 -> showTasks = true
+                    !jumpToTask(id) -> openDeskTask(id)
+                }
+            },
         )
 
         val composerBottomDp = with(density) { composerHeight.toDp() }
@@ -704,7 +757,7 @@ fun ChatScreen(
 
         // 面板里的「当前模型」跟着本对话在主模型入口里存的选择走,和这个对话下一次任务用的一致
         if (showUsage) ConversationUsageSheet(ui.conversationId, onDismiss = { showUsage = false }, onOpenUsage = openUsage,
-            mainOverride = ui.mainModel.override)
+            mainOverride = ui.mainModel.override, desk = vm.deskFor(ui.conversationId) != null)
     if (showExport) {
         ui.conversationId?.let { id ->
             ExportConversationDialog(id, ChatCopy.title(ui.exchanges), onDismiss = { showExport = false })
@@ -717,10 +770,28 @@ fun ChatScreen(
             onDismiss = { showRecords = false },
         )
     }
+    if (switchQuestion && questions.isNotEmpty()) QuestionSheet(questions, questionActions) { switchQuestion = false }
+    if (stopAll) {
+        MikaDialog(
+            onDismissRequest = { stopAll = false },
+            title = { Text(stringResource(R.string.desk_stop_all)) },
+            text = { Text(stringResource(R.string.desk_stop_all_prompt)) },
+            confirmButton = {
+                TextButton({ stopAll = false; vm.stopAll() }) { Text(stringResource(R.string.desk_stop_all), color = c.bad) }
+            },
+            dismissButton = { TextButton({ stopAll = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     if (showTasks) {
         val items = remember(ui.exchanges, ui.deskTasks) { deskTaskItems(ui.exchanges, ui.deskTasks) }
         val titles by produceState(emptyMap<String, String>(), items) { value = vm.deskTaskTitles(items.map { it.taskId }) }
-        DeskTasksSheet(items, titles, onPick = { showTasks = false; openDeskTask(it.taskId) }, onDismiss = { showTasks = false })
+        DeskTasksSheet(items, titles, onPick = { item ->
+            showTasks = false
+            val view = item.view
+            if (view != null && view.state == DeskTaskPhase.NeedsYou && jumpToTask(item.taskId)) {
+                if (view.isPendingQuestion()) questionActions.select(view)
+            } else openDeskTask(item.taskId)
+        }, onDismiss = { showTasks = false })
     }
 
         if (!screenDocked) AgentPip(
@@ -777,6 +848,29 @@ fun ChatScreen(
             )
         }
 
+        singleQuestionMenu?.let { question ->
+            // 一旦任务已经继续、结束或换了问题,旧菜单不能再停掉它。
+            if (questions.none { it.questionKey == question.questionKey }) {
+                LaunchedEffect(question) { singleQuestionMenu = null }
+            } else {
+                ActionSheet(
+                    question.need?.prompt ?: question.title,
+                    listOf(
+                        SheetAction(stringResource(R.string.desk_need_answer, question.title)) {
+                            jumpToTask(question.taskId)
+                            questionActions.select(question)
+                        },
+                        SheetAction(stringResource(R.string.desk_need_stop), destructive = true) {
+                            if (vm.ui.value.deskTasks.any { it.isPendingQuestion() && it.questionKey == question.questionKey }) {
+                                vm.cancelDeskTask(question.taskId)
+                            }
+                        },
+                    ),
+                    onDismiss = { singleQuestionMenu = null },
+                )
+            }
+        }
+
         queueActions?.let { item ->
             ActionSheet(
                 ChatCopy.plainTitle(item.text),
@@ -799,7 +893,7 @@ fun ChatScreen(
                 context.getString(R.string.chat_retry_missing, name)
             }
             val pending = withdrawableSteer(ui.exchanges, m.key)
-            val canEdit = input.isBlank() && ui.quote == null && ui.attachments.isEmpty() && !ui.importing
+            val canEdit = target == null && input.isBlank() && ui.quote == null && ui.attachments.isEmpty() && !ui.importing
             val branchTurn = vm.branchTurn(m.key)
             val retryTurn = vm.retryTurn(m.key)
             val editableUser = vm.editableTurn(m.key)

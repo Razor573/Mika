@@ -56,7 +56,15 @@ internal object PhoneCollect : PhoneTool {
         "toY" to int("Bottom of the content area, normalized 0-999 (default 950).", 0, 999),
     ), listOf("direction"))
 
-    override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution = ctx.session.textOnly { collect(a, ctx) }
+    override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution = ctx.session.textOnly {
+        val was = ctx.collecting
+        ctx.collecting = true
+        try {
+            collect(a, ctx)
+        } finally {
+            ctx.collecting = was
+        }
+    }
 
     private suspend fun collect(a: Args, ctx: ToolContext): ToolExecution {
         val direction = a.str("direction")!!
@@ -68,6 +76,7 @@ internal object PhoneCollect : PhoneTool {
         if (fromY >= toY) return failure("invalid_region")
         val sub = ctx.sub ?: return failure("actions_unavailable")
         var collected = emptyList<String>()
+        var visible = emptyList<String>()
         var app: String? = null
         var inspected = 0
         var scrolled = 0
@@ -77,9 +86,13 @@ internal object PhoneCollect : PhoneTool {
         val pageTops = mutableListOf<Map<String, Set<Int>>>()   // 每屏每行文字出现的高度,用来认吸附行
         var scrolledScreen: JsonObject? = null // 上一次滚动结果已带整屏时,这一屏直接用,不再读第二次
         for (page in 0 until pages) {
-            val content = scrolledScreen
+            var content = scrolledScreen
                 ?: sub.run(Part.ToolCall("${ctx.callId}.read${page + 1}", "phone_list_elements", "{}")).content
             scrolledScreen = null
+            // 读取期间界面在变(动画、还在加载):这一帧可能是过渡画面,再读一次;还在变就用读到的
+            if (content["screenChangedDuringRead"] == JsonPrimitive(true)) {
+                content = sub.run(Part.ToolCall("${ctx.callId}.read${page + 1}.again", "phone_list_elements", "{}")).content
+            }
             if (content["ok"] != JsonPrimitive(true)) {
                 stopped = (content["error"] as? JsonPrimitive)?.contentOrNull ?: "read_failed"
                 break
@@ -100,13 +113,15 @@ internal object PhoneCollect : PhoneTool {
             val lines = entries.map(PageLine::text)
             pageTops += entries.groupBy(PageLine::text, PageLine::top).mapValues { it.value.toSet() }
             val sticky = PhoneAutomationEngine.stickyLines(pageTops)
-            val before = collected.size
+            val before = visible.size
             collected = if (direction == "down") PhoneAutomationEngine.appendPage(collected, lines, sticky)
             else PhoneAutomationEngine.prependPage(collected, lines, sticky)
+            // 后一屏可能推翻吸附判断。合并仍用原始行，计数与截断只看实际返回的行。
+            visible = PhoneAutomationEngine.keepStickyOnce(collected, sticky)
             inspected++
             finalScreen = content
-            noNewPages = if (collected.size == before) noNewPages + 1 else 0
-            if (collected.size >= maxItems) { stopped = "item_limit"; break }
+            noNewPages = if (visible.size == before) noNewPages + 1 else 0
+            if (visible.size >= maxItems) { stopped = "item_limit"; break }
             if (noNewPages >= 2) { stopped = "no_new_content"; break }
             if (page == pages - 1) break
             val scroll = sub.run(Part.ToolCall("${ctx.callId}.scroll${page + 1}", "phone_scroll", buildJsonObject {
@@ -127,8 +142,7 @@ internal object PhoneCollect : PhoneTool {
             scrolled++
             scrolledScreen = ScrolledScreen.asRead(effectiveScroll.content)
         }
-        // 吸附行每屏都会带进来一份,输出里只留第一次
-        val output = PhoneAutomationEngine.keepStickyOnce(collected, PhoneAutomationEngine.stickyLines(pageTops)).take(maxItems)
+        val output = visible.take(maxItems)
         val joined = output.joinToString("\n")
         return ToolExecution(buildJsonObject {
             put("ok", inspected > 0)
@@ -147,7 +161,7 @@ internal object PhoneCollect : PhoneTool {
                 "Stopped after $maxItems items because of the maxItems limit; the list may continue. " +
                     "Call phone_collect again (it continues from the current screen, so rows already read on it will appear again) " +
                     "or with a larger maxItems value to read the rest.")
-            put("truncated", collected.size > maxItems || joined.length > 49_000)
+            put("truncated", visible.size > maxItems || joined.length > 49_000)
             put("text", Untrusted.wrapWithin(joined, 50_000))
             finalScreen?.get("snapshotId")?.let { put("snapshotId", it) }
         })

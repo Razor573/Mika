@@ -10,14 +10,20 @@ Reply with exactly one word:
   being done, is about to be done, or has been started ("I'll open it now and
   take care of it", "on it", "starting now", "let me check"), so the user is
   left waiting for something that will never happen.
+- REFUSED: the user asked for something to be done, and the reply says it
+  cannot be done, or only apologises for not doing it, because the assistant
+  lacks the ability, the access or a tool ("sorry, I can't operate your
+  phone", "I have no way to open WeChat, you can do it like this…"). Nothing
+  was tried, so the reply cannot know that.
 - FINE: anything else. The reply answers from what is already known, chats,
   asks the user a question or for a missing detail before starting, offers to
-  do something if the user wants ("want me to…?"), says it will not or cannot
-  do it, or reports on work that is already running.
+  do something if the user wants ("want me to…?"), declines because it should
+  not be done (unsafe, private, against a rule the user set), or reports on
+  work that is already running.
 
 Judge what the whole reply leaves the user expecting, not individual words.
 When the reply both asks a question that must be answered before starting and
 mentions the work, it is FINE.
 
 例:「打开淘宝帮我把签到做了」,回复「好的，我这就帮你打开淘宝去签到。」是 STARTED_NOTHING;「给妈妈发条消息」,回复「要发什么内容?」是 FINE;
-「明天天气怎么样」,回复「我去查一下」是 STARTED_NOTHING;「你能做什么」,回复一段能力介绍是 FINE。
+「明天天气怎么样」,回复「我去查一下」是 STARTED_NOTHING;「回复他说我晚点到」,回复「抱歉,我没法操作微信,你可以自己打开微信回复」是 REFUSED;「你能做什么」,回复一段能力介绍是 FINE。

@@ -8,6 +8,7 @@ import com.wangzan101.mika.core.cap.sandbox.CommandResult
 import com.wangzan101.mika.core.workspace.GatedFile
 import com.wangzan101.mika.core.workspace.WorkspaceFileGate
 import com.wangzan101.mika.core.workspace.SandboxError
+import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.core.workspace.SandboxPaths
 import com.wangzan101.mika.settings.NetProxyStore
 import com.wangzan101.mika.core.cap.sandbox.SandboxPort
@@ -60,8 +61,14 @@ private const val PROOT_MESSAGE = "proot "
 /** 试跑用的命令:输出里有这一句,就说明沙箱起得了进程。 */
 private const val PROBE_MARK = "mika-sandbox-ok"
 private const val PROBE_TIMEOUT_SEC = 10
-/** 启动失败时把启动器的原话带上末尾这么多字。 */
-private const val LAUNCHER_OUTPUT_CHARS = 600
+// 自检每项只有 200 字。优先保留启动器的错误行,否则长篇通用帮助会挤掉 execve 的真正原因。
+internal const val LAUNCHER_DETAIL = "Launcher exit code "
+private fun launcherOutput(text: String): String {
+    val lines = text.lineSequence().map { it.trim() }
+    return (lines.firstOrNull { it.startsWith("proot error:") }
+        ?: lines.firstOrNull { it.startsWith("proot warning:") }
+        ?: text.trim().ifEmpty { "none" }).takeWhole(120)
+}
 /** 启动器自己有时限;Kotlin 侧多等这么久仍没结束就强杀。 */
 private const val FALLBACK_GRACE_MS = 10_000L
 private const val DESTROY_GRACE_MS = 3_000L
@@ -238,8 +245,8 @@ class AndroidSandbox internal constructor(
         if (!launches) {
             MikaLog.w(TAG, "launcher cannot start commands: exit ${o.exitCode}, ${o.durationMs} ms")
             throw SandboxError("sandbox_launcher_failed",
-                "The Linux environment cannot start commands on this device, so the command never ran. File tools still work. Do the task without run_command, and tell the user this device cannot run sandbox commands. " +
-                    "Launcher exit code ${o.exitCode}, output: ${text.trim().takeLast(LAUNCHER_OUTPUT_CHARS).ifEmpty { "none" }}")
+                "The Linux environment cannot start commands on this device, so the command never ran. File tools still work. Do the task without run_command or run_bundled_script, and tell the user this device cannot run sandbox commands. " +
+                    "${LAUNCHER_DETAIL}${o.exitCode}, output: ${launcherOutput(text)}")
         }
         val timedOut = o.timedOut || launcherTimedOut(o.exitCode, o.durationMs, timeoutSec)
         return CommandResult(
@@ -545,7 +552,7 @@ class AndroidSandbox internal constructor(
     private suspend fun canLaunch(workspace: String, ws: File, network: Boolean): Boolean {
         val cmd = ProcRunner.argv(dirs, ws, "", PROBE_TIMEOUT_SEC, network, standIns(), listOf("/bin/sh", "-c", "echo $PROBE_MARK"), maxFileMb = maxFileMb())
         val o = launch(cmd, ProcRunner.env(dirs, null, null, workspace), PROBE_TIMEOUT_SEC * 1000L + FALLBACK_GRACE_MS)
-        return PROBE_MARK in String(o.output, Charsets.UTF_8)
+        return o.printedMarker(PROBE_MARK)
     }
 
     private fun standIns(): List<String> = dirs.procStandIns.list()?.sorted().orEmpty()

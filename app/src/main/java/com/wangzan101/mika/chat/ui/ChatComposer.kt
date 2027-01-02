@@ -150,6 +150,11 @@ internal fun Composer(
     deskHidden: List<com.wangzan101.mika.core.frontdesk.DeskTaskView> = emptyList(),
     /** 点那行提示:滚回那件事的卡片。 */
     onTaskOpen: (String) -> Unit = {},
+    onStopAll: (() -> Unit)? = null,
+    answerLabel: String? = null,
+    answerStale: Boolean = false,
+    switchQuestion: (() -> Unit)? = null,
+    closeQuestion: (() -> Unit)? = null,
 ) {
     val c = MikaTheme.colors
     var fieldFocused by remember { mutableStateOf(false) }
@@ -166,15 +171,26 @@ internal fun Composer(
     val ime = WindowInsets.ime
     val nav = WindowInsets.navigationBars
     val dictation = remember(context) { runCatching { DictationSettings.get(context) }.getOrNull() }
-    val dictationCfg = dictation?.state?.collectAsState()?.value
-    val dictationController = remember(context) { runCatching { DictationController.shared(context) }.getOrNull() }
-    val dictationUi = dictationController?.uiState?.collectAsState()?.value
+    val dictationCfg = dictation?.state?.collectAsState()?.value?.takeIf {
+        it.enabled && (voice as? com.wangzan101.mika.voice.dictation.DictationVoiceSource)?.active() == true
+    }
+    val dictationController = if (dictationCfg != null) remember(context) { DictationController.shared(context) } else null
+    var dictationUndo by remember(draftKey, editing, dictationController) { mutableStateOf<DictationDraftUndo?>(null) }
+    LaunchedEffect(text) {
+        if (dictationUndo?.restore(text) == null) dictationUndo = null
+    }
     val tapToTalk = dictationCfg?.inputMode == DictationConfig.INPUT_TAP
     val allowDirectVoiceSend = dictationCfg == null || (!dictationCfg.reviewBeforeSend && dictationCfg.autoSend)
     val effectiveVoiceText: (String) -> Unit = if (dictationCfg != null && dictationCfg.autoSend && !dictationCfg.reviewBeforeSend && onVoiceSend != null) {
         { spoken -> onVoiceSend(spoken) }
     } else {
-        onVoiceText
+        { spoken ->
+            val result = dictationController?.uiState?.value
+            dictationUndo = if (result != null && result.canUndo && result.cleanedText == spoken) {
+                DictationDraftUndo(text, spoken, result.rawText)
+            } else null
+            onVoiceText(spoken)
+        }
     }
     // 「松开 发送」和发送键一样直接发出
     val vh = androidx.compose.runtime.key(draftKey) {
@@ -210,7 +226,7 @@ internal fun Composer(
         }
     }
     // 输入框外面的字一变(说完填进来、点了示例),光标放到末尾,接着说或接着打都在后面
-    var fieldValue by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    var fieldValue by remember(draftKey) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     val shownValue = if (fieldValue.text == text) fieldValue else TextFieldValue(text, TextRange(text.length))
     Box(
         modifier.fillMaxWidth()
@@ -219,7 +235,17 @@ internal fun Composer(
             .padding(start = ComposerInset, end = ComposerInset, top = 10.dp, bottom = 6.dp),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            DeskPill(deskHidden, reduceMotion, haze, onTaskOpen)
+            if (onStopAll != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { DeskPill(deskHidden, reduceMotion, haze, onTaskOpen) }
+                    Text(stringResource(R.string.desk_stop_all),
+                        Modifier.padding(bottom = 8.dp).clip(CircleShape).background(c.surface)
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onStopAll)
+                            .padding(horizontal = 10.dp, vertical = 12.dp).testTag("desk-stop-all"),
+                        style = MikaType.Caption, color = c.bad)
+                }
+            } else DeskPill(deskHidden, reduceMotion, haze, onTaskOpen)
+            if (answerLabel != null) AnswerTarget(answerLabel, answerStale, switchQuestion, closeQuestion)
             FollowUpTray(
                 queued, active = mode != ComposerMode.Idle,
                 onEdit = onEditQueued, onCancel = onCancelQueued, onStartNow = onStartQueued, onActions = onQueueActions,
@@ -256,22 +282,23 @@ internal fun Composer(
                 else stringResource(R.string.voice_listening)
                 VoiceFloat(vh, vState, title, haze, reduceMotion)
             }
-            if (dictationController != null && dictationUi != null && dictationUi.canUndo && text.isNotEmpty() && text == dictationUi.cleanedText) {
+            val restored = dictationUndo?.restore(text)
+            if (restored != null) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextLink("Undo cleanup") {
-                        val reverted = dictationController.undo()
-                        onText(reverted.cleanedText)
+                    TextLink(stringResource(R.string.dictation_undo_cleanup)) {
+                        dictationUndo = null
+                        onText(restored)
                     }
                 }
             }
             Box(Modifier.fillMaxWidth()) {
             // 实底卡片:半透明玻璃在两行身后衬的底不一致会显出两个色,输入栏不走高斯模糊
             GlassBar(Modifier.fillMaxWidth().keepsKeyboard()) {
-                val canSend = if (editing != null) EditableMessageParts.canSave(editing.originalGoal, text)
+                val canSend = if (answerStale) false else if (editing != null) EditableMessageParts.canSave(editing.originalGoal, text)
                 else AttachTray.canSend(text, attachments, importing)
                 // 空着(没点进去、没字、也没附件引用这些)时一行:＋ / 提示 / 话筒 / 发送;点进去或有字变两行:
                 // 第一行纯输入,第二行按钮,字再多按钮排布也不动。同一个输入框只挪位置,切换时不丢焦点
@@ -286,7 +313,13 @@ internal fun Composer(
                         }
                         BasicTextField(
                             shownValue,
-                            { v -> fieldValue = v; if (v.text != text) onText(v.text) },
+                            { v ->
+                                fieldValue = v
+                                if (v.text != text) {
+                                    dictationUndo = null
+                                    onText(v.text)
+                                }
+                            },
                             Modifier.fillMaxWidth().testTag("composer-field").focusRequester(field)
                                 .alpha(if (converting) 0f else 1f)
                                 .onFocusChanged { fieldFocused = it.isFocused; onFieldFocusChanged(it.isFocused) },
@@ -295,9 +328,7 @@ internal fun Composer(
                             maxLines = 5,
                             keyboardOptions = if (sendFromIme) KeyboardOptions(imeAction = ImeAction.Send) else KeyboardOptions.Default,
                             keyboardActions = if (sendFromIme) KeyboardActions(onSend = {
-                                val ready = if (editing != null) EditableMessageParts.canSave(editing.originalGoal, text)
-                                else AttachTray.canSend(text, attachments, importing)
-                                if (ready) onSend()
+                                if (canSend) onSend()
                             }) else KeyboardActions.Default,
                         )
                         // 服务商松开后在转:输入框里转圈,转好的字填进来
@@ -347,7 +378,8 @@ internal fun Composer(
                             }
                         }
                         // 在干活时(任务在跑、Mika 在回话或派出的事在跑)没字就停止;写了字停止让位给发送,发出去的话交给 Mika
-                        if ((busy || working) && !canSend) {
+                        val stop = (busy || working) && !canSend && onStopAll == null && answerLabel == null
+                        if (stop) {
                             Box(
                                 Modifier.size(MikaSize.IconButton).clip(CircleShape)
                                     .clickable(onClickLabel = stringResource(R.string.chat_stop), onClick = onStop),
@@ -356,7 +388,7 @@ internal fun Composer(
                                 Icon(MikaIcons.Stop, stringResource(R.string.chat_stop), Modifier.size(26.dp), tint = c.ink)
                             }
                         }
-                        if (!(busy || working) || canSend) {
+                        if (!stop) {
                             // 可发时黑底白箭头(主操作);空输入灰底灰箭头——发送是主行动,空态也有圆底和＋/话筒拉开层级,但灰箭头表明还不可用。全用 token,深色主题自动反转
                             Box(
                                 Modifier.size(MikaSize.IconButton)

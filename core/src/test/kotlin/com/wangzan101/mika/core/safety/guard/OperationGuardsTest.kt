@@ -15,6 +15,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OperationGuardsTest {
+    @Test fun costlyIrregularRevisitsStopWithoutCappingUsefulWork() {
+        fun run(input: Int?, useful: Boolean): Int? {
+            val g = OperationGuards(Int.MAX_VALUE)
+            repeat(9) { g.frame("seed-$it", it.toLong()) }
+            for (i in 1..97) {
+                g.noteModelReply(input, null)
+                g.noteAction()
+                g.effect("small_change")
+                g.frame("again-$i", (i % 9).toLong())
+                if (useful) g.read("phone_observe", true, fingerprint = i.toLong())
+                if (g.stop != null) {
+                    assertEquals(GuardCode.NoNewState, g.stop?.code)
+                    return i
+                }
+            }
+            return null
+        }
+        assertEquals(17, run(20_000, false))
+        assertEquals(40, run(null, false))
+        assertNull(run(20_000, true))
+    }
+
     private fun obj(s: String) = Json.parseToJsonElement(s).jsonObject
 
     @Test fun coordinateBucketing() {
@@ -159,6 +181,51 @@ class OperationGuardsTest {
         }
         assertTrue(warnings.toString(), warnings.none { it.code == GuardCode.NoNewState })
         assertNull(g.stop)
+    }
+
+    @Test fun unlimitedAndLargeBudgetsStillStopShortCycles() {
+        for (period in 2..3) for (budget in listOf(Int.MAX_VALUE, 10_000)) {
+            val g = OperationGuards(stepBudget = budget)
+            g.frame("initial", 0L)
+            val stopped = (1..100).firstOrNull { i ->
+                g.noteAction()
+                g.frame("s$i", (i % period).toLong())
+                g.stop != null
+            }
+            assertEquals("period=$period budget=$budget", GuardCode.StateCycle, g.stop?.code)
+            if (budget == Int.MAX_VALUE) assertEquals(period * 12 - 1, stopped)
+        }
+    }
+
+    @Test fun returningToAListForNewItemsDoesNotSpendTheLoopAllowance() {
+        val g = OperationGuards(stepBudget = Int.MAX_VALUE)
+        repeat(100) { i ->
+            g.noteAction(); g.frame("list$i", 0L)
+            g.noteAction(); g.frame("detail$i", i + 1L)
+            assertNull(g.stop)
+        }
+        // 连续在已知的四页之间绕圈,仍由不规则回访保护兜住。
+        for (i in 0 until 80) {
+            g.noteAction(); g.frame("old$i", (i % 4).toLong())
+            if (g.stop != null) break
+        }
+        assertEquals(GuardCode.SameState, g.stop?.code)
+    }
+
+    @Test fun newContentReadBetweenVisitsBreaksTheCycleButRepeatedContentDoesNot() {
+        val g = OperationGuards(stepBudget = Int.MAX_VALUE)
+        repeat(100) { i ->
+            g.noteAction(); g.frame("s$i", (i % 2).toLong())
+            val fp = 1000L + i
+            g.read("web_read_page", g.firstSeen(fp), fingerprint = fp)
+            assertNull(g.stop)
+        }
+        for (i in 0 until 30) {
+            g.noteAction(); g.frame("repeat$i", (i % 2).toLong())
+            g.read("web_read_page", g.firstSeen(1000L), fingerprint = 1000L)
+            if (g.stop != null) break
+        }
+        assertEquals(GuardCode.StateCycle, g.stop?.code)
     }
 
     @Test fun cycleStopFollowsTheStepBudget() {

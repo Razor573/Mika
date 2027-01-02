@@ -19,12 +19,12 @@ import kotlinx.serialization.Serializable
  * - [modelMs]:各次回复的请求耗时之和(最后一次请求发出到收完);之前失败的请求和退避另记在 [retryWaitMs]。
  * - [observeMs] / [actMs]:顶层工具调用(模型直接调的、回放的)的执行耗时,按执行入口给活动定的种类分:风险为只读的是读
  *   (读屏、读网页、列元素、截图、查资料……),其余是操作(点、输入、滑、打开 App……)。一批动作、页面脚本的外层调用里,
- *   子步中的读计入读、其余计入操作,不重复计;没有活动的控制类调用(等待、问用户、请确认、交给用户、说做不成)不算读也不算操作。
+ *   子步中的读计入读、其余计入操作,不重复计;同一步里的并行读取同时起跑,耗时只计最长的一次(次数照实数);没有活动的控制类调用(等待、问用户、请确认、交给用户、说做不成)不算读也不算操作。
  *   [uiWaitMs] 是各次调用为节奏有意停的时间(ToolResult.waitMs,一批动作记在外层;名字沿用旧的),不算操作;
  *   等界面稳定的时间看 [settleMs]。
  * - [settleMs] / [typeMs] / [paceMs] / [readMs] / [shotMs] / [ocrMs] / [gestureMs]:各步(含子步,各记各的不重复)里等界面稳定或变化、
  *   一段一段打字、为节奏有意停、读控件树、截图给模型、认屏上文字、动作本身的时间之和(见 [StepTiming]);都含在读、操作的耗时里,
- *   互不重叠,用来看慢在哪。旧记录没有这几项为 0。
+ *   互不重叠(并行的读取只算最长的那一条),用来看慢在哪。旧记录没有这几项为 0。
  * - [otherMs]:总时长减模型、读、操作,剩下的是等用户、重试退避、控制类调用、核查与其他开销。
  * - [steps]:主循环走到第几轮(真执行了的回复里最大的步号);[observeCalls] / [actCalls] 是读、操作各做了几次(含子步)。
  * - [outcome]:[RunEvent.TaskEnded.outcome],没结束为 unfinished;[failKind] 是失败的类别;[judged] 是交出回答后另判的结局。
@@ -67,6 +67,10 @@ data class RunMetrics(
     val failKind: String? = null,
     val judged: String? = null,
     @kotlinx.serialization.json.JsonNames("deepSeekCost") val cost: TaskCost? = null,
+    /** 旧小结没有重试计数，不能把未知当作没有重试。 */
+    val origin: String? = null,
+    val modelRetries: Int? = null,
+    val modelFailure: String? = null,
 ) {
     val otherMs: Long get() = (totalMs - modelMs - observeMs - actMs).coerceAtLeast(0)
 
@@ -81,7 +85,7 @@ data class RunMetrics(
      * 只留每个工具结果的几项数字,不留原文。
      */
     class Builder(private val runId: String = "") {
-        private class Tool(val step: Int, val source: String, val callId: String?, val durationMs: Long, val waitMs: Long)
+        private class Tool(val step: Int, val source: String, val callId: String?, val durationMs: Long, val waitMs: Long, val timing: StepTiming)
 
         private var goal = ""
         private var started: Long? = null
@@ -97,17 +101,27 @@ data class RunMetrics(
         private var all: RunEvent.ModelCalls? = null
         private var modelMs = 0L
         private var retryMs = 0L
+        private var origin: String? = null
+        private var retries = 0
+        private var modelFailure: String? = null
         private var steps = 0
         private var judged: String? = null
         private val tools = mutableListOf<Tool>()
-        private var parts = StepTiming()
         /** (来源, 步, 调用 id) → 活动种类(observe / act)。 */
         private val kinds = HashMap<Triple<String, Int, String?>, String>()
 
         fun add(e: RunEvent) {
             last = maxOf(last, e.atMs)
             when (e) {
-                is RunEvent.TaskStarted -> if (started == null) { started = e.atMs; goal = e.goal.takeWhole(GOAL_MAX) }
+                is RunEvent.TaskStarted -> if (started == null) {
+                    started = e.atMs
+                    goal = e.goal.takeWhole(GOAL_MAX)
+                    origin = e.origin ?: "ui"
+                }
+                is RunEvent.State -> when (e.name) {
+                    "model_retry" -> retries++
+                    "model_failure" -> modelFailure = e.detail
+                }
                 is RunEvent.ModelReply -> {
                     calls++
                     if (e.role == ROLE_LIGHT || !e.acted) light++
@@ -123,8 +137,7 @@ data class RunMetrics(
                     }
                 }
                 is RunEvent.ToolResult -> {
-                    tools += Tool(e.step, e.source, e.callId, e.durationMs.coerceAtLeast(0), e.waitMs.coerceAtLeast(0))
-                    e.timing?.let { parts = parts.plus(it) }
+                    tools += Tool(e.step, e.source, e.callId, e.durationMs.coerceAtLeast(0), e.waitMs.coerceAtLeast(0), e.timing ?: StepTiming())
                 }
                 is RunEvent.Activity -> {
                     kinds[Triple(e.source, e.step, e.callId)] = e.kind
@@ -147,9 +160,13 @@ data class RunMetrics(
             val end = ended
             val kindOf = { t: Tool -> kinds[Triple(t.source, t.step, t.callId)] }
             val (top, nested) = tools.partition { it.source !in NESTED }
+            // 只有同一步的模型读取会并行。回放的动作共享第 0 步，但每一个都是依次执行的。
+            val (reads, serial) = top.partition { it.source == "model" && kindOf(it) == OBSERVE }
+            val timed = serial + reads.groupBy { it.step }.values.map { group -> group.maxBy { it.durationMs } }
+            val parts = (timed + nested).fold(StepTiming()) { acc, t -> acc.plus(t.timing) }
             var observe = 0L
             var act = 0L
-            for (t in top) {
+            for (t in timed) {
                 val kind = kindOf(t)
                 val inner = nested.filter { it.step == t.step }
                 // 外层调用的耗时已含子步:子步里的读计入读,余下的算操作
@@ -185,7 +202,7 @@ data class RunMetrics(
                 retryWaitMs = retryMs,
                 observeMs = observe,
                 actMs = act,
-                uiWaitMs = top.sumOf { it.waitMs },
+                uiWaitMs = timed.sumOf { it.waitMs },
                 settleMs = parts.settleMs,
                 typeMs = parts.typeMs,
                 paceMs = parts.paceMs,
@@ -200,6 +217,9 @@ data class RunMetrics(
                 failKind = end?.kind,
                 judged = judged,
                 cost = all?.cost,
+                origin = origin,
+                modelRetries = retries,
+                modelFailure = modelFailure,
             )
         }
     }

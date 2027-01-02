@@ -28,7 +28,7 @@
     <string name="capsule_entries_status_detail">有任務在進行或剛辦完時，出現在最上面</string>
     <string name="capsule_entries_hide_detail">一直在最下面</string>
     <string name="capsule_entries_auto_foot">這兩個由 Mika 依情況擺上，不能換也不能刪。</string>
-    <string name="capsule_entries_fixed">固定四個</string>
+    <string name="capsule_entries_fixed">快捷入口 (1–4)</string>
     <string name="capsule_entries_fixed_foot">點一行換成別的入口；按住把手上下拖曳，調整順序。</string>
     <string name="capsule_entries_swap">把「%1$s」換成</string>
     <string name="capsule_entries_deleted">已刪除的常用任務</string>

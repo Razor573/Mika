@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">正在等待對話…</string>
     <string name="calls_cancel_ai_answer">取消 AI 接聽</string>
     <string name="calls_notification_settings">開啟通知設定</string>
-    <string name="calls_speaker_edit_note">請在「音色復刻」中選擇復刻音色。清空此欄可恢復預設音色。</string>
+    <string name="calls_speaker_edit_note">填寫復刻音色的編號：在火山引擎控制台「声音复刻 › 我的音色」裡查看。清空此欄可恢復預設音色。</string>
     <string name="calls_greeting_hint">按填寫的內容播報；留空則等對方先開口。</string>
     <string name="calls_notification_handoff">AI 已退出通話，請在系統電話介面接管</string>
     <string name="calls_standby_checking">正在檢查背景電話條件</string>

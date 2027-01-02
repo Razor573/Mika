@@ -17,7 +17,11 @@ sealed interface DeskEvent {
     /** 要用户在手机上动手(确认、接管、满足前置条件)。 */
     data class NeedsAction(override val taskId: String, val kind: ActionKind) : DeskEvent
     /** 后台已经收尾并给出回答,[answer] 是完整原文。 */
-    data class Succeeded(override val taskId: String, val answer: String) : DeskEvent
+    data class Succeeded(
+        override val taskId: String, val answer: String,
+        /** 与 Turn.verified 一致，未实际核验时为 null。 */
+        val verified: Boolean? = true, val note: String? = null, val unconfirmed: List<String> = emptyList(),
+    ) : DeskEvent
     /** 没办成;[progress] 是收尾后补写的、失败前已确认做完的进度,没有为 null。 */
     data class Failed(override val taskId: String, val reason: String, val progress: String? = null) : DeskEvent
     /** 被停下了;[note] 是收尾后补写的交代(停下前做到了哪一步),原文;什么都还没做、没写成时为 null。 */
@@ -42,11 +46,14 @@ object DeskEvents {
                 previous is TaskState.Running -> progressLine(previous.narration, next.narration)?.let { DeskEvent.Progress(taskId, it) }
                 else -> null
             }
-            is TaskState.WaitingInput -> DeskEvent.NeedsAnswer(taskId, next.prompt, next.options)
+            is TaskState.WaitingInput -> if (next.ownerOnly) DeskEvent.NeedsAction(taskId, ActionKind.Confirm)
+                else DeskEvent.NeedsAnswer(taskId, next.prompt, next.options)
             is TaskState.WaitingConfirmation -> DeskEvent.NeedsAction(taskId, ActionKind.Confirm)
             is TaskState.WaitingTakeover -> DeskEvent.NeedsAction(taskId, ActionKind.Takeover)
             is TaskState.Held -> if (next.reason.needsYou) DeskEvent.NeedsAction(taskId, ActionKind.Prerequisite) else null
-            is TaskState.Succeeded -> DeskEvent.Succeeded(taskId, next.answer)
+            is TaskState.Succeeded -> DeskEvent.Succeeded(
+                taskId, next.answer, next.verified.takeIf { next.reviewed }, next.note, next.unconfirmed,
+            )
             is TaskState.Failed -> DeskEvent.Failed(taskId, next.reason)
             TaskState.Cancelled -> DeskEvent.Cancelled(taskId)
         }

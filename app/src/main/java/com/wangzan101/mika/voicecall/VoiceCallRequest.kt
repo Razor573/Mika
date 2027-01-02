@@ -81,6 +81,13 @@ class VoiceCallRequest(
         if (fromProvider) transcribing = true
     }
 
+    /** 只认用户当前轮的完整口令。不接受引用、提到口令的句子和播报回声。 */
+    fun isHangupCommand(text: String): Boolean {
+        val words = normalizeForMatch(text)
+        if (words !in HANGUP_WORDS) return false
+        return !isMostlyEcho(words, normalizeForMatch(echoWindow.snapshot().joinToString("")))
+    }
+
     @Synchronized
     fun offer(callId: String, utterance: String): VoiceCallDecision {
         if (!seenCallIds.add(callId)) return VoiceCallDecision.Reject
@@ -98,6 +105,8 @@ class VoiceCallRequest(
 
     private companion object {
         const val ACCEPTED_KEPT = 16
+        val HANGUP_WORDS = setOf("Mika 结束通话", "Mika 挂断通话", "米卡结束通话", "米卡挂断通话",
+            "Mika end this call", "Mika hang up").map(::normalizeForMatch).toSet()
     }
 }
 

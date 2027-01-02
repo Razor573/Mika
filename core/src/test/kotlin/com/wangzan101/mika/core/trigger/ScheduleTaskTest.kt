@@ -108,6 +108,25 @@ class ScheduleTaskTest {
         assertEquals(pending, admin.plan.nextAtMs)
     }
 
+    @Test fun editingCalendarRulesWithoutAtKeepsTheOriginalLowerBound() = runBlocking {
+        val bound = java.time.Instant.parse("2099-01-01T00:00:00Z").toEpochMilli()
+        val first = java.time.Instant.parse("2099-01-01T08:00:00Z").toEpochMilli()
+        val admin = EditingAdmin(TriggerDefinition("plan", "conversation", "check", first,
+            calendarTime = "08:00", calendarZone = "UTC", calendarNotBeforeMs = bound))
+        val tools = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleAdmin = admin)
+        tools.execute(Part.ToolCall("same", "schedule_task",
+            """{"op":"edit","triggerId":"plan","repeatAt":"08:00","goal":"updated"}"""), ActionPass())
+        assertEquals("updated", admin.plan.goal)
+        assertEquals(first, admin.plan.nextAtMs)
+        assertEquals(bound, admin.plan.calendarNotBeforeMs)
+
+        tools.execute(Part.ToolCall("weekly", "schedule_task",
+            """{"op":"edit","triggerId":"plan","weekdays":["MON"]}"""), ActionPass())
+        assertEquals(listOf(1), admin.plan.calendarDays)
+        assertEquals(nextCalendarAt(listOf("08:00"), "UTC", listOf(1), bound - 1), admin.plan.nextAtMs)
+        assertEquals(bound, admin.plan.calendarNotBeforeMs)
+    }
+
     @Test fun modelEditCanMoveADelayedCalendarStartEarlier() = runBlocking {
         var saved: TriggerDefinition? = null
         val create = toolDispatcher(FakeScreen(), conversationId = "conversation", scheduleTrigger = { saved = it; Scheduled(true) })

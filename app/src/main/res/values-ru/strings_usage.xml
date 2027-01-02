@@ -57,4 +57,10 @@
     <string name="chat_context_references">Память, знания и навыки</string>
     <string name="chat_context_tools">Вызовы инструментов, результаты и изображения</string>
     <string name="chat_context_runtime">Состояние задачи и уведомления</string>
+    <string name="chat_context_estimate">Последний контекст ≈ %1$s</string>
+    <string name="chat_fold">Сжать контекст чата</string>
+    <string name="chat_fold_hint">Последние два обмена сообщениями сохраняются целиком. Более ранние сообщения сокращаются на устройстве. История чата не изменится.</string>
+    <string name="chat_fold_saved">Сохранено. Вступит в силу со следующего запроса.</string>
+    <string name="chat_fold_unchanged">Пока больше нечего сжимать.</string>
+    <string name="chat_fold_failed">Не удалось сохранить. Повторите попытку.</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.wangzan101.mika.chat.ui
 
+import com.wangzan101.mika.core.agent.TaskTodo
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
 import com.wangzan101.mika.i18n.uiLocale
@@ -70,7 +71,7 @@ sealed interface ExchangeStatus {
     /** [taskWide] 时卡片多给「这次任务内同类都允许」。 */
     data class NeedsConfirmation(val title: String, val body: String, val key: Int, val taskWide: Boolean = false) : ExchangeStatus
     /** 停下来等;[resumable] 时点「继续」接着做,否则条件满足后自动继续(卡片上不给「继续」)。 */
-    data class Paused(val why: String, val resumable: Boolean = true) : ExchangeStatus
+    data class Paused(val why: String, val resumable: Boolean = true, val needsYou: Boolean = true) : ExchangeStatus
     /** 还没开始,排在开始队列里;轮到时自动开始,只能取消。 */
     data class Queued(val why: String) : ExchangeStatus
     /**
@@ -160,6 +161,7 @@ data class Exchange(
     val atMs: Long? = null,
     /** 这一轮的话是经哪个 AI 说的([com.wangzan101.mika.core.agent.Turn.via]);在 Mika 里打的为 null。 */
     val via: String? = null,
+    val todos: List<TaskTodo> = emptyList(),
 )
 
 /**

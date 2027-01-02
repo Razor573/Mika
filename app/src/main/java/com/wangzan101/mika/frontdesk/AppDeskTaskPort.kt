@@ -59,6 +59,11 @@ interface DeskRun {
     /** 补一句用户的话;任务收下了返回 true。 */
     fun steer(words: String): Boolean
     fun answer(words: String)
+    suspend fun answerQuestion(words: String, expected: TaskState.WaitingInput): Boolean {
+        if (state.value !== expected) return false
+        answer(words)
+        return true
+    }
     fun cancel()
 }
 
@@ -266,6 +271,9 @@ class AppDeskTaskPort(
         return true
     }
 
+    override suspend fun answerQuestion(taskId: String, words: String, expected: TaskState.WaitingInput): Boolean =
+        live(taskId)?.answerQuestion(words, expected) == true
+
     override fun cancel(taskId: String): Boolean {
         val run = live(taskId) ?: return false
         if (run.state.value is TaskState.Terminal) return false
@@ -321,8 +329,11 @@ class AppDeskTaskPort(
     private fun ended(child: String): TaskState.Terminal? {
         val last: Turn = conversations.turns(child).lastOrNull { it.userText.isNotBlank() } ?: return null
         return when (last.status) {
-            "succeeded" -> TaskState.Succeeded(last.outcome)
-            "unverified" -> TaskState.Succeeded(last.outcome, verified = false, note = last.note)
+            "succeeded", "unverified" -> TaskState.Succeeded(
+                last.outcome, verified = last.status != "unverified" && last.verified != false,
+                note = last.note, unconfirmed = last.unconfirmed,
+                reviewed = last.verified != null || last.status == "unverified",
+            )
             "cancelled" -> TaskState.Cancelled
             else -> TaskState.Failed(last.outcome, FailKind.Environment)
         }

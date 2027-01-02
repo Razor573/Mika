@@ -11,9 +11,8 @@ import com.wangzan101.mika.core.self.SettingsRegistry
 /**
  * Unified app-side implementation of [SelfConfig] backed by a single [SettingsRegistry].
  *
- * - [SelfConfigImpl.full] wires every audited Mika settings store, provider (including Vertex AI),
- *   MCP server, scheduled task, Pause Mika state, toggle, channel, voice/call config, and local
- *   audit log ([SettingsAuditLog]).
+ * - [SelfConfigImpl.full] wires every Mika settings store, provider, MCP server, scheduled task,
+ *   toggle, channel, voice/call config, origin access policy, and local audit log ([SettingsAuditLog]).
  * - [SelfConfigImpl(flags)] remains available for lightweight unit tests that only need
  *   [FeatureFlags] settings.
  */

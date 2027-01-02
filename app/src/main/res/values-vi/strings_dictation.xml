@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">Hoàn tác chỉnh sửa</string>
+    <string name="dictation_section_title">Đọc chính tả</string>
+    <string name="dictation_languages_title">Ngôn ngữ đọc chính tả</string>
+    <string name="dictation_auto_detect_title">Tự động nhận diện ngôn ngữ</string>
+    <string name="dictation_auto_detect_subtitle">Không bao giờ gửi gợi ý ngôn ngữ ép buộc tới nhận dạng giọng nói.</string>
+    <string name="dictation_auto_detect_on">Tự động nhận diện bật</string>
+    <string name="dictation_auto_detect_off">Tự động nhận diện tắt</string>
+    <string name="dictation_search_languages">Tìm kiếm ngôn ngữ</string>
+    <string name="dictation_no_matching_languages">Không có ngôn ngữ phù hợp.</string>
+    <string name="dictation_missing_offline_hint">Chưa cài gói giọng nói ngoại tuyến cho: %1$s</string>
+    <string name="dictation_none_selected">Không có</string>
+    <string name="dictation_save">Lưu</string>
+    <string name="dictation_cloud">Đọc chính tả trên đám mây</string>
+    <string name="dictation_cloud_note">Ở chế độ tự động, âm thanh và bản chép lời có thể được gửi đến Gemini, Groq hoặc dịch vụ giọng nói của hệ thống.</string>
+</resources>

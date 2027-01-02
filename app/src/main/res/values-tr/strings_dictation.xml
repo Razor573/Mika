@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_undo_cleanup">Düzenlemeyi geri al</string>
+    <string name="dictation_section_title">Dikte</string>
+    <string name="dictation_languages_title">Dikte dilleri</string>
+    <string name="dictation_auto_detect_title">Dili otomatik algıla</string>
+    <string name="dictation_auto_detect_subtitle">Konuşma tanımaya zorunlu dil ipucu göndermez.</string>
+    <string name="dictation_auto_detect_on">Otomatik algılama açık</string>
+    <string name="dictation_auto_detect_off">Otomatik algılama kapalı</string>
+    <string name="dictation_search_languages">Dil ara</string>
+    <string name="dictation_no_matching_languages">Eşleşen dil yok.</string>
+    <string name="dictation_missing_offline_hint">Çevrimdışı ses paketi yüklü olmayan diller: %1$s</string>
+    <string name="dictation_none_selected">Yok</string>
+    <string name="dictation_save">Kaydet</string>
+    <string name="dictation_cloud">Bulut üzerinden dikte</string>
+    <string name="dictation_cloud_note">Otomatik modda ses ve metin Gemini, Groq veya sistem ses hizmetine gönderilebilir.</string>
+</resources>

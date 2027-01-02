@@ -4,6 +4,8 @@ import com.wangzan101.mika.core.frontdesk.DeskPersona
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonObject
 
+internal const val CAMERA_FRAME_BYTES = 16 * 1024
+
 interface CallRealtimeSession : AutoCloseable {
     val events: Flow<RealtimeEvent>
     /** 这条会话能做什么;调用方读它,不按协议名再判一遍。 */
@@ -16,6 +18,7 @@ interface CallRealtimeSession : AutoCloseable {
     val inputChunkBytes: Int get() = RealtimeAudioFormat.INPUT_CHUNK_BYTES
     fun sendPcm16(bytes: ByteArray, byteCount: Int = bytes.size): Boolean
     fun sendGreeting(text: String): Boolean
+    fun sendCameraFrame(jpeg: ByteArray): Boolean = false
     fun setMuted(muted: Boolean): Boolean
     fun sendToolResult(callId: String, result: JsonObject): Boolean = false
     /** True when the provider has explicitly cancelled this call and a result must be dropped. */

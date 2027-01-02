@@ -54,4 +54,10 @@
     <string name="chat_context_references">메모리, 지식 및 스킬</string>
     <string name="chat_context_tools">도구 호출, 결과 및 이미지</string>
     <string name="chat_context_runtime">실행 상태 및 알림</string>
+    <string name="chat_context_estimate">직전 컨텍스트 약 %1$s</string>
+    <string name="chat_fold">채팅 컨텍스트 압축</string>
+    <string name="chat_fold_hint">최근 두 번의 대화는 그대로 두고 이전 대화는 기기에서 줄입니다. 채팅 기록은 그대로 유지됩니다.</string>
+    <string name="chat_fold_saved">저장했습니다. 다음 요청부터 적용됩니다.</string>
+    <string name="chat_fold_unchanged">더 압축할 대화가 아직 없습니다.</string>
+    <string name="chat_fold_failed">저장하지 못했습니다. 다시 시도하세요.</string>
 </resources>

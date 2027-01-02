@@ -79,4 +79,5 @@
     <string name="task_video_queued">동영상 작업 대기 중</string>
     <string name="task_video_running">동영상 생성 중…</string>
     <string name="skill_learned_trial">Mika가 스킬을 배웠어요. 먼저 시험 사용해요: %1$s</string>
+    <string name="task_todo_blocked">진행 불가</string>
 </resources>

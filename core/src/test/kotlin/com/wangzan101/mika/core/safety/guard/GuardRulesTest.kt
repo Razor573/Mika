@@ -34,6 +34,10 @@ class GuardRulesTest {
 
     /** 慢慢兜圈子的安全网跟着任务的步数上限走,但不低于下限。 */
     @Test fun lateStopsFollowTheStepBudget() {
+        assertEquals(GuardRules.sameStateLadder(null), GuardRules.sameStateLadder(Int.MAX_VALUE))
+        assertEquals(GuardRules.cycleLadder(null), GuardRules.cycleLadder(Int.MAX_VALUE))
+        assertEquals(GuardRules.noNewStateLadder(null), GuardRules.noNewStateLadder(Int.MAX_VALUE))
+        assert(GuardRules.cycleLadder(10_000).last() * GuardRules.MAX_CYCLE <= GuardRules.TRAIL_KEEP)
         assertEquals(30, GuardRules.noNewStateLadder(null).last())
         assertEquals(50, GuardRules.noNewStateLadder(100).last())
         assertEquals(24, GuardRules.noNewStateLadder(20).last())

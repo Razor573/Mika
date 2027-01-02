@@ -195,6 +195,17 @@ private fun HeaderGroup(h: TimelineHeader, stepCount: Int, onShareRecord: () -> 
     var more by rememberSaveable { mutableStateOf(false) }
     // 1. 结果总览:一眼看清办没办成 + 目标 + 用时/步数/Token
     ResultSummaryCard(h, stepCount)
+    if (h.todos.isNotEmpty()) {
+        GroupCard {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp)) {
+                Text(stringResource(R.string.channel_progress), style = MikaType.Label, color = c.ink3)
+                h.todos.forEach { todo ->
+                    Text("${stringResource(todo.status.labelRes())}  ${todo.text}",
+                        Modifier.padding(top = 4.dp), style = MikaType.Caption, color = c.ink2)
+                }
+            }
+        }
+    }
     // 2. 完成标准(有才显示)
     if (h.criteria.isNotEmpty()) {
         GroupCard {

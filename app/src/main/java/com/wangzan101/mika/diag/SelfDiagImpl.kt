@@ -36,13 +36,10 @@ import com.wangzan101.mika.record.RunRecordStore
 import com.wangzan101.mika.settings.AccessibilityState
 import com.wangzan101.mika.settings.ChannelInfo
 import com.wangzan101.mika.settings.ChannelsSettingsPort
-import com.wangzan101.mika.settings.DecisionHealthSnapshot
-import com.wangzan101.mika.settings.DecisionSettings
 import com.wangzan101.mika.settings.McpHealth
 import com.wangzan101.mika.settings.McpServerConfig
 import com.wangzan101.mika.settings.McpServerStore
 import com.wangzan101.mika.settings.McpTestResult
-import com.wangzan101.mika.settings.MikaPause
 import com.wangzan101.mika.settings.MikaSettingsDeps
 import com.wangzan101.mika.settings.PermissionLevel
 import com.wangzan101.mika.settings.PermissionRow
@@ -58,10 +55,6 @@ import com.wangzan101.mika.settings.configFor
 import com.wangzan101.mika.settings.hasKey
 import com.wangzan101.mika.settings.listModels
 import com.wangzan101.mika.task.TriggerRuntime
-import com.wangzan101.mika.core.dictation.DictationAttemptRecord
-import com.wangzan101.mika.core.dictation.DictationAttemptStore
-import com.wangzan101.mika.voice.dictation.DictationController
-import com.wangzan101.mika.voice.dictation.DictationHealthSnapshot
 import java.io.File
 import java.util.Locale
 
@@ -125,7 +118,7 @@ interface McpDiagPort {
  * Every dependency is optional/injectable so JVM tests can simulate every failure class cleanly.
  */
 data class MikaDiagDeps(
-    val selfConfig: SelfConfig,
+    val selfConfig: SelfConfig?,
     val providers: ProviderStore? = null,
     val providerProbe: ProviderProbePort? = null,
     val mcp: McpDiagPort? = null,
@@ -138,12 +131,10 @@ data class MikaDiagDeps(
     val permissions: () -> List<PermissionRow> = { emptyList() },
     val schedules: () -> ScheduleDiagSnapshot = { ScheduleDiagSnapshot() },
     val storage: () -> SystemStorageSnapshot = { SystemStorageSnapshot() },
-    val decision: (() -> DecisionHealthSnapshot)? = null,
-    val dictation: (() -> DictationHealthSnapshot)? = null,
     val clock: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
-        fun fromApp(context: Context, selfConfig: SelfConfig): MikaDiagDeps {
+        fun fromApp(context: Context, selfConfig: SelfConfig?): MikaDiagDeps {
             val appCtx = context.applicationContext
             val app = appCtx as MikaApp
             val phone = PhoneServices.of(app)
@@ -157,13 +148,11 @@ data class MikaDiagDeps(
                 runs = liveRuns(app),
                 logs = liveLogs(app),
                 auditEntries = { SettingsAuditLog.get(appCtx).recent(200) },
-                isPaused = { MikaPause.get(appCtx).paused() },
+                isPaused = { com.wangzan101.mika.settings.MikaPause.get(appCtx).paused() },
                 phoneHealth = { readPhoneHealth(app, phone) },
                 permissions = { readPermissions(app, phone) },
                 schedules = { readSchedules(appCtx) },
                 storage = { readStorage(app) },
-                decision = { DecisionSettings.get(appCtx).healthSnapshot() },
-                dictation = { DictationController.shared(appCtx).healthSnapshot() },
             )
         }
 
@@ -205,7 +194,7 @@ data class MikaDiagDeps(
                 val sources = mutableListOf<String>()
                 val out = mutableListOf<LogEntry>()
                 val seen = HashSet<String>()
-                val cutoffMs = System.currentTimeMillis() - windowHours * 3_600_000L
+                val window = DiagLogWindow(System.currentTimeMillis(), windowHours)
 
                 fun addEntry(source: String, line: String, ts: String? = null, level: String? = null) {
                     val clean = Redactor.text(line).trim()
@@ -218,9 +207,8 @@ data class MikaDiagDeps(
                 val ring = MikaLog.recent()
                 if (ring.isNotEmpty()) {
                     sources += "mika_ring_log"
-                    ring.asReversed().forEach { raw ->
-                        val parsed = parseMikaLogLine(raw)
-                        addEntry("mika_ring_log", raw, parsed.first, parsed.second)
+                    window.entries(ring).asReversed().forEach { line ->
+                        addEntry("mika_ring_log", line.raw, line.timestamp, line.level)
                     }
                 }
 
@@ -229,9 +217,8 @@ data class MikaDiagDeps(
                     val srcName = "log_file:${file.name}"
                     sources += srcName
                     runCatching {
-                        file.readLines().takeLast(300).asReversed().forEach { raw ->
-                            val parsed = parseMikaLogLine(raw)
-                            addEntry(srcName, raw, parsed.first, parsed.second)
+                        window.entries(file.readLines()).takeLast(300).asReversed().forEach { line ->
+                            addEntry(srcName, line.raw, line.timestamp, line.level)
                         }
                     }
                 }
@@ -240,7 +227,7 @@ data class MikaDiagDeps(
                 val crashes = runCatching { CrashGuard.records(app).list() }.getOrDefault(emptyList())
                 if (crashes.isNotEmpty()) {
                     sources += "crash_records"
-                    crashes.filter { it.atMs >= cutoffMs }.forEach { entry ->
+                    crashes.filter { it.atMs in window.range }.forEach { entry ->
                         addEntry(
                             source = "crash_records",
                             line = "[${entry.kind.id}] process=${entry.process} ${entry.headline}",
@@ -262,12 +249,14 @@ data class MikaDiagDeps(
                         traceRunIds.forEach { traceRunId ->
                             val archive = app.detailedTraces.store.archive(traceRunId) ?: return@forEach
                             archive.rows()
+                                .filter { it.endedAtMs in window.range }
                                 .filter { it.status.lowercase(Locale.ROOT) !in setOf("ok", "succeeded", "completed") }
                                 .take(5)
                                 .forEach { row ->
                                     addEntry(
                                         source = "detailed_traces",
                                         line = "run=$traceRunId span=${row.name} step=${row.step ?: "?"} status=${row.status} (${row.durationMs}ms)",
+                                        ts = row.endedAtMs.toString(),
                                         level = "W",
                                     )
                                 }
@@ -312,13 +301,6 @@ data class MikaDiagDeps(
             crashLoop = CrashGuard.crashLoop,
             recentCrashes = runCatching { CrashGuard.records(app).list() }.getOrDefault(emptyList()),
         )
-
-        private fun parseMikaLogLine(line: String): Pair<String?, String?> {
-            val match = MIKA_LOG_RE.find(line) ?: return null to null
-            return match.groupValues[1] to match.groupValues[2]
-        }
-
-        private val MIKA_LOG_RE = Regex("""^(\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3})\s+([WEVDI])/""")
     }
 }
 
@@ -327,6 +309,9 @@ data class MikaDiagDeps(
  * Strictly read-only (plus explicit live Settings-path connection verification when requested).
  */
 class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
+
+    // 设置授权与诊断授权独立，历史审计也包含设置值。
+    private fun readableAuditEntries() = if (deps.selfConfig == null) emptyList() else deps.auditEntries()
 
     override suspend fun health(): HealthReport {
         val now = deps.clock()
@@ -340,7 +325,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 status = HealthLevel.Degraded,
                 summary = "Mika is paused; phone automation, helper recovery, and scheduled tasks are halted.",
                 evidence = listOf("mika.paused=true"),
-                manualAction = "Unpause manually in Settings > Pause Mika when ready (Mika cannot unpause itself).",
+                manualAction = "Open Mika and check the task status before retrying.",
             )
         } else {
             SubsystemHealth(
@@ -351,14 +336,8 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             )
         }
 
-        // 2. Providers & active model roles (including Vertex AI)
+        // 2. Providers & active model roles
         subsystems += checkProviders()
-
-        // 2b. Independent decision model (opt-in)
-        subsystems += checkDecisionModel(now)
-
-        // 2c. Voice dictation & local model readiness
-        subsystems += checkDictation(paused)
 
         // 3. Outbound MCP servers
         subsystems += checkMcp()
@@ -564,10 +543,6 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             failedTools.takeLast(3).forEach { t ->
                 add("ToolResult step ${t.step} (${t.tool}): ${Redactor.text(t.resultJson).takeWhole(260)}")
             }
-            events.filterIsInstance<RunEvent.State>()
-                .filter { it.name == "tool_schema_excluded" }
-                .takeLast(3)
-                .forEach { s -> add("State(tool_schema_excluded): ${Redactor.text(s.detail)}") }
             runPort.traceErrorSummary(resolvedId).forEach { add(Redactor.text(it)) }
         }.distinct()
 
@@ -590,16 +565,16 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
         // Relevant redacted config from Phase 1 settings registry.
         val relevantConfig = linkedMapOf<String, String>()
         listOf("model.main", "model.reasoning_effort.main", "mika.paused", "network.proxy", "credentials.status", "permissions.status")
-            .forEach { key -> deps.selfConfig.get(key)?.let { relevantConfig[it.definition.id] = Redactor.text(it.currentValue) } }
+            .forEach { key -> deps.selfConfig?.get(key)?.let { relevantConfig[it.definition.id] = Redactor.text(it.currentValue) } }
         if (subsystem == "mcp") {
-            deps.selfConfig.get("mcp.servers")?.let { relevantConfig["mcp.servers"] = Redactor.text(it.currentValue) }
+            deps.selfConfig?.get("mcp.servers")?.let { relevantConfig["mcp.servers"] = Redactor.text(it.currentValue) }
         }
 
         // Correlate Phase 1 SettingsAuditLog changes within [startedAtMs - 24h, endedAtMs + 5m].
         val endMs = summary.endedAtMs ?: summary.startedAtMs
         val auditWindowStart = summary.startedAtMs - 24 * 3_600_000L
         val auditWindowEnd = endMs + 5 * 60_000L
-        val correlated = deps.auditEntries()
+        val correlated = readableAuditEntries()
             .filter { it.timestampMs in auditWindowStart..auditWindowEnd }
             .take(10)
             .map { e ->
@@ -660,27 +635,8 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
     }
 
     override suspend fun searchLogs(query: String?, windowHours: Int, limit: Int, maxChars: Int): LogSearchResult {
-        val logPort = deps.logs
-        val dictationAttempts = deps.dictation?.invoke()?.persistedAttempts.orEmpty()
-        if (logPort == null && dictationAttempts.isEmpty()) {
-            return LogSearchResult(query, windowHours, emptyList(), 0, false, emptyList())
-        }
-        val clampedWindow = windowHours.coerceIn(1, 168)
-        val cutoffMs = deps.clock() - clampedWindow * 3_600_000L
-        val (logSources, logEntries) = logPort?.readEntries(clampedWindow) ?: (emptyList<String>() to emptyList())
-        val dictationEntries = dictationAttempts
-            .filter { it.timestampMs >= cutoffMs }
-            .take(DictationAttemptStore.DEFAULT_MAX_ENTRIES)
-            .map { attempt ->
-                LogEntry(
-                    source = "dictation",
-                    timestamp = attempt.timestampMs.toString(),
-                    level = if (!attempt.error.isNullOrBlank() || !attempt.gateRejected.isNullOrBlank()) "W" else "I",
-                    line = Redactor.text(formatDictationAttempt(attempt)).takeWhole(500),
-                )
-            }
-        val sources = (logSources + if (dictationEntries.isNotEmpty()) listOf("dictation") else emptyList()).distinct()
-        val all = dictationEntries + logEntries
+        val logPort = deps.logs ?: return LogSearchResult(query, windowHours, emptyList(), 0, false, emptyList())
+        val (sources, all) = logPort.readEntries(windowHours.coerceIn(1, 168))
         val tokens = query.orEmpty().trim().lowercase(Locale.ROOT).split(Regex("\\s+")).filter { it.isNotEmpty() }
         val matched = if (tokens.isEmpty()) all else all.filter { entry ->
             val hay = "${entry.source} ${entry.line}".lowercase(Locale.ROOT)
@@ -738,10 +694,10 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
         val now = deps.clock()
         val normalized = scope.trim().lowercase(Locale.ROOT)
         val snapshots = if (normalized.isEmpty() || normalized == "all") {
-            deps.selfConfig.list(null)
+            deps.selfConfig?.list(null).orEmpty()
         } else {
             val wanted = normalized.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-            wanted.flatMap { cat -> deps.selfConfig.list(cat) }.distinctBy { it.definition.id }
+            wanted.flatMap { cat -> deps.selfConfig?.list(cat).orEmpty() }.distinctBy { it.definition.id }
         }
         val entries = snapshots.map { snap ->
             ConfigSnapshotEntry(
@@ -827,143 +783,6 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             if (!store.hasKey(p.id)) "OAuth sign-in required" else null
         else ->
             if (!store.hasKey(p.id)) "API key missing (key missing)" else null
-    }
-
-    private fun checkDecisionModel(now: Long): SubsystemHealth {
-        val snap = deps.decision?.invoke() ?: return SubsystemHealth(
-            subsystem = "decision_model",
-            status = HealthLevel.Green,
-            summary = "Decision model disabled (opt-in).",
-            evidence = listOf("decision.enabled=false"),
-        )
-        if (!snap.enabled) {
-            return SubsystemHealth(
-                subsystem = "decision_model",
-                status = HealthLevel.Green,
-                summary = "Decision model disabled (opt-in).",
-                evidence = listOf("decision.enabled=false", "decision.model=${snap.model}"),
-            )
-        }
-        val baseEvidence = buildList {
-            add("decision.enabled=true")
-            add("decision.protocol=${snap.protocol.name}")
-            add("decision.model=${snap.model}")
-            snap.fallbackModel?.let { add("decision.fallback=$it") }
-            add("decision.hasKey=${snap.hasKey}")
-        }
-        if (!snap.hasKey) {
-            return SubsystemHealth(
-                subsystem = "decision_model",
-                status = HealthLevel.Degraded,
-                summary = "Decision model enabled (${snap.model}), but API key is missing.",
-                evidence = baseEvidence,
-                manualAction = "Configure a decision model API key or Gemini provider key in Settings > Decision model.",
-            )
-        }
-        val fallbackAt = snap.lastFallbackAtMs
-        if (fallbackAt != null && now - fallbackAt in 0..RECENT_DECISION_FALLBACK_WINDOW_MS) {
-            val extra = buildList {
-                addAll(baseEvidence)
-                snap.lastError?.let { add("decision.lastError=${Redactor.text(it)}") }
-                add("decision.lastFallbackAtMs=$fallbackAt")
-            }
-            return SubsystemHealth(
-                subsystem = "decision_model",
-                status = HealthLevel.Degraded,
-                summary = "Decision model ${snap.model} recently fell back to ${snap.fallbackModel ?: "fallback"}.",
-                evidence = extra,
-            )
-        }
-        return SubsystemHealth(
-            subsystem = "decision_model",
-            status = HealthLevel.Green,
-            summary = "Decision model enabled and ready (${snap.model}${snap.fallbackModel?.let { ", fallback=$it" }.orEmpty()}).",
-            evidence = baseEvidence,
-        )
-    }
-
-    private fun checkDictation(paused: Boolean): SubsystemHealth {
-        val snap = deps.dictation?.invoke() ?: return SubsystemHealth(
-            subsystem = "dictation",
-            status = HealthLevel.Green,
-            summary = "Dictation subsystem not configured in test.",
-            evidence = listOf("dictation.available=false"),
-        )
-        val evidence = buildList {
-            add("dictation.enabled=${snap.enabled}")
-            add("dictation.inputMode=${snap.inputMode}")
-            add("dictation.cloudProvider=${snap.cloudProvider}")
-            add("dictation.cleanupProvider=${snap.cleanupProvider}")
-            add("dictation.autoDetectLanguage=${snap.autoDetectLanguage}")
-            add("dictation.selectedLanguages=${snap.selectedLanguages.joinToString(",")}")
-            add("dictation.lightProviderMode=${snap.lightProviderMode}")
-            add("dictation.hasGroqKey=${snap.hasGroqKey}")
-            add("dictation.localSttInstalled=${snap.localSttInstalled}")
-            add("dictation.localGemmaInstalled=${snap.localGemmaInstalled}")
-            snap.lastTierUsed?.let { add("dictation.lastTierUsed=$it") }
-            snap.lastError?.takeIf { it.isNotBlank() }?.let { add("dictation.lastError=${Redactor.text(it)}") }
-            if (snap.recentAttempts.isNotEmpty()) {
-                val formatted = snap.recentAttempts.joinToString("; ") { attempt ->
-                    val status = if (attempt.ok) "ok" else "fail"
-                    val cleanDetail = Redactor.text(attempt.detail).replace(Regex("\\s+"), " ").trim().takeWhole(120)
-                    if (cleanDetail.isEmpty()) "${attempt.tier}:$status" else "${attempt.tier}:$status($cleanDetail)"
-                }
-                add("dictation.recent_attempts=$formatted")
-            }
-            if (snap.persistedAttempts.isNotEmpty()) {
-                add("dictation.persisted_attempts.count=${snap.persistedAttempts.size}")
-                snap.persistedAttempts.take(DictationAttemptStore.DEFAULT_MAX_ENTRIES).forEachIndexed { idx, record ->
-                    add("dictation.attempt[$idx]=${formatDictationAttempt(record)}")
-                }
-            }
-        }
-        return when {
-            paused || snap.paused -> SubsystemHealth(
-                subsystem = "dictation",
-                status = HealthLevel.Degraded,
-                summary = "Dictation blocked while Mika is paused.",
-                evidence = evidence,
-                manualAction = "Unpause manually in Settings > Pause Mika when ready.",
-            )
-            !snap.enabled -> SubsystemHealth(
-                subsystem = "dictation",
-                status = HealthLevel.Green,
-                summary = "Dictation is disabled.",
-                evidence = evidence,
-            )
-            snap.cloudProvider == "groq" && !snap.hasGroqKey && !snap.localSttInstalled -> SubsystemHealth(
-                subsystem = "dictation",
-                status = HealthLevel.Degraded,
-                summary = "Dictation cloud provider is Groq without an API key and no local STT pack installed.",
-                evidence = evidence,
-                manualAction = "Set dictation.groq_api_key, switch dictation.cloud_provider to vertex, or install a local STT pack.",
-            )
-            else -> SubsystemHealth(
-                subsystem = "dictation",
-                status = HealthLevel.Green,
-                summary = "Dictation ready (mode=${snap.inputMode}, cloud=${snap.cloudProvider}, cleanup=${snap.cleanupProvider}).",
-                evidence = evidence,
-            )
-        }
-    }
-
-    private fun formatDictationAttempt(record: DictationAttemptRecord): String = buildString {
-        append("ts=").append(record.timestampMs)
-        append(" tier=").append(record.tier)
-        append(" lang=").append(record.detectedLanguage)
-        append(" sttMs=").append(record.sttLatencyMs)
-        append(" cleanupMs=").append(record.cleanupLatencyMs)
-        append(" totalMs=").append(record.totalLatencyMs)
-        append(" cleanup=").append(record.cleanupOutcome)
-        record.gateRejected?.takeIf { it.isNotBlank() }?.let {
-            append(" gate=").append(Redactor.text(it).replace(Regex("\\s+"), " ").trim().takeWhole(60))
-        }
-        record.error?.takeIf { it.isNotBlank() }?.let {
-            append(" err=").append(Redactor.text(it).replace(Regex("\\s+"), " ").trim().takeWhole(120))
-        }
-        record.transcriptPreview?.takeIf { it.isNotBlank() }?.let {
-            append(" preview=").append(Redactor.text(it).replace(Regex("\\s+"), " ").trim().takeWhole(80))
-        }
     }
 
     private fun checkMcp(): SubsystemHealth {
@@ -1061,7 +880,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 status = HealthLevel.Degraded,
                 summary = "Paused (accessibility=${phone.accessibility.name.lowercase(Locale.ROOT)}, helper=$helperName).",
                 evidence = evidence,
-                manualAction = "Unpause manually in Settings > Pause Mika.",
+                manualAction = "Open Mika and check the task status before retrying.",
             )
             phone.accessibility != AccessibilityState.On -> SubsystemHealth(
                 subsystem = "accessibility_and_helper",
@@ -1261,7 +1080,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 s.name.lowercase(Locale.ROOT).contains(filter)
         }
         return matched.map { cfg ->
-            val liveResult = if (verify) mcp.testViaSettingsPath(cfg) else null
+            val liveResult = if (verify && cfg.enabled) mcp.testViaSettingsPath(cfg) else null
             val health = mcp.health()[cfg.id]
             val missingSecrets = mcp.missingRequiredSecrets(cfg)
             val needsConsent = !mcp.packageAccepted(cfg)
@@ -1278,7 +1097,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                     },
             ).takeIf { it.isNotBlank() }
 
-            val ok = liveResult?.isSuccess ?: (health?.ok == true)
+            val ok = cfg.enabled && (liveResult?.isSuccess ?: (health?.ok == true))
             val toolsCount = liveResult?.getOrNull()?.tools?.size ?: health?.takeIf { it.ok }?.tools?.size
             val state = when {
                 ok -> "connected"
@@ -1287,14 +1106,13 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 else -> "untested"
             }
             val settingsPathStatus = when {
+                !cfg.enabled -> "Settings shows: Off"
                 health != null && health.ok -> "Settings shows: Connected (${health.tools.size} tools)"
                 health != null && !health.ok -> "Settings shows: Connection failed: ${Redactor.text(health.message.orEmpty())}"
-                !cfg.enabled -> "Settings shows: Off"
                 else -> "Settings shows: On (not yet tested)"
             }
             val evidence = buildList {
                 add("transport=${cfg.transport} auth=${cfg.auth} enabled=${cfg.enabled}")
-                if (cfg.transport == "stdio") add("command=${Redactor.text(cfg.command)}") else add("url=${Redactor.text(cfg.url)}")
                 cfg.presetId?.let { add("preset_id=$it") }
                 add(settingsPathStatus)
                 lastError?.let { add("error=$it") }
@@ -1326,7 +1144,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 causeClass = cls.cause,
                 confidence = cls.confidence,
                 evidence = evidence,
-                verifiedLive = verify,
+                verifiedLive = liveResult != null,
                 settingsPathStatus = settingsPathStatus,
                 suggestedFix = if (ok) null else cls.suggestedFix,
                 manualAction = if (ok) null else cls.manualAction,
@@ -1466,11 +1284,11 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
             origin = "schedule",
             failurePoint = "scheduled trigger dispatch (${trig?.id ?: window.triggerId})",
             errorDetails = listOf(reason),
-            relevantConfig = buildMap {
+            relevantConfig = if (deps.selfConfig == null) emptyMap() else buildMap {
                 put("schedules.exact_alarm_permission", sched.canScheduleExactly.toString())
                 put("mika.paused", deps.isPaused().toString())
             },
-            correlatedSettingsChanges = deps.auditEntries()
+            correlatedSettingsChanges = readableAuditEntries()
                 .filter { it.timestampMs in (window.dueAtMs - 24 * 3_600_000L)..(window.claimedAtMs + 5 * 60_000L) }
                 .take(5)
                 .map { AuditCorrelation(it.timestampMs, it.settingId, it.settingName, Redactor.text(it.oldValue), Redactor.text(it.newValue), it.outcome, Redactor.text(it.note)) },
@@ -1508,8 +1326,8 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
         val lowErr = errorText.lowercase(Locale.ROOT)
         return when {
             mcpConnector != null || lowTool.startsWith("mcp") || "mcp " in lowErr -> "mcp"
-            origin == "schedule" || "schedule" in lowErr -> "schedules"
-            origin in setOf("wechat", "telegram", "discord", "slack") -> "channels"
+            origin == "trigger" || origin == "schedule" || "schedule" in lowErr -> "schedules"
+            origin in setOf("channel", "wechat", "telegram", "discord", "slack") -> "channels"
             "sandbox" in lowTool || "run_command" in lowTool || "sandbox" in lowErr -> "sandbox"
             "web_" in lowTool || "browser" in lowTool -> "web"
             "phone" in lowTool || "tap" == lowTool || "accessibility" in lowErr || "无障碍" in errorText -> "phone"
@@ -1527,7 +1345,6 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
     companion object {
         private val FAILURE_OUTCOMES = setOf("failed", "error", "unverified", "unfinished")
         private val DEGRADED_JUDGED = setOf("partial", "not_possible")
-        private const val RECENT_DECISION_FALLBACK_WINDOW_MS = 24 * 3_600_000L
 
         /**
          * Fast, zero-network broken-subsystem check used for minimal one-time proactive surfacing
@@ -1555,7 +1372,7 @@ class SelfDiagImpl(private val deps: MikaDiagDeps) : SelfDiag {
                 }
         }
 
-        fun full(context: Context, selfConfig: SelfConfig): SelfDiagImpl =
+        fun full(context: Context, selfConfig: SelfConfig?): SelfDiagImpl =
             SelfDiagImpl(MikaDiagDeps.fromApp(context, selfConfig))
     }
 }

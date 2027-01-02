@@ -1,5 +1,8 @@
 package com.wangzan101.mika.task.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.wangzan101.mika.ui.components.MikaButton
+import com.wangzan101.mika.ui.components.GroupLabel
 import com.wangzan101.mika.i18n.ClockFormat
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -139,8 +142,8 @@ fun PlansScreen(
     // 开着的(含正在跑的)在上一张卡,关着的和跑完没成功的一次性任务在下一张;拨开关只在原地变,不跳走。分法见 [planSection]
     val nowMs = System.currentTimeMillis()
     val sorted = snapshot.triggers.sortedBy { it.nextAtMs }
-    val on = sorted.filter { planSection(it, snapshot.windows, nowMs) == PlanSection.Running }
-    val off = sorted.filter { planSection(it, snapshot.windows, nowMs) != PlanSection.Running }
+    val sections = sorted.groupBy { planSection(it, snapshot.windows, nowMs) }
+    val create = { creating = ConversationStore.shared(context).newConversation() }
     // 小应用数据来源的计划标「属于 <名字>」:名字按 miniappId 现查(改名后也对),查不到用 id
     val miniAppNames = remember(snapshot) { miniAppNames(context, snapshot.triggers) }
     val feedTitles = remember(snapshot) { feedPlanTitles(context, snapshot.triggers) }
@@ -148,24 +151,28 @@ fun PlansScreen(
     SubPage(
         tr(R.string.drawer_plans), onBack,
         right = {
-            BarIconButton(MikaIcons.Plus, tr(R.string.plans_add), {
-                creating = ConversationStore.shared(context).newConversation()
-            })
+            BarIconButton(MikaIcons.Plus, tr(R.string.plans_add), create)
         },
     ) {
         error?.let { Text(it, Modifier.padding(bottom = 8.dp), style = MikaType.Caption, color = MikaTheme.colors.bad) }
         if (snapshot.triggers.any { it.reminderText != null }) ReminderNotificationWarning()
         if (snapshot.triggers.isEmpty()) {
-            EmptyNote(tr(R.string.plans_empty))
+            EmptyNote(tr(R.string.plans_empty), icon = MikaIcons.Calendar)
+            MikaButton(tr(R.string.plans_add), create, Modifier.fillMaxWidth(), maxLines = Int.MAX_VALUE)
         }
-        listOf(on, off).filter { it.isNotEmpty() }.forEachIndexed { k, plans ->
-            if (k > 0) Spacer(Modifier.height(12.dp))
+        PlanSection.entries.forEach { section ->
+            val plans = sections[section] ?: return@forEach
+            GroupLabel(tr(when (section) {
+                PlanSection.Running -> R.string.drawer_running
+                PlanSection.Stopped -> R.string.chat_paused
+                PlanSection.Completed -> R.string.plans_done
+            }))
             GroupCard {
                 plans.forEachIndexed { i, plan ->
                     val last = latestPlanWindow(snapshot.windows, plan.id)
                     // 过期的一次性计划不能拨开(见 [canTogglePlan]):用户应改用「复制一份」重排时间。
                     val canToggleHere = canTogglePlan(plan, snapshot.windows, nowMs)
-                    PlanRow(plan, feedTitles[plan.id] ?: plan.reminderText ?: plan.goal, last, first = i == 0, canToggle = canToggleHere,
+                    PlanRow(plan, feedTitles[plan.id] ?: plan.reminderText ?: plan.goal, last, first = i == 0, canToggle = canToggleHere, nowMs = nowMs,
                         miniApp = plan.miniappId?.let { miniAppNames[it] ?: it },
                         onClick = { acting = plan }, onToggle = { on -> act { TriggerRuntime.setEnabled(context, plan.id, on) } })
                 }
@@ -275,7 +282,7 @@ private fun PlanRunHistoryDialog(snapshot: TriggerSnapshot, planId: String, onDi
 }
 
 @Composable
-private fun PlanRow(plan: TriggerDefinition, title: String, last: TriggerWindow?, first: Boolean, canToggle: Boolean,
+private fun PlanRow(plan: TriggerDefinition, title: String, last: TriggerWindow?, first: Boolean, canToggle: Boolean, nowMs: Long,
     miniApp: String?, onClick: () -> Unit, onToggle: (Boolean) -> Unit) {
     val status = when (planRowStatus(plan, last)) {
         PlanRowStatus.Running -> tr(R.string.drawer_running)
@@ -291,7 +298,12 @@ private fun PlanRow(plan: TriggerDefinition, title: String, last: TriggerWindow?
     val subtitle = plan.conditionGoal?.let {
         tr(if (plan.notifyWhen == ConditionNotify.EachTimeMet) R.string.plans_condition_each else R.string.plans_condition, it, repeat)
     } ?: repeat
-    val shownSubtitle = listOfNotNull(miniApp?.let { tr(R.string.miniapp_plan_belongs, it) }, subtitle).joinToString(" · ")
+    val next = if (plan.enabled && (plan.intervalMs != null || plan.calendarTime != null)) {
+        upcoming(plan, nowMs, 1).firstOrNull()?.takeIf { it > nowMs }?.let {
+            tr(R.string.plans_next_in, formatPlanTime(it, is24Hour), formatDuration(it - nowMs, uiLocale()))
+        }
+    } else null
+    val shownSubtitle = listOfNotNull(miniApp?.let { tr(R.string.miniapp_plan_belongs, it) }, subtitle, next).joinToString("\n")
     val c = MikaTheme.colors
     val detailColor = when {
         last?.state == TriggerWindowState.Delivered -> c.ok

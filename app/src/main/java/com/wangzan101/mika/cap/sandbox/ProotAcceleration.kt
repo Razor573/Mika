@@ -31,23 +31,23 @@ internal object ProotAcceleration {
         if (decided.containsKey(key) || !dirs.lib("libmikarun.so").exists()) return
         lock.withLock {
             if (decided.containsKey(key)) return
-            if (starts(dirs, network)) {
+            // 探测期间不发布临时结论。协程被取消或两次都失败时,下次仍可重新探测。
+            if (starts(dirs, network, plain = false)) {
                 decided[key] = false
-                return
+            } else if (starts(dirs, network, plain = true)) {
+                decided[key] = true
+                MikaLog.w(TAG, "PRoot cannot start commands with seccomp acceleration here; using plain ptrace")
             }
-            decided[key] = true
-            if (starts(dirs, network)) MikaLog.w(TAG, "PRoot cannot start commands with seccomp acceleration here; using plain ptrace")
-            else decided.remove(key)
         }
     }
 
-    /** 按此刻的设置起一个 shell,再由它起一个程序。 */
-    private suspend fun starts(dirs: SandboxDirs, network: Boolean): Boolean = try {
+    /** 按指定模式起一个 shell,再由它起一个程序。 */
+    private suspend fun starts(dirs: SandboxDirs, network: Boolean, plain: Boolean): Boolean = try {
         val ws = File(dirs.tmp, "probe")
         dirs.ensureBindSources(ws)
         val cmd = ProcRunner.argv(dirs, ws, "", TIMEOUT_SEC, network, emptyList(), listOf("/bin/sh", "-c", "/bin/echo $MARK; exit 0"))
-        val o = AndroidSandbox.launch(cmd, ProcRunner.env(dirs, null, null, ""), TIMEOUT_SEC * 1000L + 5_000)
-        MARK in String(o.output, Charsets.UTF_8)
+        val env = ProcRunner.env(dirs, null, null, "", plain = plain)
+        AndroidSandbox.launch(cmd, env, TIMEOUT_SEC * 1000L + 5_000).printedMarker(MARK)
     } catch (e: IOException) {
         MikaLog.w(TAG, "could not probe the sandbox", e)
         false

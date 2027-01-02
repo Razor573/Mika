@@ -93,7 +93,7 @@
     <string name="calls_live_waiting">Esperando conversación…</string>
     <string name="calls_cancel_ai_answer">Cancelar respuesta con IA</string>
     <string name="calls_notification_settings">Abrir ajustes de notificaciones</string>
-    <string name="calls_speaker_edit_note">Elija las voces clonadas en Clonación de voz. Deje el campo vacío para restaurar la voz predeterminada.</string>
+    <string name="calls_speaker_edit_note">Escriba el ID de una voz clonada; puede verlo en la sección de clonación de voz de la consola de Volcengine. Deje el campo vacío para restaurar la voz predeterminada.</string>
     <string name="calls_greeting_hint">Se leerá tal como está escrito. Déjalo en blanco para que la otra persona hable primero.</string>
     <string name="calls_notification_handoff">La IA ha salido de la llamada. Continúa en la app Teléfono del sistema.</string>
     <string name="calls_standby_checking">Comprobando las condiciones de espera en segundo plano</string>

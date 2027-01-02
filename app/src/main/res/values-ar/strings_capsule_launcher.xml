@@ -33,7 +33,7 @@
     <string name="capsule_entries_status_detail">في الأعلى أثناء تنفيذ مهمة أو بعد انتهائها مباشرة</string>
     <string name="capsule_entries_hide_detail">دائمًا في الأسفل</string>
     <string name="capsule_entries_auto_foot">يضع Mika هذين العنصرين بنفسه، ولا يمكن تبديلهما أو إزالتهما.</string>
-    <string name="capsule_entries_fixed">اختصاراتك الأربعة</string>
+    <string name="capsule_entries_fixed">الاختصارات (1–4)</string>
     <string name="capsule_entries_fixed_foot">اضغط على صف لتبديله باختصار آخر. اسحب المقبض لإعادة الترتيب.</string>
     <string name="capsule_entries_swap">استبدال «%1$s» بـ</string>
     <string name="capsule_entries_deleted">مهمة محفوظة محذوفة</string>

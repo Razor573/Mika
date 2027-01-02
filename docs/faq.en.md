@@ -49,6 +49,9 @@ Built-in automatic call recording or AI call assistants can take the call audio 
 
 ## Models
 
+**How do I check or shorten the chat context?**
+The percentage next to Mika estimates how much of the model window the last chat request used. It stays hidden when the window size is unknown. Tap Mika and choose “Compact chat history” to keep the last two exchanges in full and shorten earlier ones locally for the next chat request. Short histories may need no further compression. Your transcript, cumulative usage and running background tasks stay intact.
+
 **Can I use a model running on my own computer or LAN?**
 Yes: pick "Custom" as the provider and enter its address on your local network; see [Models and sign-in](models.en.md#models-on-your-own-computer-or-lan).
 

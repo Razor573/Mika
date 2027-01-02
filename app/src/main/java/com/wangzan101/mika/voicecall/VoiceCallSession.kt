@@ -166,6 +166,15 @@ class VoiceCallSession(
     /** 此刻接通的会话;没接通时为 null。 */
     @Volatile private var live: CallRealtimeSession? = null
 
+    internal val supportsCamera get() = live?.capabilities?.camera == true
+
+    /** 每次发送前重新核对,不因持续拍摄刷新静默计时。 */
+    internal fun shareCameraFrame(jpeg: ByteArray): Boolean = synchronized(lock) {
+        val connection = live ?: return false
+        !terminal && _state.value is VoiceCallState.Active && foregroundResumed.value &&
+            !_muted.value && connection.capabilities.camera && connection.sendCameraFrame(jpeg)
+    }
+
     /**
      * 通话面板的文字输入:打字与说话同路——登记进转写(问),也登记成当轮转写(之后模型据此调工具照样过闸)。
      * 会话能接文字(标准模式)就当一句话交给它回;接不了(实时模式)就把这段字记成用户亲述的原话,
@@ -270,8 +279,8 @@ class VoiceCallSession(
             if (!realtime.setMuted(false)) throw VoiceCallFailure(VoiceCallError.Provider)
             playTone()
             greetOnce(realtime)
-            _state.value = VoiceCallState.Active(nowMillis())
             live = realtime
+            _state.value = VoiceCallState.Active(nowMillis())
             runActive(realtime)
         } catch (cancelled: CancellationException) {
             throw cancelled // 外部取消不是失败,终态由取消方决定
@@ -456,6 +465,10 @@ class VoiceCallSession(
                     if (event.isFinal) requestGate.onTranscriptionObserved()
                     // 先登记当轮 final+complete 转写,之后的 function_call 才有资格过闸
                     if (event.isFinal && event.isCompleteFinal && event.isCurrentTurn && !event.hasUnresolvedPriorTurn) {
+                        if (!_muted.value && requestGate.isHangupCommand(event.text)) {
+                            hangup()
+                            return@collect
+                        }
                         requestGate.onUserTranscript(event.text)
                     }
                     if (event.isFinal && event.isCurrentTurn) releaseHeld()

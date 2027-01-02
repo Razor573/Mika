@@ -70,4 +70,7 @@
     <string name="voicecall_settings">Cài đặt trò chuyện thoại</string>
     <string name="voicecall_bar">Đang trong cuộc gọi · quay lại cuộc gọi</string>
     <string name="voicecall_last_call">Cuộc gọi gần nhất · %1$s</string>
+    <string name="voicecall_camera_share">Chia sẻ camera sau với mô hình cuộc gọi</string>
+    <string name="voicecall_camera_stop">Dừng chia sẻ camera</string>
+    <string name="voicecall_camera_unavailable">Camera không khả dụng. Cuộc gọi thoại vẫn tiếp tục.</string>
 </resources>

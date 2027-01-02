@@ -104,6 +104,7 @@ object WelcomeCopy {
     data class Item(val icon: ImageVector, val title: String, val body: String)
 
     val FEATURES get() = listOf(
+        Item(MikaIcons.Link, tr(R.string.domi_hero), tr(R.string.domi_intro)),
         Item(MikaIcons.Apps, tr(R.string.welcome_apps), tr(R.string.welcome_apps_body)),
         Item(MikaIcons.Globe, tr(R.string.welcome_web), tr(R.string.welcome_web_body)),
         Item(MikaIcons.Doc, tr(R.string.welcome_files), tr(R.string.welcome_files_body)),

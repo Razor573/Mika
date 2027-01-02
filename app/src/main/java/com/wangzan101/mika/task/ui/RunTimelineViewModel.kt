@@ -3,6 +3,7 @@ package com.wangzan101.mika.task.ui
 import com.wangzan101.mika.core.safety.guard.GuardCode
 import com.wangzan101.mika.R
 import com.wangzan101.mika.i18n.tr
+import com.wangzan101.mika.core.agent.TaskTodo
 import com.wangzan101.mika.core.run.record.RunEvent
 import com.wangzan101.mika.core.run.record.RunMetrics
 import com.wangzan101.mika.core.model.takeWhole
@@ -84,6 +85,7 @@ data class TimelineHeader(
     /** 这次运行的小结;记录里没有开始事件时为 null(只显示用时)。 */
     val metrics: RunMetrics? = null,
     val confirmedIds: Set<Int>? = null,
+    val todos: List<TaskTodo> = emptyList(),
 )
 
 sealed interface TimelineUi {
@@ -121,6 +123,7 @@ class RunTimelineViewModel(
         val goals = criteriaEvents.lastOrNull { it.confirmedIds != null }
         val header = TimelineHeader(
             goal = summary?.goal ?: started?.goal.orEmpty(),
+            todos = TaskTodo.latest(events),
             criteria = goals?.criteria ?: summary?.criteria?.takeIf { it.isNotEmpty() } ?: criteriaEvents.lastOrNull()?.criteria.orEmpty(),
             confirmedIds = goals?.confirmedIds,
             outcome = outcomeLabel(summary?.outcome ?: ended?.outcome,

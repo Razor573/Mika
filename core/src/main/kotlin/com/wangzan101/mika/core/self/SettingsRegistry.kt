@@ -43,7 +43,7 @@ enum class SettingEffect(val wire: String) {
     ReadOnly("read_only"),
 }
 
-/** Outcome stored in the local self-configuration audit trail (Phase 2 builds on this). */
+/** Outcome stored in the local self-configuration audit trail. */
 enum class SettingsAuditOutcome(val wire: String) {
     Applied("applied"),
     ConfirmedAndApplied("confirmed_and_applied"),
@@ -109,7 +109,7 @@ sealed interface SettingValidation {
     /** Input failed type, range, allowed-value, or existence checks. No change made. */
     data class Invalid(val reason: String) : SettingValidation
 
-    /** Prohibited by guardrail (e.g. unpausing Mika, disabling safety confirmations, read-only). */
+    /** Prohibited by guardrail (e.g. disabling safety confirmations, read-only). */
     data class Blocked(val reason: String) : SettingValidation
 }
 
@@ -142,6 +142,7 @@ sealed interface SettingWriteOutcome {
         val summary: String,
         val currentDisplay: String,
         val proposedDisplay: String,
+        val confirm: () -> SettingWriteOutcome,
     ) : SettingWriteOutcome
 
     data class Invalid(val id: String, val name: String, val reason: String) : SettingWriteOutcome
@@ -155,8 +156,8 @@ sealed interface SettingWriteOutcome {
  * One live entry registered in [SettingsRegistry]: metadata + reader + optional validator/writer.
  *
  * [effectiveSensitivity] allows direction-dependent sensitivity (for example, turning off proactive
- * notifications wipes learned data and is [SettingSensitivity.Destructive], while unpausing Mika or
- * enabling autonomous mode is blocked in [validate]).
+ * notifications wipes learned data and is [SettingSensitivity.Destructive], while enabling
+ * autonomous mode is blocked in [validate]).
  */
 class SettingEntry(
     val definition: SettingDefinition,
@@ -216,7 +217,12 @@ class SettingsRegistry(
     override fun get(id: String): SettingSnapshot? =
         findEntry(id)?.let(::snapshotOf)
 
-    override fun apply(id: String, value: String, confirmed: Boolean, source: String): SettingWriteOutcome {
+    override fun apply(id: String, value: String, confirmed: Boolean, source: String): SettingWriteOutcome =
+        applyChecked(id, value, confirmed, source, expected = null)
+
+    private fun applyChecked(
+        id: String, value: String, confirmed: Boolean, source: String, expected: String?,
+    ): SettingWriteOutcome {
         val normalizedId = id.trim().lowercase(Locale.ROOT)
         val entry = findEntry(id)
         val canonicalId = entry?.definition?.id?.trim()?.lowercase(Locale.ROOT) ?: normalizedId
@@ -262,7 +268,19 @@ class SettingsRegistry(
         }
 
         val normalized = validation.normalized
+        // 等待确认期间名称可能已指向另一条记录。复核后只把这次校验过的值交给写入方。
+        if (expected != null && expected != normalized) {
+            val reason = "The target changed while awaiting confirmation. Review the change again."
+            logAudit(def, def.sensitivity, oldDisplay, "[blocked]", SettingsAuditOutcome.BlockedGuardrail, def.effect, reason, source)
+            return SettingWriteOutcome.Blocked(def.id, def.name, reason)
+        }
         val effSensitivity = entry.effectiveSensitivity?.invoke(oldDisplay, normalized) ?: def.sensitivity
+        // 外部来源不能代填密钥。破坏性操作走下方的机主确认流程。
+        if (source !in OWNER_WRITE_SOURCES && isSecretBearing(def, effSensitivity)) {
+            val reason = "This setting requires the owner to make the change in Mika."
+            logAudit(def, effSensitivity, oldDisplay, "[blocked]", SettingsAuditOutcome.BlockedGuardrail, def.effect, reason, source)
+            return SettingWriteOutcome.Blocked(def.id, def.name, reason)
+        }
         if (effSensitivity == SettingSensitivity.ReadOnly) {
             val reason = def.readOnlyReason ?: "Setting '${def.id}' cannot be modified with this value."
             logAudit(def, effSensitivity, oldDisplay, "[blocked]", SettingsAuditOutcome.BlockedGuardrail, def.effect, reason, source)
@@ -286,6 +304,7 @@ class SettingsRegistry(
                 summary = scrubSecretValue(summary, value, isSecret),
                 currentDisplay = oldDisplay,
                 proposedDisplay = proposedDisplay,
+                confirm = { applyChecked(def.id, value, true, source, expected = normalized) },
             )
         }
 
@@ -310,7 +329,15 @@ class SettingsRegistry(
         val verified = if (result.skipReadBack || def.type == SettingType.Action || isSecret) {
             result.newDisplay
         } else {
-            runCatching { safeRead(entry) }.getOrNull()?.takeIf { it.isNotBlank() } ?: result.newDisplay
+            // 写入后无法回读时不能用请求值冒充实际值，更不能向调用方报告成功。
+            val actual = readDisplay(entry)
+            if (actual == null || (def.type == SettingType.Boolean && actual in setOf("true", "false") && actual != normalized)) {
+                val reason = "The write was attempted but its result could not be verified. Check the setting before retrying."
+                logAudit(def, effSensitivity, oldDisplay, "[unverified]", SettingsAuditOutcome.BlockedGuardrail,
+                    def.effect, reason, source)
+                return SettingWriteOutcome.Blocked(def.id, def.name, reason)
+            }
+            actual
         }
         val finalNewDisplay = if (isSecret) {
             sanitizeSecretResultDisplay(oldDisplay, result.newDisplay, value)
@@ -385,8 +412,10 @@ class SettingsRegistry(
         note = entry.noteProvider?.invoke(),
     )
 
-    private fun safeRead(entry: SettingEntry): String {
-        val raw = runCatching { entry.read() }.getOrElse { "(unavailable)" }
+    private fun safeRead(entry: SettingEntry): String = readDisplay(entry) ?: "(unavailable)"
+
+    private fun readDisplay(entry: SettingEntry): String? {
+        val raw = runCatching { entry.read() }.getOrNull() ?: return null
         return if (isSecretBearing(entry.definition, entry.definition.sensitivity)) {
             Redactor.text(sanitizeSecretReadValue(raw))
         } else {
@@ -587,4 +616,31 @@ class ReadOnlySelfConfig(private val delegate: SelfConfig) : SelfConfig {
     private companion object {
         const val WRITE_DISABLED_REASON = "Settings write is disabled for this origin."
     }
+}
+
+class WriteOnlySelfConfig(private val delegate: SelfConfig) : SelfConfig {
+    override fun categories(): List<String> = emptyList()
+
+    override fun list(category: String?): List<SettingSnapshot> = emptyList()
+
+    override fun search(query: String, limit: Int): List<SettingSnapshot> = emptyList()
+
+    override fun get(id: String): SettingSnapshot? = null
+
+    override fun options(): List<SelfConfig.Option> = emptyList()
+
+    override fun apply(id: String, value: String, confirmed: Boolean, source: String): SettingWriteOutcome {
+        // 仅写授权不允许读回旧值、新值或包含当前值的预览。完整变更仍保留在机主的本地审计记录中。
+        val origin = source.takeUnless { it in SettingsRegistry.OWNER_WRITE_SOURCES } ?: "write_only"
+        return when (val result = delegate.apply(id, value, confirmed, origin)) {
+            is SettingWriteOutcome.Applied -> result.copy(oldDisplay = "[hidden]", newDisplay = "[hidden]", note = null)
+            is SettingWriteOutcome.ConfirmationRequired -> SettingWriteOutcome.Blocked(id, result.name, "Owner confirmation required.")
+            is SettingWriteOutcome.Invalid -> result.copy(reason = "Invalid setting value.")
+            is SettingWriteOutcome.Blocked -> result.copy(reason = "This change is not allowed.")
+            is SettingWriteOutcome.NotFound -> result
+        }
+    }
+
+    override fun recordConfirmationDenied(id: String, value: String, source: String) =
+        delegate.recordConfirmationDenied(id, value, source)
 }

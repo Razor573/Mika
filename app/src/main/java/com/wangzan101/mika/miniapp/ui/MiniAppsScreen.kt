@@ -1,5 +1,7 @@
 package com.wangzan101.mika.miniapp.ui
 
+import com.wangzan101.mika.ui.components.MikaButton
+import com.wangzan101.mika.ui.components.EmptyNote
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,10 +91,16 @@ fun MiniAppsScreen(onBack: () -> Unit, onNew: () -> Unit, extraActions: List<Min
                 }
             }
         }
-        GroupCard {
-            actions.forEachIndexed { i, a -> ListRow(a.icon, a.label, first = i == 0, onClick = a.onClick, modifier = Modifier.testTag(a.tag)) }
+        val empty = list != null && list.isEmpty()
+        if (empty) {
+            EmptyNote(stringResource(R.string.miniapp_list_empty), icon = MikaIcons.Cube)
+            MikaButton(stringResource(R.string.miniapp_new), onNew,
+                Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("miniapps-new"), maxLines = Int.MAX_VALUE)
         }
-        if (list != null && list.isEmpty()) FooterNote(stringResource(R.string.miniapp_list_empty))
+        val options = if (empty) extraActions else actions
+        if (options.isNotEmpty()) GroupCard {
+            options.forEachIndexed { i, a -> ListRow(a.icon, a.label, first = i == 0, onClick = a.onClick, modifier = Modifier.testTag(a.tag)) }
+        }
     }
 }
 

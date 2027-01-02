@@ -245,6 +245,10 @@
     <string name="config_audit_denied">Cancelled</string>
     <string name="config_audit_blocked">Blocked</string>
     <string name="config_audit_rejected">Invalid</string>
+    <string name="settings_tools_access">Tools and permissions</string>
+    <string name="settings_connections_access">Connections and access</string>
+    <string name="settings_personalization">Personalization</string>
+    <string name="settings_data_maintenance">Data and maintenance</string>
     <string name="local_models_title">Local models</string>
     <string name="local_models_folder_title">Shared models folder</string>
     <string name="local_models_folder_pick">Choose</string>

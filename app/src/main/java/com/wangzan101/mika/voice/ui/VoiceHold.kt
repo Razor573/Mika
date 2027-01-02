@@ -242,6 +242,7 @@ internal object VoiceCopy {
         is SpeechEngineSpec.Provider -> spec.model
         is SpeechEngineSpec.Vendor -> spec.model
         is SpeechEngineSpec.OnDevice -> tr(R.string.voice_engine_on_device)
+        SpeechEngineSpec.Dictation -> tr(R.string.dictation_cloud)
         is SpeechEngineSpec.Unavailable -> ""
     }
 

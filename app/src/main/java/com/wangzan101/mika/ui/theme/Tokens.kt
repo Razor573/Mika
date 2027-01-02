@@ -49,7 +49,7 @@ object MikaSpace {
 object MikaSize {
     val TopBar = 56.dp
     val IconButton = 40.dp
-    val RowMin = 52.dp
+    val RowMin = 56.dp
     val Button = 52.dp
     val Composer = 52.dp
     val Icon = 22.dp
@@ -70,10 +70,10 @@ object MikaRadius {
     /** 小卡片、图片、芯片。 */
     val Chip = 12.dp
     val Button = 14.dp
-    val Card = 16.dp
+    val Card = 18.dp
     val Bubble = 20.dp
     /** 聊天里用户、回答气泡的圆角。 */
-    val ChatBubble = 16.dp
+    val ChatBubble = 18.dp
     /** 大卡片、对话框、底部弹窗。 */
     val Sheet = 24.dp
 }

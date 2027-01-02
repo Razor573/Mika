@@ -48,6 +48,11 @@ class DeskTurnsTest {
 
     private class SaysBrain(val words: String) : DeskBrain {
         val seeded = mutableListOf<List<Turn>>()
+        var boundary = 0
+        override fun seed(prior: List<Turn>, foldBefore: Int) {
+            boundary = foldBefore
+            seed(prior)
+        }
         override suspend fun reply(userText: String, ctx: ReplyContext) { ctx.say(words) }
         override suspend fun lateResult(name: String, result: JsonObject, ctx: ReplyContext) {}
         override suspend fun notice(text: String, ctx: ReplyContext) {}
@@ -59,6 +64,20 @@ class DeskTurnsTest {
         store, { id, words -> DeskToolExecutor(NoPort, DeskLedger(), words, { 0L }, id) }, { _, _ -> },
         backgroundScope, StandardTestDispatcher(testScheduler),
     )
+
+    @Test fun eachNewBrainUsesTheSavedFoldWithoutLosingTheOriginalWords() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        repeat(4) { store.append("c", Turn("question $it", "字".repeat(900), DeskTurn.STATUS, runId = "r$it", atMs = it.toLong())) }
+        val line = turns(store).line("c")
+        assertEquals(ConversationStore.FoldResult.Saved, store.compactDeskHistory("c"))
+        repeat(2) { n ->
+            val brain = SaysBrain("ok")
+            line.queue.withLock { line.reply(brain, "follow-up", "reply$n", 8L + n, object : DeskTurnSink {}) }
+            assertEquals(2, brain.boundary)
+            assertEquals("question 0", brain.seeded.single().first().userText)
+            assertEquals(4 + n, brain.seeded.single().size)
+        }
+    }
 
     @Test fun externalWriteFailureIsVisibleWithoutLosingLocalUiFallback() = runTest {
         // 用普通文件代替对话目录，让写入确定失败。
@@ -129,6 +148,28 @@ class DeskTurnsTest {
         assertEquals("已经开始了:点「我」进主页,读昵称和数据。", store.turns("c").single { it.runId == "d1" }.outcome)
         // 聊天页上同样是换掉,不是接在后面
         assertEquals("已经开始了:点「我」进主页,读昵称和数据。", live[1])
+    }
+
+    @Test fun aSilentSuccessfulRetryClearsOnlyTheSupersededRefusal() = runTest {
+        val store = ConversationStore(tmp.newFolder())
+        val line = turns(store).line("c")
+        val live = mutableListOf<String>()
+        val sink = object : DeskTurnSink { override suspend fun said(now: String) { live += now } }
+        suspend fun turn(id: String, correction: String) = line.queue.withLock {
+            val brain = object : DeskBrain by SaysBrain("") {
+                override suspend fun reply(userText: String, ctx: ReplyContext) {
+                    ctx.say("不能操作")
+                    ctx.nextRound()
+                    if (correction.isNotEmpty()) ctx.say(correction)
+                    ctx.retractRefusal("不能操作")
+                }
+            }
+            line.reply(brain, "打开微信", id, 1L, sink).spoken
+        }
+        assertEquals("", turn("d1", ""))
+        assertEquals(listOf("不能操作", ""), live)
+        assertEquals("", store.turns("c").single { it.runId == "d1" }.outcome)
+        assertEquals("正在打开", turn("d2", "正在打开"))
     }
 
     // 删除后旧入口的迟到回话不写回;删后复用编号时换新入口,迟到的删除通知不把新入口丢掉

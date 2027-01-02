@@ -35,7 +35,8 @@ class GeminiLiveProtocolTest {
         val sent = CopyOnWriteArrayList<String>()
 
         override fun request() = request
-        override fun queueSize() = 0L
+        var pending = 0L
+        override fun queueSize() = pending
         override fun send(text: String): Boolean = sent.add(text)
         override fun send(bytes: ByteString): Boolean = true
         override fun close(code: Int, reason: String?): Boolean = true
@@ -60,6 +61,38 @@ class GeminiLiveProtocolTest {
         val setup = Json.parseToJsonElement(GeminiLiveProtocol.setup("model", "", "")).jsonObject["setup"]!!.jsonObject
         assertFalse(setup.containsKey("systemInstruction"))
         assertFalse(setup["generationConfig"]!!.jsonObject.containsKey("speechConfig"))
+    }
+
+    @Test fun cameraUsesVideoBlobOnlyWhenActiveAndNeverEndsAudioOnCongestion() {
+        val session = GeminiLiveSession("model", "Kore", "", emptyList())
+        val socket = RecordingWebSocket()
+        val response = Response.Builder().request(socket.request()).protocol(Protocol.HTTP_1_1)
+            .code(101).message("Switching Protocols").build()
+        val jpg = byteArrayOf(-1, -40, 1, 2, -1, -39)
+        try {
+            assertFalse(session.sendCameraFrame(jpg))
+            session.listener.onOpen(socket, response)
+            session.listener.onMessage(socket, """{"setupComplete":{}}""")
+            val before = socket.sent.size
+            assertFalse(session.sendCameraFrame(byteArrayOf()))
+            assertFalse(session.sendCameraFrame(ByteArray(16 * 1024 + 1)))
+            socket.pending = 29_000
+            assertFalse(session.sendCameraFrame(jpg))
+            socket.pending = 0L
+            session.setMuted(true)
+            assertFalse(session.sendCameraFrame(jpg))
+            session.setMuted(false)
+            assertEquals(before, socket.sent.size)
+            assertTrue(session.sendCameraFrame(jpg))
+            val input = Json.parseToJsonElement(socket.sent.last()).jsonObject.getValue("realtimeInput").jsonObject
+            assertEquals(setOf("video"), input.keys)
+            val video = input.getValue("video").jsonObject
+            assertEquals("image/jpeg", video.getValue("mimeType").jsonPrimitive.content)
+            assertArrayEquals(jpg, Base64.getDecoder().decode(video.getValue("data").jsonPrimitive.content))
+            assertTrue(session.sendPcm16(byteArrayOf(1, 0)))
+        } finally {
+            session.close()
+        }
     }
 
     @Test fun typedWordsAndMicAudioRideAsRealtimeInputFrames() {

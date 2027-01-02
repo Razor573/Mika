@@ -16,6 +16,20 @@ import org.junit.Test
 
 /** phone_launch_app 的 wait:另一个任务用着这个 App 时,模型可以要求等它放开再开。 */
 class LaunchWaitTest {
+    @Test fun appStoreRequiresApprovalButOtherAppsDoNot() {
+        fun launchRisk(pkg: String) = LaunchApp.approvalRisk(kotlinx.serialization.json.JsonObject(
+            mapOf("package" to kotlinx.serialization.json.JsonPrimitive(pkg))))
+        for (pkg in listOf("com.android.vending", "com.xiaomi.market")) {
+            val risk = checkNotNull(launchRisk(pkg))
+            assertEquals(com.wangzan101.mika.core.action.Approval.Ask,
+                com.wangzan101.mika.core.action.ApprovalPolicy.decide(risk))
+            assertEquals(pkg, risk.ask?.app)
+        }
+        assertEquals(null, launchRisk("com.whatsapp"))
+        assertEquals(null, launchRisk("com.android.vending.example"))
+    }
+
+
     /** 第一次打开报被占用,之后照 [busyTimes] 次数一直被占;[wait] 是等的结果。 */
     private class BusyScreen(private val wait: AppWait, private var busyTimes: Int = 1) : ScreenPort by FakeScreen() {
         val calls = mutableListOf<String>()

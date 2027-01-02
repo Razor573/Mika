@@ -20,6 +20,18 @@ class OnDeviceLanguageTest {
     }
 
     @Test
+    fun autoKeepsTheSpokenLanguageEvenWithoutAUiTranslationOrTheRecommendedPack() {
+        for (tag in listOf("ar-EG", "ar_SA", "de-DE", "el", "fr", "it", "nl", "pl")) {
+            val selected = OnDeviceAuto.pick(tag, AppLanguage.English, catalog) {
+                it.id == "sensevoice-small-int8" || it.id == "whisper-small-int8"
+            }
+            assertEquals(tag, "whisper-small-int8", selected?.id)
+        }
+        assertEquals("whisper-base-int8", OnDeviceAuto.pick("ar_EG", AppLanguage.English, catalog) { true }?.id)
+        assertEquals("ar", OnDeviceLanguage.languagePart(" ar_EG "))
+    }
+
+    @Test
     fun pickReturnsNullWhenUnsupported() {
         assertNull(OnDeviceLanguage.pick("fa-IR", listOf("zh", "en")))
         assertEquals("en", OnDeviceLanguage.pick("en-US", listOf("zh", "en")))

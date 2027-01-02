@@ -14,5 +14,5 @@
     <string name="confirm_in_app">在 %1$s</string>
     <string name="confirm_target">对象：%1$s</string>
     <string name="confirm_content">内容：%1$s</string>
-    <string name="confirm_allow_task">本次任务内都允许</string>
+    <string name="confirm_allow_task">本次任务内允许同类操作</string>
 </resources>

@@ -79,4 +79,5 @@
     <string name="task_video_queued">Tugas video dalam antrean</string>
     <string name="task_video_running">Membuat video…</string>
     <string name="skill_learned_trial">Mika mempelajari keterampilan, kini dalam uji coba: %1$s</string>
+    <string name="task_todo_blocked">Terhambat</string>
 </resources>

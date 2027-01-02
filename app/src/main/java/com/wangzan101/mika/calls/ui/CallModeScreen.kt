@@ -51,7 +51,9 @@ import com.wangzan101.mika.voice.model.VoiceVoices
 import com.wangzan101.mika.voice.model.VoiceCapability
 import com.wangzan101.mika.voice.model.VoiceModelRef
 import com.wangzan101.mika.voice.ondevice.OnDeviceCatalog
+import com.wangzan101.mika.voice.ui.VoiceCatalogScreen
 import com.wangzan101.mika.voice.ui.VoiceOption
+import com.wangzan101.mika.voice.ui.catalogNeedsRepair
 import com.wangzan101.mika.voice.ui.voiceOptions
 import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderStore
@@ -160,6 +162,11 @@ fun CallModeScreen(
     val s = snapshot.selections
     val engine = s.resolvedEngine
     val c = MikaTheme.colors
+    // 目录已迁移却读不出来：这一页的每个控件都要写目录，先去修复（和朗读页同一条路由）
+    if (catalogNeedsRepair(snapshot)) {
+        VoiceCatalogScreen(voiceModels, onBack)
+        return
+    }
     Page(stringResource(R.string.voice_hub_call_mode), onBack) {
         PageIntro(stringResource(R.string.call_mode_lead))
         GroupCard {

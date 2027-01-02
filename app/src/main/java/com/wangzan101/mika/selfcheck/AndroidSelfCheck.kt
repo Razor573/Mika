@@ -35,6 +35,7 @@ import com.wangzan101.mika.cap.phone.setup.DeveloperSettings
 import com.wangzan101.mika.cap.phone.shell.ShellBinding
 import com.wangzan101.mika.cap.phone.shell.ShellService
 import com.wangzan101.mika.cap.sandbox.AndroidSandbox
+import com.wangzan101.mika.cap.sandbox.LAUNCHER_DETAIL
 import com.wangzan101.mika.cap.sandbox.SandboxState
 import com.wangzan101.mika.cap.web.WebHost
 import com.wangzan101.mika.cap.web.WebScreen
@@ -70,6 +71,18 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+// 有的机型会把设备绑定警告写到合并输出。只在两条已知的自检命令里忽略警告,不改写命令结果。
+internal fun CommandResult.matchesSandboxProbe(expected: String): Boolean =
+    !timedOut && !killedBySystem && exitCode == 0 && output.lineSequence().map { it.trim() }
+        .filterNot { it.isEmpty() || it.startsWith("proot warning:") }.singleOrNull() == expected
+
+internal fun sandboxProbeFailure(e: Throwable): String {
+    if (e !is SandboxError) return "error ${e.javaClass.simpleName}"
+    val detail = if (e.code == "sandbox_launcher_failed") e.message?.substringAfter(LAUNCHER_DETAIL) else null
+    return if (detail != null) "${e.code}, exit ${SelfCheckDiagnostics.tail(detail)}"
+        else "${e.code}, ${SelfCheckDiagnostics.tail(e.message)}"
+}
 
 /** 没有安全锁的设备即使显示了滑动锁屏,isDeviceLocked 也一直为 false。 */
 internal fun screenOffReady(screenOn: Boolean, secure: Boolean, deviceLocked: Boolean): Boolean =
@@ -679,9 +692,9 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
             Result.failure(e)
         }
         val echo = run(listOf("sh", "-c", "echo ok"))
-        val echoOk = echo.getOrNull()?.let { it.exitCode == 0 && it.output.trim() == "ok" } == true
+        val echoOk = echo.getOrNull()?.matchesSandboxProbe("ok") == true
         val py = run(listOf("python3", "-c", "print(1+1)"))
-        val pyOk = py.getOrNull()?.let { it.exitCode == 0 && it.output.trim() == "2" } == true
+        val pyOk = py.getOrNull()?.matchesSandboxProbe("2") == true
         // 失败时带上输出末尾(打码、限长):退出码 0 却没输出预期内容时,只看退出码看不出原因
         fun what(r: Result<CommandResult>, ok: Boolean) = r.fold(
             {
@@ -690,7 +703,7 @@ class AndroidSelfCheck(context: Context, private val status: () -> SystemStatus)
                 head + output
             },
             // 沙箱报的错带着启动器的原话,起不来的原因全靠它
-            { e -> if (e is SandboxError) "${e.code}, ${SelfCheckDiagnostics.tail(e.message)}" else "error ${e.javaClass.simpleName}" },
+            { e -> sandboxProbeFailure(e) },
         )
         val detail = "echo ${if (echoOk) "ok" else "failed"} (${what(echo, echoOk)}), python3 ${if (pyOk) "ok" else "failed"} (${what(py, pyOk)})"
         return when {
