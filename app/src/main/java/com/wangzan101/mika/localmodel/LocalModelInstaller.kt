@@ -6,6 +6,7 @@ import com.wangzan101.mika.core.model.takeWhole
 import com.wangzan101.mika.diag.MikaLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -95,11 +96,18 @@ class LocalModelInstaller(
             return
         }
 
-        val job = scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             runDownload(entry)
         }
-        activeJobs[entry.id] = job
+        val registered = activeJobs.compute(entry.id) { _, existing ->
+            if (existing?.isActive == true) existing else job
+        }
+        if (registered !== job) {
+            job.cancel()
+            return
+        }
         job.invokeOnCompletion { activeJobs.remove(entry.id, job) }
+        job.start()
     }
 
     fun resume(entry: LocalModelEntry) = download(entry)
@@ -150,6 +158,7 @@ class LocalModelInstaller(
     }
 
     private suspend fun runDownload(entry: LocalModelEntry) {
+        val currentJob = coroutineContext[Job]
         val target = store.targetFileFor(entry)
         val part = File(target.parentFile, "${target.name}.part")
         val existingBytes = if (part.isFile) part.length() else 0L
@@ -168,8 +177,9 @@ class LocalModelInstaller(
             return
         }
 
-        updateState(
+        updateActiveState(
             entry.id,
+            currentJob,
             LocalDownloadState(
                 status = LocalDownloadState.Status.Downloading,
                 bytesDownloaded = existingBytes,
@@ -182,7 +192,9 @@ class LocalModelInstaller(
             val alreadyVerified = existingBytes > 0L &&
                 entry.sha256.isNotBlank() &&
                 runCatching { sha256Hex(part).equals(entry.sha256.trim(), ignoreCase = true) }.getOrDefault(false)
-            if (!coroutineContext.isActive) throw CancellationException("Download cancelled")
+            if (!coroutineContext.isActive || activeJobs[entry.id] !== currentJob) {
+                throw CancellationException("Download cancelled")
+            }
             if (isPaused() || _states.value[entry.id]?.status == LocalDownloadState.Status.Paused) {
                 updateState(
                     entry.id,
@@ -203,6 +215,23 @@ class LocalModelInstaller(
                 val call = client.newCall(reqBuilder.build())
                 activeCall = call
                 activeCalls[entry.id] = call
+                if (isPaused() || _states.value[entry.id]?.status == LocalDownloadState.Status.Paused) {
+                    call.cancel()
+                    updateState(
+                        entry.id,
+                        LocalDownloadState(
+                            status = LocalDownloadState.Status.Paused,
+                            bytesDownloaded = if (part.isFile) part.length() else existingBytes,
+                            totalBytes = expectedTotal,
+                            error = null,
+                        ),
+                    )
+                    return
+                }
+                if (!coroutineContext.isActive || activeJobs[entry.id] !== currentJob) {
+                    call.cancel()
+                    throw CancellationException("Download cancelled")
+                }
                 var pausedMidFlight = false
                 call.execute().use { response ->
                     val code = response.code
@@ -229,13 +258,16 @@ class LocalModelInstaller(
                                     pausedMidFlight = true
                                     break
                                 }
-                                if (!coroutineContext.isActive) throw CancellationException("Download cancelled")
+                                if (!coroutineContext.isActive || activeJobs[entry.id] !== currentJob) {
+                                    throw CancellationException("Download cancelled")
+                                }
                                 val read = input.read(buffer)
                                 if (read < 0) break
                                 output.write(buffer, 0, read)
                                 written += read
-                                updateState(
+                                updateActiveState(
                                     entry.id,
+                                    currentJob,
                                     LocalDownloadState(
                                         status = LocalDownloadState.Status.Downloading,
                                         bytesDownloaded = written,
@@ -275,8 +307,9 @@ class LocalModelInstaller(
             }
 
             if (entry.sha256.isNotBlank() && !alreadyVerified) {
-                updateState(
+                updateActiveState(
                     entry.id,
+                    currentJob,
                     LocalDownloadState(
                         status = LocalDownloadState.Status.Verifying,
                         bytesDownloaded = part.length(),
@@ -330,8 +363,9 @@ class LocalModelInstaller(
                 val modelsDir = target.parentFile ?: store.folder()
                 val extractingDir = File(modelsDir, "${entry.id}.extracting")
                 val finalDir = File(modelsDir, entry.id)
-                updateState(
+                updateActiveState(
                     entry.id,
+                    currentJob,
                     LocalDownloadState(
                         status = LocalDownloadState.Status.Verifying,
                         bytesDownloaded = part.length(),
@@ -341,7 +375,9 @@ class LocalModelInstaller(
                 try {
                     val ctx = coroutineContext
                     val checkAbort: () -> Unit = {
-                        if (!ctx.isActive) throw CancellationException("Extraction cancelled")
+                        if (!ctx.isActive || activeJobs[entry.id] !== currentJob) {
+                            throw CancellationException("Extraction cancelled")
+                        }
                         if (isPaused()) throw IllegalStateException(PAUSED_ERROR)
                     }
                     extractTarBz2(part, extractingDir, checkAbort)
@@ -377,7 +413,9 @@ class LocalModelInstaller(
                 }
                 totalRegularFileBytes(finalDir)
             } else {
-                if (!coroutineContext.isActive) throw CancellationException("Download cancelled")
+                if (!coroutineContext.isActive || activeJobs[entry.id] !== currentJob) {
+                    throw CancellationException("Download cancelled")
+                }
                 if (isPaused() || _states.value[entry.id]?.status == LocalDownloadState.Status.Paused) {
                     updateState(
                         entry.id,
@@ -398,8 +436,9 @@ class LocalModelInstaller(
                 target.length()
             }
             store.refresh()
-            updateState(
+            updateActiveState(
                 entry.id,
+                currentJob,
                 LocalDownloadState(
                     status = LocalDownloadState.Status.Completed,
                     bytesDownloaded = completedBytes,
@@ -421,9 +460,13 @@ class LocalModelInstaller(
                 )
                 return
             }
+            if (!coroutineContext.isActive || activeJobs[entry.id] !== currentJob) {
+                return
+            }
             MikaLog.w(TAG, "Local model download failed (${entry.id}): ${e.message}")
-            updateState(
+            updateActiveState(
                 entry.id,
+                currentJob,
                 LocalDownloadState(
                     status = LocalDownloadState.Status.Failed,
                     bytesDownloaded = if (part.isFile) part.length() else 0L,
@@ -440,6 +483,14 @@ class LocalModelInstaller(
 
     private fun updateState(entryId: String, state: LocalDownloadState) {
         _states.update { it + (entryId to state) }
+    }
+
+    private fun updateActiveState(entryId: String, currentJob: Job?, state: LocalDownloadState) {
+        if (currentJob != null && activeJobs[entryId] !== currentJob) return
+        _states.update { current ->
+            if (currentJob != null && activeJobs[entryId] !== currentJob) current
+            else current + (entryId to state)
+        }
     }
 
     companion object {

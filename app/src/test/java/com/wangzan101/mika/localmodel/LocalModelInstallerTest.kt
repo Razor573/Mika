@@ -5,12 +5,14 @@ import com.wangzan101.mika.core.model.local.LocalModelEntry
 import com.wangzan101.mika.core.model.local.LocalModelRole
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.Buffer
@@ -30,7 +32,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -326,6 +330,77 @@ class LocalModelInstallerTest {
         assertEquals(250L, freedRest)
         assertEquals(0L, store.leftoverBytes())
         assertTrue(store.incompleteDownloads().isEmpty())
+    }
+
+    @Test
+    fun abandonedImportTempFilesAreTrackedAndCleared() {
+        val shortTmp = File(modelsDir, "gemma-3n.litertlm.tmp").apply { writeBytes(ByteArray(120)) }
+        val longTmp = File(modelsDir, "gemma-3n-e2b-it.litertlm.tmp").apply { writeBytes(ByteArray(340)) }
+        val onnxTmp = File(modelsDir, "custom-stt.onnx.tmp").apply { writeBytes(ByteArray(80)) }
+
+        assertTrue(store.installedIds().isEmpty())
+        assertNull(store.fileFor("gemma-3n"))
+        assertNull(store.fileFor("gemma-3n-e2b-it"))
+
+        val leftovers = store.incompleteDownloads()
+        assertEquals(3, leftovers.size)
+        assertEquals(540L, store.leftoverBytes())
+
+        val shortItem = leftovers.first { it.id == "gemma-3n" }
+        assertEquals(120L, shortItem.bytes)
+        assertTrue(shortItem.hasTempFile)
+        assertFalse(shortItem.hasPartFile)
+        assertFalse(shortItem.hasExtractingDir)
+
+        val freedOne = store.clearIncomplete("gemma-3n")
+        assertEquals(120L, freedOne)
+        assertFalse(shortTmp.exists())
+        assertTrue(longTmp.isFile)
+        assertTrue(onnxTmp.isFile)
+        assertEquals(420L, store.leftoverBytes())
+
+        val freedAll = store.clearAllIncomplete()
+        assertEquals(420L, freedAll)
+        assertFalse(longTmp.exists())
+        assertFalse(onnxTmp.exists())
+        assertEquals(0L, store.leftoverBytes())
+        assertTrue(store.incompleteDownloads().isEmpty())
+    }
+
+    @Test
+    fun cancellingInFlightDownloadThatThrowsIoExceptionLeavesNoFailedState() = runBlocking {
+        val requestStarted = CountDownLatch(1)
+        val releaseIoError = CountDownLatch(1)
+        val client = OkHttpClient.Builder()
+            .addInterceptor {
+                requestStarted.countDown()
+                assertTrue("Timed out waiting to release IO error", releaseIoError.await(5, TimeUnit.SECONDS))
+                throw IOException("Canceled")
+            }
+            .build()
+        val cancelScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val cancelInstaller = LocalModelInstaller(store = store, client = client, scope = cancelScope)
+        try {
+            val entry = sampleEntry(
+                id = "qwen3-0.6b-int4",
+                url = server.url("/qwen3.litertlm").toString(),
+                sha256 = "a".repeat(64),
+            ).copy(format = ".litertlm", role = LocalModelRole.Llm)
+
+            cancelInstaller.download(entry)
+            assertTrue("Download request did not start", requestStarted.await(5, TimeUnit.SECONDS))
+
+            cancelInstaller.cancel(entry.id)
+            releaseIoError.countDown()
+            withTimeout(5_000L) {
+                cancelScope.coroutineContext[Job]!!.children.toList().forEach { it.join() }
+            }
+
+            assertNull("Cancelled download must not leave a Failed state", cancelInstaller.states.value[entry.id])
+            assertFalse(File(modelsDir, "${entry.id}.litertlm.part").exists())
+        } finally {
+            cancelScope.cancel()
+        }
     }
 
     private suspend fun awaitTerminalState(entryId: String): LocalDownloadState =

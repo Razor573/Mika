@@ -2,6 +2,7 @@ package com.wangzan101.mika.localmodel.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -98,15 +99,17 @@ fun LocalModelScreen(
                 ).show()
                 return@rememberLauncherForActivityResult
             }
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                Toast.makeText(
+                    context,
+                    CUSTOM_FOLDER_ANDROID_11_MESSAGE,
+                    Toast.LENGTH_LONG,
+                ).show()
+                return@rememberLauncherForActivityResult
             }
             val resolvedPath = resolvePrimaryTreePath(uri)
-            val hasAllFilesAccess = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
-                android.os.Environment.isExternalStorageManager()
+            val hasAllFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                Environment.isExternalStorageManager()
             val writable = resolvedPath != null && hasAllFilesAccess && runCatching {
                 val dir = File(resolvedPath)
                 (dir.isDirectory || dir.mkdirs()) && dir.canWrite()
@@ -123,6 +126,12 @@ fun LocalModelScreen(
                     Toast.LENGTH_LONG,
                 ).show()
                 else -> {
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                        )
+                    }
                     store.setFolderUri(uri.toString(), resolvedPath)
                     leftoversVersion++
                 }
@@ -171,7 +180,17 @@ fun LocalModelScreen(
                 title = stringResource(R.string.local_models_folder_title),
                 subtitle = folderDisplay,
                 first = true,
-                onClick = { folderPicker.launch(null) },
+                onClick = {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                        Toast.makeText(
+                            context,
+                            CUSTOM_FOLDER_ANDROID_11_MESSAGE,
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    } else {
+                        folderPicker.launch(null)
+                    }
+                },
             ) {
                 RowValue(stringResource(R.string.local_models_folder_pick))
             }
@@ -230,7 +249,7 @@ fun LocalModelScreen(
                     LeftoverRow(
                         item = item,
                         displayName = catalogById[item.id]?.name ?: item.id,
-                        canResume = catalogById[item.id] != null,
+                        canResume = catalogById[item.id] != null && (item.hasPartFile || item.hasExtractingDir),
                         onResume = {
                             catalogById[item.id]?.let { installer.resume(it) }
                         },
@@ -315,6 +334,7 @@ private fun LeftoverRow(
     val c = MikaTheme.colors
     val tags = buildList {
         if (item.hasPartFile) add(".part")
+        if (item.hasTempFile) add(".tmp")
         if (item.hasExtractingDir) add(".extracting")
     }.joinToString(" · ")
     Column(
@@ -452,6 +472,9 @@ private fun LocalModelRow(
         }
     }
 }
+
+private const val CUSTOM_FOLDER_ANDROID_11_MESSAGE =
+    "Custom shared folders require Android 11 or newer with all files access. Mika will keep using the default app folder."
 
 private fun formatBytesMb(bytes: Long): String =
     when {

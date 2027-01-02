@@ -23,6 +23,7 @@ data class IncompleteModelDownload(
     val bytes: Long,
     val hasPartFile: Boolean,
     val hasExtractingDir: Boolean,
+    val hasTempFile: Boolean = false,
 )
 
 /**
@@ -177,10 +178,7 @@ class LocalModelStore(
         val modelDir = File(root, entryId).takeIf { it.isDirectory }
         val extractingDir = File(root, "$entryId.extracting").takeIf { it.isDirectory }
         val partFiles = root.listFiles { f ->
-            f.isFile && (
-                incompleteIdForFile(f.name) == entryId ||
-                    (f.name.startsWith("$entryId.") && f.name.endsWith(".tmp"))
-                )
+            f.isFile && incompleteIdForFile(f.name) == entryId
         }.orEmpty()
         partFiles.forEach { it.delete() }
         extractingDir?.let { deleteTreeNoFollow(it) }
@@ -195,13 +193,18 @@ class LocalModelStore(
         if (!root.isDirectory) return emptyList()
         val bytesById = linkedMapOf<String, Long>()
         val hasPartById = mutableSetOf<String>()
+        val hasTempById = mutableSetOf<String>()
         val hasExtractingById = mutableSetOf<String>()
         root.listFiles().orEmpty().forEach { entry ->
             when {
                 entry.isFile -> {
                     val id = incompleteIdForFile(entry.name) ?: return@forEach
                     bytesById[id] = (bytesById[id] ?: 0L) + entry.length().coerceAtLeast(0L)
-                    hasPartById += id
+                    if (entry.name.endsWith(".tmp", ignoreCase = true)) {
+                        hasTempById += id
+                    } else {
+                        hasPartById += id
+                    }
                 }
                 entry.isDirectory && entry.name.endsWith(".extracting") -> {
                     val id = entry.name.removeSuffix(".extracting")
@@ -219,6 +222,7 @@ class LocalModelStore(
                     bytes = bytes,
                     hasPartFile = id in hasPartById,
                     hasExtractingDir = id in hasExtractingById,
+                    hasTempFile = id in hasTempById,
                 )
             }
             .sortedWith(compareByDescending<IncompleteModelDownload> { it.bytes }.thenBy { it.id })
@@ -320,6 +324,7 @@ class LocalModelStore(
 
         val SUPPORTED_EXTENSIONS = listOf(".litertlm", ".onnx", ".gguf")
         private val SUPPORTED_FILE_SUFFIXES = listOf(".litertlm", ".onnx", ".gguf", ".tar.bz2")
+        private val INCOMPLETE_FILE_MARKERS = listOf(".part", ".tmp")
 
         @Volatile private var instance: LocalModelStore? = null
 
@@ -366,15 +371,16 @@ class LocalModelStore(
         }
 
         internal fun incompleteIdForFile(fileName: String): String? {
-            if (!fileName.endsWith(".part", ignoreCase = true)) return null
-            val withoutPart = fileName.substring(0, fileName.length - ".part".length)
+            val marker = INCOMPLETE_FILE_MARKERS.firstOrNull { fileName.endsWith(it, ignoreCase = true) }
+                ?: return null
+            val withoutMarker = fileName.substring(0, fileName.length - marker.length)
             val matchedSuffix = SUPPORTED_FILE_SUFFIXES.firstOrNull {
-                withoutPart.endsWith(it, ignoreCase = true)
+                withoutMarker.endsWith(it, ignoreCase = true)
             }
             val id = if (matchedSuffix != null) {
-                withoutPart.substring(0, withoutPart.length - matchedSuffix.length)
+                withoutMarker.substring(0, withoutMarker.length - matchedSuffix.length)
             } else {
-                withoutPart.substringBeforeLast('.', withoutPart)
+                withoutMarker.substringBeforeLast('.', withoutMarker)
             }
             return id.takeIf(::isValidEntryId)
         }
