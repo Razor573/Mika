@@ -127,7 +127,6 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry("developer", Page(SettingsPage.Developer), R.string.settings_developer, listOf(ADVANCED, R.string.settings_advanced_other), SettingsRequirement.Developer),
         SettingsSearchEntry("config_audit", Page(SettingsPage.ConfigAudit), R.string.config_audit_title, listOf(ADVANCED, R.string.settings_advanced_other)),
         SettingsSearchEntry("run_stats", Page(SettingsPage.RunStats), R.string.metrics_title, listOf(ADVANCED, R.string.settings_developer), SettingsRequirement.Developer),
-        SettingsSearchEntry("config_audit", Page(SettingsPage.ConfigAudit), R.string.config_audit_title, listOf(ADVANCED, R.string.settings_advanced_other)),
 
         SettingsSearchEntry("about", SettingsDestination.About, R.string.settings_about, emptyList()),
 
